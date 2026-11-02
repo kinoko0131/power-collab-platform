@@ -334,7 +334,8 @@ const MODEL_ERROR_META = [
   ['ASTER-MODEL-CONTENT-FILTER', '内容被安全策略拦截', false, ['reduce_scope'], false],
   ['ASTER-MODEL-CANCELLED', '模型请求已取消', false, ['retry'], false],
   ['ASTER-MODEL-TOOL-ARGS-INVALID', '模型返回的工具参数不合法', false, ['retry_step'], false],
-  ['ASTER-MODEL-STREAM-MALFORMED', '模型流式响应结构损坏', true, ['retry'], true],
+  // spec/14 §4.4：流内帧非法时流已部分消费（partial=true），重试会导致重复输出，故不可重试（ADR-026）
+  ['ASTER-MODEL-STREAM-MALFORMED', '模型流式响应结构损坏', false, ['retry'], true],
   // spec/14 §7.5：unknown 为「否（保守）」，不可自动重试，只保留诊断
   ['ASTER-MODEL-UNKNOWN', '模型请求未知错误', false, ['copy_diagnostics', 'manual_takeover'], true],
   ['ASTER-MODEL-EGRESS-DENIED', '出站请求被白名单拦截', false, ['open_settings'], true],
