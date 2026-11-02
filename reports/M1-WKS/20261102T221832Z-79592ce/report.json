@@ -36,7 +36,7 @@
     "baseSha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
     "headSha": "79592ce652f5825af706a35eda51ff171d5e5c0e",
     "baseGreenTag": "green/M0-T04/2026-11-03-415087b",
-    "deliveryHeadSha": "79592ce652f5825af706a35eda51ff171d5e5c0e"
+    "deliveryHeadSha": "73bcbd8223ec2fcacbac08c6c7740c4ec03c2a2f"
   },
   "env": {
     "os": "macos",
