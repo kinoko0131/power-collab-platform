@@ -1,0 +1,9 @@
+/**
+ * 工作区文件系统包入口。
+ *
+ * 作者：Sam（@sam）
+ */
+export * from './errors.js';
+export * from './path-guard.js';
+export * from './workspace.js';
+export * from './recent-projects.js';
