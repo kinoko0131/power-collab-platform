@@ -54,12 +54,77 @@ describe('成员与市场筛选', () => {
 });
 
 describe('许可审批写路径', () => {
+  it('理由不足 5 字由服务端拒绝，且不写审计、不产生生效对象', async () => {
+    const auditBefore = (await api.listAudit({ limit: 100 })).items.length;
+    const grantsBefore = (await api.listGrants()).length;
+    await expect(
+      api.decideEntitlement({
+        requestId: 'REQ-2026-1103-002',
+        decision: 'allow',
+        reason: '  急  ',
+        actorId: 'U001',
+        actorName: '张启明',
+      }),
+    ).rejects.toMatchObject({ code: 'REASON_REQUIRED', httpStatus: 400 });
+    expect((await api.listAudit({ limit: 100 })).items.length).toBe(auditBefore);
+    expect((await api.listGrants()).length).toBe(grantsBefore);
+  });
+
+  it('允许时产出可核验生效对象（grantId/scope/expiresAt），并写入审计 detail', async () => {
+    const result = await api.decideEntitlement({
+      requestId: 'REQ-2026-1103-002',
+      decision: 'allow',
+      reason: '生产检修需要访问电网台账',
+      actorId: 'U001',
+      actorName: '张启明',
+    });
+    expect(result.grant).not.toBeNull();
+    expect(result.grant?.grantId).toMatch(/^GRT-/);
+    expect(result.grant?.scope.orgId).toBe('org-huayuan');
+    expect(result.grant?.scope.deptIds.length).toBeGreaterThan(0);
+    expect(result.grant?.expiresAt).toMatch(/\+08:00$/);
+
+    const grants = await api.listGrants();
+    expect(grants.some((grant) => grant.grantId === result.grant?.grantId)).toBe(true);
+    const latest = (await api.listAudit({ limit: 1 })).items[0];
+    expect(latest?.action).toBe('entitlement.decision');
+    expect(latest?.detail).toContain(result.grant?.grantId ?? 'GRT-');
+    expect(latest?.detail).toContain(result.grant?.expiresAt ?? '');
+  });
+
+  it('503 回滚后请求状态、生效对象与审计均无脏写', async () => {
+    const auditBefore = (await api.listAudit({ limit: 100 })).items.length;
+    const grantsBefore = (await api.listGrants()).length;
+    const statusBefore = (await api.listEntitlementRequests()).find(
+      (item) => item.requestId === 'REQ-2026-1103-006',
+    )?.status;
+
+    await expect(
+      api.decideEntitlement({
+        requestId: 'REQ-2026-1103-006',
+        decision: 'allow',
+        reason: '首次故障演练',
+        actorId: 'U001',
+        actorName: '张启明',
+      }),
+    ).rejects.toMatchObject({ code: 'SERVICE_BUSY', httpStatus: 503 });
+
+    const statusAfter = (await api.listEntitlementRequests()).find(
+      (item) => item.requestId === 'REQ-2026-1103-006',
+    )?.status;
+    expect(statusAfter).toBe(statusBefore);
+    expect((await api.listGrants()).length).toBe(grantsBefore);
+    const auditPage = await api.listAudit({ limit: 100 });
+    expect(auditPage.items.length).toBe(auditBefore);
+    expect(auditPage.chainValid).toBe(true);
+  });
+
   it('自审返回 403 APPROVAL_SELF_DENIED', async () => {
     await expect(
       api.decideEntitlement({
         requestId: 'REQ-2026-1103-005',
         decision: 'allow',
-        reason: '自审演练',
+        reason: '自审演练用例',
         actorId: 'U001',
         actorName: '张启明',
       }),
@@ -123,7 +188,12 @@ describe('审计导出', () => {
 
     const after = (await api.listAudit({ limit: 100 })).items.length;
     expect(after).toBe(before + 1);
-    expect((await api.listAudit({ limit: 1 })).items[0]?.action).toBe('audit.export');
+    expect((await api.listAudit({ limit: 1 })).items[0]?.action).toBe('admin.export');
+  });
+
+  it('正常审计链校验通过（chainValid 由真实重算得出）', async () => {
+    const page = await api.listAudit({ limit: 100 });
+    expect(page.chainValid).toBe(true);
   });
 
   it('未知申请返回 404', async () => {

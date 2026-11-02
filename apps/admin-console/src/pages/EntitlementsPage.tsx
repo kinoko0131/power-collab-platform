@@ -4,7 +4,12 @@
  * 作者：Sam（@sam）
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { EntitlementRequest, EntitlementRequestStatus, Session } from '../api/types';
+import type {
+  EntitlementGrant,
+  EntitlementRequest,
+  EntitlementRequestStatus,
+  Session,
+} from '../api/types';
 import { useAdminApi } from '../api/context';
 import { useAsync } from '../hooks/useAsync';
 import { Badge } from '../components/Badge';
@@ -47,6 +52,8 @@ interface PendingDecision {
 interface EntitlementsViewProps {
   session: Session;
   requests: EntitlementRequest[];
+  grants: EntitlementGrant[];
+  lastGrant?: EntitlementGrant | null;
   loading?: boolean;
   error?: Error | null;
   onReload: () => void;
@@ -54,12 +61,14 @@ interface EntitlementsViewProps {
     request: EntitlementRequest,
     decision: 'allow' | 'deny',
     reason: string,
-  ) => Promise<void>;
+  ) => Promise<EntitlementGrant | null>;
 }
 
 export function EntitlementsView({
   session,
   requests,
+  grants,
+  lastGrant = null,
   loading = false,
   error = null,
   onReload,
@@ -112,6 +121,9 @@ export function EntitlementsView({
     }
   };
 
+  const scopeText = (grant: EntitlementGrant): string =>
+    `${grant.scope.orgId} / ${grant.scope.deptIds.join(',') || '全组织'}`;
+
   return (
     <div className="page-stack">
       <PageHeader
@@ -132,6 +144,17 @@ export function EntitlementsView({
           仅限本部门子树， ADM-ORG 限本组织；申请人 = 审批人时服务端返回 403。
         </span>
       </div>
+
+      {lastGrant ? (
+        <div className="notice notice-success" role="status">
+          <Icon name="check" />
+          <span>
+            已生成生效许可 <span className="mono">{lastGrant.grantId}</span>；范围{' '}
+            <span className="mono">{scopeText(lastGrant)}</span>；到期{' '}
+            <span className="mono">{formatDateTime(lastGrant.expiresAt)}</span>；审计已记录。
+          </span>
+        </div>
+      ) : null}
 
       <div className="stat-grid">
         <div className="card stat-card">
@@ -305,6 +328,48 @@ export function EntitlementsView({
         ) : null}
       </section>
 
+      <section className="card">
+        <div className="card-section-title">已生效许可</div>
+        <p className="tertiary" style={{ fontSize: 'var(--pn-text-sm)' }}>
+          每笔「允许」都会产出可核验的生效对象（grantId / scope / expiresAt），与审计事件一一对应。
+        </p>
+        {grants.length === 0 ? (
+          <div className="tertiary">暂无生效许可。</div>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">许可编号</th>
+                  <th scope="col">申请人 / 资源</th>
+                  <th scope="col">生效范围</th>
+                  <th scope="col">到期</th>
+                  <th scope="col">结果</th>
+                </tr>
+              </thead>
+              <tbody>
+                {grants.slice(0, 6).map((grant) => (
+                  <tr key={grant.grantId}>
+                    <td className="mono">{grant.grantId}</td>
+                    <td>
+                      <div>{grant.userName}</div>
+                      <div className="tertiary" style={{ fontSize: 'var(--pn-text-caption)' }}>
+                        {grant.resourceLabel}
+                      </div>
+                    </td>
+                    <td className="mono">{scopeText(grant)}</td>
+                    <td>{formatDateTime(grant.expiresAt)}</td>
+                    <td>
+                      <Badge tone="success">允许使用</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <ConfirmDialog
         open={pendingDecision !== null}
         title={pendingDecision?.decision === 'allow' ? '确认允许使用' : '确认禁止使用'}
@@ -337,17 +402,24 @@ export function EntitlementsPage(): JSX.Element {
   const { notify } = useToast();
   const sessionState = useAsync(() => api.getSession(), 'session');
   const requestState = useAsync(() => api.listEntitlementRequests(), 'entitlements');
+  const grantState = useAsync(() => api.listGrants(), 'grants');
   const [requests, setRequests] = useState<EntitlementRequest[]>([]);
+  const [grants, setGrants] = useState<EntitlementGrant[]>([]);
+  const [lastGrant, setLastGrant] = useState<EntitlementGrant | null>(null);
 
   useEffect(() => {
     if (requestState.data) setRequests(requestState.data);
   }, [requestState.data]);
 
+  useEffect(() => {
+    if (grantState.data) setGrants(grantState.data);
+  }, [grantState.data]);
+
   const decide = async (
     request: EntitlementRequest,
     decision: 'allow' | 'deny',
     reason: string,
-  ): Promise<void> => {
+  ): Promise<EntitlementGrant | null> => {
     if (!sessionState.data) throw new Error('会话未就绪');
     const snapshot = requests;
     const optimistic = requests.map((item) =>
@@ -355,27 +427,46 @@ export function EntitlementsPage(): JSX.Element {
         ? { ...item, status: decision === 'allow' ? ('approved' as const) : ('denied' as const) }
         : item,
     );
+    let grant: EntitlementGrant | null = null;
     const result = await runOptimistic(snapshot, optimistic, setRequests, async () => {
-      await api.decideEntitlement({
+      const decided = await api.decideEntitlement({
         requestId: request.requestId,
         decision,
         reason,
         actorId: sessionState.data?.user.userId ?? '',
         actorName: sessionState.data?.user.name ?? '',
       });
+      grant = decided.grant;
     });
     if (result.ok) {
-      notify(
-        'success',
-        `已${decision === 'allow' ? '允许' : '禁止'} ${request.applicant.name} 的申请`,
-      );
-      return;
+      if (decision === 'allow') {
+        // 以服务端返回的生效对象为准，避免只信前端乐观状态
+        const grantsNow = await api.listGrants();
+        const created = grantsNow[0] ?? null;
+        if (created) {
+          setLastGrant(created);
+          setGrants(grantsNow);
+        }
+        notify(
+          'success',
+          created
+            ? `已允许 ${request.applicant.name} 使用，生效许可 ${created.grantId}`
+            : `已允许 ${request.applicant.name} 使用`,
+        );
+        return created;
+      }
+      notify('success', `已禁止 ${request.applicant.name} 使用`);
+      return grant;
     }
     notify('error', `操作已回滚：${result.error?.message ?? '未知错误'}`);
     throw result.error ?? new Error('审批失败');
   };
 
-  if (sessionState.status === 'loading' || requestState.status === 'loading') {
+  if (
+    sessionState.status === 'loading' ||
+    requestState.status === 'loading' ||
+    grantState.status === 'loading'
+  ) {
     return <Skeleton rows={6} />;
   }
   if (sessionState.status === 'error' || requestState.status === 'error') {
@@ -391,6 +482,7 @@ export function EntitlementsPage(): JSX.Element {
             onClick={() => {
               sessionState.reload();
               requestState.reload();
+              grantState.reload();
             }}
           >
             重新加载
@@ -404,8 +496,11 @@ export function EntitlementsPage(): JSX.Element {
     <EntitlementsView
       session={sessionState.data}
       requests={requests}
+      grants={grants}
+      lastGrant={lastGrant}
       onReload={() => {
         requestState.reload();
+        grantState.reload();
       }}
       onDecide={decide}
     />

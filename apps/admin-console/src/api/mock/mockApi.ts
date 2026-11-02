@@ -11,9 +11,11 @@ import type {
   AuditExportResult,
   AuditPage,
   AuditQuery,
+  AuthDeniedInput,
   DepartmentNode,
   EntitlementDecisionInput,
   EntitlementDecisionResult,
+  EntitlementGrant,
   EntitlementRequest,
   Member,
   MemberQuery,
@@ -24,10 +26,11 @@ import type {
   TemplateItem,
 } from '../types';
 import { DependencyRegistry, MockDingTalkDirectory } from '../registry';
-import { CURRENT_USER, ENTITLEMENT_REQUESTS, MEMBERS, SESSION } from './fixtures/people';
-import { PLUGINS, SKILLS } from './fixtures/packages';
-import { TEMPLATES } from './fixtures/templates';
-import { AUDIT_CHAIN_HEAD, buildAuditEvents, pseudoHash } from './fixtures/audit';
+import { CURRENT_USER, ENTITLEMENT_REQUESTS, MEMBERS, ORG, SESSION } from '../fixtures/people';
+import { PLUGINS, SKILLS } from '../fixtures/packages';
+import { TEMPLATES } from '../fixtures/templates';
+import { AUDIT_SEEDS } from '../fixtures/audit';
+import { buildAuditChain, chainHash, verifyAuditChain } from '../auditChain';
 
 export class MockApiError extends Error implements ApiErrorShape {
   public readonly code: string;
@@ -77,16 +80,28 @@ function formatChinaTime(iso: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+/** 许可有效期（天）；企业内部只做允许/禁止，不做额度 */
+const GRANT_DAYS = 180;
+
+function addDaysIso(iso: string, days: number): string {
+  const base = new Date(iso);
+  const shifted = new Date(base.getTime() + days * 24 * 60 * 60 * 1000 + 8 * 60 * 60 * 1000);
+  return `${shifted.toISOString().slice(0, 19)}+08:00`;
+}
+
 export class MockAdminApi implements AdminApi {
   private members: Member[] = clone(MEMBERS);
   private requests: EntitlementRequest[] = clone(ENTITLEMENT_REQUESTS);
   private plugins: PackageSummary[] = clone(PLUGINS);
   private skills: PackageSummary[] = clone(SKILLS);
   private templates: TemplateItem[] = clone(TEMPLATES);
-  private audit: AuditEvent[] = buildAuditEvents();
-  private auditHead: string = AUDIT_CHAIN_HEAD;
+  /** 审计按时间正序保存在内存中，链校验必须基于正序 */
+  private auditAscending: AuditEvent[] = [];
+  private auditReady: Promise<void> | null = null;
+  private grants: EntitlementGrant[] = [];
   private readonly failedOnce = new Set<string>();
   private traceSequence = 1;
+  private sequence = 1;
 
   public constructor() {
     if (!DependencyRegistry.has('dingtalk.directory')) {
@@ -123,12 +138,27 @@ export class MockAdminApi implements AdminApi {
     return clone(this.requests).sort((a, b) => (a.submittedAt < b.submittedAt ? -1 : 1));
   }
 
+  public async listGrants(): Promise<EntitlementGrant[]> {
+    return clone(this.grants).sort((a, b) => (a.grantedAt < b.grantedAt ? 1 : -1));
+  }
+
   public async decideEntitlement(
     input: EntitlementDecisionInput,
   ): Promise<EntitlementDecisionResult> {
+    await this.ensureAudit();
     const request = this.requests.find((item) => item.requestId === input.requestId);
     if (!request) {
       throw new MockApiError('NOT_FOUND', '申请不存在或已被处理。', 404, this.nextTraceId());
+    }
+    // 服务端（适配器层）强制理由校验，不能只依赖 UI 弹窗
+    const reason = input.reason.trim();
+    if (reason.length < 5) {
+      throw new MockApiError(
+        'REASON_REQUIRED',
+        '审批理由至少 5 个字，未填写不予受理。',
+        400,
+        this.nextTraceId(),
+      );
     }
     if (request.applicant.userId === input.actorId) {
       throw new MockApiError(
@@ -138,6 +168,7 @@ export class MockAdminApi implements AdminApi {
         this.nextTraceId(),
       );
     }
+    // 503 必须在任何写操作之前抛出，保证回滚后无脏写（状态/生效对象/审计均不变）
     if (request.simulateFirstFailure && !this.failedOnce.has(request.requestId)) {
       this.failedOnce.add(request.requestId);
       throw new MockApiError(
@@ -150,38 +181,78 @@ export class MockAdminApi implements AdminApi {
 
     const effectiveAt = nowIso();
     request.status = input.decision === 'allow' ? 'approved' : 'denied';
+
+    const grant: EntitlementGrant | null =
+      input.decision === 'allow'
+        ? {
+            grantId: `GRT-${String(this.sequence++).padStart(4, '0')}`,
+            requestId: request.requestId,
+            userId: request.applicant.userId,
+            userName: request.applicant.name,
+            resourceType: request.resourceType,
+            resourceId: request.resourceId,
+            resourceLabel: request.resourceLabel,
+            effect: 'allow',
+            scope: { orgId: ORG.orgId, deptIds: [request.applicant.deptId] },
+            grantedAt: effectiveAt,
+            expiresAt: addDaysIso(effectiveAt, GRANT_DAYS),
+            grantedBy: input.actorId,
+          }
+        : null;
+    if (grant) this.grants = [grant, ...this.grants];
+
     const actorRole = CURRENT_USER.roles[0] ?? 'ADM-ORG';
-    const eventId = `AUD-${Date.now()}`;
+    const eventId = `AUD-${Date.now()}-${this.sequence}`;
     const traceId = this.nextTraceId();
-    const prevHash = this.auditHead;
-    const hash = pseudoHash(
-      `${prevHash}|${eventId}|${effectiveAt}|entitlement.decision|${input.decision}`,
-    );
-    const event: AuditEvent = {
+    const detail = grant
+      ? `同意；理由：${reason}；生效对象 ${grant.grantId}，范围 org=${grant.scope.orgId}/dept=${grant.scope.deptIds.join(',')}，到期 ${grant.expiresAt}。`
+      : `拒绝；理由：${reason}；未产生生效对象。`;
+    await this.appendAudit({
       eventId,
       at: effectiveAt,
       actor: { id: input.actorId, name: input.actorName, role: actorRole },
-      orgId: 'org-huayuan',
+      orgId: ORG.orgId,
       action: 'entitlement.decision',
       actionLabel: '许可审批',
       targetType: 'entitlement',
       targetId: request.requestId,
       targetLabel: `${request.applicant.name} / ${request.resourceLabel}`,
       result: input.decision === 'allow' ? 'allow' : 'deny',
-      detail: `${input.decision === 'allow' ? '同意' : '拒绝'}；理由：${input.reason}`,
+      detail,
       traceId,
-      prevHash,
-      hash,
-    };
-    this.audit = [event, ...this.audit];
-    this.auditHead = hash;
+      prevHash: '',
+      hash: '',
+    });
 
     return {
       requestId: input.requestId,
       status: input.decision === 'allow' ? 'approved' : 'denied',
       effectiveAt,
       auditEventId: eventId,
+      grant,
     };
+  }
+
+  /** 未认证访问留痕：不依赖会话，仅追加审计 */
+  public async logAuthEvent(input: AuthDeniedInput): Promise<void> {
+    await this.ensureAudit();
+    const at = input.at ?? nowIso();
+    await this.appendAudit({
+      eventId: `AUD-${Date.now()}-${this.sequence++}-GUARD`,
+      at,
+      actor: { id: 'anonymous', name: '未认证访问', role: 'ANON' },
+      orgId: ORG.orgId,
+      action: 'auth.guard',
+      actionLabel: '未认证访问拦截',
+      targetType: 'route',
+      targetId: input.route,
+      targetLabel: input.route,
+      result: 'deny',
+      detail: `未认证访问 ${input.route}，已重定向登录页并留痕。`,
+      traceId: this.nextTraceId(),
+      prevHash: '',
+      hash: '',
+    });
   }
 
   public async listPackages(query: PackageQuery): Promise<Paged<PackageSummary>> {
@@ -215,8 +286,10 @@ export class MockAdminApi implements AdminApi {
   }
 
   public async listAudit(query: AuditQuery): Promise<AuditPage> {
+    await this.ensureAudit();
     const limit = query.limit ?? 20;
-    const filtered = this.audit.filter((event) => {
+    const descending = [...this.auditAscending].reverse();
+    const filtered = descending.filter((event) => {
       const date = event.at.slice(0, 10);
       if (query.from && date < query.from) return false;
       if (query.to && date > query.to) return false;
@@ -228,12 +301,26 @@ export class MockAdminApi implements AdminApi {
       return true;
     });
     const paged = paginate(clone(filtered), query.cursor, limit);
+    // 每次都基于完整正序链重算，chainValid 不再是常量
+    const verification = await verifyAuditChain(this.auditAscending);
     return {
       items: paged.items,
       nextCursor: paged.nextCursor,
-      chainValid: true,
+      chainValid: verification.valid,
+      chainBrokenAt: verification.brokenAt,
       snapshotAt: nowIso(),
     };
+  }
+
+  /**
+   * 仅用于本地演示「篡改检出」：改写中间一条的 detail 但不重算 hash。
+   * 不暴露到 AdminApi 接口，页面只在 DEV + mock 模式下挂演练入口。
+   */
+  public async tamperAuditForDemo(): Promise<void> {
+    await this.ensureAudit();
+    const target = this.auditAscending[Math.floor(this.auditAscending.length / 2)];
+    if (!target) return;
+    target.detail = `${target.detail}（演示改写入侵）`;
   }
 
   public async exportAudit(input: AuditExportInput): Promise<AuditExportResult> {
@@ -288,16 +375,14 @@ export class MockAdminApi implements AdminApi {
     const filename = `audit-${exportedAt.slice(0, 10)}-${traceId}.csv`;
     const csv = `\uFEFF${[...header, ...body].join('\n')}\n`;
 
-    // 导出本身必须留痕
-    const eventId = `AUD-${Date.now()}-EXPORT`;
-    const prevHash = this.auditHead;
-    const hash = pseudoHash(`${prevHash}|${eventId}|${exportedAt}|audit.export|allow`);
-    const event: AuditEvent = {
+    // 导出本身必须留痕（动作名对齐 spec §7.3：admin.export）
+    const eventId = `AUD-${Date.now()}-${this.sequence++}-EXPORT`;
+    await this.appendAudit({
       eventId,
       at: exportedAt,
       actor: { id: input.actor.userId, name: input.actor.name, role: input.role },
-      orgId: 'org-huayuan',
-      action: 'audit.export',
+      orgId: ORG.orgId,
+      action: 'admin.export',
       actionLabel: '审计导出',
       targetType: 'audit',
       targetId: filename,
@@ -305,13 +390,26 @@ export class MockAdminApi implements AdminApi {
       result: 'allow',
       detail: `用途：${input.purpose}；水印四要素+traceId 已写入首行。`,
       traceId,
-      prevHash,
-      hash,
-    };
-    this.audit = [event, ...this.audit];
-    this.auditHead = hash;
+      prevHash: '',
+      hash: '',
+    });
 
     return { filename, csv, rowCount: page.items.length, traceId };
+  }
+
+  /** 首次使用时按正序构建初始链；后续追加事件沿用链头 */
+  private ensureAudit(): Promise<void> {
+    this.auditReady ??= buildAuditChain(AUDIT_SEEDS).then((chain) => {
+      this.auditAscending = chain;
+    });
+    return this.auditReady;
+  }
+
+  /** 追加一条审计并计算真实链值（prevHash + canonical 记录的 SHA-256） */
+  private async appendAudit(event: AuditEvent): Promise<void> {
+    const prevHash = this.auditAscending.at(-1)?.hash ?? 'genesis';
+    const hash = await chainHash(prevHash, event);
+    this.auditAscending.push({ ...event, prevHash, hash });
   }
 
   private nextTraceId(): string {

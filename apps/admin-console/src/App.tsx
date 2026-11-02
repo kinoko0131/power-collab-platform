@@ -3,10 +3,11 @@
  * 无第三方路由依赖；页面只通过 AdminApi 取数，shell 仅负责当前用户、导航与待办角标。
  * 作者：Sam（@sam）
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Session } from './api/types';
 import { useAdminApi } from './api/context';
 import { resolveApiConfig } from './api';
+import { guardRoute, LOGIN_ROUTE } from './auth/guard';
 import { useAsync } from './hooks/useAsync';
 import { Badge } from './components/Badge';
 import { Button } from './components/Button';
@@ -59,7 +60,15 @@ interface ShellData {
   pendingCount: number;
 }
 
-function ShellContent({ data, route }: { data: ShellData; route: string }): JSX.Element {
+function ShellContent({
+  data,
+  route,
+  onLogout,
+}: {
+  data: ShellData;
+  route: string;
+  onLogout: () => void;
+}): JSX.Element {
   const { session, pendingCount } = data;
   const groups: Array<{ label: string; items: NavItem[] }> = [
     {
@@ -200,9 +209,7 @@ function ShellContent({ data, route }: { data: ShellData; route: string }): JSX.
               variant="ghost"
               size="sm"
               onClick={() => {
-                sessionStorage.removeItem('pc-admin-auth');
-                window.location.hash = '';
-                window.location.reload();
+                onLogout();
               }}
             >
               退出
@@ -218,29 +225,60 @@ function ShellContent({ data, route }: { data: ShellData; route: string }): JSX.
 export function App(): JSX.Element {
   const api = useAdminApi();
   const route = useHashRoute();
-  const [authed, setAuthed] = useState(
-    () => typeof sessionStorage !== 'undefined' && sessionStorage.getItem('pc-admin-auth') === '1',
-  );
-  const shell = useAsync<ShellData>(async () => {
-    const [session, pending] = await Promise.all([api.getSession(), api.listEntitlementRequests()]);
-    return {
-      session,
-      pendingCount: pending.filter((item) => item.status === 'pending').length,
-    };
-  }, 'shell');
+  const [session, setSession] = useState<Session | null>(null);
+  const [intendedRoute, setIntendedRoute] = useState('/workbench');
+  const loggedRouteRef = useRef<string | null>(null);
+  const mode = resolveApiConfig(import.meta.env).mode;
+  const guard = guardRoute(route, session !== null);
 
-  if (!authed) {
+  // 真实模式下静默校验 OIDC Cookie 会话；Mock 模式必须显式点击登录，不自动放行
+  useEffect(() => {
+    if (mode !== 'http' || session) return;
+    let active = true;
+    api
+      .getSession()
+      .then((next) => {
+        if (active) setSession(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [api, mode, session]);
+
+  // 无会话访问受保护路由：写审计 + 跳登录，并记住原路由以便登录后返回
+  useEffect(() => {
+    if (!guard.audit) return;
+    if (loggedRouteRef.current === route) return;
+    loggedRouteRef.current = route;
+    void api.logAuthEvent({ route }).catch(() => undefined);
+    setIntendedRoute(route);
+    window.location.hash = `#${LOGIN_ROUTE}`;
+  }, [api, guard.audit, route]);
+
+  const pendingState = useAsync<number>(
+    async () => {
+      if (!session) return 0;
+      const pending = await api.listEntitlementRequests();
+      return pending.filter((item) => item.status === 'pending').length;
+    },
+    `shell:${session?.user.userId ?? 'anonymous'}`,
+  );
+
+  if (!session) {
     return (
       <LoginPage
-        onLogin={() => {
-          setAuthed(true);
-          if (!window.location.hash) window.location.hash = '#/workbench';
+        intendedRoute={intendedRoute}
+        onAuthenticated={(next) => {
+          setSession(next);
+          const target = intendedRoute === LOGIN_ROUTE ? '/workbench' : intendedRoute;
+          window.location.hash = `#${target}`;
         }}
       />
     );
   }
 
-  if (shell.status === 'loading') {
+  if (pendingState.status === 'loading') {
     return (
       <div className="app-shell">
         <aside className="sidebar" aria-hidden="true" />
@@ -253,16 +291,16 @@ export function App(): JSX.Element {
     );
   }
 
-  if (shell.status === 'error' || !shell.data) {
+  if (pendingState.status === 'error') {
     return (
       <StateBlock
         tone="error"
         title="会话加载失败"
-        description={shell.error?.message ?? '无法获取当前用户，请重新登录。'}
+        description={pendingState.error?.message ?? '无法获取当前用户，请重新登录。'}
         action={
           <Button
             onClick={() => {
-              shell.reload();
+              pendingState.reload();
             }}
           >
             重试
@@ -272,5 +310,15 @@ export function App(): JSX.Element {
     );
   }
 
-  return <ShellContent data={shell.data} route={route} />;
+  return (
+    <ShellContent
+      data={{ session, pendingCount: pendingState.data ?? 0 }}
+      route={route}
+      onLogout={() => {
+        setSession(null);
+        loggedRouteRef.current = null;
+        window.location.hash = `#${LOGIN_ROUTE}`;
+      }}
+    />
+  );
 }

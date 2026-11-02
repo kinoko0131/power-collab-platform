@@ -11,9 +11,11 @@ import type {
   AuditExportResult,
   AuditPage,
   AuditQuery,
+  AuthDeniedInput,
   DepartmentNode,
   EntitlementDecisionInput,
   EntitlementDecisionResult,
+  EntitlementGrant,
   EntitlementRequest,
   Member,
   MemberQuery,
@@ -102,6 +104,18 @@ export class HttpAdminApi implements AdminApi {
 
   public listEntitlementRequests(): Promise<EntitlementRequest[]> {
     return this.request<EntitlementRequest[]>('/admin/entitlements/requests?status=pending');
+  }
+
+  listGrants(): Promise<EntitlementGrant[]> {
+    return this.request<EntitlementGrant[]>('/admin/entitlements/grants');
+  }
+
+  /** 真实后端：未认证请求通常由服务端在 401 处留痕；此调用失败不阻断登录跳转 */
+  async logAuthEvent(input: AuthDeniedInput): Promise<void> {
+    await this.request<{ ok: boolean }>('/admin/audit/events', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'auth.guard', result: 'deny', route: input.route }),
+    });
   }
 
   public decideEntitlement(input: EntitlementDecisionInput): Promise<EntitlementDecisionResult> {

@@ -187,11 +187,38 @@ export interface EntitlementDecisionInput {
   actorName: string;
 }
 
+/** 审批通过后的生效对象：可查询、可核对，避免「只改状态、无生效记录」 */
+export interface EntitlementGrant {
+  grantId: string;
+  requestId: string;
+  userId: string;
+  userName: string;
+  resourceType: string;
+  resourceId: string;
+  resourceLabel: string;
+  effect: 'allow';
+  scope: {
+    orgId: string;
+    deptIds: string[];
+  };
+  grantedAt: string;
+  expiresAt: string;
+  grantedBy: string;
+}
+
 export interface EntitlementDecisionResult {
   requestId: string;
   status: EntitlementRequestStatus;
   effectiveAt: string;
   auditEventId: string;
+  /** 允许时返回生效对象；拒绝时为 null */
+  grant: EntitlementGrant | null;
+}
+
+/** 未认证访问被路由守卫拦截时写入审计的入参 */
+export interface AuthDeniedInput {
+  route: string;
+  at?: string;
 }
 
 export type PackageType = 'plugin' | 'skill';
@@ -276,7 +303,8 @@ export interface AuditEvent {
   actor: {
     id: string;
     name: string;
-    role: RoleId;
+    /** ANON 仅用于未认证访问被拦截的审计留痕，不代表任何后台角色 */
+    role: RoleId | 'ANON';
   };
   orgId: string;
   action: string;
@@ -289,6 +317,30 @@ export interface AuditEvent {
   traceId: string;
   prevHash: string;
   hash: string;
+}
+
+/** mock 种子记录：哈希由 buildAuditChain 计算，种子本身不携带 hash */
+export interface AuditSeedRecord {
+  eventId: string;
+  at: string;
+  actorId: string;
+  actorName: string;
+  actorRole: RoleId;
+  action: string;
+  actionLabel: string;
+  targetType: string;
+  targetId: string;
+  targetLabel: string;
+  result: 'allow' | 'deny';
+  detail: string;
+  traceId: string;
+}
+
+export interface AuditChainVerification {
+  valid: boolean;
+  /** 首个断链事件的 eventId；正常链为 null */
+  brokenAt: string | null;
+  checked: number;
 }
 
 export interface AuditQuery {
@@ -305,6 +357,8 @@ export interface AuditPage {
   items: AuditEvent[];
   nextCursor: string | null;
   chainValid: boolean;
+  /** 校验失败时首个断链事件 ID，便于定位被篡改记录 */
+  chainBrokenAt?: string | null;
   snapshotAt: string;
 }
 
@@ -328,7 +382,11 @@ export interface AdminApi {
   getDepartments(): Promise<DepartmentNode[]>;
   listMembers(query: MemberQuery): Promise<Paged<Member>>;
   listEntitlementRequests(): Promise<EntitlementRequest[]>;
+  /** 已生效许可实例：审批通过后可核验 grantId / scope / expiresAt */
+  listGrants(): Promise<EntitlementGrant[]>;
   decideEntitlement(input: EntitlementDecisionInput): Promise<EntitlementDecisionResult>;
+  /** 未认证访问的审计留痕（真实后端缺会话时由服务端记录） */
+  logAuthEvent(input: AuthDeniedInput): Promise<void>;
   listPackages(query: PackageQuery): Promise<Paged<PackageSummary>>;
   listTemplates(query?: { q?: string; category?: string }): Promise<TemplateItem[]>;
   listAudit(query: AuditQuery): Promise<AuditPage>;

@@ -4,6 +4,7 @@
  */
 export const AUDIT_ACTIONS: Array<{ code: string; label: string }> = [
   { code: 'auth.login', label: '登录' },
+  { code: 'auth.guard', label: '未认证访问拦截' },
   { code: 'org.sync', label: '组织同步' },
   { code: 'member.update', label: '成员变更' },
   { code: 'member.read', label: '成员查询' },
@@ -17,5 +18,5 @@ export const AUDIT_ACTIONS: Array<{ code: string; label: string }> = [
   { code: 'template.compliance', label: '模板合规复核' },
   { code: 'template.update', label: '模板版本更新' },
   { code: 'policy.publish', label: '策略发布' },
-  { code: 'audit.export', label: '审计导出' },
+  { code: 'admin.export', label: '审计导出' },
 ];

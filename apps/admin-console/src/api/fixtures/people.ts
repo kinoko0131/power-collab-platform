@@ -12,7 +12,7 @@ import type {
   OrgSummary,
   RoleId,
   Session,
-} from '../../types';
+} from '../types';
 
 export const ORG: OrgSummary = {
   orgId: 'org-huayuan',

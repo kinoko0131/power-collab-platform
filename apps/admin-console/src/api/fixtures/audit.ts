@@ -3,25 +3,9 @@
  * 字段对齐 docs/spec/15 §2.18 与 §6.6（/admin/audit），动作覆盖许可、角色、市场、模板、登录。
  * 作者：Sam（@sam）
  */
-import type { AuditEvent, RoleId } from '../../types';
+import type { AuditSeedRecord } from '../types';
 
-interface AuditSeed {
-  eventId: string;
-  at: string;
-  actorId: string;
-  actorName: string;
-  actorRole: RoleId;
-  action: string;
-  actionLabel: string;
-  targetType: string;
-  targetId: string;
-  targetLabel: string;
-  result: 'allow' | 'deny';
-  detail: string;
-  traceId: string;
-}
-
-const SEEDS: AuditSeed[] = [
+export const AUDIT_SEEDS: AuditSeedRecord[] = [
   {
     eventId: 'AUD-20261103-0001',
     at: '2026-11-03T09:52:00+08:00',
@@ -43,7 +27,7 @@ const SEEDS: AuditSeed[] = [
     actorId: 'U001',
     actorName: '张启明',
     actorRole: 'ADM-AUD',
-    action: 'audit.export',
+    action: 'admin.export',
     actionLabel: '审计导出',
     targetType: 'audit',
     targetId: 'export-9f27',
@@ -268,7 +252,7 @@ const SEEDS: AuditSeed[] = [
     actorId: 'U001',
     actorName: '张启明',
     actorRole: 'ADM-AUD',
-    action: 'audit.export',
+    action: 'admin.export',
     actionLabel: '审计导出',
     targetType: 'audit',
     targetId: 'export-6a13',
@@ -323,36 +307,3 @@ const SEEDS: AuditSeed[] = [
     traceId: 'tr-0d2a55',
   },
 ];
-
-/** 稳定的 16 位十六进制伪哈希：仅用于 mock 链式展示，不冒充真实密码学哈希。 */
-export function pseudoHash(input: string): string {
-  let h1 = 0x811c9dc5;
-  let h2 = 0x1000193;
-  for (let i = 0; i < input.length; i += 1) {
-    const code = input.charCodeAt(i);
-    h1 = (h1 ^ code) * 0x01000193;
-    h2 = (h2 + code * (i + 7)) * 0x85ebca6b;
-  }
-  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
-}
-
-/** 按时间正序构建哈希链，返回按时间倒序的审计列表。 */
-export function buildAuditEvents(): AuditEvent[] {
-  const ascending = [...SEEDS].sort((a, b) => (a.at < b.at ? -1 : 1));
-  let prevHash = 'genesis';
-  const chained = ascending.map((seed) => {
-    const hash = pseudoHash(`${prevHash}|${seed.eventId}|${seed.at}|${seed.action}|${seed.result}`);
-    const event: AuditEvent = {
-      ...seed,
-      actor: { id: seed.actorId, name: seed.actorName, role: seed.actorRole },
-      orgId: 'org-huayuan',
-      prevHash,
-      hash,
-    };
-    prevHash = hash;
-    return event;
-  });
-  return chained.reverse();
-}
-
-export const AUDIT_CHAIN_HEAD = buildAuditEvents()[0]?.hash ?? 'genesis';

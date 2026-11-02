@@ -3,7 +3,7 @@
  * 字段对齐 docs/spec/26 §2.3；分类编码来自 §2.1 / §2.2。
  * 作者：Sam（@sam）
  */
-import type { TemplateItem } from '../../types';
+import type { TemplateItem } from '../types';
 
 export const TEMPLATE_CATEGORIES: Array<{ code: string; name: string; format: string }> = [
   { code: 'TPL-C-01', name: '公文', format: 'docx' },

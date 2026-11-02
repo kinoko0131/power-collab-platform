@@ -1,0 +1,25 @@
+{
+  "taskId": "ADM-01",
+  "claimPath": "reports/admin-console/claim.json",
+  "owner": "implementer:ADM-01-admin-console",
+  "paths": {
+    "write": [
+      "apps/admin-console/**",
+      "reports/admin-console/**",
+      "pnpm-lock.yaml"
+    ],
+    "read": [
+      "docs/**",
+      "packages/contracts/**",
+      "packages/ui-kit/**",
+      "apps/desktop/src/preload/**",
+      "vitest.config.ts",
+      "eslint.config.js",
+      "tsconfig.base.json",
+      "tests.lock.json",
+      "scripts/gates/**"
+    ]
+  },
+  "note": "ADM-01 返工：仅写 apps/admin-console/** 与 reports/admin-console/**，另含新增 workspace 包必需的 pnpm-lock.yaml importer 条目（418 行、0 删除，见 contract-requests）；根 vitest/eslint/tsconfig/tests.lock 均未改，相应缺口以契约请求交付集成方。packages/contracts、preload、根配置在合并 main 时取 main。",
+  "leaseUntil": "2026-11-04T00:00:00Z"
+}

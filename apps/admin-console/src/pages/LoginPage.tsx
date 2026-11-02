@@ -1,29 +1,37 @@
 /**
  * 登录页（P0）：钉钉 OIDC 扫码入口。
- * 认证后端未联调时走 mock：点击后读取 /me 并建立前端会话；接入真实后端后由 OIDC 回调建立 Cookie。
+ * Mock 登录只在显式开关 + 非生产构建下可用；生产构建走真实 OIDC，不存在绕过路径。
  * 作者：Sam（@sam）
  */
 import { useState } from 'react';
+import type { Session } from '../api/types';
 import { useAdminApi } from '../api/context';
+import { resolveApiConfig } from '../api';
+import { MOCK_AUTH_ENABLED } from '../auth/guard';
 import { Button } from '../components/Button';
 import { Badge } from '../components/Badge';
 
 interface LoginPageProps {
-  onLogin: () => void;
+  intendedRoute: string;
+  onAuthenticated: (session: Session) => void;
 }
 
-export function LoginPage({ onLogin }: LoginPageProps): JSX.Element {
+export function LoginPage({ intendedRoute, onAuthenticated }: LoginPageProps): JSX.Element {
   const api = useAdminApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const oidcUrl = `${resolveApiConfig(import.meta.env).baseUrl}/auth/dingtalk/start?redirect=${encodeURIComponent(
+    `#${intendedRoute}`,
+  )}`;
 
-  const login = async (): Promise<void> => {
+  const loginMock = async (): Promise<void> => {
+    // 双重保险：打包后常量分支被删除；运行期再校验一次，避免被手工改写调用
+    if (!MOCK_AUTH_ENABLED) return;
     setBusy(true);
     setError(null);
     try {
-      await api.getSession();
-      sessionStorage.setItem('pc-admin-auth', '1');
-      onLogin();
+      const session = await api.getSession();
+      onAuthenticated(session);
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败，请重试');
     } finally {
@@ -52,6 +60,11 @@ export function LoginPage({ onLogin }: LoginPageProps): JSX.Element {
           <p className="page-desc">
             仅限华源能源集团已同步的在职成员。账号、部门与角色由钉钉通讯录统一维护，不另设本地密码。
           </p>
+          {intendedRoute !== '/workbench' ? (
+            <div className="notice notice-info" role="note">
+              登录后将返回 <span className="mono">{intendedRoute}</span>。
+            </div>
+          ) : null}
         </div>
 
         <div className="login-qr" aria-hidden="true">
@@ -71,13 +84,20 @@ export function LoginPage({ onLogin }: LoginPageProps): JSX.Element {
           className="page-stack"
           style={{ marginTop: 'var(--pn-space-6)', gap: 'var(--pn-space-3)' }}
         >
-          <Button variant="primary" onClick={login} loading={busy} style={{ width: '100%' }}>
-            钉钉扫码登录（Mock）
-          </Button>
+          {MOCK_AUTH_ENABLED ? (
+            <Button variant="primary" onClick={loginMock} loading={busy} style={{ width: '100%' }}>
+              钉钉扫码登录（Mock）
+            </Button>
+          ) : (
+            <a className="btn btn-primary" href={oidcUrl} style={{ width: '100%' }}>
+              前往钉钉 OIDC 登录
+            </a>
+          )}
           {error ? <div className="field-error">{error}</div> : null}
           <div className="field-hint">
-            演示模式：点击后以「张启明（ADM-ORG / ADM-AUD）」身份进入；真实环境由 OIDC 回调写入会话
-            Cookie。
+            {MOCK_AUTH_ENABLED
+              ? '演示模式：本次会话仅存于内存，刷新即失效；Mock 登录需 VITE_ADMIN_MOCK_AUTH=1 且非生产构建。'
+              : '生产构建不提供 Mock 登录；会话由 OIDC 回调写入 HttpOnly Cookie，前端通过 /me 校验。'}
           </div>
         </div>
 

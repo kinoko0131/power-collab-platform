@@ -6,6 +6,8 @@
 import { useState } from 'react';
 import type { AuditEvent, AuditPage as AuditPageData, AuditQuery, Session } from '../api/types';
 import { useAdminApi } from '../api/context';
+import { resolveApiConfig } from '../api';
+import { MockAdminApi } from '../api/mock/mockApi';
 import { useAsync } from '../hooks/useAsync';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -41,6 +43,8 @@ interface AuditViewProps {
   onExport: (
     purpose: string,
   ) => Promise<{ filename: string; rowCount: number; traceId: string; csv: string }>;
+  /** 仅 DEV + mock 演示：篡改一条后由真实校验链检出 */
+  onTamperDemo?: (() => Promise<void>) | undefined;
   loading?: boolean;
   error?: Error | null;
 }
@@ -55,6 +59,7 @@ export function AuditView({
   onReset,
   onReload,
   onExport,
+  onTamperDemo,
   loading = false,
   error = null,
 }: AuditViewProps): JSX.Element {
@@ -104,6 +109,11 @@ export function AuditView({
             <Button variant="secondary" icon="refresh" onClick={onReload}>
               刷新
             </Button>
+            {onTamperDemo ? (
+              <Button variant="ghost" onClick={() => void onTamperDemo()}>
+                演练：篡改一条（仅 Mock 开发）
+              </Button>
+            ) : null}
             <Button
               variant="primary"
               icon="download"
@@ -148,8 +158,12 @@ export function AuditView({
           <div className="stat-label">涉及操作人</div>
           <div className="stat-value">{actorCount}</div>
           <div className="stat-note">
-            <span className={page?.chainValid ? 'chain-ok' : 'tertiary'}>
-              {page?.chainValid ? '哈希链校验通过' : '哈希链待校验'}
+            <span className={page?.chainValid ? 'chain-ok' : 'field-error'}>
+              {page?.chainValid
+                ? '哈希链校验通过'
+                : page?.chainBrokenAt
+                  ? `哈希链断裂 @ ${page.chainBrokenAt}`
+                  : '哈希链待校验'}
             </span>
           </div>
         </div>
@@ -378,6 +392,7 @@ export function AuditPage(): JSX.Element {
   }
 
   const session = sessionState.data;
+  const demoEnabled = import.meta.env.DEV && resolveApiConfig(import.meta.env).mode === 'mock';
   return (
     <AuditView
       session={session}
@@ -393,6 +408,16 @@ export function AuditPage(): JSX.Element {
       onReload={() => {
         auditState.reload();
       }}
+      onTamperDemo={
+        demoEnabled
+          ? async () => {
+              if (api instanceof MockAdminApi) {
+                await api.tamperAuditForDemo();
+                auditState.reload();
+              }
+            }
+          : undefined
+      }
       loading={auditState.status === 'loading'}
       error={auditState.error}
       onExport={async (purpose) => {

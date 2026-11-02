@@ -3,7 +3,7 @@
  * 字段对齐 docs/spec/25 §2.1 / §2.6，signature 与 visibility 为后台只读扩展。
  * 作者：Sam（@sam）
  */
-import type { PackageSummary } from '../../types';
+import type { PackageSummary } from '../types';
 
 function pkg(
   item: Omit<PackageSummary, 'summary' | 'category'> & {

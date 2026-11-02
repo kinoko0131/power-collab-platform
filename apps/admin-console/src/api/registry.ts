@@ -4,7 +4,7 @@
  * 作者：Sam（@sam）
  */
 import type { DepartmentNode, Member, OrgSummary } from './types';
-import { MEMBERS, ORG, buildDepartmentTree } from './mock/fixtures/people';
+import { MEMBERS, ORG, buildDepartmentTree } from './fixtures/people';
 
 export interface DingTalkDirectorySnapshot {
   org: OrgSummary;
