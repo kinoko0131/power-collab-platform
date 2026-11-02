@@ -1,0 +1,891 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "M0-T04",
+  "runId": "20261102T180532Z-9fa5231",
+  "milestone": "M0",
+  "status": "PENDING-ACCEPTANCE",
+  "reqs": [],
+  "claim": {
+    "claimPath": "ops/claims/M0-T04.json",
+    "pathsWrite": [
+      "apps/desktop/src/**",
+      "packages/**",
+      "scripts/**",
+      ".github/workflows/ci.yml",
+      "package.json",
+      "vitest.config.ts",
+      ".prettierignore",
+      "eslint.config.js",
+      "tests.lock.json",
+      "reports/M0-T04/**"
+    ],
+    "pathsRead": [
+      "docs/**",
+      "test/**",
+      "fixtures/**",
+      "perf/**"
+    ],
+    "leaseUntil": "2026-11-04T00:00:00Z"
+  },
+  "implementer": {
+    "id": "implementer-sam-r2",
+    "model": "DeepSeek-V4.1-Flash",
+    "startedAt": "2026-11-02T17:40:00Z"
+  },
+  "amendments": [
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "REQ-EXEMPT：M0-T04 属发布工程任务，docs/prd/02 与需求清单无对应 F 编号，spec/33 §5.1 的 reqs minItems:1 与 M0 任务体系冲突（E-01）；reqs 置空并显式以 --allow-empty-reqs 校验，不虚构 F 编号。",
+      "signedBy": "implementer-sam-r2"
+    },
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "SUPERSEDES-1808：旧包 20261102T171823Z-857dc07 的 artifacts[] 有 3/4 条 sha256 与磁盘不符，且 cases=[]、hashes.testsLockSha256 缺失、signoff.acceptance 为占位、env.node=22.23.2。旧包字段一律未直改；本包为新 runId 重新采集，全部哈希由实际文件计算，旧包不再作为通过依据。",
+      "signedBy": "implementer-sam-r2"
+    },
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "B-06 记录更正：①旧 report.md 写 G1 用例 45，857dc07 实测为 46；r2 实测 12 文件 94 用例。②D-04 提交粒度旧描述与实测不符，实测为 eb94623 16文件/+3456、4f974a6 13/+560、91aec2d 9/+1021、20485e0 13/+990、46ceeb3 8/+1322、96395a3 3/+7/−4、857dc07 2/+30/−2，合计 59 文件/+7380/−6，剔除 pnpm-lock.yaml 后 4 个提交超 400 行；③旧文所述“测试迁移”实为“新写”（根 test/ 目录下无既有用例可迁，新用例写在包内允许路径）。",
+      "signedBy": "implementer-sam-r2"
+    },
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "ACCEPTANCE-NULL：status=PENDING-ACCEPTANCE，signoff.acceptance 置 null；schema 虽将 acceptance 列入必填，但验收尚未发生，按 B-04「signoff 占位不合格」禁止伪造验收签名。",
+      "signedBy": "implementer-sam-r2"
+    },
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "HASHES-MANIFEST：report.json 内含 hashes.bundleSelfSha256，与“hashes.json 记录全部文件哈希”形成自引用，故 hashes.json 排除 report.json 与自身；report.json 完整性由 git 提交 SHA 与 artifacts 交叉核对。",
+      "signedBy": "implementer-sam-r2"
+    },
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "DIFF-COV-NA：无 green 基线 tag，未采集 diff 覆盖率；coverage.thresholds.diffLines=0 表示本期不适用，不作为通过依据，也不宣称已执行。",
+      "signedBy": "implementer-sam-r2"
+    },
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "GIT-SCHEMA：分支名由返工指令指定 feat/m0-scaffold-r2，不匹配 schema 的 feat/<name>-M0-T04-r2 命名式；仓库无任何 green tag，baseGreenTag 置 null（旧包的 green/M0-T03/ 值为虚构，已按 D-06 更正，未沿用）。",
+      "signedBy": "implementer-sam-r2"
+    },
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "ENV-RERUN：本包全部命令在 Node 22.15.1 + pnpm 9.12.3 下重跑（旧包为 Node 22.23.2，不满足 schema ^22.15）。本机无 nvm，使用 nodejs.org 官方 22.15.1 二进制并以 PATH 前置方式调用；turbo 需要 pnpm 可执行文件，额外前置 corepack shim 目录 /tmp/m0-shim。未修改系统 Node。",
+      "signedBy": "implementer-sam-r2"
+    },
+    {
+      "at": "2026-11-02T18:08:00Z",
+      "reason": "CI-UNVERIFIED：ci.yml 未在真实 GitHub 上运行（本地无远端凭据），仅做 YAML 解析与阶段顺序自检；required checks 无法由 workflow 声明，已写入注释与 report.md，属平台限制。",
+      "signedBy": "implementer-sam-r2"
+    }
+  ],
+  "git": {
+    "branch": "feat/m0-scaffold-r2",
+    "baseSha": "e15138549c813bab876ab652b1a57934988fee19",
+    "headSha": "9fa52312fd4c14e5f05d2cdbb6777c74a0f2143b",
+    "baseGreenTag": null,
+    "codeSha": "9fa5231",
+    "note": "headSha 为代码提交；证据包以独立提交追加在同一分支，不推送 main、不 force push"
+  },
+  "env": {
+    "os": "macos 14.x (local)",
+    "arch": "arm64",
+    "node": "22.15.1",
+    "pnpm": "9.12.3",
+    "electron": "35.7.5",
+    "vitest": "2.1.9",
+    "playwright": "1.48.2",
+    "environmentId": "macos-local-m4",
+    "cpuModel": "Apple M4",
+    "memoryGb": 16,
+    "diskType": "ssd",
+    "pathNote": "PATH 前置 /tmp/node-dl/node-v22.15.1-darwin-arm64/bin 与 /tmp/m0-shim（corepack pnpm shim，供 turbo 解析 pnpm）"
+  },
+  "changedFiles": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "changeType": "added",
+      "sha256": "171c0f5c3f946331d80678cf0a9cf69db4a2f0c83757f1d6f851dc158c5ccadc",
+      "additions": 104,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": ".prettierignore",
+      "changeType": "modified",
+      "sha256": "20206c999288bde08ce7263320c248471fd96d54889873947d9de35731f4ded5",
+      "additions": 2,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/guard.test.ts",
+      "changeType": "modified",
+      "sha256": "acbf988fd8fda351e3642b0605902af132a9b708d3098d2bf1a8c2bb637ce8af",
+      "additions": 12,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/guard.ts",
+      "changeType": "modified",
+      "sha256": "de17e33176ba59d013997cc1038fbadbae274ca8d29468345063e724dffe9d8d",
+      "additions": 41,
+      "deletions": 4,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.test.ts",
+      "changeType": "added",
+      "sha256": "80f3224e3848204527fc5e4e4a62e1fa01137c0d67049c5b5028345221c060ff",
+      "additions": 259,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/router.test.ts",
+      "changeType": "added",
+      "sha256": "d3185b693b4897bc9219d6c152c4fa22fd7dbff86e0d6924ebddd27404510051",
+      "additions": 436,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/security.test.ts",
+      "changeType": "added",
+      "sha256": "b9a6055dc8ad9a97a731703789385306a6bbc848e3f995bc32440b0a70fffd74",
+      "additions": 103,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/window.test.ts",
+      "changeType": "added",
+      "sha256": "99345497d0a894436d5538a24248190dd38b1fc24a9afb72ec137a2e04a8c845",
+      "additions": 296,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "eslint.config.js",
+      "changeType": "modified",
+      "sha256": "d61ca5b58c4ca89b47f393140589bd58ef2e3e6b5a439ecbcf430b841071d9dd",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "package.json",
+      "changeType": "modified",
+      "sha256": "4cedf79e4f84fdfff92634b2d80505ad636041a001c9df0087dc1752b79b1d91",
+      "additions": 14,
+      "deletions": 4,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/coverage-core.mjs",
+      "changeType": "added",
+      "sha256": "05bcf5357f9f813006807e23fe7ef68c12d3e1b0dfdd76fa6fa89b517c555887",
+      "additions": 72,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/doctor.mjs",
+      "changeType": "added",
+      "sha256": "aa60e023e60f92204e3c090cbc9467cc3e425fb81967acf4c54d81f6b16d9500",
+      "additions": 167,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/evidence-verify.mjs",
+      "changeType": "added",
+      "sha256": "9c82d24343a038c7951af88fef66a51b3c623b4f0b907a3b0c812b38c6eaf4a5",
+      "additions": 749,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/ipc-ledger.mjs",
+      "changeType": "added",
+      "sha256": "ebc7ba26f273dc0f562ed43820300403f88f3d03e1e96053f2704c42cf4d76b2",
+      "additions": 329,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/no-skip.mjs",
+      "changeType": "added",
+      "sha256": "9f49c7b067d8bc8449c33c0f7a5d97019d711ab2c3742ce862f29dd805eda0bc",
+      "additions": 129,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/scope.mjs",
+      "changeType": "added",
+      "sha256": "d652da90ce8cd4303a2219fc72fa1fe96dcbc58a3d2d891089906a86fe05fda1",
+      "additions": 238,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/secrets.mjs",
+      "changeType": "added",
+      "sha256": "864071eedc87f6b31cbb1ab25115080aec4e8cdf579cbf4ff497787c77c30cd7",
+      "additions": 127,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/tests-lock.mjs",
+      "changeType": "added",
+      "sha256": "66333359c82c64ab70a415354f511f0aaca7f8880a0965cebbd7382d85d65464",
+      "additions": 254,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/license-check.mjs",
+      "changeType": "added",
+      "sha256": "9d5ef5ad4e987fb8e8b7b0efd2545ca7207fb7d1b9e381982a6e890b1386fc2a",
+      "additions": 217,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/sbom.mjs",
+      "changeType": "added",
+      "sha256": "e51c7a2bc177fd28bde7d59049e39cb1253999e3404d895a0bbbfae6829608a3",
+      "additions": 182,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "tests.lock.json",
+      "changeType": "added",
+      "sha256": "43fe002f7159c64a8fb5ed37b6464356918cab64b6d145da4edffc4fa41b9e29",
+      "additions": 12,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "vitest.config.ts",
+      "changeType": "modified",
+      "sha256": "8970eab2979115ade461429c3f9385dbd0185d90bc566c7afecccf3cf66830c4",
+      "additions": 18,
+      "deletions": 2,
+      "inClaimScope": true
+    }
+  ],
+  "gates": [
+    {
+      "id": "G0",
+      "name": "install",
+      "command": "corepack pnpm install --frozen-lockfile",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:02.945Z",
+      "durationMs": 397,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/01-install.log",
+      "logSha256": "fdba0c1ca1344a390b90fc0ce3e264842e8385349aced032d848341544d6b76a"
+    },
+    {
+      "id": "G0",
+      "name": "G0 静态门禁",
+      "command": "corepack pnpm g0",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:03.343Z",
+      "durationMs": 3058,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/02-g0.log",
+      "logSha256": "faf64869fa66470736dc934eb8264bc9e1fad442762b523888aa9a52e10a933f"
+    },
+    {
+      "id": "G1",
+      "name": "G1 单元/契约测试",
+      "command": "corepack pnpm g1",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:06.401Z",
+      "durationMs": 890,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/03-g1.log",
+      "logSha256": "2674503766c7fa68543b22399781f0ae8b31b6ab8e53a41ef19c433eb219b020"
+    },
+    {
+      "id": "G1",
+      "name": "覆盖率门禁（lines/branches + 安全核心）",
+      "command": "corepack pnpm test:coverage",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:07.292Z",
+      "durationMs": 923,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/04-coverage.log",
+      "logSha256": "bd0005bfd4f2d007f3d3908bace4a3e4f1e06c3c911cb52fc775d3b0b61694d7"
+    },
+    {
+      "id": "G3",
+      "name": "G3 冒烟 E2E",
+      "command": "corepack pnpm test:e2e",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:08.215Z",
+      "durationMs": 2318,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/05-e2e.log",
+      "logSha256": "1d3f8fdafdcaf204de6a9bfa63e5435f2f1de88fd3add7035c444d28ea9c3c20"
+    },
+    {
+      "id": "G3",
+      "name": "生产构建",
+      "command": "corepack pnpm build",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:10.533Z",
+      "durationMs": 1350,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/06-build.log",
+      "logSha256": "d41e171a38c58dbdeab9a0cf3100b6aa0a6ad763d43ba9fa7a58c71727b65636"
+    },
+    {
+      "id": "G0",
+      "name": "gate:doctor",
+      "command": "corepack pnpm gate:doctor",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:11.884Z",
+      "durationMs": 293,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/07-gate-doctor.log",
+      "logSha256": "77159d1fdd5ae9e03dfb65bef184b636ffb537556866b2f75f4d7e681010abe4"
+    },
+    {
+      "id": "G0",
+      "name": "gate:no-skip",
+      "command": "corepack pnpm gate:no-skip",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:12.177Z",
+      "durationMs": 162,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/08-gate-no-skip.log",
+      "logSha256": "1699cf6bf73a53082793e368488c6e2f3aeda3cd769cf925a402b0682b8d54f8"
+    },
+    {
+      "id": "G0",
+      "name": "gate:tests-lock --verify",
+      "command": "corepack pnpm gate:tests-lock --verify",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:12.340Z",
+      "durationMs": 159,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/09-gate-tests-lock.log",
+      "logSha256": "89d982ff8289630178dd09ca695a234d4ed5b42405e9ce252243ecd72e8baf45"
+    },
+    {
+      "id": "G0",
+      "name": "gate:tests-lock --self-test",
+      "command": "corepack pnpm gate:tests-lock --self-test",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:12.500Z",
+      "durationMs": 200,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/10-gate-tests-lock-selftest.log",
+      "logSha256": "d32c04140b15804021d24eb5bed1f49f067fbe4a1e8c51ac2c473b4461889542"
+    },
+    {
+      "id": "G0",
+      "name": "gate:ipc-ledger",
+      "command": "corepack pnpm gate:ipc-ledger",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:12.700Z",
+      "durationMs": 150,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/11-gate-ipc-ledger.log",
+      "logSha256": "9b33cc6b3d03b1f74aaffd0e8d7fc1827c907882fc1c85194c121cdb587fcf62"
+    },
+    {
+      "id": "G0",
+      "name": "gate:secrets",
+      "command": "corepack pnpm gate:secrets",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:12.850Z",
+      "durationMs": 164,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/12-gate-secrets.log",
+      "logSha256": "54f646dbb9260339e2eb0ceeb1283ad45e620b1c7c30be1d9b438e7c6e71f889"
+    },
+    {
+      "id": "G0",
+      "name": "gate:scope",
+      "command": "corepack pnpm gate:scope --claim ops/claims/M0-T04.json --diff 857dc07..HEAD",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:13.014Z",
+      "durationMs": 159,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/13-gate-scope.log",
+      "logSha256": "461401f1dc1a44f7f5a403916cf963d8b656334ce137522afc0d219b6d575793"
+    },
+    {
+      "id": "G0",
+      "name": "gate:evidence-verify --self-test",
+      "command": "corepack pnpm gate:evidence-verify --self-test",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:13.173Z",
+      "durationMs": 150,
+      "timeoutMs": 1200000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/14-gate-evidence-verify-selftest.log",
+      "logSha256": "e537787f91edc8b43285e6d2b382403c9e75f74807fd7da40daec56a9dcf8f57"
+    },
+    {
+      "id": "G4",
+      "name": "SBOM 生成",
+      "command": "corepack pnpm sbom --out reports/M0-T04/20261102T180532Z-9fa5231/sbom",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:13.323Z",
+      "durationMs": 179,
+      "timeoutMs": 1500000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/15-sbom.log",
+      "logSha256": "cd9806f8d43a96e23739ad0bbbf6f853276a53b8cdeab60186c1b342988ba44f"
+    },
+    {
+      "id": "G4",
+      "name": "许可证白名单扫描",
+      "command": "corepack pnpm license:check",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:13.502Z",
+      "durationMs": 158,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/16-license.log",
+      "logSha256": "9bcd30234ef14c4d3e414e5204e9abf1bc09608bf3cce59936f4e6f1c1706207"
+    },
+    {
+      "id": "G1",
+      "name": "R-01 修复后回归",
+      "command": "corepack pnpm exec vitest run --config vitest.config.ts apps/desktop/src/main/ipc/guard.test.ts",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:15.427Z",
+      "durationMs": 430,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/20-r01-after.log",
+      "logSha256": "d15d9af4e96d3daf6d9f6e93c86887d3c50bd75666f5b8851af9e528a2c5b60f"
+    },
+    {
+      "id": "G1",
+      "name": "用例结果导出",
+      "command": "corepack pnpm exec vitest run --config vitest.config.ts --reporter=json --outputFile='reports/M0-T04/20261102T180532Z-9fa5231/cases/g1-vitest.json'",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:15.858Z",
+      "durationMs": 716,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/21-cases-json.log",
+      "logSha256": "7e7865bcc8c16a6fbc0c6169709cae8601c2f04762d68ee35bc9ba3de29b8b49"
+    },
+    {
+      "id": "G1",
+      "name": "R-01 旧实现复现",
+      "command": "node /tmp/r01-before.mjs",
+      "cwd": "/Users/samqiu/Downloads/LocalAgent",
+      "startedAt": "2026-11-02T18:08:16.574Z",
+      "durationMs": 22,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/22-r01-before.log",
+      "logSha256": "2c5ef72e3b12e2f24162f1a14175d268f3da804ec1541603213aca06a0807081"
+    }
+  ],
+  "proofs": [
+    {
+      "name": "17-threshold-proof-lines",
+      "command": "corepack pnpm exec vitest run --config vitest.config.ts --coverage --coverage.thresholds.lines=95",
+      "expectedExitCode": 1,
+      "actualExitCode": 1,
+      "purpose": "临时把全局行阈值调到 95%，必须失败",
+      "logPath": "logs/17-threshold-proof-lines.log",
+      "logSha256": "3c5d83745e632ee18c4864878fcfb3ca2618f5989d5628bc0c66cc0f66abb6c5",
+      "asExpected": true
+    },
+    {
+      "name": "18-threshold-proof-branches",
+      "command": "corepack pnpm exec vitest run --config vitest.config.ts --coverage --coverage.thresholds.branches=85",
+      "expectedExitCode": 1,
+      "actualExitCode": 1,
+      "purpose": "临时把全局分支阈值调到 85%，必须失败",
+      "logPath": "logs/18-threshold-proof-branches.log",
+      "logSha256": "ee5e2fe8572f70bb5480c4aa64ba8113da98fa9be08f64e4d0a61a8bc67575f4",
+      "asExpected": true
+    },
+    {
+      "name": "19-coverage-core-proof",
+      "command": "node scripts/gates/coverage-core.mjs --lines 99 --branches 99",
+      "expectedExitCode": 1,
+      "actualExitCode": 1,
+      "purpose": "临时把安全核心阈值调到 99/99，必须失败",
+      "logPath": "logs/19-coverage-core-proof.log",
+      "logSha256": "1d29bc908adb7187c0e9f951b6236bf9058b59168aa27659d0a951a39a48386e",
+      "asExpected": true
+    }
+  ],
+  "cases": [
+    {
+      "tcId": "TC-MSC-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 9.47119140625,
+      "assertionCount": 31,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-MSC-02-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 5.17431640625,
+      "assertionCount": 46,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-SEC-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 2.1845703125,
+      "assertionCount": 13,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-WIN-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 3.108154296875,
+      "assertionCount": 30,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-MSC-03-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 4.2783203125,
+      "assertionCount": 26,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-MSC-04-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 3.268310546875,
+      "assertionCount": 21,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-MSC-05-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 1.355712890625,
+      "assertionCount": 16,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-GRD-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 2.056640625,
+      "assertionCount": 15,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-HND-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 4.252685546875,
+      "assertionCount": 23,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-IPC-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 9.242919921875,
+      "assertionCount": 42,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-MSC-06-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 11.3984375,
+      "assertionCount": 34,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-MSC-07-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 2.2255859375,
+      "assertionCount": 16,
+      "evidencePath": "cases/g1-vitest.json"
+    },
+    {
+      "tcId": "TC-END-01-A",
+      "gate": "G3",
+      "status": "pass",
+      "durationMs": 1880,
+      "assertionCount": 17,
+      "evidencePath": "logs/05-e2e.log"
+    }
+  ],
+  "coverage": {
+    "scope": "packages/contracts/src + packages/agent-runtime/src + logger/agent-supervisor/preload api + guard/router/handlers/window/security（不含 index.ts 与测试）",
+    "lines": {
+      "covered": 1046,
+      "total": 1132,
+      "pct": 92.4
+    },
+    "branches": {
+      "covered": 200,
+      "total": 246,
+      "pct": 81.3
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 75,
+      "diffLines": 0
+    },
+    "pass": true,
+    "coreFiles": {
+      "thresholds": {
+        "lines": 90,
+        "branches": 80
+      },
+      "result": [
+        {
+          "file": "router.ts",
+          "lines": 100,
+          "branches": 97.72
+        },
+        {
+          "file": "handlers.ts",
+          "lines": 100,
+          "branches": 100
+        },
+        {
+          "file": "window.ts",
+          "lines": 100,
+          "branches": 100
+        },
+        {
+          "file": "security.ts",
+          "lines": 100,
+          "branches": 100
+        }
+      ]
+    },
+    "reportPath": "coverage/coverage-summary.json"
+  },
+  "perf": [],
+  "visual": {
+    "mode": "none"
+  },
+  "artifacts": [
+    {
+      "type": "log",
+      "path": "logs/01-install.log",
+      "sha256": "fdba0c1ca1344a390b90fc0ce3e264842e8385349aced032d848341544d6b76a",
+      "bytes": 284
+    },
+    {
+      "type": "log",
+      "path": "logs/02-g0.log",
+      "sha256": "faf64869fa66470736dc934eb8264bc9e1fad442762b523888aa9a52e10a933f",
+      "bytes": 989
+    },
+    {
+      "type": "log",
+      "path": "logs/03-g1.log",
+      "sha256": "2674503766c7fa68543b22399781f0ae8b31b6ab8e53a41ef19c433eb219b020",
+      "bytes": 2072
+    },
+    {
+      "type": "log",
+      "path": "logs/04-coverage.log",
+      "sha256": "bd0005bfd4f2d007f3d3908bace4a3e4f1e06c3c911cb52fc775d3b0b61694d7",
+      "bytes": 5178
+    },
+    {
+      "type": "log",
+      "path": "logs/05-e2e.log",
+      "sha256": "1d3f8fdafdcaf204de6a9bfa63e5435f2f1de88fd3add7035c444d28ea9c3c20",
+      "bytes": 1145
+    },
+    {
+      "type": "log",
+      "path": "logs/06-build.log",
+      "sha256": "d41e171a38c58dbdeab9a0cf3100b6aa0a6ad763d43ba9fa7a58c71727b65636",
+      "bytes": 1057
+    },
+    {
+      "type": "log",
+      "path": "logs/07-gate-doctor.log",
+      "sha256": "77159d1fdd5ae9e03dfb65bef184b636ffb537556866b2f75f4d7e681010abe4",
+      "bytes": 1123
+    },
+    {
+      "type": "log",
+      "path": "logs/08-gate-no-skip.log",
+      "sha256": "1699cf6bf73a53082793e368488c6e2f3aeda3cd769cf925a402b0682b8d54f8",
+      "bytes": 513
+    },
+    {
+      "type": "log",
+      "path": "logs/09-gate-tests-lock.log",
+      "sha256": "89d982ff8289630178dd09ca695a234d4ed5b42405e9ce252243ecd72e8baf45",
+      "bytes": 413
+    },
+    {
+      "type": "log",
+      "path": "logs/10-gate-tests-lock-selftest.log",
+      "sha256": "d32c04140b15804021d24eb5bed1f49f067fbe4a1e8c51ac2c473b4461889542",
+      "bytes": 463
+    },
+    {
+      "type": "log",
+      "path": "logs/11-gate-ipc-ledger.log",
+      "sha256": "9b33cc6b3d03b1f74aaffd0e8d7fc1827c907882fc1c85194c121cdb587fcf62",
+      "bytes": 522
+    },
+    {
+      "type": "log",
+      "path": "logs/12-gate-secrets.log",
+      "sha256": "54f646dbb9260339e2eb0ceeb1283ad45e620b1c7c30be1d9b438e7c6e71f889",
+      "bytes": 383
+    },
+    {
+      "type": "log",
+      "path": "logs/13-gate-scope.log",
+      "sha256": "461401f1dc1a44f7f5a403916cf963d8b656334ce137522afc0d219b6d575793",
+      "bytes": 2057
+    },
+    {
+      "type": "log",
+      "path": "logs/14-gate-evidence-verify-selftest.log",
+      "sha256": "e537787f91edc8b43285e6d2b382403c9e75f74807fd7da40daec56a9dcf8f57",
+      "bytes": 1257
+    },
+    {
+      "type": "log",
+      "path": "logs/15-sbom.log",
+      "sha256": "cd9806f8d43a96e23739ad0bbbf6f853276a53b8cdeab60186c1b342988ba44f",
+      "bytes": 549
+    },
+    {
+      "type": "log",
+      "path": "logs/16-license.log",
+      "sha256": "9bcd30234ef14c4d3e414e5204e9abf1bc09608bf3cce59936f4e6f1c1706207",
+      "bytes": 309
+    },
+    {
+      "type": "log",
+      "path": "logs/17-threshold-proof-lines.log",
+      "sha256": "3c5d83745e632ee18c4864878fcfb3ca2618f5989d5628bc0c66cc0f66abb6c5",
+      "bytes": 4659
+    },
+    {
+      "type": "log",
+      "path": "logs/18-threshold-proof-branches.log",
+      "sha256": "ee5e2fe8572f70bb5480c4aa64ba8113da98fa9be08f64e4d0a61a8bc67575f4",
+      "bytes": 4665
+    },
+    {
+      "type": "log",
+      "path": "logs/19-coverage-core-proof.log",
+      "sha256": "1d29bc908adb7187c0e9f951b6236bf9058b59168aa27659d0a951a39a48386e",
+      "bytes": 722
+    },
+    {
+      "type": "log",
+      "path": "logs/20-r01-after.log",
+      "sha256": "d15d9af4e96d3daf6d9f6e93c86887d3c50bd75666f5b8851af9e528a2c5b60f",
+      "bytes": 718
+    },
+    {
+      "type": "log",
+      "path": "logs/21-cases-json.log",
+      "sha256": "7e7865bcc8c16a6fbc0c6169709cae8601c2f04762d68ee35bc9ba3de29b8b49",
+      "bytes": 394
+    },
+    {
+      "type": "log",
+      "path": "logs/22-r01-before.log",
+      "sha256": "2c5ef72e3b12e2f24162f1a14175d268f3da804ec1541603213aca06a0807081",
+      "bytes": 1169
+    },
+    {
+      "type": "coverage",
+      "path": "coverage/coverage-summary.json",
+      "sha256": "66c5fb851435c024fd9cc553128ba6a1c935dccb67896a31ebba8bee02d4d88e",
+      "bytes": 5972
+    },
+    {
+      "type": "sbom",
+      "path": "sbom/sbom.cdx.json",
+      "sha256": "5935d41f59cfdf88c712a741b8dd180f72e4d206be9a4f08051397a4679e14f0",
+      "bytes": 39115
+    },
+    {
+      "type": "log",
+      "path": "cases/g1-vitest.json",
+      "sha256": "02a0fe1f6ab980fbecbeb32685d43096892f27311704f1454007cd8c304bbd4c",
+      "bytes": 29808
+    }
+  ],
+  "rollback": {
+    "applicable": false,
+    "reason": "M0 脚手架返工仅新增门禁与测试、修正 IPC 来源判定；无数据迁移，回退等于 revert 两个提交",
+    "steps": []
+  },
+  "testsLockWaivers": [],
+  "signoff": {
+    "implementer": {
+      "id": "implementer-sam-r2",
+      "at": "2026-11-02T18:08:00Z",
+      "sig": "sam-implementer:M0-T04:r2:9fa5231:20261102T180532Z"
+    },
+    "acceptance": null
+  },
+  "hashes": {
+    "testsLockSha256": "43fe002f7159c64a8fb5ed37b6464356918cab64b6d145da4edffc4fa41b9e29",
+    "bundleSelfSha256": "08f242f2995d9f5d7295b1adc032a4744f82ceec87073bb2b7e6c13406eeee74"
+  }
+}

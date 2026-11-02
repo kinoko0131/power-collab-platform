@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# pre-push 钩子：拦截直接推 main 与强推
+# 放行条件：ALLOW_MAIN_PUSH=1（仅限明确授权的一次性操作）
+# 作者：Sam（@sam）
+
+set -uo pipefail
+
+ALLOW_MAIN_PUSH="${ALLOW_MAIN_PUSH:-0}"
+PROTECTED_BRANCH="main"
+
+remote_name="${1:-origin}"
+remote_url="${2:-}"
+
+if [ "$ALLOW_MAIN_PUSH" = "1" ]; then
+  echo "[pre-push] ALLOW_MAIN_PUSH=1，跳过保护检查（${remote_name} ${remote_url}）" >&2
+  exit 0
+fi
+
+# 兜底：没拿到标准输入时不做拦截判定，避免误伤
+refs_input="$(cat || true)"
+if [ -z "$refs_input" ]; then
+  echo "[pre-push] 未读取到待推送引用，跳过检查" >&2
+  exit 0
+fi
+
+status=0
+
+# 1) 从父进程命令行识别强推参数（--force / -f / --force-with-lease / --mirror / +refspec）
+parent_cmd="$(ps -o command= -p "$PPID" 2>/dev/null || true)"
+if printf '%s' "$parent_cmd" | grep -Eq '(^|[[:space:]])(--force($|[[:space:]])|--force-with-lease|--mirror|-f([[:space:]]|$)|[[:space:]]\+refs/)'; then
+  echo "[pre-push] 拒绝强推：检测到 --force/-f/--force-with-lease/--mirror/+refspec" >&2
+  echo "[pre-push] 如确需强推，请使用 ALLOW_MAIN_PUSH=1 git push ..." >&2
+  status=1
+fi
+
+# 2) 引用级检查：禁止推送 main；禁止非快进（会覆盖远端历史）
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "${remote_ref:-}" ] && continue
+  zero="0000000000000000000000000000000000000000"
+
+  if [ "$remote_ref" = "refs/heads/${PROTECTED_BRANCH}" ]; then
+    echo "[pre-push] 拒绝直接推送到 ${PROTECTED_BRANCH}（请走 PR/MR 流程）" >&2
+    echo "[pre-push] 确需直推时使用：ALLOW_MAIN_PUSH=1 git push ..." >&2
+    status=1
+    continue
+  fi
+
+  # 删除远端分支同样视为破坏性操作，非显式授权一律拒绝
+  if [ "$local_sha" = "$zero" ]; then
+    echo "[pre-push] 拒绝删除远端分支 ${remote_ref}（未显式授权）" >&2
+    status=1
+    continue
+  fi
+
+  # 远端已存在该分支时，要求本地提交包含远端头（非快进即强推）
+  if [ "$remote_sha" != "$zero" ] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "[pre-push] 拒绝非快进推送：${remote_ref}（会覆盖远端已有历史）" >&2
+    status=1
+  fi
+done <<< "$refs_input"
+
+if [ "$status" -ne 0 ]; then
+  echo "[pre-push] 推送已阻断" >&2
+fi
+
+exit "$status"

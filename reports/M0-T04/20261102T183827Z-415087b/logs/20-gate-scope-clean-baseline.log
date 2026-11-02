@@ -1,0 +1,23 @@
+# COMMAND: node scripts/gates/scope.mjs
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 38
+# STARTED_AT: 2026-11-02T18:42:53.664Z
+# NODE: v22.15.1
+
+{
+  "ok": true,
+  "claimPath": "reports/M0-T04/20261102T183827Z-415087b/claim.json",
+  "claimSource": "default",
+  "changed": [
+    "reports/M0-T04/20261102T183827Z-415087b/cases/g1-vitest.json",
+    "reports/M0-T04/20261102T183827Z-415087b/claim.json",
+    "reports/M0-T04/20261102T183827Z-415087b/sbom/sbom.cdx.json"
+  ],
+  "outOfScope": [],
+  "inScope": [
+    "reports/M0-T04/20261102T183827Z-415087b/cases/g1-vitest.json",
+    "reports/M0-T04/20261102T183827Z-415087b/claim.json",
+    "reports/M0-T04/20261102T183827Z-415087b/sbom/sbom.cdx.json"
+  ]
+}

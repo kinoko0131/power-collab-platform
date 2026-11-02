@@ -1,0 +1,8 @@
+# COMMAND: node scripts/gates/coverage-core.mjs --summary /tmp/r3-guard-low-summary.json
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 1
+# DURATION_MS: 18
+# STARTED_AT: 2026-11-02T18:42:54.612Z
+# NODE: v22.15.1
+
+{"ok":false,"global":{"lines":92.97,"branches":82.73},"core":[{"file":"apps/desktop/src/main/ipc/guard.ts","lines":89.9,"branches":100,"ok":false,"reason":"行 89.9% / 分支 100% 未达 90/80"},{"file":"apps/desktop/src/main/ipc/router.ts","lines":100,"branches":97.72,"ok":true,"reason":"pass"},{"file":"apps/desktop/src/main/ipc/handlers.ts","lines":100,"branches":100,"ok":true,"reason":"pass"},{"file":"apps/desktop/src/main/window.ts","lines":100,"branches":100,"ok":true,"reason":"pass"},{"file":"apps/desktop/src/main/security.ts","lines":100,"branches":100,"ok":true,"reason":"pass"}],"thresholds":{"lines":90,"branches":80}}

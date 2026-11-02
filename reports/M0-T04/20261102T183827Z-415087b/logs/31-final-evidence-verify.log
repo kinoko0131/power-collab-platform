@@ -1,0 +1,21 @@
+# COMMAND: node scripts/gates/evidence-verify.mjs reports/M0-T04/20261102T183827Z-415087b/report.json --allow-empty-reqs
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 32
+# STARTED_AT: 2026-11-02T18:49:17.229Z
+# NOTE: 终检日志不参与自哈希（自指规避）
+
+
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [
+    "reqs 为空：按 REQ-EXEMPT 豁免记录放行（M0 无对应 F 编号）",
+    "signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名"
+  ],
+  "checked": {
+    "artifacts": 35,
+    "gates": 26,
+    "cases": 13
+  }
+}

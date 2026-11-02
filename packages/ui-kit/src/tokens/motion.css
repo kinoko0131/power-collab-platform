@@ -1,0 +1,153 @@
+/**
+ * Powercollab 动效 token 与关键帧
+ * 作者：Sam（@sam）
+ *
+ * 口径：docs/spec/21-UI组件与DesignToken.md §5
+ * 硬规则：界面过渡 ≤400ms；几何动画只用 transform / opacity；
+ *         禁止 width / height / top / left / margin 过渡；prefers-reduced-motion 全量降级。
+ */
+
+:root {
+  /* ---------- 5.1 时长（4 档 + 2 个循环指示） ---------- */
+  --pn-motion-instant: 0ms;
+  --pn-motion-fast: 120ms;
+  --pn-motion-base: 180ms;
+  --pn-motion-slow: 240ms;
+  --pn-motion-emphasis: 320ms;
+  --pn-motion-loop: 1200ms;
+  --pn-motion-spin: 900ms;
+
+  /* ---------- 5.2 曲线（3 条贝塞尔 + linear） ---------- */
+  --pn-motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --pn-motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --pn-motion-ease-move: cubic-bezier(0.2, 0, 0, 1);
+  --pn-motion-ease-linear: linear;
+
+  /* ---------- 5.3 位移与缩放 ---------- */
+  --pn-motion-shift-1: 2px;
+  --pn-motion-shift-2: 4px;
+  --pn-motion-shift-3: 8px;
+  --pn-motion-shift-4: 12px;
+  --pn-motion-scale-enter: 0.98;
+  --pn-motion-scale-press: 0.98;
+
+  /* 默认过渡：只挂 transform / opacity / 颜色，不挂布局属性 */
+  --pn-motion-transition: transform var(--pn-motion-fast) var(--pn-motion-ease-move),
+    opacity var(--pn-motion-fast) var(--pn-motion-ease-move);
+}
+
+/* ---------- 循环指示关键帧（M-08 / M-09 / M-13 / M-14） ---------- */
+
+/* 流式光标：方块明灭 */
+@keyframes pn-cursor-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* 工具执行脉冲：边缘亮度呼吸 */
+@keyframes pn-tool-pulse {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 骨架屏微光：伪元素透明度 0 → 12% → 0（对齐 §6.9） */
+@keyframes pn-skeleton-shimmer {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.12;
+  }
+}
+
+/* 加载指示：14px 图标旋转一周 */
+@keyframes pn-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* 错误抖动：只播放一次，总行程 ≤12px（±4px 往返） */
+@keyframes pn-shake-once {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(calc(-1 * var(--pn-motion-shift-2)));
+  }
+  50% {
+    transform: translateX(var(--pn-motion-shift-2));
+  }
+  80% {
+    transform: translateX(calc(-1 * var(--pn-motion-shift-2)));
+  }
+}
+
+.pn-motion-cursor {
+  animation: pn-cursor-blink var(--pn-motion-loop) var(--pn-motion-ease-linear) infinite;
+}
+.pn-motion-pulse {
+  animation: pn-tool-pulse var(--pn-motion-loop) var(--pn-motion-ease-linear) infinite;
+}
+.pn-motion-skeleton {
+  animation: pn-skeleton-shimmer var(--pn-motion-loop) var(--pn-motion-ease-linear) infinite;
+}
+.pn-motion-spin {
+  animation: pn-spin var(--pn-motion-spin) var(--pn-motion-ease-linear) infinite;
+}
+/* 仅一次：iteration-count 固定为 1，不得被业务代码改成循环 */
+.pn-motion-shake {
+  animation: pn-shake-once var(--pn-motion-emphasis) var(--pn-motion-ease-move) 1;
+}
+
+/* ---------- 降级：系统级 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pn-motion-fast: 0ms;
+    --pn-motion-base: 0ms;
+    --pn-motion-slow: 0ms;
+    --pn-motion-emphasis: 0ms;
+    --pn-motion-loop: 0ms;
+    --pn-motion-spin: 0ms;
+    --pn-motion-transition: opacity 0.01ms linear;
+  }
+
+  /* 位移与缩放全部取消；循环动画只留静态等价物（图标 / 文案） */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 降级：企业策略强制（data-pc-motion="reduced"） ---------- */
+:root[data-pc-motion='reduced'],
+[data-pc-motion='reduced'] *,
+[data-pc-motion='reduced'] *::before,
+[data-pc-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ---------- 性能守卫 ---------- */
+/* 动画期临时挂载 will-change，animationend 后必须移除，不得常驻 */
+.pn-motion-will-change {
+  will-change: transform, opacity;
+}

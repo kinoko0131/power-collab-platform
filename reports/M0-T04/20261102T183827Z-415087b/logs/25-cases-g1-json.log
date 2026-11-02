@@ -1,0 +1,8 @@
+# COMMAND: corepack pnpm exec vitest run --config vitest.config.ts --reporter=json --outputFile=reports/M0-T04/20261102T183827Z-415087b/cases/g1-vitest.json
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 690
+# STARTED_AT: 2026-11-02T18:42:54.672Z
+# NODE: v22.15.1
+
+JSON report written to /private/tmp/m0-r3/reports/M0-T04/20261102T183827Z-415087b/cases/g1-vitest.json

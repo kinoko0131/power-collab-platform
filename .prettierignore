@@ -1,0 +1,11 @@
+# 既有规范文档不纳入格式化门禁，避免与本模块交付产生无关 diff
+*.md
+docs/**
+pnpm-lock.yaml
+node_modules/
+dist/
+coverage/
+fixtures/
+# 证据包是哈希校验对象，禁止被格式化改写
+reports/
+vendor/

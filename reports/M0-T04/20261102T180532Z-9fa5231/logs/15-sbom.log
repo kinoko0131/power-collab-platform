@@ -1,0 +1,11 @@
+# COMMAND: corepack pnpm sbom --out reports/M0-T04/20261102T180532Z-9fa5231/sbom
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 0
+# DURATION_MS: 179
+# STARTED_AT: 2026-11-02T18:08:13.323Z
+
+
+> powercollab@0.1.0 sbom /Users/samqiu/Downloads/LocalAgent
+> node scripts/sbom.mjs "--out" "reports/M0-T04/20261102T180532Z-9fa5231/sbom"
+
+{"ok":true,"components":278,"outPath":"/Users/samqiu/Downloads/LocalAgent/reports/M0-T04/20261102T180532Z-9fa5231/sbom/sbom.cdx.json","sha256":"5935d41f59cfdf88c712a741b8dd180f72e4d206be9a4f08051397a4679e14f0"}

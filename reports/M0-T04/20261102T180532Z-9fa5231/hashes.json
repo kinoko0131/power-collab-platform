@@ -1,0 +1,33 @@
+{
+  "algorithm": "sha256",
+  "testsLockSha256": "43fe002f7159c64a8fb5ed37b6464356918cab64b6d145da4edffc4fa41b9e29",
+  "files": {
+    "logs/01-install.log": "fdba0c1ca1344a390b90fc0ce3e264842e8385349aced032d848341544d6b76a",
+    "logs/02-g0.log": "faf64869fa66470736dc934eb8264bc9e1fad442762b523888aa9a52e10a933f",
+    "logs/03-g1.log": "2674503766c7fa68543b22399781f0ae8b31b6ab8e53a41ef19c433eb219b020",
+    "logs/04-coverage.log": "bd0005bfd4f2d007f3d3908bace4a3e4f1e06c3c911cb52fc775d3b0b61694d7",
+    "logs/05-e2e.log": "1d3f8fdafdcaf204de6a9bfa63e5435f2f1de88fd3add7035c444d28ea9c3c20",
+    "logs/06-build.log": "d41e171a38c58dbdeab9a0cf3100b6aa0a6ad763d43ba9fa7a58c71727b65636",
+    "logs/07-gate-doctor.log": "77159d1fdd5ae9e03dfb65bef184b636ffb537556866b2f75f4d7e681010abe4",
+    "logs/08-gate-no-skip.log": "1699cf6bf73a53082793e368488c6e2f3aeda3cd769cf925a402b0682b8d54f8",
+    "logs/09-gate-tests-lock.log": "89d982ff8289630178dd09ca695a234d4ed5b42405e9ce252243ecd72e8baf45",
+    "logs/10-gate-tests-lock-selftest.log": "d32c04140b15804021d24eb5bed1f49f067fbe4a1e8c51ac2c473b4461889542",
+    "logs/11-gate-ipc-ledger.log": "9b33cc6b3d03b1f74aaffd0e8d7fc1827c907882fc1c85194c121cdb587fcf62",
+    "logs/12-gate-secrets.log": "54f646dbb9260339e2eb0ceeb1283ad45e620b1c7c30be1d9b438e7c6e71f889",
+    "logs/13-gate-scope.log": "461401f1dc1a44f7f5a403916cf963d8b656334ce137522afc0d219b6d575793",
+    "logs/14-gate-evidence-verify-selftest.log": "e537787f91edc8b43285e6d2b382403c9e75f74807fd7da40daec56a9dcf8f57",
+    "logs/15-sbom.log": "cd9806f8d43a96e23739ad0bbbf6f853276a53b8cdeab60186c1b342988ba44f",
+    "logs/16-license.log": "9bcd30234ef14c4d3e414e5204e9abf1bc09608bf3cce59936f4e6f1c1706207",
+    "logs/17-threshold-proof-lines.log": "3c5d83745e632ee18c4864878fcfb3ca2618f5989d5628bc0c66cc0f66abb6c5",
+    "logs/18-threshold-proof-branches.log": "ee5e2fe8572f70bb5480c4aa64ba8113da98fa9be08f64e4d0a61a8bc67575f4",
+    "logs/19-coverage-core-proof.log": "1d29bc908adb7187c0e9f951b6236bf9058b59168aa27659d0a951a39a48386e",
+    "logs/20-r01-after.log": "d15d9af4e96d3daf6d9f6e93c86887d3c50bd75666f5b8851af9e528a2c5b60f",
+    "logs/21-cases-json.log": "7e7865bcc8c16a6fbc0c6169709cae8601c2f04762d68ee35bc9ba3de29b8b49",
+    "logs/22-r01-before.log": "2c5ef72e3b12e2f24162f1a14175d268f3da804ec1541603213aca06a0807081",
+    "coverage/coverage-summary.json": "66c5fb851435c024fd9cc553128ba6a1c935dccb67896a31ebba8bee02d4d88e",
+    "sbom/sbom.cdx.json": "5935d41f59cfdf88c712a741b8dd180f72e4d206be9a4f08051397a4679e14f0",
+    "cases/g1-vitest.json": "02a0fe1f6ab980fbecbeb32685d43096892f27311704f1454007cd8c304bbd4c",
+    "gate-results.json": "c5fcfc626b59b4a111f82068ad90829d482013be8c4a5f84caf6b3833556d681",
+    "report.md": "6e0277d357ff8a541608d5c43f6e9fae2144a304516c63c2c9f849edd2d6daad"
+  }
+}

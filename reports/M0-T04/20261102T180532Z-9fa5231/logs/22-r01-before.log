@@ -1,0 +1,10 @@
+# COMMAND: node /tmp/r01-before.mjs
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 0
+# DURATION_MS: 22
+# STARTED_AT: 2026-11-02T18:08:16.574Z
+
+{"implementation":"857dc07 guard.ts（url.startsWith(prefix)）","prefix":"file:///Users/samqiu/Downloads/LocalAgent/apps/desktop/dist/renderer/index.html"}
+{"case":"suffix-file","url":"file:///Users/samqiu/Downloads/LocalAgent/apps/desktop/dist/renderer/index.html.bak","old_scheme":"startsWith -> true","normalized_pathname":"/Users/samqiu/Downloads/LocalAgent/apps/desktop/dist/renderer/index.html.bak","expected_new":false}
+{"case":"dot-segment-traversal","url":"file:///Users/samqiu/Downloads/LocalAgent/apps/desktop/dist/renderer/index.html/../../evil.html","old_scheme":"startsWith -> true","normalized_pathname":"/Users/samqiu/Downloads/LocalAgent/apps/desktop/dist/evil.html","expected_new":false}
+{"case":"percent-encoded-traversal","url":"file:///Users/samqiu/Downloads/LocalAgent/apps/desktop/dist/renderer/index.html%2F..%2Fevil.html","old_scheme":"startsWith -> true","normalized_pathname":"/Users/samqiu/Downloads/LocalAgent/apps/desktop/dist/renderer/index.html%2F..%2Fevil.html","expected_new":false}

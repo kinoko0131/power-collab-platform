@@ -1,0 +1,97 @@
+/**
+ * 桌面壳构建脚本（esbuild）。
+ *
+ * 四个入口：main / preload / agent worker 以 Node + CJS 打包（electron 外置），
+ * renderer 以浏览器 IIFE 打包；静态 HTML/CSS 直接复制到 dist/renderer。
+ * 所有路径均基于脚本自身位置解析，不依赖调用时的 cwd。
+ *
+ * 作者：Sam（@sam）
+ */
+import { build } from 'esbuild';
+import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const appRoot = path.resolve(scriptDir, '..');
+const repoRoot = path.resolve(appRoot, '../..');
+const distDir = path.join(appRoot, 'dist');
+
+/** 版本唯一真相在根 package.json；构建期注入，避免运行期 app path 不含清单时回落到 Electron 版本 */
+const rootManifest = JSON.parse(await readFile(path.join(repoRoot, 'package.json'), 'utf8'));
+
+const nodeBuildOptions = {
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node22',
+  external: ['electron'],
+  define: {
+    __APP_VERSION__: JSON.stringify(rootManifest.version),
+  },
+};
+
+const rendererBuildOptions = {
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+};
+
+const entries = [
+  { entry: 'src/main/index.ts', outfile: 'dist/main/index.js', options: nodeBuildOptions },
+  { entry: 'src/preload/index.ts', outfile: 'dist/preload/index.js', options: nodeBuildOptions },
+  {
+    entry: 'src/workers/agent/index.ts',
+    outfile: 'dist/workers/agent/index.js',
+    options: nodeBuildOptions,
+  },
+  {
+    entry: 'src/renderer/index.ts',
+    outfile: 'dist/renderer/renderer.js',
+    options: rendererBuildOptions,
+  },
+];
+
+const staticAssets = [
+  { source: 'src/renderer/index.html', target: 'dist/renderer/index.html' },
+  { source: 'src/renderer/styles.css', target: 'dist/renderer/styles.css' },
+];
+
+async function reportArtifacts(artifacts) {
+  for (const artifact of artifacts) {
+    const info = await stat(artifact);
+    globalThis.console.log(`${path.relative(appRoot, artifact)}  ${info.size} bytes`);
+  }
+}
+
+async function buildAll() {
+  // 只清理本包 dist，不触碰 dist 之外的任何文件
+  await rm(distDir, { recursive: true, force: true });
+
+  const artifacts = [];
+
+  for (const item of entries) {
+    const entryPath = path.join(appRoot, item.entry);
+    const outfilePath = path.join(appRoot, item.outfile);
+    await build({ ...item.options, entryPoints: [entryPath], outfile: outfilePath });
+    artifacts.push(outfilePath);
+  }
+
+  for (const asset of staticAssets) {
+    const targetPath = path.join(appRoot, asset.target);
+    await mkdir(path.dirname(targetPath), { recursive: true });
+    await copyFile(path.join(appRoot, asset.source), targetPath);
+    artifacts.push(targetPath);
+  }
+
+  await reportArtifacts(artifacts);
+}
+
+buildAll().catch((error) => {
+  globalThis.console.error(
+    '[build] failed:',
+    error instanceof Error ? error.message : String(error),
+  );
+  globalThis.process.exitCode = 1;
+});

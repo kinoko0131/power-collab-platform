@@ -1,0 +1,58 @@
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+/**
+ * 单元/契约/安全共用一套 Node 环境配置。
+ *
+ * 覆盖率口径（B-02）：
+ * - 全项目真实执行 thresholds：行 ≥90、分支 ≥75，不足即让 `test:coverage` 失败；
+ * - 安全核心 5 个文件（guard/router/window/security/handlers）纳入统计，其单文件
+ *   行 ≥90 / 分支 ≥80 的门槛由 `scripts/gates/coverage-core.mjs` 依据
+ *   `coverage/coverage-summary.json` 逐文件判定（v8 thresholds 不支持按 glob 分级）。
+ *
+ * 别名与 tsconfig.base.json 的 paths 对齐，测试不得使用跨包相对路径。
+ */
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@aster/contracts': path.resolve('packages/contracts/src/index.ts'),
+      '@aster/agent-runtime': path.resolve('packages/agent-runtime/src/index.ts'),
+    },
+  },
+  test: {
+    environment: 'node',
+    include: [
+      'test/unit/**/*.test.ts',
+      'test/contract/**/*.test.ts',
+      'test/security/**/*.test.ts',
+      'packages/**/*.test.ts',
+      'apps/desktop/src/**/*.test.ts',
+    ],
+    // 显式排除 node_modules：自定义 exclude 会覆盖 Vitest 默认排除项，
+    // 否则依赖包（如 zod）自带的测试文件会被误收集。
+    exclude: ['**/node_modules/**', 'apps/desktop/src/e2e/**'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
+      include: [
+        'packages/contracts/src/**/*.ts',
+        'packages/agent-runtime/src/**/*.ts',
+        'apps/desktop/src/main/lifecycle/logger.ts',
+        'apps/desktop/src/main/lifecycle/agent-supervisor.ts',
+        'apps/desktop/src/preload/api.ts',
+        'apps/desktop/src/main/ipc/guard.ts',
+        // 安全核心：来源校验/超时/沙箱/权限全部纳入分母，避免"未统计=视为达标"
+        'apps/desktop/src/main/ipc/router.ts',
+        'apps/desktop/src/main/ipc/handlers.ts',
+        'apps/desktop/src/main/window.ts',
+        'apps/desktop/src/main/security.ts',
+      ],
+      exclude: ['**/*.test.ts', '**/index.ts', '**/public-api.ts'],
+      // 真实生效的全局阈值：任一项不足，进程以非 0 退出
+      thresholds: {
+        lines: 90,
+        branches: 75,
+      },
+    },
+  },
+});

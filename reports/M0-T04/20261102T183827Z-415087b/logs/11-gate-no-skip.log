@@ -1,0 +1,22 @@
+# COMMAND: node scripts/gates/no-skip.mjs
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 34
+# STARTED_AT: 2026-11-02T18:42:53.271Z
+# NODE: v22.15.1
+
+{
+  "ok": true,
+  "count": 0,
+  "hits": [],
+  "excluded": {
+    "prefixes": [
+      "node_modules/",
+      "docs/",
+      "reports/",
+      ".git/",
+      "scripts/git-hooks/"
+    ],
+    "markdown": true
+  }
+}

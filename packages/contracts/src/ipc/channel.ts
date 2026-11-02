@@ -1,0 +1,60 @@
+/**
+ * IPC 通道定义模板：每个通道必须同时声明 8 项，缺一项即类型错误。
+ * 这里是整个仓库唯一的通道契约源（spec/11 §3.2）。
+ *
+ * 作者：Sam（@sam）
+ */
+import { z, type ZodTypeAny } from 'zod';
+import type { ErrorCode } from '../errors.js';
+
+/** 通道名固定为 aster.v1.<namespace>.<method>，禁止动态拼接 */
+export const IPC_CHANNEL_NAME_PATTERN = /^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*$/;
+
+export const TRACE_ID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+export const TraceIdSchema = z.string().regex(TRACE_ID_PATTERN, 'traceId 必须是 26 位 ULID');
+
+export const IPC_PERMISSIONS = ['app.read', 'agent.read'] as const;
+export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
+
+export interface IpcChannelDefinition<
+  Req extends ZodTypeAny = ZodTypeAny,
+  Res extends ZodTypeAny = ZodTypeAny,
+> {
+  /** aster.v1.<namespace>.<method> */
+  readonly name: string;
+  readonly version: 1;
+  readonly request: Req;
+  readonly response: Res;
+  readonly errorCodes: readonly ErrorCode[];
+  readonly timeoutMs: number;
+  readonly permission: IpcPermission;
+  readonly idempotent: boolean;
+}
+
+export type AnyIpcChannel = IpcChannelDefinition;
+
+/**
+ * 定义通道并做静态不变量检查。
+ * 名称或超时非法属于程序缺陷（不是业务失败），因此直接抛异常以尽早暴露。
+ */
+export function defineIpcChannel<Req extends ZodTypeAny, Res extends ZodTypeAny>(definition: {
+  name: string;
+  version: 1;
+  request: Req;
+  response: Res;
+  errorCodes: readonly ErrorCode[];
+  timeoutMs: number;
+  permission: IpcPermission;
+  idempotent: boolean;
+}): IpcChannelDefinition<Req, Res> {
+  if (!IPC_CHANNEL_NAME_PATTERN.test(definition.name)) {
+    throw new Error(`IPC 通道名不符合 aster.v1.<namespace>.<method>：${definition.name}`);
+  }
+  if (!Number.isInteger(definition.timeoutMs) || definition.timeoutMs <= 0) {
+    throw new Error(`IPC 通道必须声明正整数 timeoutMs：${definition.name}`);
+  }
+  if (definition.errorCodes.length === 0) {
+    throw new Error(`IPC 通道必须声明至少一个错误码：${definition.name}`);
+  }
+  return Object.freeze(definition);
+}

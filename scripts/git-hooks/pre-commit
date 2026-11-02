@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# pre-commit 钩子：保护 main、保护验收物料（test/ fixtures/ perf/）、校验提交信息格式
+# 放行条件：ALLOW_VERIFIER_WRITE=1（仅限明确的验收物料变更）
+# 作者：Sam（@sam）
+
+set -uo pipefail
+
+PROTECTED_BRANCH="main"
+status=0
+
+# 1) 禁止在 main 上直接提交
+current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+if [ "$current_branch" = "$PROTECTED_BRANCH" ]; then
+  echo "[pre-commit] 拒绝在 $PROTECTED_BRANCH 上直接提交，请在新分支（如 feat/xxx）上工作" >&2
+  status=1
+fi
+
+# 2) 保护验收物料目录，防止开发方自行修改验收标准/用例
+#    只校验暂存区（含新增、修改、删除），未暂存改动不影响本次提交
+staged_files="$(git diff --cached --name-only --diff-filter=ACMRD 2>/dev/null || true)"
+protected_hits=""
+while IFS= read -r path; do
+  [ -z "$path" ] && continue
+  case "$path" in
+    test/*|fixtures/*|perf/*)
+      protected_hits="${protected_hits}${path}\n" ;;
+  esac
+done <<< "$staged_files"
+
+if [ -n "$protected_hits" ]; then
+  if [ "${ALLOW_VERIFIER_WRITE:-0}" = "1" ]; then
+    echo "[pre-commit] ALLOW_VERIFIER_WRITE=1，放行验收物料变更：" >&2
+    printf "%b" "$protected_hits" >&2
+  else
+    echo "[pre-commit] 拒绝修改验收物料目录（test/ fixtures/ perf/）：" >&2
+    printf "%b" "$protected_hits" >&2
+    echo "[pre-commit] 验收物料只能由验收方在独立分支变更；确需变更请设置 ALLOW_VERIFIER_WRITE=1" >&2
+    status=1
+  fi
+fi
+
+# 3) 提交信息格式校验由 commit-msg 钩子承担
+#    实测结论：git 在 pre-commit 阶段尚未生成本次提交信息（COMMIT_EDITMSG 为空或残留上一次内容），
+#    在 pre-commit 里校验会误判，因此把校验放在 commit-msg（见 scripts/git-hooks/commit-msg）。
+if [ ! -x "$(dirname "$0")/commit-msg" ]; then
+  echo "[pre-commit] 警告：未找到可执行的 commit-msg 钩子，提交信息格式将不被校验" >&2
+fi
+
+if [ "$status" -ne 0 ]; then
+  echo "[pre-commit] 提交已阻断，可用 git commit --no-verify 仅限紧急且经审批的场景" >&2
+fi
+
+exit "$status"

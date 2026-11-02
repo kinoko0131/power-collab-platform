@@ -1,0 +1,42 @@
+# COMMAND: node scripts/gates/doctor.mjs
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 134
+# STARTED_AT: 2026-11-02T18:42:52.636Z
+# NODE: v22.15.1
+
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "node",
+      "expected": ">=22.15.0 <23",
+      "actual": "v22.15.1",
+      "ok": true
+    },
+    {
+      "name": "pnpm",
+      "expected": ">=9.12.0 <9.13",
+      "actual": "9.12.3",
+      "ok": true
+    },
+    {
+      "name": "electron",
+      "expected": "35.7.5",
+      "actual": "35.7.5",
+      "ok": true
+    },
+    {
+      "name": "vitest",
+      "expected": "2.1.9",
+      "actual": "2.1.9",
+      "ok": true
+    },
+    {
+      "name": "playwright",
+      "expected": "1.48.2",
+      "actual": "1.48.2",
+      "ok": true
+    }
+  ]
+}

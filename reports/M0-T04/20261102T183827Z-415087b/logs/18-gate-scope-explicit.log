@@ -1,0 +1,35 @@
+# COMMAND: node scripts/gates/scope.mjs --claim reports/M0-T04/20261102T183827Z-415087b/claim.json --diff 85f8147..HEAD
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 29
+# STARTED_AT: 2026-11-02T18:42:53.578Z
+# NODE: v22.15.1
+
+{
+  "ok": true,
+  "claimPath": "reports/M0-T04/20261102T183827Z-415087b/claim.json",
+  "claimSource": "explicit",
+  "changed": [
+    "apps/desktop/src/main/ipc/guard.test.ts",
+    "apps/desktop/src/main/ipc/guard.ts",
+    "scripts/gates/coverage-core.mjs",
+    "scripts/gates/doctor.mjs",
+    "scripts/gates/ipc-ledger.mjs",
+    "scripts/gates/scope.mjs",
+    "scripts/gates/tests-lock.mjs",
+    "tests.lock.json",
+    "vitest.config.ts"
+  ],
+  "outOfScope": [],
+  "inScope": [
+    "apps/desktop/src/main/ipc/guard.test.ts",
+    "apps/desktop/src/main/ipc/guard.ts",
+    "scripts/gates/coverage-core.mjs",
+    "scripts/gates/doctor.mjs",
+    "scripts/gates/ipc-ledger.mjs",
+    "scripts/gates/scope.mjs",
+    "scripts/gates/tests-lock.mjs",
+    "tests.lock.json",
+    "vitest.config.ts"
+  ]
+}

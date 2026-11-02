@@ -1,0 +1,19 @@
+{
+  "name": "@aster/agent-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "Agent 独立进程内的运行时骨架（状态机全量实现留待 M3-T01）",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aster/contracts": "workspace:*",
+    "zod": "3.25.76"
+  }
+}

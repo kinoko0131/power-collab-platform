@@ -1,0 +1,104 @@
+# =============================================================================
+# M0-T04 CI 与供应链门禁（作者：Sam / @sam）
+#
+# 【阶段顺序】checkout → setup-node → corepack enable → install(--frozen-lockfile)
+#   → g0（格式/静态/类型）→ g1（单元+契约+安全）→ coverage → e2e → build
+#   → SBOM → license-check → 上传产物。
+#   单一 job 串行执行，任何一步非 0 退出即 job 失败（不使用忽略错误的兜底写法或 continue-on-error）。
+#
+# 【计划设为 required checks 的 check 名称清单】
+#   - install        每次 PR 必须锁定文件可复现安装
+#   - g0             格式 + lint + 类型门禁
+#   - g1             单元/契约/安全测试
+#   - coverage       覆盖率阈值（行 ≥90 / 分支 ≥75）
+#   - e2e            真实 Electron 端到端
+#   - build          打包可交付产物
+#   - supply-chain   SBOM（CycloneDX 1.5）+ 许可证合规
+#
+# 【平台限制｜必须人工配置】GitHub 的分支保护 / required status checks 只能在仓库
+#   Settings → Branches（或 REST API，需管理员权限）中声明；workflow 文件本身没有任何
+#   语法可以声明分支保护。因此以上清单为本文件的注释级声明，落地需仓库管理员在平台上配置。
+#
+# 【顺序约束说明】setup-node 的 `cache: pnpm` 会调用 `pnpm store path`，而遵守
+#   “setup-node 先于 corepack enable” 的顺序时 pnpm 尚不存在，因此不开启该缓存项，
+#   改由 corepack 依据 package.json 的 packageManager 字段获取 pnpm 9.12.3。
+# =============================================================================
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'feat/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  # corepack 首次下载 packageManager 指定的 pnpm 时不做交互确认，避免 CI 挂起
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-supply-chain:
+    name: quality-and-supply-chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup-node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.15.x'
+
+      - name: corepack enable
+        run: corepack enable
+
+      - name: install
+        run: pnpm install --frozen-lockfile
+
+      - name: g0
+        run: pnpm g0
+
+      - name: g1
+        run: pnpm g1
+
+      - name: coverage
+        run: pnpm test:coverage
+
+      # Electron 在无头 Linux runner 上需要虚拟显示，故用 xvfb-run 包一层（仍是同一条 e2e 阶段）
+      - name: e2e
+        run: xvfb-run --auto-servernum pnpm test:e2e
+
+      - name: build
+        run: pnpm build
+
+      - name: supply-chain sbom
+        run: node scripts/sbom.mjs
+
+      - name: supply-chain license
+        run: node scripts/license-check.mjs
+
+      - name: upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: reports/sbom/sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 30

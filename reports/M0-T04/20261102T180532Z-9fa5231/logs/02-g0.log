@@ -1,0 +1,43 @@
+# COMMAND: corepack pnpm g0
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 0
+# DURATION_MS: 3058
+# STARTED_AT: 2026-11-02T18:08:03.343Z
+
+
+> powercollab@0.1.0 g0 /Users/samqiu/Downloads/LocalAgent
+> prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json && node scripts/gates/no-skip.mjs && node scripts/gates/tests-lock.mjs --verify && node scripts/gates/secrets.mjs
+
+Checking formatting...
+All matched files use Prettier code style!
+{
+  "ok": true,
+  "count": 0,
+  "hits": [],
+  "excluded": {
+    "prefixes": [
+      "node_modules/",
+      "docs/",
+      "reports/",
+      ".git/",
+      "scripts/git-hooks/"
+    ],
+    "markdown": true
+  }
+}
+{
+  "ok": true,
+  "mode": "verify",
+  "locked": 10,
+  "checked": 10,
+  "drift": []
+}
+{
+  "ok": true,
+  "scanned": 125,
+  "hits": [],
+  "allowed": 0
+}
+[no-skip] 扫描文件 115 个，命中 0 处
+[tests-lock] locked=10 checked=10 drift=0
+[secrets] 扫描文件 125 个，命中 0 处，豁免 0 处

@@ -1,0 +1,12 @@
+# COMMAND: corepack pnpm sbom --out reports/M0-T04/20261102T183827Z-415087b/sbom
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 172
+# STARTED_AT: 2026-11-02T18:42:52.289Z
+# NODE: v22.15.1
+
+
+> powercollab@0.1.0 sbom /private/tmp/m0-r3
+> node scripts/sbom.mjs "--out" "reports/M0-T04/20261102T183827Z-415087b/sbom"
+
+{"ok":true,"components":278,"outPath":"/private/tmp/m0-r3/reports/M0-T04/20261102T183827Z-415087b/sbom/sbom.cdx.json","sha256":"ac3dc560002012ae847bda2f6dd52e96d8b157844e96871a1cf5af672660fcdf"}

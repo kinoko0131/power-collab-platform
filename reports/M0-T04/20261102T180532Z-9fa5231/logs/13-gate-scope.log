@@ -1,0 +1,64 @@
+# COMMAND: corepack pnpm gate:scope --claim ops/claims/M0-T04.json --diff 857dc07..HEAD
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 0
+# DURATION_MS: 159
+# STARTED_AT: 2026-11-02T18:08:13.014Z
+
+
+> powercollab@0.1.0 gate:scope /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/scope.mjs "--claim" "ops/claims/M0-T04.json" "--diff" "857dc07..HEAD"
+
+{
+  "ok": true,
+  "claimPath": "ops/claims/M0-T04.json",
+  "changed": [
+    ".github/workflows/ci.yml",
+    ".prettierignore",
+    "apps/desktop/src/main/ipc/guard.test.ts",
+    "apps/desktop/src/main/ipc/guard.ts",
+    "apps/desktop/src/main/ipc/handlers.test.ts",
+    "apps/desktop/src/main/ipc/router.test.ts",
+    "apps/desktop/src/main/security.test.ts",
+    "apps/desktop/src/main/window.test.ts",
+    "eslint.config.js",
+    "package.json",
+    "scripts/gates/coverage-core.mjs",
+    "scripts/gates/doctor.mjs",
+    "scripts/gates/evidence-verify.mjs",
+    "scripts/gates/ipc-ledger.mjs",
+    "scripts/gates/no-skip.mjs",
+    "scripts/gates/scope.mjs",
+    "scripts/gates/secrets.mjs",
+    "scripts/gates/tests-lock.mjs",
+    "scripts/license-check.mjs",
+    "scripts/sbom.mjs",
+    "tests.lock.json",
+    "vitest.config.ts"
+  ],
+  "outOfScope": [],
+  "inScope": [
+    ".github/workflows/ci.yml",
+    ".prettierignore",
+    "apps/desktop/src/main/ipc/guard.test.ts",
+    "apps/desktop/src/main/ipc/guard.ts",
+    "apps/desktop/src/main/ipc/handlers.test.ts",
+    "apps/desktop/src/main/ipc/router.test.ts",
+    "apps/desktop/src/main/security.test.ts",
+    "apps/desktop/src/main/window.test.ts",
+    "eslint.config.js",
+    "package.json",
+    "scripts/gates/coverage-core.mjs",
+    "scripts/gates/doctor.mjs",
+    "scripts/gates/evidence-verify.mjs",
+    "scripts/gates/ipc-ledger.mjs",
+    "scripts/gates/no-skip.mjs",
+    "scripts/gates/scope.mjs",
+    "scripts/gates/secrets.mjs",
+    "scripts/gates/tests-lock.mjs",
+    "scripts/license-check.mjs",
+    "scripts/sbom.mjs",
+    "tests.lock.json",
+    "vitest.config.ts"
+  ]
+}
+[scope] 变更 22 个，范围内 22 个，越界 0 个

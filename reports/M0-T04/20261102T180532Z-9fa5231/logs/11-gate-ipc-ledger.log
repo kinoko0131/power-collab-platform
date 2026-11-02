@@ -1,0 +1,22 @@
+# COMMAND: corepack pnpm gate:ipc-ledger
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 0
+# DURATION_MS: 150
+# STARTED_AT: 2026-11-02T18:08:12.700Z
+
+
+> powercollab@0.1.0 gate:ipc-ledger /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/ipc-ledger.mjs
+
+{
+  "ok": true,
+  "contract": [
+    "aster.v1.app.getVersion",
+    "aster.v1.app.health",
+    "aster.v1.agent.ping"
+  ],
+  "preloadOnly": [],
+  "mainOnly": [],
+  "contractMissing": []
+}
+[ipc-ledger] 契约 3 条，preload 3 条，main 3 条，差集 0 条

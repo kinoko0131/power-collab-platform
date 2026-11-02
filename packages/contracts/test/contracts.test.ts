@@ -1,0 +1,183 @@
+/**
+ * M0 契约层单测（spec/34 §1.4：契约与通道的自动化位置）。
+ * 覆盖：通道登记完整性、请求/响应 schema 边界、统一结果信封、错误码注册表、traceId 生成。
+ *
+ * 作者：Sam（@sam）
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  ERROR_CODES,
+  ERROR_REGISTRY,
+  IPC_CHANNELS,
+  IPC_PERMISSIONS,
+  agentPing,
+  appGetVersion,
+  createAppError,
+  createIpcResultSchema,
+  createTraceId,
+  isAppError,
+  type AnyIpcChannel,
+} from '@aster/contracts';
+
+const VALID_TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+
+/** 通过原型链确认 schema 继承自 zod 的 ZodType，避免根测试目录直接依赖 zod */
+function isZodType(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  if (typeof Reflect.get(value, 'safeParse') !== 'function') {
+    return false;
+  }
+  let prototype: unknown = Object.getPrototypeOf(value);
+  while (prototype !== null && typeof prototype === 'object') {
+    const constructor: unknown = Reflect.get(prototype, 'constructor');
+    if (typeof constructor === 'function' && constructor.name === 'ZodType') {
+      return true;
+    }
+    prototype = Object.getPrototypeOf(prototype);
+  }
+  return false;
+}
+
+/** 每个通道的合法请求；agent.ping 额外要求 taskId */
+function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
+  if (channel.name === agentPing.name) {
+    return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
+  }
+  return { traceId: VALID_TRACE_ID };
+}
+
+describe('IPC 通道登记', () => {
+  it('恰好登记 3 个通道，名称、版本、超时、权限与错误码全部合法', () => {
+    expect(IPC_CHANNELS).toHaveLength(3);
+
+    const names = IPC_CHANNELS.map((channel) => channel.name);
+    expect(new Set(names).size).toBe(names.length);
+
+    for (const channel of IPC_CHANNELS) {
+      expect(channel.name).toMatch(/^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*$/);
+      expect(channel.version).toBe(1);
+      expect(channel.timeoutMs).toBeGreaterThan(0);
+      expect(IPC_PERMISSIONS).toContain(channel.permission);
+      expect(channel.errorCodes.length).toBeGreaterThan(0);
+      for (const code of channel.errorCodes) {
+        expect(Object.hasOwn(ERROR_REGISTRY, code)).toBe(true);
+      }
+      expect(isZodType(channel.request), channel.name).toBe(true);
+      expect(isZodType(channel.response), channel.name).toBe(true);
+    }
+  });
+});
+
+describe('请求 schema', () => {
+  it('缺少 traceId 或 traceId 不是 26 位 ULID 时拒绝，合法请求通过', () => {
+    for (const channel of IPC_CHANNELS) {
+      const valid = validRequestFor(channel);
+      expect(channel.request.safeParse(valid).success, channel.name).toBe(true);
+
+      const withoutTraceId = { ...valid };
+      delete withoutTraceId['traceId'];
+      expect(channel.request.safeParse(withoutTraceId).success, channel.name).toBe(false);
+
+      expect(channel.request.safeParse({ ...valid, traceId: 'not-a-ulid' }).success).toBe(false);
+      expect(
+        channel.request.safeParse({ ...valid, traceId: VALID_TRACE_ID.toLowerCase() }).success,
+      ).toBe(false);
+      expect(channel.request.safeParse({ ...valid, traceId: `${VALID_TRACE_ID}0` }).success).toBe(
+        false,
+      );
+    }
+  });
+});
+
+describe('响应 schema', () => {
+  it('app.getVersion 缺少 version 或 buildId 时拒绝', () => {
+    expect(
+      appGetVersion.response.safeParse({ version: '0.1.0', buildId: 'test-build' }).success,
+    ).toBe(true);
+    expect(appGetVersion.response.safeParse({ version: '0.1.0' }).success).toBe(false);
+    expect(appGetVersion.response.safeParse({ buildId: 'test-build' }).success).toBe(false);
+  });
+
+  it('agent.ping 拒绝 seq=0 与非正 agentPid', () => {
+    const valid = { pong: true, seq: 1, agentPid: 4321, echo: 'task-1' };
+    expect(agentPing.response.safeParse(valid).success).toBe(true);
+    expect(agentPing.response.safeParse({ ...valid, seq: 0 }).success).toBe(false);
+    expect(agentPing.response.safeParse({ ...valid, agentPid: 0 }).success).toBe(false);
+    expect(agentPing.response.safeParse({ ...valid, agentPid: -1 }).success).toBe(false);
+  });
+});
+
+describe('统一结果信封', () => {
+  it('createIpcResultSchema 校验成功 value，并拒绝缺 error 的失败分支', () => {
+    const schema = createIpcResultSchema(appGetVersion);
+
+    expect(
+      schema.safeParse({
+        ok: true,
+        value: { version: '0.1.0', buildId: 'test-build' },
+        traceId: VALID_TRACE_ID,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      schema.safeParse({ ok: true, value: { version: '0.1.0' }, traceId: VALID_TRACE_ID }).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({ ok: true, value: { version: 1, buildId: 'b' }, traceId: VALID_TRACE_ID })
+        .success,
+    ).toBe(false);
+    expect(schema.safeParse({ ok: false }).success).toBe(false);
+    expect(
+      schema.safeParse({ ok: false, error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID) })
+        .success,
+    ).toBe(true);
+  });
+});
+
+describe('错误码注册表', () => {
+  it('每个错误码都有中文文案、恢复动作与布尔可重试标记', () => {
+    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(ERROR_CODES.length);
+
+    for (const code of ERROR_CODES) {
+      const definition = ERROR_REGISTRY[code];
+      expect(definition.message.length, code).toBeGreaterThan(0);
+      expect(definition.message, code).toMatch(/[\u4e00-\u9fff]/);
+      expect(definition.recoverActions.length, code).toBeGreaterThan(0);
+      expect(typeof definition.retryable, code).toBe('boolean');
+    }
+  });
+
+  it('createAppError 文案与动作和注册表一致，isAppError 拒绝非对象输入', () => {
+    for (const code of ERROR_CODES) {
+      const error = createAppError(code, VALID_TRACE_ID);
+      expect(error.message).toBe(ERROR_REGISTRY[code].message);
+      expect(error.retryable).toBe(ERROR_REGISTRY[code].retryable);
+      expect(error.recoverActions).toEqual([...ERROR_REGISTRY[code].recoverActions]);
+      expect(isAppError(error)).toBe(true);
+    }
+
+    expect(isAppError(null)).toBe(false);
+    expect(isAppError('ASTER-INTERNAL')).toBe(false);
+    expect(isAppError({ code: 'ASTER-INTERNAL' })).toBe(false);
+  });
+});
+
+describe('traceId 生成', () => {
+  it('长度 26、字符集合规，时间前缀随时间单调不减', () => {
+    const fixedRandom = (): number => 0.5;
+    const earlier = createTraceId(1_000, fixedRandom);
+    const later = createTraceId(2_000, fixedRandom);
+
+    expect(earlier).toHaveLength(26);
+    expect(later).toHaveLength(26);
+    expect(earlier).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(later).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+
+    // 固定随机段时只允许时间前缀变化
+    expect(earlier.slice(10)).toBe(later.slice(10));
+    expect(earlier.slice(0, 10) <= later.slice(0, 10)).toBe(true);
+    expect(earlier.slice(0, 10) < later.slice(0, 10)).toBe(true);
+  });
+});
