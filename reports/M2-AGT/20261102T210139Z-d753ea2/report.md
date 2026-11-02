@@ -4,9 +4,10 @@
 - 分支：`feat/m2-agent-runtime`（同一分支修复，未新开分支）
 - 基线：`origin/main` = `fd61e12`（green tag `green/M0-T04/2026-11-03-415087b`）
 - 契约合入：`origin/main` = `a81f748`（契约 PR #8，76 → 80 码）；合入提交 `f9c26ec`；**合入后最终 HEAD = `9b66f5c`**（head 变化与对齐回归见 §6）
+- M1 合入：`origin/main` = `5b34744`（M1 PR #5，新增 `packages/workspace-fs` / `editor-host`）；合入提交 `a365f25`；最终 HEAD 见 §7
 - 修复提交：`a97c5e5`、`eccb816`、`6338035`、`83d848b`、`d753ea2`、`1636e32`（回退测试锁自签）
 - 裁决依据：`docs/acceptance/M2-AGT/2026-11-03-m2/verdict.md`（BI-01 ~ BI-06）；第二轮独立复审纪律结论（AI-01 复发）
-- 状态：**PENDING-RESIGN（待验收方重签）**——BI-01 ~ BI-06 已通过独立复现；`d753ea2` 的 `tests.lock.json` 自签已于 `1636e32` 回退；契约 PR #8 合入后测试锁取 main 的 23 条基线（`8359d99`），`verify` 现为 **drift=26 / exit 1**（其中 `origin/main` 自身已带 12 条、M2 新增 14 条），等待验收方统一重签
+- 状态：**PENDING-RESIGN（待验收方重签）**——BI-01 ~ BI-06 已通过独立复现；`d753ea2` 的 `tests.lock.json` 自签已于 `1636e32` 回退；契约 PR #8 合入后测试锁取 main 的 23 条基线（`8359d99`），M1 合入后仍为 23 条；`verify` 现为 **drift=42 / exit 1**（`origin/main` 自身 28 条 + M2 新增 14 条，见 §7.5），等待验收方统一重签
 - 采集环境：macOS（Darwin 25.x）、Node `v22.23.2`、Vitest `2.1.9`
 - 采集位置：`/tmp/m2-agent`（`git worktree`，主检出未改动）
 
@@ -292,6 +293,101 @@ echo $?   # 0
 7ae95b4 fix(agent-runtime): 错误码统一引用契约注册表并对齐 retryable（5 文件）
 8359d99 chore(m2-agt): tests.lock.json 取 main 基线（23 条），等待验收方统一重签
 f9c26ec chore(m2-agt): 合入 main 契约 PR #8（a81f748）（merge commit）
+```
+
+---
+
+## 7. 合入 M1（`5b34744`）后的复采与风险复查
+
+> 第四轮补充：`origin/main` 前进到 `5b34744`（M1 PR #5，双亲 `a81f748` + `11798e0`）。后果：`packages/workspace-fs`、`editor-host` 进入根覆盖率分母；M1 把 `ASTER-FS-NOT-DIRECTORY` 统一改名为 `ASTER-FS-NOT-A-DIRECTORY`。本节数字全部在合入后重采。
+
+### 7.1 合入方式与冲突
+
+```bash
+git fetch origin            # origin/main = 5b34744
+git merge origin/main --no-ff -m "chore(m2-agt): 合入 main M1（5b34744）"
+# 合入提交 a365f25，父：3a358bc（分支）+ 5b34744（main）
+```
+
+- **冲突：0 处**（`MERGE_EXIT=0`，无 `CONFLICT`，无未合并路径）。
+- 合入带入 122 个文件、13682 行新增，全部为 main 侧资产（`packages/workspace-fs/**`、`packages/editor-host/**`、`reports/M1-WKS/**`、M1 相关根配置/脚本）。
+- `git diff --stat 3a358bc a365f25 -- packages/agent-runtime` → **无输出**（合入未改动 M2 源码）。
+- `git diff --stat 3a358bc a365f25 -- vitest.config.ts package.json tsconfig.*.json tests.lock.json` → **无输出**（根配置与锁文件无差异）。
+- `tests.lock.json`：本分支与 `origin/main` 均为 **locked=23**，无需再取；未签名、未新增条目。
+
+### 7.2 旧错误码复查（`ASTER-FS-NOT-DIRECTORY`）
+
+```bash
+grep -rn "ASTER-FS-NOT-DIRECTORY" packages/agent-runtime apps/desktop/src/preload
+# （无输出）→ exit 1
+grep -rn "ASTER-FS-NOT-DIRECTORY" packages/workspace-fs packages/editor-host
+# （无输出）→ exit 1
+```
+
+结论：**M2 工具层、写闸门、测试、错误映射均无旧码引用**，M1 的两个新包也无旧码引用。旧码仅存于契约的弃用登记（`packages/contracts/src/errors.ts` 的 `DEPRECATED_ERROR_CODES` / 注册表条目，以及 `ipc/host.ts` 的声明）与历史报告文本，属 INT-01 已批准的过渡期安排。
+
+M2 现用新码的位置：`packages/agent-runtime/src/fs/paths.ts`（`ASTER-FS-NOT-A-DIRECTORY`）与 `packages/agent-runtime/src/errors.ts` 的 40 码白名单。
+
+契约用例（旧码唯一引用点约束）：
+
+```bash
+vitest run --config vitest.config.ts packages/contracts/test
+# 1 file / 15 tests passed → exit 0
+```
+
+### 7.3 门禁真实退出码（合入 M1 后）
+
+| 门禁 | 退出码 | 结果 |
+| --- | --- | --- |
+| `tsc -p tsconfig.node.json` | 0 | 通过 |
+| `tsc -p tsconfig.renderer.json` | 0 | 通过 |
+| `eslint .` | 0 | 通过 |
+| `vitest run --config vitest.config.ts` | 0 | **43 文件 / 437 用例** 通过，skip **0** |
+| `test:coverage` | 0 | 全局行 **93.3%**、分支 **85.13%**（新增 `workspace-fs` / `editor-host` 后重算，不再沿用 93.67/84.99）；核心 5 文件仍 `ok:true` |
+| `contracts.test.ts`（单独） | 0 | 1 文件 / 15 用例 |
+| `gate:ipc-ledger` | 0 | 契约 16 / preload 16，差集 0 |
+| `gate:no-skip` | 0 | 通过 |
+| `gate:secrets` | 0 | 扫描 **230** 文件，命中 0 |
+| `gate:tests-lock --verify` | **1** | locked 23 / checked **62** / **drift=42**（见 7.5） |
+| `gate:evidence-verify --self-test` | 0 | 正反两类判定符合预期 |
+| `gate:evidence-verify <report.json>` | **2 / 1** | 见 7.4 |
+
+### 7.4 evidence-verify 现状（如实）
+
+- M2 证据包为 **markdown 形态**（`report.md`），没有 `report.json`，因此对其直接校验会返回 **exit 2 / ENV_ERROR**（"需要且仅需要一个 report.json 路径"）。这一形态自第一轮起即如此，M2 未引入 `spec/33 §5.1` 的结构化证据；本轮**重采**的是 `report.md`（§6/§7 的合入后数字），未伪造 `report.json`。
+- 用 main 上 M1 的真实证据包验证门禁本身：`reports/M1-WKS/20261103T043000Z-08626e9/report.json` → **exit 1**，失败原因是该包 6 个 artifact 指向**已移入 SUPERSEDED 目录的截图/report.md**（属 M1 证据包自身的历史缺陷，不是合入引入）；`--self-test` 为 0，说明门禁可正常工作。
+
+### 7.5 tests-lock 真实 drift（42 条，未重签）
+
+| 来源 | 条数 | 构成 |
+| --- | --- | --- |
+| `origin/main`（`5b34744` 单独检出复现：locked 23 / checked 48 / **drift 28**） | 28 | changed 3（`handlers.test.ts`、`preload/api.test.ts`、`contracts.test.ts`）+ new 25（`apps/desktop` 6、`docs/acceptance` 8、`workspace-fs` 9、`editor-host` 4、`host-channels` 等） |
+| M2 分支新增 | **14** | 全部 `packages/agent-runtime/src/**` 测试（`new`） |
+| **合计** | **42** | changed 3 + new 39 |
+
+### 7.6 `pnpm install --frozen-lockfile` 是否写脏 `pnpm-lock.yaml`
+
+```bash
+corepack pnpm install --frozen-lockfile
+# Scope: all 6 workspace projects / Lockfile is up to date, resolution step is skipped
+# Done in 367ms → exit 0
+```
+
+**结论：会写脏。** 即便 `--frozen-lockfile`，pnpm 9.12.3 仍会为 M1 新增的两个工作区包补 importer：
+
+```text
++  packages/editor-host: {}
++
++  packages/workspace-fs: {}
+```
+
+退出码为 0，但 `git status` 出现 ` M pnpm-lock.yaml`。已用 `git checkout -- pnpm-lock.yaml` **还原，未提交**，留待统一重签 PR 处理。
+
+### 7.7 本轮提交
+
+```text
+a365f25 chore(m2-agt): 合入 main M1（5b34744）（merge commit，冲突 0）
+（其后 1 个 docs 提交：记录 M1 合入后的复采与旧码复查，即本文件本次改动）
 ```
 
 ---
