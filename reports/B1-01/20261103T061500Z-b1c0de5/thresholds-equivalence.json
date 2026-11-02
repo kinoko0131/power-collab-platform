@@ -26,12 +26,18 @@
       "yamlLines": "15-17",
       "yamlValues": { "lines": 90, "branches": 75 },
       "authoritativeSource": "vitest.config.ts",
-      "sourceLines": "52-54",
+      "sourceLines": "71-72",
       "sourceSnippet": "thresholds: { lines: 90, branches: 75 }",
-      "sourceSha256": "e4855ecbbb819c504e9716fd00361e7ea36b5b8dee08e7791075e97a82f5db0f",
+      "sourceSha256": "be4e962bd70d42ea98a1a8e278109379614a46b13d8e96477326559452e44b17",
       "identical": true
     }
   ],
-  "conclusion": "ops/gates/thresholds.yaml 的取值与既有权威源逐项完全一致（core 90/80 ← coverage-core.mjs:32；global 90/75 ← vitest.config.ts:52-54），valueChange=none。新增该文件仅为收敛口径，未改变任何有效阈值，故不触发 spec/33 §6.1 的 arbiter 变更流程。",
+  "recheck": {
+    "at": "2026-11-03T07:12:00Z",
+    "reason": "合入 origin/main（b1c6d42）后复核：main 的 vitest.config.ts 因 M1/M3 扩充 include/coverage 导致阈值段落行号后移（52-54 → 71-72），阈值数值未变；coverage-core.mjs 的 FLOOR 与 thresholds.yaml 均未被 main 改动",
+    "valuesUnchanged": true,
+    "lineNumbersRefreshed": true
+  },
+  "conclusion": "ops/gates/thresholds.yaml 的取值与既有权威源逐项完全一致（core 90/80 ← coverage-core.mjs:32；global 90/75 ← vitest.config.ts:71-72），valueChange=none。合入 origin/main 后复核仍成立：阈值数值未变，仅 vitest.config.ts 的段落行号因 M1/M3 扩充 include/coverage 而后移。新增该文件仅为收敛口径，未改变任何有效阈值，故不触发 spec/33 §6.1 的 arbiter 变更流程。",
   "verificationCommand": "node scripts/gates/coverage-core.mjs（logs/11-f02-threshold-restored.log，exit=0）"
 }
