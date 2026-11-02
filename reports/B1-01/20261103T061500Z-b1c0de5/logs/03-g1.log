@@ -1,0 +1,31 @@
+# name: 03-g1
+# command: corepack pnpm@9.12.3 g1
+# startedAt: 2026-11-02T21:40:26.322Z
+# durationMs: 1415
+# exitCode: 0
+
+
+> powercollab@0.1.0 g1 <WORKTREE>
+> vitest run --config vitest.config.ts
+
+
+ RUN  v2.1.9 <WORKTREE>
+
+ ✓ apps/desktop/src/main/ipc/guard.test.ts (8 tests) 2ms
+ ✓ apps/desktop/src/main/window.test.ts (11 tests) 3ms
+ ✓ apps/desktop/src/main/security.test.ts (4 tests) 2ms
+ ✓ packages/contracts/test/contracts.test.ts (8 tests) 9ms
+ ✓ apps/desktop/src/preload/api.test.ts (9 tests) 8ms
+ ✓ apps/desktop/src/main/lifecycle/agent-supervisor.test.ts (9 tests) 6ms
+ ✓ packages/agent-runtime/src/agent-worker.test.ts (6 tests) 10ms
+ ✓ apps/desktop/src/main/ipc/handlers.test.ts (10 tests) 12ms
+ ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 12ms
+ ✓ apps/desktop/src/security/renderer-isolation.test.ts (4 tests) 5ms
+ ✓ apps/desktop/src/main/lifecycle/logger.test.ts (4 tests) 5ms
+ ✓ apps/desktop/src/main/ipc/channel-contract.test.ts (3 tests) 2ms
+
+ Test Files  12 passed (12)
+      Tests  97 passed (97)
+   Start at  05:40:27
+   Duration  471ms (transform 318ms, setup 0ms, collect 838ms, tests 77ms, environment 5ms, prepare 814ms)
+
