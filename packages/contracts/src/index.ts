@@ -1,0 +1,15 @@
+/**
+ * 契约包入口。应用侧只允许从这里导入（ESLint 禁止深路径）。
+ *
+ * 作者：Sam（@sam）
+ */
+export * from './errors.js';
+export * from './result.js';
+export * from './ids.js';
+export * from './ipc/channel.js';
+export * from './ipc/app.js';
+export * from './ipc/agent.js';
+export * from './ipc/agent-ping-schema.js';
+export * from './ipc/registry.js';
+export * from './ipc/public-api.js';
+export * from './agent-protocol.js';
