@@ -1,0 +1,10 @@
+{
+  "connectDelayMs": 0,
+  "firstByteDelayMs": 420,
+  "interChunkMs": 35,
+  "slowFirstByteMs": 30000,
+  "idleTimeoutMs": 60000,
+  "retryBackoffMs": 1000,
+  "retryAfterSec": 2,
+  "disconnectAfterFrames": 2
+}
