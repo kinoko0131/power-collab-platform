@@ -266,6 +266,23 @@ describe('错误码注册表', () => {
     expect(ERROR_REGISTRY['ASTER-CANCELLED'].retryable).toBe(false);
   });
 
+  it('spec/30 §2.4 的 5 个依赖统一码全部登记且不可重试', () => {
+    const depCodes = [
+      'ASTER-DEP-CREDENTIAL-MISSING',
+      'ASTER-DEP-CONTRACT-MISMATCH',
+      'ASTER-DEP-MODE-ILLEGAL',
+      'ASTER-DEP-PROFILE-NOT-FOUND',
+      'ASTER-DEP-ZEROCHANGE-VIOLATION',
+    ] as const;
+
+    for (const code of depCodes) {
+      expect(ERROR_CODES, code).toContain(code);
+      expect(ERROR_REGISTRY[code].retryable, code).toBe(false);
+    }
+    // 禁止各模块自造码：注册表外的 ASTER-DEP-* 一律视为契约缺口
+    expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-DEP-'))).toEqual([...depCodes]);
+  });
+
   it('弃用错误码指向已登记的保留码，且只有既有通道引用旧码', () => {
     for (const [legacy, replacement] of Object.entries(DEPRECATED_ERROR_CODES)) {
       expect(ERROR_CODES, legacy).toContain(legacy);

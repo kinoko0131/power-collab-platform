@@ -30,6 +30,7 @@ export type RecoverAction = (typeof RECOVER_ACTIONS)[number];
  * - TASK/TOOL/SEARCH/TERM/CKPT：M2 契约申请（CR-01，37 项）
  * - WORKSPACE/FS：M1 契约申请
  * - MODEL：M3 model-provider 归一化错误表（逐个对齐实现常量名）+ M2 的 TOKEN-DRIFT
+ *   + spec/30 §2.4 的 5 个 `ASTER-DEP-*` 依赖统一码
  * - SETTINGS：M3 settings 归一化裁决（见分组注释）
  */
 const CORE_ERROR_CODES = [
@@ -142,6 +143,11 @@ const MODEL_ERROR_CODES = [
   'ASTER-MODEL-CASSETTE-MISS',
   'ASTER-MODEL-TOKEN-DRIFT',
   'ASTER-DEP-CREDENTIAL-MISSING',
+  // spec/30 §2.4 统一错误码表：5 个 ASTER-DEP-* 必须集中登记，禁止各模块自造
+  'ASTER-DEP-CONTRACT-MISMATCH',
+  'ASTER-DEP-MODE-ILLEGAL',
+  'ASTER-DEP-PROFILE-NOT-FOUND',
+  'ASTER-DEP-ZEROCHANGE-VIOLATION',
 ] as const;
 
 /**
@@ -336,6 +342,34 @@ const MODEL_ERROR_META = [
   ['ASTER-MODEL-CASSETTE-MISS', '录制回放缺少对应磁带', false, ['copy_diagnostics'], true],
   ['ASTER-MODEL-TOKEN-DRIFT', 'token 计数与估算漂移超阈', true, ['retry_step'], false],
   ['ASTER-DEP-CREDENTIAL-MISSING', '缺少依赖所需的凭证', false, ['reconfigure_key'], true],
+  [
+    'ASTER-DEP-CONTRACT-MISMATCH',
+    '仿真与真实契约 schema/错误码不一致',
+    false,
+    ['copy_diagnostics', 'contact_admin'],
+    true,
+  ],
+  [
+    'ASTER-DEP-MODE-ILLEGAL',
+    '依赖运行模式非法（生产 mock 或同依赖多模式）',
+    false,
+    ['open_settings', 'manual_takeover'],
+    true,
+  ],
+  [
+    'ASTER-DEP-PROFILE-NOT-FOUND',
+    '仿真 profile 不存在或契约版本不匹配',
+    false,
+    ['copy_diagnostics', 'open_settings'],
+    true,
+  ],
+  [
+    'ASTER-DEP-ZEROCHANGE-VIOLATION',
+    'mock/real 切换前后代码差异非空',
+    false,
+    ['manual_takeover', 'copy_diagnostics'],
+    true,
+  ],
 ] as const satisfies readonly ErrorMetaRow[];
 
 const SETTINGS_ERROR_META = [
