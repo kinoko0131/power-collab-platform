@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "B1-01",
+  "ratificationType": "verifier-e2e-change-ratification",
+  "ratifiedBy": "verifier:b1-01-acceptance",
+  "ratifiedByRole": "verifier",
+  "recordedBy": "impl-b1-gate-hardening",
+  "ticket": "B1-01/BI-2#7",
+  "date": "2026-11-03",
+  "file": "apps/desktop/src/e2e/m0-smoke.test.ts",
+  "diffStat": { "additions": 15, "deletions": 1 },
+  "hashes": {
+    "baselineGitBlob": "b085f7c0d644561fb20be195681d2273b67839dd",
+    "currentGitBlob": "431f123712cda458c41d344a34cae9abc7488b45",
+    "baselineSha256": "a05dd90a8c7af4fe4bccbcdac0988f3925a577250a5cd78533fc5b12ebc5f574",
+    "currentSha256": "59e6c105fc40c48cc08ccfe8ee2dc1091e250918732ae5eab72052634824af4b"
+  },
+  "changes": [
+    {
+      "kind": "added-function",
+      "symbol": "createLaunchArgs",
+      "before": "electron.launch({ args: [MAIN_ENTRY] })",
+      "after": "electron.launch({ args: createLaunchArgs() })",
+      "description": "仅构造 Electron 启动参数：CI 且 linux 时前置 --no-sandbox / --disable-gpu / --disable-dev-shm-usage，最后一项仍是 MAIN_ENTRY"
+    }
+  ],
+  "assertionsUnchanged": true,
+  "assertionCount": { "before": 17, "after": 17 },
+  "skipsAdded": 0,
+  "assertionRelaxed": false,
+  "ciEvidence": {
+    "provider": "GitHub Actions",
+    "runId": 41516768762,
+    "headSha": "a64bcb380be833cafbef27715d9264c4f5459b6d",
+    "conclusion": "success",
+    "url": "https://github.com/kinoko0131/power-collab-platform/actions/runs/41516768762"
+  },
+  "attestation": "追认结论由验收方作出：改动仅涉及启动参数与环境适配，未删除/跳过用例、未放宽断言、未调整超时或重试；实现方只负责归档，不构成验收自签。"
+}
