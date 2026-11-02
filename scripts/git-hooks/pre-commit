@@ -64,6 +64,16 @@ if [ ! -x "$(dirname "$0")/commit-msg" ]; then
   echo "[pre-commit] 警告：未找到可执行的 commit-msg 钩子，提交信息格式将不被校验" >&2
 fi
 
+# 3b) tests.lock.json 票据闸门（spec/33 §6.2.5 结构性防复发）
+#     变更锁必须携带 reports/tickets/<id>.json（ticketUrl/signedBy/signedAt/artifactSha256）；
+#     内容与权威基线完全一致（去签署回退）直接放行。尾注校验由 commit-msg 承担。
+if ! vt_out="$(node scripts/gates/verifier-ticket.mjs --staged 2>&1)"; then
+  echo "[pre-commit] tests.lock.json 变更被拒绝：缺少 verifier 票据或票据无效" >&2
+  echo "[pre-commit] 详情：$vt_out" >&2
+  echo "[pre-commit] 锁文件只能由验收方在 test/<taskId>-acceptance 分支重签（spec/33 §6.2）" >&2
+  status=1
+fi
+
 # 4) O-6 钩子审计留痕：提交通过时写 pending 记录，由 post-commit 转成带 sha 的最终记录
 #    说明：--no-verify 会跳过全部钩子，因此"无审计记录"是可检测信号，但不是不可绕过的证明。
 #    加固：pending 记录本次暂存树的 hash（git write-tree）。若提交前 index 被换成别的内容，

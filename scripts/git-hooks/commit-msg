@@ -31,6 +31,15 @@ abort_audit() {
   rm -f "$audit_dir/commit-msg"
 }
 
+# tests.lock.json 票据闸门（spec/33 §6.2.5）：变更锁必须带 `Verifier-Ticket: <id>` 尾注，
+# 且对应票据必须已暂存、artifactSha256 与暂存锁一致。与 pre-commit 的暂存校验互补。
+if ! vt_out="$(node scripts/gates/verifier-ticket.mjs --commit-msg "$msg_file" 2>&1)"; then
+  echo "[commit-msg] tests.lock.json 变更缺少 Verifier-Ticket 尾注或票据不匹配" >&2
+  echo "[commit-msg] 详情：$vt_out" >&2
+  abort_audit
+  exit 1
+fi
+
 CONVENTIONAL_PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'
 
 # 忽略注释行与空行，取首个有效行作为标题
