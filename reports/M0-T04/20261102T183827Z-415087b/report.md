@@ -51,7 +51,7 @@
 干净树复现步骤（评审可直接执行）：
 
 ```bash
-git clone https://github.com/kinoko0131/trae-clone.git /tmp/m0-clone-r3
+git clone https://github.com/kinoko0131/power-collab-platform.git /tmp/m0-clone-r3
 git -C /tmp/m0-clone-r3 checkout feat/m0-scaffold-r3
 cd /tmp/m0-clone-r3
 node scripts/gates/scope.mjs --diff 85f8147..HEAD      # 期望 exit 0，claimSource=default

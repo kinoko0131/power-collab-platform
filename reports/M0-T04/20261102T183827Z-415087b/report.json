@@ -1009,8 +1009,8 @@
     {
       "type": "document",
       "path": "report.md",
-      "sha256": "526a8a89c308fa92400a6c933b69eb3f95777a06bab23b65d824da74531b5504",
-      "bytes": 14050
+      "sha256": "314f1fed02a08b6c425b06cbedd4cbb0c08fc2877e791affb00d6afad26de2da",
+      "bytes": 14061
     }
   ],
   "rollback": {
@@ -1021,13 +1021,13 @@
   "signoff": {
     "implementer": {
       "id": "impl-m0-scaffold-r3",
-      "at": "2026-11-02T18:48:34.964Z",
+      "at": "2026-11-02T18:49:17.210Z",
       "sig": "aa56cb3f862d27dfbf05330dbbe27b7e42fc7a58b518b53f7f450c8cf9424204"
     },
     "acceptance": null
   },
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "584c1721b3eb4e8d2cfd635f6f46a15e06f89fdb5f3f98881bc054833d8a9137"
+    "bundleSelfSha256": "129895cd644dad1388766f0a18a553e633280be12bae18f82cf6786f64e1e334"
   }
 }
