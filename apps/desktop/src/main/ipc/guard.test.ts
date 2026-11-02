@@ -43,4 +43,16 @@ describe('isTrustedSourceUrl', () => {
     expect(isTrustedSourceUrl('https://example.com/', [])).toBe(false);
     expect(isTrustedSourceUrl('https://example.com/', [''])).toBe(false);
   });
+
+  // R-01 回归：旧实现用 startsWith 判前缀，以下三种地址都会被误判为可信
+  it('R-01 回归：拒绝同前缀伪装路径（后缀文件、目录穿越、编码穿越）', () => {
+    expect(isTrustedSourceUrl(`${RENDERER_URL}.bak`, ALLOWED_PREFIXES)).toBe(false);
+    expect(isTrustedSourceUrl(`${RENDERER_URL}/../../evil.html`, ALLOWED_PREFIXES)).toBe(false);
+    expect(isTrustedSourceUrl(`${RENDERER_URL}%2F..%2Fevil.html`, ALLOWED_PREFIXES)).toBe(false);
+  });
+
+  it('query 与 hash 差异仍是同一页面，不应误拒', () => {
+    expect(isTrustedSourceUrl(`${RENDERER_URL}?v=1`, ALLOWED_PREFIXES)).toBe(true);
+    expect(isTrustedSourceUrl(`${RENDERER_URL}#/settings`, ALLOWED_PREFIXES)).toBe(true);
+  });
 });

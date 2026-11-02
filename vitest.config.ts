@@ -2,8 +2,14 @@ import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 /**
- * 单元/契约/安全共用一套 Node 环境配置；
- * 覆盖率只统计本模块真实可测的实现文件，避免用空目录稀释分母。
+ * 单元/契约/安全共用一套 Node 环境配置。
+ *
+ * 覆盖率口径（B-02）：
+ * - 全项目真实执行 thresholds：行 ≥90、分支 ≥75，不足即让 `test:coverage` 失败；
+ * - 安全核心 4 个文件（router/window/security/handlers）纳入统计，其单文件
+ *   行 ≥90 / 分支 ≥80 的门槛由 `scripts/gates/coverage-core.mjs` 依据
+ *   `coverage/coverage-summary.json` 逐文件判定（v8 thresholds 不支持按 glob 分级）。
+ *
  * 别名与 tsconfig.base.json 的 paths 对齐，测试不得使用跨包相对路径。
  */
 export default defineConfig({
@@ -35,8 +41,18 @@ export default defineConfig({
         'apps/desktop/src/main/lifecycle/agent-supervisor.ts',
         'apps/desktop/src/preload/api.ts',
         'apps/desktop/src/main/ipc/guard.ts',
+        // 安全核心：来源校验/超时/沙箱/权限全部纳入分母，避免"未统计=视为达标"
+        'apps/desktop/src/main/ipc/router.ts',
+        'apps/desktop/src/main/ipc/handlers.ts',
+        'apps/desktop/src/main/window.ts',
+        'apps/desktop/src/main/security.ts',
       ],
       exclude: ['**/*.test.ts', '**/index.ts', '**/public-api.ts'],
+      // 真实生效的全局阈值：任一项不足，进程以非 0 退出
+      thresholds: {
+        lines: 90,
+        branches: 75,
+      },
     },
   },
 });

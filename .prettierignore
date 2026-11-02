@@ -6,4 +6,6 @@ node_modules/
 dist/
 coverage/
 fixtures/
+# 证据包是哈希校验对象，禁止被格式化改写
+reports/
 vendor/
