@@ -446,7 +446,7 @@ describe('Tool Bus 批次调度', () => {
         argsHash: 'hash_0',
         risk: 'R2',
       }),
-    ).toThrow(/审批令牌已过期/);
+    ).toThrow(/审批已过期/);
   });
 });
 

@@ -47,11 +47,11 @@ describe('io', () => {
     expect(await readFile(target, 'utf8')).toBe('next');
     await expect(
       atomicWriteFile(join(root, 'huge.bin'), Buffer.alloc(MAX_WRITE_BYTES + 1)),
-    ).rejects.toThrow(/大小限制/);
+    ).rejects.toThrow(/文件过大/);
   });
 
   it('读取：缺失、目录、二进制与截断映射到规范错误码', async () => {
-    await expect(readTextFile(join(root, 'missing.txt'))).rejects.toThrow(/路径不存在/);
+    await expect(readTextFile(join(root, 'missing.txt'))).rejects.toThrow(/文件或目录不存在/);
     await expect(readTextFile(root)).rejects.toThrow(/目标是目录/);
     await writeFile(join(root, 'bin.dat'), Buffer.from([0x00, 0x01]));
     await expect(readTextFile(join(root, 'bin.dat'))).rejects.toThrow(/二进制/);
@@ -68,7 +68,7 @@ describe('io', () => {
     expect(await hashFileOrNull(join(root, 'missing'))).toBeNull();
     await writeFile(join(root, 'a.txt'), 'a', 'utf8');
     expect(await hashFileOrNull(join(root, 'a.txt'))).toMatch(/^[0-9a-f]{64}$/);
-    await expect(hashFileOrNull(root)).rejects.toThrow(/权限不足|ASTER-FS-PERMISSION/);
+    await expect(hashFileOrNull(root)).rejects.toThrow(/没有访问该路径的权限|ASTER-FS-PERMISSION/);
     await removeIfExists(join(root, 'missing'));
     await removeIfExists(join(root, 'a.txt'));
     expect(await hashFileOrNull(join(root, 'a.txt'))).toBeNull();
@@ -79,10 +79,10 @@ describe('paths', () => {
   it('词法护栏：绝对路径、空路径、越界与根目录', () => {
     expect(toWorkspaceRelative(root, '.').relPath).toBe('.');
     expect(toWorkspaceRelative(root, 'src/a.ts').relPath).toBe('src/a.ts');
-    expect(() => toWorkspaceRelative(root, '')).toThrow(/越出工作区/);
-    expect(() => toWorkspaceRelative(root, '/etc/passwd')).toThrow(/越出工作区/);
-    expect(() => toWorkspaceRelative(root, '../x')).toThrow(/越出工作区/);
-    expect(() => toWorkspaceRelative(root, 'a\u0000b')).toThrow(/越出工作区/);
+    expect(() => toWorkspaceRelative(root, '')).toThrow(/超出工作区范围/);
+    expect(() => toWorkspaceRelative(root, '/etc/passwd')).toThrow(/超出工作区范围/);
+    expect(() => toWorkspaceRelative(root, '../x')).toThrow(/超出工作区范围/);
+    expect(() => toWorkspaceRelative(root, 'a\u0000b')).toThrow(/超出工作区范围/);
   });
 
   it('realpath 护栏拦截 symlink 逃逸，允许不存在的叶子', async () => {
@@ -90,7 +90,7 @@ describe('paths', () => {
     await mkdir(join(root, 'src'));
     await symlink(outside, join(root, 'src', 'link'));
     await expect(assertRealPathInside(root, join(root, 'src', 'link', 'x'))).rejects.toThrow(
-      /越出工作区/,
+      /超出工作区范围/,
     );
     await expect(
       assertRealPathInside(root, join(root, 'src', 'missing.ts')),
@@ -101,7 +101,7 @@ describe('paths', () => {
   it('目录校验与参数读取', async () => {
     await mkdir(join(root, 'dir'));
     await expect(assertDirectory(join(root, 'dir'))).resolves.toBeUndefined();
-    await expect(assertDirectory(join(root, 'missing'))).rejects.toThrow(/路径不存在/);
+    await expect(assertDirectory(join(root, 'missing'))).rejects.toThrow(/文件或目录不存在/);
     await writeFile(join(root, 'file.txt'), 'f', 'utf8');
     await expect(assertDirectory(join(root, 'file.txt'))).rejects.toThrow(/不是目录/);
     expect(readString({ a: 'x' }, 'a')).toBe('x');

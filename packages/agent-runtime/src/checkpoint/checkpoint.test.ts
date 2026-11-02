@@ -61,7 +61,7 @@ describe('Checkpoint 存储', () => {
     const raw = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
     raw['message'] = 'tampered';
     await writeFile(path, JSON.stringify(raw), 'utf8');
-    await expect(checkpoints.get(manifest.checkpointId)).rejects.toThrow(/回退点已损坏/);
+    await expect(checkpoints.get(manifest.checkpointId)).rejects.toThrow(/Checkpoint 内容校验失败/);
   });
 
   it('回滚恢复基线内容，并保留 pre_restore 快照', async () => {
@@ -126,7 +126,7 @@ describe('Checkpoint 存储', () => {
 
   it('找不到 checkpoint 与损坏日志分别报规范错误/待处理', async () => {
     const checkpoints = store();
-    await expect(checkpoints.restore('ckpt_missing')).rejects.toThrow(/找不到可用回退点/);
+    await expect(checkpoints.restore('ckpt_missing')).rejects.toThrow(/Checkpoint 不存在/);
 
     await atomicWriteFile(
       join(checkpointRoot, 'restores', 'broken.json'),
@@ -180,7 +180,7 @@ describe('Checkpoint 存储', () => {
     // 锁住目录：a.txt 能写，locked/b.txt 写失败（rename/temp 均无权限）
     await chmod(join(workspace, 'locked'), 0o555);
     try {
-      await expect(checkpoints.restore(manifest.checkpointId)).rejects.toThrow(/回滚/);
+      await expect(checkpoints.restore(manifest.checkpointId)).rejects.toThrow(/恢复失败/);
     } finally {
       await chmod(join(workspace, 'locked'), 0o755);
     }
@@ -215,7 +215,7 @@ describe('Checkpoint 存储', () => {
     };
     await chmod(join(workspace, 'locked'), 0o555);
     try {
-      await expect(checkpoints.restore(manifest.checkpointId)).rejects.toThrow(/回滚/);
+      await expect(checkpoints.restore(manifest.checkpointId)).rejects.toThrow(/恢复失败/);
     } finally {
       await chmod(join(workspace, 'locked'), 0o755);
     }

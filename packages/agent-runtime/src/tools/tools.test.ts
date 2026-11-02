@@ -91,14 +91,14 @@ describe('fs.read_file / fs.list_dir', () => {
   it('拒绝越界路径、二进制与缺失文件', async () => {
     await expect(
       readFileTool.execute(context(), { path: '../escape.txt' }, invocation()),
-    ).rejects.toThrow(/路径越出工作区/);
+    ).rejects.toThrow(/超出工作区范围/);
     await writeFile(join(workspace, 'bin.dat'), Buffer.from([0x00, 0x01]));
     await expect(
       readFileTool.execute(context(), { path: 'bin.dat' }, invocation()),
     ).rejects.toThrow(/二进制/);
     await expect(
       readFileTool.execute(context(), { path: 'missing.ts' }, invocation()),
-    ).rejects.toThrow(/路径不存在/);
+    ).rejects.toThrow(/文件或目录不存在/);
     await expect(
       readFileTool.execute(context(), { path: 'a-dir' }, invocation()),
     ).rejects.toThrow();
@@ -110,7 +110,7 @@ describe('fs.read_file / fs.list_dir', () => {
     await symlink(join(outside, 'secret.txt'), join(workspace, 'link.txt'));
     await expect(
       readFileTool.execute(context(), { path: 'link.txt' }, invocation()),
-    ).rejects.toThrow(/路径越出工作区/);
+    ).rejects.toThrow(/超出工作区范围/);
     await rm(outside, { recursive: true, force: true });
   });
 
@@ -157,7 +157,7 @@ describe('search.text', () => {
     ).result as { matches: { path: string }[] };
     expect(literal.matches[0]?.path).toBe('a.ts');
     await expect(grepTool.execute(context(), { pattern: '[' }, invocation())).rejects.toThrow(
-      /正则表达式非法/,
+      /检索正则表达式不合法/,
     );
   });
 });
@@ -230,7 +230,7 @@ describe('fs.propose_patch / fs.apply_patch', () => {
         { path: 'a.ts', dryRun: false, edits: [{ find: 'x', replace: 'y' }] },
         invocation(),
       ),
-    ).rejects.toThrow(/回退点/);
+    ).rejects.toThrow(/Checkpoint 不存在/);
     await expect(
       applyPatchTool.execute(
         context(),
@@ -242,28 +242,28 @@ describe('fs.propose_patch / fs.apply_patch', () => {
         },
         invocation(),
       ),
-    ).rejects.toThrow(/找不到可用回退点/);
+    ).rejects.toThrow(/Checkpoint 不存在/);
     await expect(
       proposePatchTool.execute(
         context(),
         { path: 'a.ts', expectedSha256: 'deadbeef', edits: [{ find: 'x', replace: 'y' }] },
         invocation(),
       ),
-    ).rejects.toThrow(/基线已变化/);
+    ).rejects.toThrow(/文件已被外部修改/);
     await expect(
       proposePatchTool.execute(
         context(),
         { path: 'a.ts', edits: [{ find: 'x', replace: 'y' }] },
         invocation(),
       ),
-    ).rejects.toThrow(/补丁块冲突/);
+    ).rejects.toThrow(/补丁应用冲突/);
     await expect(
       proposePatchTool.execute(
         context(),
         { path: 'a.ts', edits: [{ find: 'nope', replace: 'y' }] },
         invocation(),
       ),
-    ).rejects.toThrow(/补丁块冲突/);
+    ).rejects.toThrow(/补丁应用冲突/);
     await expect(
       proposePatchTool.execute(context(), { path: 'a.ts', edits: [] }, invocation()),
     ).rejects.toThrow(AgentRuntimeError);

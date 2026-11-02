@@ -86,10 +86,10 @@ function runtimeErrorOf(fn: () => unknown): AgentRuntimeError {
 describe('term.run', () => {
   it('白名单外命令与 shell 元字符一律拦截', () => {
     expect(() => assertCommandAllowed('pnpm test')).not.toThrow();
-    expect(() => assertCommandAllowed('rm -rf /')).toThrow(/安全策略拦截/);
-    expect(() => assertCommandAllowed('pnpm test && rm -rf /')).toThrow(/安全策略拦截/);
-    expect(() => assertCommandAllowed('pnpm test | sh')).toThrow(/安全策略拦截/);
-    expect(() => assertCommandAllowed(' pnpm test')).toThrow(/安全策略拦截/);
+    expect(() => assertCommandAllowed('rm -rf /')).toThrow(/被策略拦截/);
+    expect(() => assertCommandAllowed('pnpm test && rm -rf /')).toThrow(/被策略拦截/);
+    expect(() => assertCommandAllowed('pnpm test | sh')).toThrow(/被策略拦截/);
+    expect(() => assertCommandAllowed(' pnpm test')).toThrow(/被策略拦截/);
   });
 
   it('执行白名单命令并透传输出；超时与环境变量违规报错', async () => {
@@ -115,10 +115,10 @@ describe('term.run', () => {
         { command: 'pnpm test', env: { SECRET_KEY: 'x' } },
         invocation(),
       ),
-    ).rejects.toThrow(/环境变量不在白名单/);
+    ).rejects.toThrow(/环境变量不被允许/);
     await expect(
       runCommandTool.execute(context(), { command: 'pnpm test', env: 'bad' }, invocation()),
-    ).rejects.toThrow(/环境变量不在白名单/);
+    ).rejects.toThrow(/环境变量不被允许/);
     const timedOut = context({
       commands: async () => ({
         exitCode: null,
@@ -140,10 +140,10 @@ describe('term.run', () => {
     });
     await expect(
       runCommandTool.execute(spawnFailed, { command: 'pnpm test' }, invocation()),
-    ).rejects.toThrow(/命令启动失败/);
+    ).rejects.toThrow(/进程启动失败/);
     await expect(
       runCommandTool.execute(context(), { command: 'pnpm test', cwd: '../x' }, invocation()),
-    ).rejects.toThrow(/路径越出工作区/);
+    ).rejects.toThrow(/超出工作区范围/);
   });
 });
 
@@ -179,20 +179,20 @@ describe('todo.write / ask_user', () => {
         },
         invocation(),
       ),
-    ).rejects.toThrow(/超过上限/);
+    ).rejects.toThrow(/超出上限/);
   });
 
   it('无窗口/超时/成功三种应答', async () => {
     await expect(
       askUserTool.execute(context(), { question: '继续？' }, invocation()),
-    ).rejects.toThrow(/没有可应答的窗口/);
+    ).rejects.toThrow(/没有可用的活动窗口/);
     await expect(
       askUserTool.execute(
         context({ askUser: async () => ({ answer: '', timedOut: true }) }),
         { question: '继续？' },
         invocation(),
       ),
-    ).rejects.toThrow(/提问已过期/);
+    ).rejects.toThrow(/等待窗口已过/);
     const ok = (
       await askUserTool.execute(
         context({ askUser: async () => ({ answer: 'yes', timedOut: false }) }),

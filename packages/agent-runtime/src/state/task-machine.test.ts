@@ -207,7 +207,7 @@ describe('任务状态机迁移表', () => {
       const terminal = state === 'completed' || state === 'failed' || state === 'cancelled';
       expect(legalTriggers(state).includes('cancel')).toBe(!terminal);
     }
-    expect(() => transition(taskIn('completed'), 'cancel')).toThrow(/任务状态不允许该迁移/);
+    expect(() => transition(taskIn('completed'), 'cancel')).toThrow(/任务状态迁移不合法/);
     expect(() => assertNotTerminal(taskIn('failed'))).toThrow(AgentRuntimeError);
   });
 
