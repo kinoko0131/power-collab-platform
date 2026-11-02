@@ -8,7 +8,15 @@ import { createPrivateOpenAiAdapter } from '../src/adapter/private-openai.js';
 import { createProbePlan } from '../src/adapter/probe.js';
 import { contextError, isGatewayError } from '../src/errors.js';
 import type { Transport, TransportResponse } from '../src/types.js';
-import { collect, contextOf, doneFrame, endpointOf, frameOf, requestOf, textChunk } from './support.js';
+import {
+  collect,
+  contextOf,
+  doneFrame,
+  endpointOf,
+  frameOf,
+  requestOf,
+  textChunk,
+} from './support.js';
 
 function streamOf(frames: string[]): AsyncIterable<Uint8Array> {
   return (async function* (): AsyncGenerator<Uint8Array> {
@@ -52,7 +60,13 @@ describe('OpenAI 兼容私有端点适配器', () => {
     const request = adapter.buildRequest(
       requestOf({
         endpointId: 'dep.private',
-        tools: [{ name: 'read_file', description: '读文件', parameters: { type: 'object', properties: {} } }],
+        tools: [
+          {
+            name: 'read_file',
+            description: '读文件',
+            parameters: { type: 'object', properties: {} },
+          },
+        ],
         toolChoice: 'required',
         maxOutputTokens: 300,
       }),
@@ -70,7 +84,9 @@ describe('OpenAI 兼容私有端点适配器', () => {
   it('流式 usage 缺失时只产出 done（由网关估算补齐）', async () => {
     const adapter = createPrivateOpenAiAdapter(dummyTransport);
     const { ctx } = contextOf();
-    const events = await collect(adapter.parseStream(streamOf([textChunk('答案', 'stop'), doneFrame()]), ctx));
+    const events = await collect(
+      adapter.parseStream(streamOf([textChunk('答案', 'stop'), doneFrame()]), ctx),
+    );
     expect(events.some((event) => event.type === 'gateway.usage')).toBe(false);
     expect(events.at(-1)).toMatchObject({ type: 'gateway.done', finishReason: 'stop' });
   });
@@ -98,7 +114,9 @@ describe('OpenAI 兼容私有端点适配器', () => {
     await collect(
       adapter.parseStream(
         streamOf([
-          frameOf({ choices: [{ index: 0, delta: { content: 'x' }, finish_reason: 'vendor_stop' }] }),
+          frameOf({
+            choices: [{ index: 0, delta: { content: 'x' }, finish_reason: 'vendor_stop' }],
+          }),
           doneFrame(),
         ]),
         { ...ctx, onDiagnostic: (event) => diagnostics.push(event.code) },
@@ -113,7 +131,10 @@ describe('OpenAI 兼容私有端点适配器', () => {
     let caught: unknown;
     try {
       for await (const event of adapter.parseStream(
-        streamOf([textChunk('部分'), frameOf({ error: { message: 'upstream boom', type: 'server_error' } })]),
+        streamOf([
+          textChunk('部分'),
+          frameOf({ error: { message: 'upstream boom', type: 'server_error' } }),
+        ]),
         ctx,
       )) {
         void event;
@@ -134,7 +155,10 @@ describe('OpenAI 兼容私有端点适配器', () => {
     let caught: unknown;
     try {
       for await (const event of adapter.parseStream(
-        streamOf([frameOf({ choices: [{ index: 0, delta: {}, finish_reason: 'content_filter' }] }), doneFrame()]),
+        streamOf([
+          frameOf({ choices: [{ index: 0, delta: {}, finish_reason: 'content_filter' }] }),
+          doneFrame(),
+        ]),
         ctx,
       )) {
         void event;
@@ -150,7 +174,9 @@ describe('OpenAI 兼容私有端点适配器', () => {
     // P1=200、P2=400（不支持 tool_choice=required）、P3=200、P4=200 但无 usage
     const statuses = [200, 400, 200, 200];
     const bodies = ['{}', '{}', '{}', '{}'];
-    const adapter = createPrivateOpenAiAdapter(queueTransport(statuses, bodies), { streamUsage: true });
+    const adapter = createPrivateOpenAiAdapter(queueTransport(statuses, bodies), {
+      streamUsage: true,
+    });
     const result = await adapter.probe(privateEndpoint(), new AbortController().signal);
     expect(result.status).toBe('partial');
     expect(result.capabilities.toolChoice).toBe('auto');

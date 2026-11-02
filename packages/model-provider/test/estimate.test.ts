@@ -26,7 +26,11 @@ describe('Token 估算', () => {
   it('消息与工具开销计入总量且单调', () => {
     const messages: ChatMessage[] = [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }];
     const tools: ToolSchema[] = [
-      { name: 'read_file', description: '读取文件', parameters: { type: 'object', properties: {} } },
+      {
+        name: 'read_file',
+        description: '读取文件',
+        parameters: { type: 'object', properties: {} },
+      },
     ];
     const base = estimateTokens(messages, []);
     const withTool = estimateTokens(messages, tools);

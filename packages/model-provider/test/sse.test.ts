@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { parseSse } from '../src/sse.js';
 import { bytesOf, splitBytes } from './support.js';
 
-async function collectFrames(chunks: Uint8Array[]): Promise<Array<{ data: string; event?: string }>> {
+async function collectFrames(
+  chunks: Uint8Array[],
+): Promise<Array<{ data: string; event?: string }>> {
   const output: Array<{ data: string; event?: string }> = [];
   for await (const frame of parseSse(
     (async function* (): AsyncGenerator<Uint8Array> {

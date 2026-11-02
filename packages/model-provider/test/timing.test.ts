@@ -33,7 +33,10 @@ describe('时序仿真', () => {
       clock,
       state: { receivedDeltas: 0 },
     };
-    const response = await transport.open(adapter.buildRequest(requestOf(), endpointOf()), new AbortController().signal);
+    const response = await transport.open(
+      adapter.buildRequest(requestOf(), endpointOf()),
+      new AbortController().signal,
+    );
     if (response.body === null) throw new Error('合成传输层必须返回 body');
     const events = await collect(adapter.parseStream(response.body, ctx));
     const deltas = events.filter((event) => event.type === 'gateway.text_delta');

@@ -80,7 +80,11 @@ export function doneFrame(): string {
   return 'data: [DONE]\n\n';
 }
 
-export function textChunk(content: string, finishReason: string | null = null, usage?: unknown): string {
+export function textChunk(
+  content: string,
+  finishReason: string | null = null,
+  usage?: unknown,
+): string {
   const payload: Record<string, unknown> = {
     id: 'chatcmpl-1',
     object: 'chat.completion.chunk',

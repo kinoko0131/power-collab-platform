@@ -8,7 +8,15 @@ import { createDeepSeekAdapter } from '../src/adapter/deepseek.js';
 import { isGatewayError } from '../src/errors.js';
 import { CassetteTransport, hashProviderRequest } from '../src/transport/cassette.js';
 import type { Diagnostics } from './diagnostics.js';
-import { collect, contextOf, doneFrame, endpointOf, frameOf, requestOf, textChunk } from './support.js';
+import {
+  collect,
+  contextOf,
+  doneFrame,
+  endpointOf,
+  frameOf,
+  requestOf,
+  textChunk,
+} from './support.js';
 
 function streamOf(frames: string[]): AsyncIterable<Uint8Array> {
   return (async function* (): AsyncGenerator<Uint8Array> {
@@ -27,7 +35,9 @@ describe('DeepSeek 适配器', () => {
     const adapter = createDeepSeekAdapter(offlineTransport());
     const { ctx } = contextOf();
     const frames = [
-      frameOf({ choices: [{ index: 0, delta: { reasoning_content: '先思考' }, finish_reason: null }] }),
+      frameOf({
+        choices: [{ index: 0, delta: { reasoning_content: '先思考' }, finish_reason: null }],
+      }),
       textChunk('你'),
       textChunk('好'),
       frameOf({
@@ -45,7 +55,12 @@ describe('DeepSeek 适配器', () => {
       'gateway.done',
     ]);
     const usage = events.find((event) => event.type === 'gateway.usage');
-    expect(usage).toMatchObject({ inputTokens: 12, outputTokens: 3, cachedTokens: 4, source: 'provider' });
+    expect(usage).toMatchObject({
+      inputTokens: 12,
+      outputTokens: 3,
+      cachedTokens: 4,
+      source: 'provider',
+    });
     const done = events.find((event) => event.type === 'gateway.done');
     expect(done).toMatchObject({ finishReason: 'stop' });
   });
@@ -60,7 +75,12 @@ describe('DeepSeek 适配器', () => {
             index: 0,
             delta: {
               tool_calls: [
-                { index: 0, id: 'call_1', type: 'function', function: { name: 'read_file', arguments: '' } },
+                {
+                  index: 0,
+                  id: 'call_1',
+                  type: 'function',
+                  function: { name: 'read_file', arguments: '' },
+                },
               ],
             },
             finish_reason: null,
@@ -90,7 +110,9 @@ describe('DeepSeek 适配器', () => {
     const events = await collect(adapter.parseStream(streamOf(frames), ctx));
     expect(events.filter((event) => event.type === 'gateway.tool_call_delta')).toHaveLength(3);
     const doneCall = events.find((event) => event.type === 'gateway.tool_call_done');
-    expect(doneCall).toMatchObject({ call: { id: 'call_1', name: 'read_file', arguments: { path: 'a.txt' } } });
+    expect(doneCall).toMatchObject({
+      call: { id: 'call_1', name: 'read_file', arguments: { path: 'a.txt' } },
+    });
     expect(events.at(-1)).toMatchObject({ type: 'gateway.done', finishReason: 'tool_calls' });
   });
 
@@ -106,7 +128,10 @@ describe('DeepSeek 适配器', () => {
     const diagnostics: Diagnostics = [];
     const { ctx } = contextOf();
     const events = await collect(
-      adapter.parseStream(streamOf([textChunk('partial')]), { ...ctx, onDiagnostic: (event) => diagnostics.push(event) }),
+      adapter.parseStream(streamOf([textChunk('partial')]), {
+        ...ctx,
+        onDiagnostic: (event) => diagnostics.push(event),
+      }),
     );
     expect(events.at(-1)).toMatchObject({ type: 'gateway.done', finishReason: 'length' });
     expect(diagnostics.map((event) => event.code)).toContain('MODEL-DONE-MISSING');
@@ -115,7 +140,9 @@ describe('DeepSeek 适配器', () => {
   it('上游未返回 usage 时不伪造用量事件（交由网关估算降级）', async () => {
     const adapter = createDeepSeekAdapter(offlineTransport());
     const { ctx } = contextOf();
-    const events = await collect(adapter.parseStream(streamOf([textChunk('hi', 'stop'), doneFrame()]), ctx));
+    const events = await collect(
+      adapter.parseStream(streamOf([textChunk('hi', 'stop'), doneFrame()]), ctx),
+    );
     expect(events.some((event) => event.type === 'gateway.usage')).toBe(false);
   });
 
@@ -126,7 +153,11 @@ describe('DeepSeek 适配器', () => {
     await collect(
       adapter.parseStream(
         streamOf([
-          frameOf({ choices: [{ index: 0, delta: { content: 'x', future_field: 1 }, finish_reason: 'weird_stop' }] }),
+          frameOf({
+            choices: [
+              { index: 0, delta: { content: 'x', future_field: 1 }, finish_reason: 'weird_stop' },
+            ],
+          }),
           doneFrame(),
         ]),
         { ...ctx, onDiagnostic: (event) => diagnostics.push(event) },
@@ -142,7 +173,10 @@ describe('DeepSeek 适配器', () => {
     let caught: unknown;
     try {
       for await (const event of adapter.parseStream(
-        streamOf([textChunk('半句'), frameOf({ error: { message: 'boom', type: 'server_error' } })]),
+        streamOf([
+          textChunk('半句'),
+          frameOf({ error: { message: 'boom', type: 'server_error' } }),
+        ]),
         ctx,
       )) {
         void event;
