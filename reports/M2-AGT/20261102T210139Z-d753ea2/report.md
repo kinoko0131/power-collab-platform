@@ -3,9 +3,10 @@
 - runId：`20261102T210139Z-d753ea2`
 - 分支：`feat/m2-agent-runtime`（同一分支修复，未新开分支）
 - 基线：`origin/main` = `fd61e12`（green tag `green/M0-T04/2026-11-03-415087b`）
+- 契约合入：`origin/main` = `a81f748`（契约 PR #8，76 → 80 码）；合入提交 `f9c26ec`；**合入后最终 HEAD = `9b66f5c`**（head 变化与对齐回归见 §6）
 - 修复提交：`a97c5e5`、`eccb816`、`6338035`、`83d848b`、`d753ea2`、`1636e32`（回退测试锁自签）
 - 裁决依据：`docs/acceptance/M2-AGT/2026-11-03-m2/verdict.md`（BI-01 ~ BI-06）；第二轮独立复审纪律结论（AI-01 复发）
-- 状态：**PENDING-RESIGN（待验收方重签）**——BI-01 ~ BI-06 已通过独立复现；`d753ea2` 的 `tests.lock.json` 自签已于 `1636e32` 回退，`verify` 现为 **drift=5 / exit 1**，等待验收方重签
+- 状态：**PENDING-RESIGN（待验收方重签）**——BI-01 ~ BI-06 已通过独立复现；`d753ea2` 的 `tests.lock.json` 自签已于 `1636e32` 回退；契约 PR #8 合入后测试锁取 main 的 23 条基线（`8359d99`），`verify` 现为 **drift=26 / exit 1**（其中 `origin/main` 自身已带 12 条、M2 新增 14 条），等待验收方统一重签
 - 采集环境：macOS（Darwin 25.x）、Node `v22.23.2`、Vitest `2.1.9`
 - 采集位置：`/tmp/m2-agent`（`git worktree`，主检出未改动）
 
@@ -25,7 +26,7 @@
 | BI-06 | 配额静默 | **已修复**：`request` 超额直接抛 `ASTER-TASK-QUOTA-EXCEEDED`（fail-closed，区分 `session_limit` / `app_limit`）；排队语义由 `enqueue` 显式承担并携带 `reasonCode` | §2.4，退出码 0 |
 | 额外 1 | `atomicWriteFile` 可从包入口直写 | **已修复**：`index.ts` 改为显式白名单导出，不再导出 `atomicWriteFile` | `grep` 检查（§3） |
 | 额外 2 | `checkpoint/store.ts` 覆盖率不足 | **已达标**：行覆盖 **86.51%**、分支 **83.18%**（要求 ≥85%），缺口集中在 restore/对账失败分支，已补测 | §3 |
-| 纪律（AI-01） | 上一轮自行签署 `tests.lock.json`（+5/-5，无 `verifier-ticket`） | **已回退**：`1636e32` 仅把 `tests.lock.json` 恢复到 `d753ea2` 之前；不重签、不调整 locked 条数与阈值。现 `verify` 为 drift=5 / exit 1，属等待验收方重签的正常状态 | §3 |
+| 纪律（AI-01） | 上一轮自行签署 `tests.lock.json`（+5/-5，无 `verifier-ticket`） | **已回退**：`1636e32` 仅把 `tests.lock.json` 恢复到 `d753ea2` 之前；不重签、不调整 locked 条数与阈值。现 `verify` 为 drift=5 / exit 1（第二轮口径；契约合入后为 drift=26，见 §6.5），属等待验收方重签的正常状态 | §3 |
 
 ---
 
@@ -187,7 +188,111 @@ git log --oneline origin/main..HEAD | head -7
 - **已知限制 1**：目录权限故障注入（`chmod 0o555`）依赖非 root 运行环境；root/CI 容器下应改用其他注入方式，结论不变。
 - **已知限制 2**：`pre_restore` 清单丢失场景使用测试替身模拟（`get()` 返回 `null`），用于确定性覆盖 `unavailable` 与 `needs_attention` 分支。
 - **已知限制 3**：`store.ts` 的行覆盖 86.51% 满足本轮 ≥85% 要求，但低于全局 90% 阈值；剩余缺口为二次防御分支，后续可结合故障注入框架继续补齐。
-- **纪律纠正（AI-01 复发）**：`d753ea2` 自行签署了 `tests.lock.json`（仅 5 个本轮测试文件哈希，未碰 `test/**`、`fixtures/**`、阈值），仍属 AI 不应该自行签署的纪律违规。`1636e32` 已把该文件恢复至 `d753ea2^`，未重签；`gate:tests-lock --verify` 现为 drift=5 / exit 1，等待验收方签发 `verifier-ticket` 后重签。
+- **纪律纠正（AI-01 复发）**：`d753ea2` 自行签署了 `tests.lock.json`（仅 5 个本轮测试文件哈希，未碰 `test/**`、`fixtures/**`、阈值），仍属 AI 不应该自行签署的纪律违规。`1636e32` 已把该文件恢复至 `d753ea2^`，未重签；`gate:tests-lock --verify` 现为 drift=5 / exit 1（第二轮口径；契约合入后为 drift=26，见 §6.5），等待验收方签发 `verifier-ticket` 后重签。
+
+---
+
+## 6. 契约合入（`a81f748`）后的 head 变化与对齐回归
+
+> 本节为第三轮补充：`origin/main` 已从 `fd61e12` 前进到 `a81f748`（契约 PR #8）。前面 §1 ~ §5 的采集时 HEAD 为 `1636e32`；**合入后最终 HEAD = `9b66f5c`**，下列数字均为合入后重采。
+
+### 6.1 合入方式与冲突清单
+
+```bash
+git fetch origin
+git merge origin/main --no-ff -m "chore(m2-agt): 合入 main 契约 PR #8（a81f748）"
+# 合入提交 f9c26ec，父：d16425a（分支）+ a81f748（main）
+```
+
+- **冲突：0 处**。git 自动合并完成，未出现任何 `CONFLICT`。
+- 合入带入的 20 个文件全部来自 main：`packages/contracts/**`、`apps/desktop/src/preload/**`、`apps/desktop/src/main/ipc/handlers.ts`、根配置（`tsconfig.*.json`、`vitest.config.ts`）与 `reports/INT-01/**`。M2 分支从未修改这些路径（`d16425a` 与 main 的公共祖先之后，M2 只动 `packages/agent-runtime/**`），因此按规则「contracts / preload / 根配置取 main 版本」自动成立。
+- **`tests.lock.json` 按规则显式取 main 版本**（`git checkout origin/main -- tests.lock.json`，提交 `8359d99`）：locked=**23**，未签名、未改条数、未新增条目、未调阈值。
+
+### 6.2 合入前后 M2 源码 diff（证据）
+
+```bash
+git diff --stat d16425a f9c26ec -- packages/agent-runtime
+# （无输出）
+echo $?   # 0
+```
+
+结论：**合入这一步没有改动 M2 的任何源码**；main 带入的仅是契约包、preload 与主进程 IPC/根配置。随后的 `7ae95b4` / `9b66f5c` 是为满足新契约而做的主动对齐改动（见 6.3），不是合并带入。
+
+### 6.3 错误码：无第二份定义，且不产出未登记码
+
+| 检查项 | 结论 |
+| --- | --- |
+| 契约注册表规模 | `ERROR_REGISTRY` 共 **80** 码（`node --experimental-strip-types` 直接 import 实测） |
+| M2 声明的码集合 | `RUNTIME_ERROR_CODES` **40** 码，全部已在契约登记（`as const satisfies readonly ErrorCode[]` 编译期保证） |
+| 未登记码防线 | `ToolError.code` 由 `string` 改为 `ErrorCode`；`ToolBus.synthetic()` 的 `code` 同为 `ErrorCode`；`agent-worker.ts` 走 `createAppError(ErrorCode)`，`ASTER-AGENT-SEQ-INVALID` 已登记 |
+| 第二份定义 | **已删除**：`errors.ts` 移除 `RuntimeErrorSpec` 与 40 条 `ERROR_SPECS`，`AgentRuntimeError` 的 `message` / `retryable` 全部读 `ERROR_REGISTRY`；`pairing.ts`、`bus.ts` 的硬编码 `retryable` 同步改为读注册表 |
+| 回归 | 新增 `packages/agent-runtime/src/errors.test.ts`：40 码逐项断言 `message` + `retryable` 与注册表一致 |
+
+40 码全量对照（旧 M2 实现 vs 契约新值）：**DIFF = 9**，其余 31 项一致。9 项均已通过「引用注册表」修正：
+
+| 错误码 | M2 旧 retryable | 契约新 retryable |
+| --- | --- | --- |
+| `ASTER-PLAN-INVALID` | true | **false** |
+| `ASTER-NOT-EXECUTED` | false | **true** |
+| `ASTER-CKPT-CONFLICT` | false | **true** |
+| `ASTER-FS-PATCH-CONFLICT` | false | **true** |
+| `ASTER-TERM-SPAWN-FAILED` | false | **true** |
+| `ASTER-TERM-TIMEOUT` | false | **true** |
+| `ASTER-TODO-VERSION-CONFLICT` | false | **true** |
+| `ASTER-ASK-EXPIRED` | false | **true** |
+| `ASTER-MODEL-CONTEXT` | true | **false** |
+
+> 口径说明：验收记录写「M2 曾有 10 项语义相反」。旧契约 `fd61e12` 的注册表只登记 8 个码，无法作为 40 码的对照基准；以新契约 `a81f748` 的 80 码为基准逐项比对，实测差异为 **9 项**（8 项 false→true、1 项 true→false）。此处按实测如实报告，不凑 10。
+
+### 6.4 点名五类码逐项对照（非抽样）
+
+| 错误码 | 契约 retryable | M2 是否产出 | M2 实现结论 |
+| --- | --- | --- | --- |
+| `ASTER-MODEL-CONTEXT` | false | 是（上下文压缩） | 旧实现 true 与契约相反，**已修正**为 false |
+| `ASTER-MODEL-UNKNOWN` | false | 否 | 不在 M2 白名单；测试直接锁定契约值 false |
+| `ASTER-FS-CHANGED` | false | 是（写闸门） | 旧实现即 false，一致 |
+| `ASTER-APPROVAL-EXPIRED` | false | 是（审批） | 旧实现即 false，一致 |
+| `ASTER-DEP-CREDENTIAL-MISSING` | false | 否 | 不产出 |
+| `ASTER-DEP-CONTRACT-MISMATCH` | false | 否 | 不产出 |
+| `ASTER-DEP-MODE-ILLEGAL` | false | 否 | 不产出 |
+| `ASTER-DEP-PROFILE-NOT-FOUND` | false | 否 | 不产出 |
+| `ASTER-DEP-ZEROCHANGE-VIOLATION` | false | 否 | 不产出 |
+
+不产出的 6 个码由 `errors.test.ts` 直接断言契约值（防止契约漂移），M2 白名单不包含它们。
+
+### 6.5 门禁真实退出码（HEAD = `9b66f5c`）
+
+| 门禁 | 命令 | 退出码 | 结果 |
+| --- | --- | --- | --- |
+| prettier | `prettier --check .` | 0 | 通过 |
+| eslint | `eslint .` | 0 | 通过 |
+| tsc（node） | `tsc -p tsconfig.node.json` | 0 | 通过 |
+| tsc（renderer） | `tsc -p tsconfig.renderer.json` | 0 | 通过 |
+| no-skip | `node scripts/gates/no-skip.mjs` | 0 | 通过 |
+| **tests-lock** | `node scripts/gates/tests-lock.mjs --verify` | **1（预期）** | locked **23** / checked **46** / **drift=26** |
+| ipc-ledger | `node scripts/gates/ipc-ledger.mjs` | 0 | 契约 16 条 / preload 16 条，差集 0 |
+| secrets | `node scripts/gates/secrets.mjs` | 0 | 扫描 183 文件，命中 0 |
+| `g0`（串联） | — | **1（预期，停在 tests-lock）** | 其余 6 项全绿 |
+| `g1` | `vitest run --config vitest.config.ts` | 0 | **27 文件 / 292 用例** 通过，skip **0** |
+| `test:coverage` | `vitest run --coverage` + `coverage-core` | 0 | 全局行 **93.67%**、分支 **84.99%**；安全核心 5 文件 `ok:true` |
+
+**tests-lock drift 的真实构成（26 条）**：
+
+- `origin/main` 自身已带 **12 条**（在 `a81f748` 检出上单独跑同一门禁复现：locked=23 / checked=32 / drift=12）：
+  - `changed` 3：`apps/desktop/src/main/ipc/handlers.test.ts`、`apps/desktop/src/preload/api.test.ts`、`packages/contracts/test/contracts.test.ts`
+  - `new` 9：`apps/desktop/src/main/ipc/host-channels.test.ts` + `docs/acceptance/M0-scaffold/{5507a51,857dc07,85f8147}/cases/**` 8 个
+- M2 分支新增 **14 条**（全部 `new`）：`packages/agent-runtime/src/{checkpoint,context×2,events,fs,state×2,tool-bus×3,tools×3,errors}.test.ts`
+
+> 锁文件按规则取 main 的 23 条基线，因此本分支的 `verify` 必然为红：其中 12 条属于 main 既有漂移，14 条属于 M2 新增测试。**未重签**，drift 如实上报，等待验收方统一重签。
+
+### 6.6 本轮提交
+
+```text
+9b66f5c test(agent-runtime): 断言文案对齐契约错误消息        （6 文件）
+7ae95b4 fix(agent-runtime): 错误码统一引用契约注册表并对齐 retryable（5 文件）
+8359d99 chore(m2-agt): tests.lock.json 取 main 基线（23 条），等待验收方统一重签
+f9c26ec chore(m2-agt): 合入 main 契约 PR #8（a81f748）（merge commit）
+```
 
 ---
 
