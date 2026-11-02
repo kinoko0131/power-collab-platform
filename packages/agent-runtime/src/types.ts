@@ -44,7 +44,13 @@ export const TOOL_STATUSES = [
 ] as const;
 export type ToolStatus = (typeof TOOL_STATUSES)[number];
 
-export const TOOL_CONCURRENCY = ['parallel', 'per_file', 'per_session', 'per_task', 'exclusive'] as const;
+export const TOOL_CONCURRENCY = [
+  'parallel',
+  'per_file',
+  'per_session',
+  'per_task',
+  'exclusive',
+] as const;
 export type ToolConcurrency = (typeof TOOL_CONCURRENCY)[number];
 export type ExecutionMode = 'parallel' | 'sequential' | 'exclusive';
 
@@ -118,6 +124,8 @@ export interface ToolInvocation {
   readonly batchId?: string;
   readonly indexInBatch?: number;
   readonly taskId: string;
+  /** 用于 per_session 屏障；缺失时退化为 taskId */
+  readonly sessionId?: string;
   readonly stepId: string;
   readonly tool: string;
   readonly args: Readonly<Record<string, unknown>>;
