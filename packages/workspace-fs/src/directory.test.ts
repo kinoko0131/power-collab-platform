@@ -83,7 +83,12 @@ describe('readDirectory', () => {
       expect(second.value.entries.map((entry) => entry.name)).toEqual(['.hidden', 'b.txt']);
       expect(second.value.nextCursor).toBe('4');
     }
-    const third = await readDirectory({ root: workspaceRoot, relativePath: '', limit: 2, cursor: '4' });
+    const third = await readDirectory({
+      root: workspaceRoot,
+      relativePath: '',
+      limit: 2,
+      cursor: '4',
+    });
     expect(third.ok).toBe(true);
     if (third.ok) {
       expect(third.value.entries.map((entry) => entry.name)).toEqual(['README.md']);

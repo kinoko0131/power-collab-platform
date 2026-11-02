@@ -182,9 +182,7 @@ export async function resolveInWorkspaceRoots(
 }
 
 /** 读取路径信息；路径不存在或权限不足时返回可判定错误码 */
-export async function readPathInfo(
-  absolutePath: string,
-): Promise<
+export async function readPathInfo(absolutePath: string): Promise<
   FsResult<{
     readonly kind: 'file' | 'dir' | 'symlink';
     readonly size: number;

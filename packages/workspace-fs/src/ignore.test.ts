@@ -97,7 +97,10 @@ describe('createIgnoreMatcher', () => {
   it('自定义规则优先于 gitignore', () => {
     const gitignore = parseIgnoreContent('*.md', '', 'gitignore');
     const custom = parseIgnoreLine('!README.md', '', 'custom');
-    const matcher = createIgnoreMatcher([...gitignore, ...(custom ? [custom] : [])], builtinIgnoreRules());
+    const matcher = createIgnoreMatcher(
+      [...gitignore, ...(custom ? [custom] : [])],
+      builtinIgnoreRules(),
+    );
     expect(matcher.isIgnored('README.md', false)).toBe(false);
     expect(matcher.isIgnored('notes.md', false)).toBe(true);
   });

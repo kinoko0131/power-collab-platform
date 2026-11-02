@@ -87,7 +87,8 @@ export function isLikelyBinary(buffer: Buffer): boolean {
     if (byte === 0x00) {
       return true;
     }
-    const allowedWhitespace = byte === 0x09 || byte === 0x0a || byte === 0x0d || byte === 0x0c || byte === 0x08;
+    const allowedWhitespace =
+      byte === 0x09 || byte === 0x0a || byte === 0x0d || byte === 0x0c || byte === 0x08;
     if ((byte < 0x20 && !allowedWhitespace) || byte === 0x7f) {
       control += 1;
     }
@@ -161,9 +162,7 @@ export interface ReadTextFileInput {
  *
  * 返回 ok 而不是错误：只读降级是正常业务状态，UI 需要展示提示而不是错误页。
  */
-export async function readTextFile(
-  input: ReadTextFileInput,
-): Promise<FsResult<OpenedTextFile>> {
+export async function readTextFile(input: ReadTextFileInput): Promise<FsResult<OpenedTextFile>> {
   const maxBytes = input.maxEditableBytes ?? DEFAULT_MAX_EDITABLE_BYTES;
   const resolved = await resolveInsideRoot(input.root, input.relativePath);
   if (!resolved.ok) {
@@ -214,9 +213,8 @@ export async function readTextFile(
     return err(mapNodeError(error));
   }
   const bom = matchBom(buffer);
-  const detection: EncodingDetection = bom !== null
-    ? { encoding: bom.encoding, bom: true, confident: true }
-    : detectEncoding(buffer);
+  const detection: EncodingDetection =
+    bom !== null ? { encoding: bom.encoding, bom: true, confident: true } : detectEncoding(buffer);
 
   const readOnlyReasons: ReadOnlyReason[] = [];
   const warnings: TextWarning[] = [];

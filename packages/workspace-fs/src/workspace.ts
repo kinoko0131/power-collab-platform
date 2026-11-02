@@ -43,7 +43,10 @@ const WORKSPACE_ID_LENGTH = 32;
 
 /** 稳定 ID：同一真实路径始终得到同一 workspaceId，不随打开次数变化 */
 export function createWorkspaceId(realRootPath: string): string {
-  return createHash('sha256').update(normalizeRealPath(realRootPath)).digest('hex').slice(0, WORKSPACE_ID_LENGTH);
+  return createHash('sha256')
+    .update(normalizeRealPath(realRootPath))
+    .digest('hex')
+    .slice(0, WORKSPACE_ID_LENGTH);
 }
 
 async function canWrite(absolutePath: string): Promise<boolean> {

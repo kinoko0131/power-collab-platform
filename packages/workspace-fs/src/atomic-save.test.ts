@@ -3,7 +3,17 @@
  *
  * 作者：Sam（@sam）
  */
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -29,7 +39,11 @@ async function tempFiles(): Promise<string[]> {
 
 describe('saveTextFile', () => {
   it('新建文件并返回哈希', async () => {
-    const result = await saveTextFile({ root: workspaceRoot, relativePath: 'a.txt', content: 'hello' });
+    const result = await saveTextFile({
+      root: workspaceRoot,
+      relativePath: 'a.txt',
+      content: 'hello',
+    });
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.created).toBe(true);
@@ -110,12 +124,20 @@ describe('saveTextFile', () => {
 
   it('拒绝写 .git 内部路径与越界路径', async () => {
     await mkdir(path.join(root, '.git'));
-    const git = await saveTextFile({ root: workspaceRoot, relativePath: '.git/config', content: 'x' });
+    const git = await saveTextFile({
+      root: workspaceRoot,
+      relativePath: '.git/config',
+      content: 'x',
+    });
     expect(git.ok).toBe(false);
     if (!git.ok) {
       expect(git.error.code).toBe('ASTER-FS-READ-ONLY');
     }
-    const escape = await saveTextFile({ root: workspaceRoot, relativePath: '../escape.txt', content: 'x' });
+    const escape = await saveTextFile({
+      root: workspaceRoot,
+      relativePath: '../escape.txt',
+      content: 'x',
+    });
     expect(escape.ok).toBe(false);
     if (!escape.ok) {
       expect(escape.error.code).toBe('ASTER-FS-OUTSIDE-WORKSPACE');
@@ -126,7 +148,11 @@ describe('saveTextFile', () => {
     const locked = path.join(root, 'locked');
     await mkdir(locked);
     await chmod(locked, 0o555);
-    const result = await saveTextFile({ root: workspaceRoot, relativePath: 'locked/a.txt', content: 'x' });
+    const result = await saveTextFile({
+      root: workspaceRoot,
+      relativePath: 'locked/a.txt',
+      content: 'x',
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe('ASTER-FS-PERMISSION');

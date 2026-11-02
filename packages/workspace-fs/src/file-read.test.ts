@@ -130,7 +130,10 @@ describe('readTextFile', () => {
   it('目录与越界路径返回可判定错误', async () => {
     const dir = await readTextFile({ root: workspaceRoot, relativePath: 'src' });
     expect(dir.ok).toBe(false);
-    const escape = await readTextFile({ root: workspaceRoot, relativePath: '../outside-read/x.txt' });
+    const escape = await readTextFile({
+      root: workspaceRoot,
+      relativePath: '../outside-read/x.txt',
+    });
     expect(escape.ok).toBe(false);
     if (!escape.ok) {
       expect(escape.error.code).toBe('ASTER-FS-OUTSIDE-WORKSPACE');

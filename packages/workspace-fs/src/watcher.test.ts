@@ -84,7 +84,9 @@ describe('normalizeWatchEvent', () => {
       type: 'change',
       path: 'src/a.ts',
     });
-    expect(normalizeWatchEvent('change', Buffer.from('src/a.ts'), workspaceRoot)?.path).toBe('src/a.ts');
+    expect(normalizeWatchEvent('change', Buffer.from('src/a.ts'), workspaceRoot)?.path).toBe(
+      'src/a.ts',
+    );
     expect(normalizeWatchEvent('change', '../evil.txt', workspaceRoot)).toBeNull();
     expect(normalizeWatchEvent('change', '/etc/passwd', workspaceRoot)).toBeNull();
     expect(normalizeWatchEvent('change', null, workspaceRoot)).toBeNull();

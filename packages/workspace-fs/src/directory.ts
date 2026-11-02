@@ -18,7 +18,12 @@ import {
   type IgnoreMatcher,
   type IgnoreRule,
 } from './ignore.js';
-import { normalizeRealPath, readPathInfo, resolveInsideRoot, type WorkspaceRoot } from './path-guard.js';
+import {
+  normalizeRealPath,
+  readPathInfo,
+  resolveInsideRoot,
+  type WorkspaceRoot,
+} from './path-guard.js';
 
 export const DEFAULT_PAGE_SIZE = 200;
 export const MAX_PAGE_SIZE = 1000;
@@ -127,7 +132,10 @@ export async function readDirectory(input: ReadDirectoryInput): Promise<FsResult
   if (!resolved.ok) {
     return resolved;
   }
-  if (resolved.value.relativePath !== '' && resolved.value.relativePath.split('/').includes('.git')) {
+  if (
+    resolved.value.relativePath !== '' &&
+    resolved.value.relativePath.split('/').includes('.git')
+  ) {
     return err('ASTER-FS-READ-ONLY', { reason: 'git_internal' });
   }
   const cursor = parseCursor(input.cursor);
@@ -234,7 +242,10 @@ export async function scanWorkspaceSummary(
       break;
     }
     // 子目录规则 = 父目录规则 + 本目录 .gitignore，避免逐目录重复回溯读取
-    const rules = [...next.rules, ...(await readIgnoreRulesForDir(root.realRootPath, next.relative))];
+    const rules = [
+      ...next.rules,
+      ...(await readIgnoreRulesForDir(root.realRootPath, next.relative)),
+    ];
     const matcher: IgnoreMatcher = createIgnoreMatcher([...rules, ...customRules], builtin);
     let dirents;
     try {

@@ -132,9 +132,7 @@ export function parseIgnoreLine(
       pattern,
       negated,
       dirOnly,
-      regex: anchored
-        ? new RegExp(`^${basePrefix}${body}$`)
-        : new RegExp(`(?:^|/)${body}$`),
+      regex: anchored ? new RegExp(`^${basePrefix}${body}$`) : new RegExp(`(?:^|/)${body}$`),
     };
   }
 
@@ -163,7 +161,12 @@ export function parseIgnoreContent(
 }
 
 /** 判定单条规则是否命中；非内置的目录专用规则不匹配文件 */
-function ruleMatches(rule: IgnoreRule, relPath: string, isDirectory: boolean, isBuiltin: boolean): boolean {
+function ruleMatches(
+  rule: IgnoreRule,
+  relPath: string,
+  isDirectory: boolean,
+  isBuiltin: boolean,
+): boolean {
   if (!isBuiltin && rule.dirOnly && !isDirectory) {
     return false;
   }

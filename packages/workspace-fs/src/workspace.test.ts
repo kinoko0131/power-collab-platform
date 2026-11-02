@@ -145,7 +145,11 @@ describe('信任与写门禁', () => {
     if (!opened.ok) {
       return;
     }
-    const result = await resolveWorkspacePath(setWorkspaceTrust(opened.value, 'trusted'), '.git/config', true);
+    const result = await resolveWorkspacePath(
+      setWorkspaceTrust(opened.value, 'trusted'),
+      '.git/config',
+      true,
+    );
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe('ASTER-FS-READ-ONLY');

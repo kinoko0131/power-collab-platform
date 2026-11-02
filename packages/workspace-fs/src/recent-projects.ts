@@ -53,7 +53,10 @@ export function upsertRecentProject(
 ): RecentProjectEntry[] {
   const key = recentProjectKey(entry);
   const merged = list.filter((item) => recentProjectKey(item) !== key);
-  merged.push({ ...entry, name: entry.name.trim() === '' ? path.basename(entry.path) : entry.name });
+  merged.push({
+    ...entry,
+    name: entry.name.trim() === '' ? path.basename(entry.path) : entry.name,
+  });
   return sortRecentProjects(merged).slice(0, MAX_RECENT_PROJECTS);
 }
 

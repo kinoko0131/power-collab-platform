@@ -88,7 +88,10 @@ export function normalizeWatchEvent(
   if (raw === '' || raw.includes('\0')) {
     return null;
   }
-  const relative = raw.split(path.sep).join('/').replace(/^\.\/+/u, '');
+  const relative = raw
+    .split(path.sep)
+    .join('/')
+    .replace(/^\.\/+/u, '');
   if (relative.startsWith('../') || relative === '..' || path.posix.isAbsolute(relative)) {
     return null;
   }
@@ -96,7 +99,12 @@ export function normalizeWatchEvent(
   if (!isPathInside(root.realRootPath, absolute)) {
     return null;
   }
-  if (eventType !== 'add' && eventType !== 'change' && eventType !== 'unlink' && eventType !== 'rename') {
+  if (
+    eventType !== 'add' &&
+    eventType !== 'change' &&
+    eventType !== 'unlink' &&
+    eventType !== 'rename'
+  ) {
     return null;
   }
   return { type: eventType, path: relative };

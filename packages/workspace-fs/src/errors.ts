@@ -34,7 +34,9 @@ export interface WorkspaceFsError {
   readonly details?: WorkspaceFsErrorDetails;
 }
 
-export type FsResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: WorkspaceFsError };
+export type FsResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: WorkspaceFsError };
 
 interface ErrorSpec {
   readonly message: string;
