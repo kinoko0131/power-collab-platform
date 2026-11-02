@@ -1,0 +1,5 @@
+$ npx eslint . && npx prettier --check apps/desktop/src/renderer/features packages/workspace-fs/src packages/editor-host/src
+exit=0
+
+Checking formatting...
+All matched files use Prettier code style!
