@@ -37,6 +37,12 @@ export default defineConfig({
       include: [
         'packages/contracts/src/**/*.ts',
         'packages/agent-runtime/src/**/*.ts',
+        /*
+         * M2 的三个子模块（tool-bus / checkpoint / context）暂未拆包，但已在上一条
+         * agent-runtime 的 glob 匹配面内，合入后自动计入分母，不因「未拆包」漏算、
+         * 也不得用 exclude 绕过。已知短板：checkpoint 当前行覆盖约 74%，随 M2 合入会
+         * 让全局 90% 阈值变红，这是预期结果，由 M2 修复批次补齐测试，而非调阈值或排除文件。
+         */
         'apps/desktop/src/main/lifecycle/logger.ts',
         'apps/desktop/src/main/lifecycle/agent-supervisor.ts',
         'apps/desktop/src/preload/api.ts',
