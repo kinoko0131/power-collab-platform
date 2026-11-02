@@ -10,6 +10,7 @@ export * from './ipc/channel.js';
 export * from './ipc/app.js';
 export * from './ipc/agent.js';
 export * from './ipc/agent-ping-schema.js';
+export * from './ipc/host.js';
 export * from './ipc/registry.js';
 export * from './ipc/public-api.js';
 export * from './agent-protocol.js';
