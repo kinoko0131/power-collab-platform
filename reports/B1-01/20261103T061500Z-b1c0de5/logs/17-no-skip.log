@@ -1,7 +1,7 @@
 # name: 17-no-skip
 # command: node scripts/gates/no-skip.mjs
-# startedAt: 2026-11-02T22:38:23.706Z
-# durationMs: 38
+# startedAt: 2026-11-02T23:04:00.199Z
+# durationMs: 58
 # exitCode: 0
 
 {
@@ -19,4 +19,4 @@
     "markdown": true
   }
 }
-[no-skip] 扫描文件 122 个，命中 0 处
+[no-skip] 扫描文件 171 个，命中 0 处

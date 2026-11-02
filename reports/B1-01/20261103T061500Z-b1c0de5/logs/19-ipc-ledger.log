@@ -1,7 +1,7 @@
 # name: 19-ipc-ledger
 # command: node scripts/gates/ipc-ledger.mjs
-# startedAt: 2026-11-02T22:38:23.828Z
-# durationMs: 25
+# startedAt: 2026-11-02T23:04:00.347Z
+# durationMs: 27
 # exitCode: 0
 
 {
@@ -9,10 +9,23 @@
   "contract": [
     "aster.v1.app.getVersion",
     "aster.v1.app.health",
-    "aster.v1.agent.ping"
+    "aster.v1.agent.ping",
+    "aster.v1.workspace.open",
+    "aster.v1.workspace.create",
+    "aster.v1.workspace.listRecent",
+    "aster.v1.workspace.removeRecent",
+    "aster.v1.workspace.setTrust",
+    "aster.v1.fs.readDir",
+    "aster.v1.fs.readFile",
+    "aster.v1.fs.save",
+    "aster.v1.fs.watch",
+    "aster.v1.fs.unwatch",
+    "aster.v1.settings.get",
+    "aster.v1.settings.save",
+    "aster.v1.model.chat"
   ],
   "preloadOnly": [],
   "mainOnly": [],
   "contractMissing": []
 }
-[ipc-ledger] 契约 3 条，preload 3 条，差集 0 条
+[ipc-ledger] 契约 16 条，preload 16 条，差集 0 条
