@@ -11,7 +11,7 @@ import { AgentRuntimeError } from '../errors.js';
 import type { EventJournal } from '../events/journal.js';
 import type { AgentEvent, AgentEventType, EventVisibility } from '../events/types.js';
 import { estimateHistoryTokens, ConversationHistory } from './history.js';
-import { selectCompactionRange, type CompactionRange } from './pairing.js';
+import { groupConversation, selectCompactionRange, type CompactionRange } from './pairing.js';
 import { estimateMessageTokens } from './tokens.js';
 import {
   isConversationSummary,
@@ -69,6 +69,29 @@ export interface RecoveryAction {
   readonly reason: string;
 }
 
+/**
+ * 校验压缩区间不会拆散 tool_calls 与 tool_result 的配对组（C-01）。
+ * 任一消息组只要横跨区间边界，就直接拒绝，而不是事后修补。
+ */
+export function assertRangePairsIntact(
+  messages: readonly ContextMessage[],
+  fromSeq: number,
+  toSeq: number,
+): void {
+  for (const group of groupConversation(messages)) {
+    const inside = group.messages.filter(
+      (message) => message.seq >= fromSeq && message.seq <= toSeq,
+    ).length;
+    if (inside > 0 && inside < group.messages.length) {
+      throw new AgentRuntimeError('ASTER-MODEL-CONTEXT', {
+        reason: 'compaction_splits_pairing',
+        startSeq: group.startSeq,
+        endSeq: group.endSeq,
+      });
+    }
+  }
+}
+
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -112,6 +135,8 @@ export class CompactionEngine {
     if (inRange.length === 0) {
       throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'compaction_range_empty' });
     }
+    // 区间必须落在配对组边界上，否则拒绝（不允许把 tool_call 与结果分到区间内外）
+    assertRangePairsIntact(this.options.history.activeMessages(), input.fromSeq, input.toSeq);
     const startedAt = (this.options.now ?? Date.now)();
     this.counter += 1;
     const transactionId = `cmp_${startedAt.toString(36)}_${this.counter}`;
@@ -157,15 +182,22 @@ export class CompactionEngine {
     return summary;
   }
 
-  /** 提交：summary → context.replace → finished（顺序不可颠倒） */
+  /** 提交：先校验并内存生效，再单点落盘（任何失败都不得留下半压缩状态） */
   commit(handle: CompactionHandle, summary: ConversationSummary): CompactionCommit {
     const tx = handle.transactionId;
     const summaryRef = `summary_${tx}`;
+    const active = this.options.history.activeMessages();
+    assertRangePairsIntact(active, handle.fromSeq, handle.toSeq);
     // 先按当前活动历史取区间序号，再登记摘要，避免摘要消息自身混入 shadowedSeqs
-    const shadowedSeqs = this.options.history
-      .activeMessages()
+    const shadowedSeqs = active
       .filter((message) => message.seq >= handle.fromSeq && message.seq <= handle.toSeq)
       .map((message) => message.seq);
+    if (shadowedSeqs.length === 0) {
+      throw new AgentRuntimeError('ASTER-INTERNAL', {
+        reason: 'compaction_range_empty',
+        transactionId: tx,
+      });
+    }
     const record: SummaryRecord = {
       transactionId: tx,
       summaryRef,
@@ -173,8 +205,6 @@ export class CompactionEngine {
       startSeq: handle.fromSeq,
       endSeq: handle.toSeq,
     };
-    this.options.history.recordSummary(record);
-    this.append('context.compaction_summary', { transactionId: tx, summaryRef, summary });
     const replace: ReplacePayload = {
       transactionId: tx,
       startSeq: handle.fromSeq,
@@ -182,8 +212,23 @@ export class CompactionEngine {
       shadowedSeqs,
       summaryRef,
     };
-    this.append('context.replace', { ...replace }, 'ui');
-    this.options.history.applyReplace(replace);
+    const snapshot = this.options.history.snapshotState();
+    try {
+      // 内存先提交：recordSummary + 单点 applyReplace，任何校验失败都不会落盘
+      this.options.history.recordSummary(record);
+      this.options.history.applyReplace(replace);
+    } catch (error) {
+      this.options.history.restoreState(snapshot);
+      throw error;
+    }
+    try {
+      this.append('context.compaction_summary', { transactionId: tx, summaryRef, summary });
+      this.append('context.replace', { ...replace }, 'ui');
+    } catch (error) {
+      // 日志写入失败：回滚内存，调用方走 abort，磁盘上不会出现 replace
+      this.options.history.restoreState(snapshot);
+      throw error;
+    }
     const toTokens = estimateHistoryTokens(this.options.history.activeMessages());
     this.append('context.compaction_finished', {
       transactionId: tx,
@@ -202,7 +247,12 @@ export class CompactionEngine {
       const summary = await this.summarize(handle);
       return this.commit(handle, summary);
     } catch (error) {
-      this.abort(handle, error instanceof Error ? 'summary_failed' : 'unknown');
+      if (this.options.history.hasReplacement(handle.transactionId)) {
+        // replace 已单点提交：不再写 aborted，交由 recover 补 finished
+        this.release(handle.transactionId);
+      } else {
+        this.abort(handle, error instanceof Error ? 'summary_failed' : 'unknown');
+      }
       throw error;
     }
   }

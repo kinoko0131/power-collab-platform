@@ -25,6 +25,13 @@ export function estimateHistoryTokens(messages: readonly ContextMessage[]): numb
   return messages.reduce((sum, message) => sum + estimateMessageTokens(message), 0);
 }
 
+/** 内存状态快照：供压缩事务在写日志失败时回滚，防止「内存已压缩、磁盘无事件」 */
+export interface HistorySnapshot {
+  readonly shadowed: readonly number[];
+  readonly records: readonly (readonly [string, SummaryRecord])[];
+  readonly applied: readonly string[];
+}
+
 export class ConversationHistory {
   private readonly messages: readonly ContextMessage[];
   private readonly shadowed = new Set<number>();
@@ -54,6 +61,29 @@ export class ConversationHistory {
 
   hasReplacement(transactionId: string): boolean {
     return this.applied.has(transactionId);
+  }
+
+  snapshotState(): HistorySnapshot {
+    return {
+      shadowed: [...this.shadowed],
+      records: [...this.records.entries()],
+      applied: [...this.applied],
+    };
+  }
+
+  restoreState(snapshot: HistorySnapshot): void {
+    this.shadowed.clear();
+    for (const seq of snapshot.shadowed) {
+      this.shadowed.add(seq);
+    }
+    this.records.clear();
+    for (const [transactionId, record] of snapshot.records) {
+      this.records.set(transactionId, record);
+    }
+    this.applied.clear();
+    for (const transactionId of snapshot.applied) {
+      this.applied.add(transactionId);
+    }
   }
 
   recordSummary(record: SummaryRecord): void {
