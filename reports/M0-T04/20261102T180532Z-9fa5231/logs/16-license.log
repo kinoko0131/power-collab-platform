@@ -1,0 +1,11 @@
+# COMMAND: corepack pnpm license:check
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 0
+# DURATION_MS: 158
+# STARTED_AT: 2026-11-02T18:08:13.502Z
+
+
+> powercollab@0.1.0 license:check /Users/samqiu/Downloads/LocalAgent
+> node scripts/license-check.mjs
+
+{"ok":true,"packagesScanned":278,"violations":[]}

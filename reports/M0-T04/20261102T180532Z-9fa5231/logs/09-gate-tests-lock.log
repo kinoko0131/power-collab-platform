@@ -1,0 +1,18 @@
+# COMMAND: corepack pnpm gate:tests-lock --verify
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 0
+# DURATION_MS: 159
+# STARTED_AT: 2026-11-02T18:08:12.340Z
+
+
+> powercollab@0.1.0 gate:tests-lock /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/tests-lock.mjs "--verify"
+
+{
+  "ok": true,
+  "mode": "verify",
+  "locked": 10,
+  "checked": 10,
+  "drift": []
+}
+[tests-lock] locked=10 checked=10 drift=0

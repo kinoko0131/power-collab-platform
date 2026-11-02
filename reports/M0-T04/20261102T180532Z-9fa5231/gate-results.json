@@ -1,0 +1,222 @@
+[
+  {
+    "name": "01-install",
+    "command": "corepack pnpm install --frozen-lockfile",
+    "exitCode": 0,
+    "durationMs": 397,
+    "startedAt": "2026-11-02T18:08:02.945Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/01-install.log",
+    "logSha256": "fdba0c1ca1344a390b90fc0ce3e264842e8385349aced032d848341544d6b76a",
+    "bytes": 284
+  },
+  {
+    "name": "02-g0",
+    "command": "corepack pnpm g0",
+    "exitCode": 0,
+    "durationMs": 3058,
+    "startedAt": "2026-11-02T18:08:03.343Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/02-g0.log",
+    "logSha256": "faf64869fa66470736dc934eb8264bc9e1fad442762b523888aa9a52e10a933f",
+    "bytes": 989
+  },
+  {
+    "name": "03-g1",
+    "command": "corepack pnpm g1",
+    "exitCode": 0,
+    "durationMs": 890,
+    "startedAt": "2026-11-02T18:08:06.401Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/03-g1.log",
+    "logSha256": "2674503766c7fa68543b22399781f0ae8b31b6ab8e53a41ef19c433eb219b020",
+    "bytes": 2072
+  },
+  {
+    "name": "04-coverage",
+    "command": "corepack pnpm test:coverage",
+    "exitCode": 0,
+    "durationMs": 923,
+    "startedAt": "2026-11-02T18:08:07.292Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/04-coverage.log",
+    "logSha256": "bd0005bfd4f2d007f3d3908bace4a3e4f1e06c3c911cb52fc775d3b0b61694d7",
+    "bytes": 5178
+  },
+  {
+    "name": "05-e2e",
+    "command": "corepack pnpm test:e2e",
+    "exitCode": 0,
+    "durationMs": 2318,
+    "startedAt": "2026-11-02T18:08:08.215Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/05-e2e.log",
+    "logSha256": "1d3f8fdafdcaf204de6a9bfa63e5435f2f1de88fd3add7035c444d28ea9c3c20",
+    "bytes": 1145
+  },
+  {
+    "name": "06-build",
+    "command": "corepack pnpm build",
+    "exitCode": 0,
+    "durationMs": 1350,
+    "startedAt": "2026-11-02T18:08:10.533Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/06-build.log",
+    "logSha256": "d41e171a38c58dbdeab9a0cf3100b6aa0a6ad763d43ba9fa7a58c71727b65636",
+    "bytes": 1057
+  },
+  {
+    "name": "07-gate-doctor",
+    "command": "corepack pnpm gate:doctor",
+    "exitCode": 0,
+    "durationMs": 293,
+    "startedAt": "2026-11-02T18:08:11.884Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/07-gate-doctor.log",
+    "logSha256": "77159d1fdd5ae9e03dfb65bef184b636ffb537556866b2f75f4d7e681010abe4",
+    "bytes": 1123
+  },
+  {
+    "name": "08-gate-no-skip",
+    "command": "corepack pnpm gate:no-skip",
+    "exitCode": 0,
+    "durationMs": 162,
+    "startedAt": "2026-11-02T18:08:12.177Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/08-gate-no-skip.log",
+    "logSha256": "1699cf6bf73a53082793e368488c6e2f3aeda3cd769cf925a402b0682b8d54f8",
+    "bytes": 513
+  },
+  {
+    "name": "09-gate-tests-lock",
+    "command": "corepack pnpm gate:tests-lock --verify",
+    "exitCode": 0,
+    "durationMs": 159,
+    "startedAt": "2026-11-02T18:08:12.340Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/09-gate-tests-lock.log",
+    "logSha256": "89d982ff8289630178dd09ca695a234d4ed5b42405e9ce252243ecd72e8baf45",
+    "bytes": 413
+  },
+  {
+    "name": "10-gate-tests-lock-selftest",
+    "command": "corepack pnpm gate:tests-lock --self-test",
+    "exitCode": 0,
+    "durationMs": 200,
+    "startedAt": "2026-11-02T18:08:12.500Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/10-gate-tests-lock-selftest.log",
+    "logSha256": "d32c04140b15804021d24eb5bed1f49f067fbe4a1e8c51ac2c473b4461889542",
+    "bytes": 463
+  },
+  {
+    "name": "11-gate-ipc-ledger",
+    "command": "corepack pnpm gate:ipc-ledger",
+    "exitCode": 0,
+    "durationMs": 150,
+    "startedAt": "2026-11-02T18:08:12.700Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/11-gate-ipc-ledger.log",
+    "logSha256": "9b33cc6b3d03b1f74aaffd0e8d7fc1827c907882fc1c85194c121cdb587fcf62",
+    "bytes": 522
+  },
+  {
+    "name": "12-gate-secrets",
+    "command": "corepack pnpm gate:secrets",
+    "exitCode": 0,
+    "durationMs": 164,
+    "startedAt": "2026-11-02T18:08:12.850Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/12-gate-secrets.log",
+    "logSha256": "54f646dbb9260339e2eb0ceeb1283ad45e620b1c7c30be1d9b438e7c6e71f889",
+    "bytes": 383
+  },
+  {
+    "name": "13-gate-scope",
+    "command": "corepack pnpm gate:scope --claim ops/claims/M0-T04.json --diff 857dc07..HEAD",
+    "exitCode": 0,
+    "durationMs": 159,
+    "startedAt": "2026-11-02T18:08:13.014Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/13-gate-scope.log",
+    "logSha256": "461401f1dc1a44f7f5a403916cf963d8b656334ce137522afc0d219b6d575793",
+    "bytes": 2057
+  },
+  {
+    "name": "14-gate-evidence-verify-selftest",
+    "command": "corepack pnpm gate:evidence-verify --self-test",
+    "exitCode": 0,
+    "durationMs": 150,
+    "startedAt": "2026-11-02T18:08:13.173Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/14-gate-evidence-verify-selftest.log",
+    "logSha256": "e537787f91edc8b43285e6d2b382403c9e75f74807fd7da40daec56a9dcf8f57",
+    "bytes": 1257
+  },
+  {
+    "name": "15-sbom",
+    "command": "corepack pnpm sbom --out reports/M0-T04/20261102T180532Z-9fa5231/sbom",
+    "exitCode": 0,
+    "durationMs": 179,
+    "startedAt": "2026-11-02T18:08:13.323Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/15-sbom.log",
+    "logSha256": "cd9806f8d43a96e23739ad0bbbf6f853276a53b8cdeab60186c1b342988ba44f",
+    "bytes": 549
+  },
+  {
+    "name": "16-license",
+    "command": "corepack pnpm license:check",
+    "exitCode": 0,
+    "durationMs": 158,
+    "startedAt": "2026-11-02T18:08:13.502Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/16-license.log",
+    "logSha256": "9bcd30234ef14c4d3e414e5204e9abf1bc09608bf3cce59936f4e6f1c1706207",
+    "bytes": 309
+  },
+  {
+    "name": "17-threshold-proof-lines",
+    "command": "corepack pnpm exec vitest run --config vitest.config.ts --coverage --coverage.thresholds.lines=95",
+    "exitCode": 1,
+    "durationMs": 869,
+    "startedAt": "2026-11-02T18:08:13.660Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/17-threshold-proof-lines.log",
+    "logSha256": "3c5d83745e632ee18c4864878fcfb3ca2618f5989d5628bc0c66cc0f66abb6c5",
+    "bytes": 4659
+  },
+  {
+    "name": "18-threshold-proof-branches",
+    "command": "corepack pnpm exec vitest run --config vitest.config.ts --coverage --coverage.thresholds.branches=85",
+    "exitCode": 1,
+    "durationMs": 875,
+    "startedAt": "2026-11-02T18:08:14.530Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/18-threshold-proof-branches.log",
+    "logSha256": "ee5e2fe8572f70bb5480c4aa64ba8113da98fa9be08f64e4d0a61a8bc67575f4",
+    "bytes": 4665
+  },
+  {
+    "name": "19-coverage-core-proof",
+    "command": "node scripts/gates/coverage-core.mjs --lines 99 --branches 99",
+    "exitCode": 1,
+    "durationMs": 22,
+    "startedAt": "2026-11-02T18:08:15.405Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/19-coverage-core-proof.log",
+    "logSha256": "1d29bc908adb7187c0e9f951b6236bf9058b59168aa27659d0a951a39a48386e",
+    "bytes": 722
+  },
+  {
+    "name": "20-r01-after",
+    "command": "corepack pnpm exec vitest run --config vitest.config.ts apps/desktop/src/main/ipc/guard.test.ts",
+    "exitCode": 0,
+    "durationMs": 430,
+    "startedAt": "2026-11-02T18:08:15.427Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/20-r01-after.log",
+    "logSha256": "d15d9af4e96d3daf6d9f6e93c86887d3c50bd75666f5b8851af9e528a2c5b60f",
+    "bytes": 718
+  },
+  {
+    "name": "21-cases-json",
+    "command": "corepack pnpm exec vitest run --config vitest.config.ts --reporter=json --outputFile='reports/M0-T04/20261102T180532Z-9fa5231/cases/g1-vitest.json'",
+    "exitCode": 0,
+    "durationMs": 716,
+    "startedAt": "2026-11-02T18:08:15.858Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/21-cases-json.log",
+    "logSha256": "7e7865bcc8c16a6fbc0c6169709cae8601c2f04762d68ee35bc9ba3de29b8b49",
+    "bytes": 394
+  },
+  {
+    "name": "22-r01-before",
+    "command": "node /tmp/r01-before.mjs",
+    "exitCode": 0,
+    "durationMs": 22,
+    "startedAt": "2026-11-02T18:08:16.574Z",
+    "logPath": "reports/M0-T04/20261102T180532Z-9fa5231/logs/22-r01-before.log",
+    "logSha256": "2c5ef72e3b12e2f24162f1a14175d268f3da804ec1541603213aca06a0807081",
+    "bytes": 1169
+  }
+]

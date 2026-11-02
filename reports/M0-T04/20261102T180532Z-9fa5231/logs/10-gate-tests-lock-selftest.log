@@ -1,0 +1,22 @@
+# COMMAND: corepack pnpm gate:tests-lock --self-test
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 0
+# DURATION_MS: 200
+# STARTED_AT: 2026-11-02T18:08:12.500Z
+
+
+> powercollab@0.1.0 gate:tests-lock /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/tests-lock.mjs "--self-test"
+
+{
+  "ok": true,
+  "positive": {
+    "expected": 0,
+    "actual": 0
+  },
+  "negative": {
+    "expected": 1,
+    "actual": 1
+  }
+}
+[tests-lock] 自测 positive=0 negative=1

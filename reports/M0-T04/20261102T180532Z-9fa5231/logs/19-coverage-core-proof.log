@@ -1,0 +1,7 @@
+# COMMAND: node scripts/gates/coverage-core.mjs --lines 99 --branches 99
+# CWD: /Users/samqiu/Downloads/LocalAgent
+# EXIT_CODE: 1
+# DURATION_MS: 22
+# STARTED_AT: 2026-11-02T18:08:15.405Z
+
+{"ok":false,"global":{"lines":92.4,"branches":81.3},"core":[{"file":"apps/desktop/src/main/ipc/router.ts","lines":100,"branches":97.72,"ok":false,"reason":"行 100% / 分支 97.72% 未达 99/99"},{"file":"apps/desktop/src/main/ipc/handlers.ts","lines":100,"branches":100,"ok":true,"reason":"pass"},{"file":"apps/desktop/src/main/window.ts","lines":100,"branches":100,"ok":true,"reason":"pass"},{"file":"apps/desktop/src/main/security.ts","lines":100,"branches":100,"ok":true,"reason":"pass"}],"thresholds":{"lines":99,"branches":99}}
