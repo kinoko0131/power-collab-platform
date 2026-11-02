@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>M3 UI 静态预览（登录页 / 设置页）</title>
+    <!-- 引用仓库唯一 token 来源，不新造颜色（spec/21） -->
+    <link rel="stylesheet" href="../../../packages/ui-kit/src/tokens/theme-light.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px;
+        background: var(--pn-color-bg-canvas);
+        color: var(--pn-color-fg-primary);
+        font: 14px/1.5 -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif;
+      }
+      .notice {
+        max-width: 880px;
+        margin: 0 auto 24px;
+        padding: 12px 16px;
+        border: 1px solid var(--pn-color-warning-border);
+        background: var(--pn-color-warning-subtle);
+        color: var(--pn-color-warning);
+        border-radius: 8px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+        gap: 24px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      .page {
+        background: var(--pn-color-bg-surface);
+        border: 1px solid var(--pn-color-border-subtle);
+        border-radius: 12px;
+        padding: 24px;
+      }
+      .page h2 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      .page .hint {
+        margin: 0 0 20px;
+        color: var(--pn-color-fg-secondary);
+        font-size: 13px;
+      }
+      .qr {
+        width: 180px;
+        height: 180px;
+        border: 1px solid var(--pn-color-border-default);
+        border-radius: 8px;
+        background:
+          repeating-linear-gradient(0deg, var(--pn-color-fg-primary) 0 6px, transparent 6px 12px),
+          repeating-linear-gradient(90deg, var(--pn-color-fg-primary) 0 6px, transparent 6px 12px),
+          var(--pn-color-bg-surface);
+        opacity: 0.85;
+      }
+      .login-body {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+      }
+      .status {
+        margin-top: 12px;
+        color: var(--pn-color-fg-secondary);
+        font-size: 13px;
+      }
+      .error {
+        margin-top: 20px;
+        padding: 12px;
+        border: 1px solid var(--pn-color-border-error);
+        background: var(--pn-color-error-subtle);
+        border-radius: 8px;
+      }
+      .error strong {
+        color: var(--pn-color-error);
+        display: block;
+        margin-bottom: 4px;
+      }
+      .error p {
+        margin: 0 0 10px;
+        color: var(--pn-color-fg-secondary);
+        font-size: 13px;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+      button {
+        font: inherit;
+        padding: 6px 14px;
+        border-radius: 6px;
+        border: 1px solid var(--pn-color-border-default);
+        background: var(--pn-color-bg-surface);
+        color: var(--pn-color-fg-primary);
+        cursor: pointer;
+      }
+      button.primary {
+        border-color: var(--pn-color-brand);
+        background: var(--pn-color-brand);
+        color: var(--pn-color-on-brand);
+      }
+      button.primary:hover {
+        background: var(--pn-color-brand-hover);
+      }
+      .field {
+        margin-bottom: 14px;
+      }
+      .field label {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--pn-color-fg-secondary);
+        font-size: 12px;
+      }
+      .field input,
+      .field select {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--pn-color-border-default);
+        border-radius: 6px;
+        background: var(--pn-color-bg-raised);
+        color: var(--pn-color-fg-primary);
+        font: inherit;
+      }
+      .field input[readonly] {
+        color: var(--pn-color-fg-tertiary);
+        letter-spacing: 0.08em;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .inline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--pn-color-fg-secondary);
+        font-size: 13px;
+      }
+      .warn {
+        margin: 12px 0;
+        padding: 10px 12px;
+        border: 1px solid var(--pn-color-warning-border);
+        background: var(--pn-color-warning-subtle);
+        color: var(--pn-color-warning);
+        border-radius: 8px;
+        font-size: 13px;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        background: var(--pn-color-bg-selected);
+        color: var(--pn-color-brand-text);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="notice">
+      静态预览：仅证明视图模型可驱动真实版式与 token，尚未接入 preload/IPC（见 contract-requests CR-01）。
+      颜色全部来自 <code>packages/ui-kit/src/tokens/theme-light.css</code>，无新增色值。
+    </div>
+    <div class="grid">
+      <section class="page">
+        <h2>登录 · 钉钉扫码</h2>
+        <p class="hint">阶段：waiting_scan / 失败次数 3 → 追加「复制诊断信息」</p>
+        <div class="login-body">
+          <div class="qr" role="img" aria-label="二维码占位"></div>
+          <div>
+            <div class="inline"><span class="tag">等待扫码</span>有效期 180 秒</div>
+            <p class="status">请用钉钉扫描二维码，确认后自动登录。</p>
+            <div class="actions">
+              <button class="primary">刷新二维码</button>
+              <button>使用系统浏览器登录</button>
+            </div>
+          </div>
+        </div>
+        <div class="error">
+          <strong>请求过于频繁</strong>
+          <p>尝试过于频繁，请稍后再试（AUTH-2009）。</p>
+          <div class="actions">
+            <button class="primary">稍后自动重试</button>
+            <button>复制诊断信息</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page">
+        <h2>设置 · 模型配置</h2>
+        <p class="hint">端点标识只能选注册表键；密钥只显示遮罩值</p>
+        <div class="field">
+          <label for="ep">端点</label>
+          <select id="ep">
+            <option>dep.deepseek · DeepSeek 官方</option>
+            <option>dep.private · 私有兼容端点</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="base">Base URL</label>
+          <input id="base" value="https://api.deepseek.com/v1" />
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="model">模型名</label>
+            <input id="model" value="deepseek-chat" />
+          </div>
+          <div class="field">
+            <label for="key">API Key</label>
+            <input id="key" value="••••cdef" readonly />
+          </div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="ctx">Context 上限</label>
+            <input id="ctx" value="65536" />
+          </div>
+          <div class="field">
+            <label for="out">最大输出</label>
+            <input id="out" value="8192" />
+          </div>
+        </div>
+        <div class="warn">系统钥匙串不可用，密钥已降级为本地加密文件存储。</div>
+        <div class="inline">
+          <input type="checkbox" id="enabled" checked />
+          <label for="enabled">启用该端点</label>
+        </div>
+        <div class="actions">
+          <button class="primary">保存</button>
+          <button>测试连通性</button>
+        </div>
+        <div class="error">
+          <strong>模型鉴权失败</strong>
+          <p>API Key 可能已失效或无权限，请在设置页更新后重试（ASTER-MODEL-AUTH）。</p>
+          <div class="actions"><button class="primary">修改设置</button></div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
