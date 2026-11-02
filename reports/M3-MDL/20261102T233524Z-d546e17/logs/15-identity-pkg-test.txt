@@ -1,0 +1,17 @@
+
+> @aster/identity-service@0.1.0 test /private/tmp/m3-gateway/services/identity
+> cd ../.. && vitest run --config vitest.config.ts services/identity
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m3-gateway[39m
+
+ [32m✓[39m services/identity/test/profile.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m services/identity/test/scenarios.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m services/identity/test/extra.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m services/identity/test/http.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 26[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m28 passed[39m[22m[90m (28)[39m
+[2m   Start at [22m 07:35:44
+[2m   Duration [22m 235ms[2m (transform 72ms, setup 0ms, collect 157ms, tests 43ms, environment 0ms, prepare 189ms)[22m
+
