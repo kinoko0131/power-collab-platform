@@ -206,8 +206,8 @@ function selfTest() {
     mkdirSync(path.join(tmp, TICKET_DIR), { recursive: true });
     writeFileSync(path.join(tmp, TICKET_DIR, '.gitkeep'), '');
     git(['add', '.'], { cwd: tmp });
-    // 基线提交自身尚无权威 ref，用 --no-verify 建立脚手架（自测用例 1-4 才启用钩子）
-    const init = hook(tmp, ['commit', '--no-verify', '-m', 'chore: base lock']);
+    // 基线提交自身尚无权威 ref，脚手架阶段临时置空 core.hooksPath（自测用例 1-4 才启用钩子）
+    const init = hook(tmp, ['-c', 'core.hooksPath=/dev/null', 'commit', '-m', 'chore: base lock']);
     if (!init.ok) throw new Error(`自测基线提交失败：${init.out}`);
     const baseCommit = git(['rev-parse', 'HEAD'], { cwd: tmp }).trim();
     git(['update-ref', 'refs/remotes/origin/main', baseCommit], { cwd: tmp });
