@@ -1,0 +1,15 @@
+{
+  "name": "@aster/workspace-fs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "工作区内核：路径守卫、文件树、编码探测、原子保存与增量监听",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
