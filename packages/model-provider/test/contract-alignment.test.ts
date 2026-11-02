@@ -2,16 +2,20 @@
  * 契约对齐用例（spec/14 §4.4、§7.5，spec/30 §2.4，ADR-026）。
  *
  * 错误码闭集与「可重试性」的规范来源是 `@aster/contracts` 的 `ERROR_REGISTRY`。
- * 本用例对 M3 侧做**双向对账**：
- * - 正向：`MODEL_ERRORS` 的每个键都在契约闭集内，且 `retryableHint` 与
- *   `ERROR_REGISTRY[code].retryable` 逐项相等；
- * - 反向：`MODEL_ERRORS` 的键集合必须覆盖 M3 源码实际抛出的 model 域码集合
- *   （`M3_MODELLED_CODES`，由源码 grep 导出后固化在下方常量中）。
- * 因此删掉任一被登记码、或改动任一 `retryableHint` 都会让本用例失败，
- * 不会退化成 `lookup()` 的 unknown 兜底。
+ * 本用例不再使用手写常量，而是**从源码派生**实际出现的 `ASTER-*` 码字面量
+ * （剥离注释、剔除登记表自身的键），再与本地登记表做双向严格对账：
+ * - 模型域：`packages/model-provider/src` + `apps/desktop/src/main/services/model-gateway`
+ *   派生集合 === `MODEL_ERRORS` 键集合；
+ * - 身份域：`services/identity/src` 派生集合 === `M3_DEP_CODES`。
+ *
+ * 因此下列变异都会让用例失败：
+ * 删登记码 / 改 `retryableHint` / 源码把某码改写成另一个码 / 源码删掉一处抛出点。
  *
  * 作者：Sam（@sam）
  */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ERROR_CODES, ERROR_REGISTRY, ErrorCodeSchema } from '@aster/contracts';
 import {
@@ -21,33 +25,133 @@ import {
   createGatewayError,
 } from '../src/index.js';
 
-/**
- * 由 M3 源码实际抛出的 model 域码（从源码清单导出，改动源码需同步此常量）：
- * `grep -rho "ASTER-MODEL-[A-Z-]*" packages/model-provider/src apps/desktop/src/main/services`
- */
-const M3_MODELLED_CODES = [
-  'ASTER-MODEL-BAD-REQUEST',
-  'ASTER-MODEL-AUTH',
-  'ASTER-MODEL-QUOTA',
-  'ASTER-MODEL-RATE-LIMIT',
-  'ASTER-MODEL-CONTEXT',
-  'ASTER-MODEL-SERVER',
-  'ASTER-MODEL-NETWORK',
-  'ASTER-MODEL-TIMEOUT',
-  'ASTER-MODEL-STREAM-STALLED',
-  'ASTER-MODEL-CONTENT-FILTER',
-  'ASTER-MODEL-CANCELLED',
-  'ASTER-MODEL-TOOL-ARGS-INVALID',
-  'ASTER-MODEL-STREAM-MALFORMED',
-  'ASTER-MODEL-UNKNOWN',
-  'ASTER-MODEL-EGRESS-DENIED',
-  'ASTER-MODEL-ENDPOINT-UNKNOWN',
-  'ASTER-MODEL-CASSETTE-MISS',
-  'ASTER-DEP-CREDENTIAL-MISSING',
-] as const;
+/** 仓库根（本文件位于 packages/model-provider/test/） */
+const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
-/** `services/identity` 侧的依赖码：不经 model-provider 分类表，只要求契约登记 */
+/** 模型域源码根：网关主进程目录也会直抛 ENDPOINT/EGRESS/CREDENTIAL 类码 */
+const MODEL_SRC_ROOTS = [
+  'packages/model-provider/src',
+  'apps/desktop/src/main/services/model-gateway',
+];
+/** 身份域源码根 */
+const IDENTITY_SRC_ROOT = 'services/identity/src';
+/** 身份域依赖码（不经模型分类表，单列对账） */
 const M3_DEP_CODES = ['ASTER-DEP-PROFILE-NOT-FOUND'] as const;
+
+function walk(dir: string, acc: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, acc);
+    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) acc.push(full);
+  }
+  return acc;
+}
+
+/**
+ * 剥离行注释与块注释，但保留字符串字面量内容。
+ * 目的：注释里提到的码不算抛出点，而字符串里的码才算。
+ */
+function stripComments(source: string): string {
+  let out = '';
+  let i = 0;
+  let state: 'code' | 'line' | 'block' | 'string' = 'code';
+  let quote = '';
+  while (i < source.length) {
+    const ch = source[i] ?? '';
+    if (state === 'code') {
+      if (ch === '/' && source[i + 1] === '/') {
+        state = 'line';
+        i += 2;
+        continue;
+      }
+      if (ch === '/' && source[i + 1] === '*') {
+        state = 'block';
+        i += 2;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') {
+        state = 'string';
+        quote = ch;
+      }
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (state === 'line') {
+      if (ch === '\n') {
+        state = 'code';
+        out += ch;
+      }
+      i += 1;
+      continue;
+    }
+    if (state === 'block') {
+      if (ch === '*' && source[i + 1] === '/') {
+        state = 'code';
+        i += 2;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    // 字符串状态：保留内容，处理转义与结束引号
+    out += ch;
+    if (ch === '\\') {
+      out += source[i + 1] ?? '';
+      i += 2;
+      continue;
+    }
+    if (ch === quote) state = 'code';
+    i += 1;
+  }
+  return out;
+}
+
+/** 剔除 `MODEL_ERRORS` 登记表块，避免「登记表自己证明自己」 */
+function withoutRegistryBlock(source: string): string {
+  const start = source.indexOf('export const MODEL_ERRORS');
+  if (start < 0) return source;
+  const end = source.indexOf('} as const satisfies', start);
+  if (end < 0) return source;
+  const close = source.indexOf(';', end);
+  return source.slice(0, start) + source.slice(close + 1);
+}
+
+/**
+ * 从源码派生错误码集合。
+ * - 跳过测试与测试支撑文件（它们不是运行时抛出点）；
+ * - 剥离注释；
+ * - 对 `model-provider/src/errors.ts` 剔除登记表块，只保留分类函数里的抛出码。
+ */
+function collectCodes(roots: string[]): string[] {
+  return [...countCodes(roots).keys()].filter((code) => code !== '').sort();
+}
+
+/**
+ * 统计每个码在源码中出现的次数（抛出点计数）。
+ * 仅靠集合相等无法发现「同一码有多处抛出点，删掉其中一处」的退化，
+ * 因此用计数快照兜底：任一处抛出点增删都会让快照失配。
+ */
+function countCodes(roots: string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const root of roots) {
+    for (const file of walk(join(REPO_ROOT, root))) {
+      if (file.includes('.test.') || file.endsWith('test-support.ts')) continue;
+      let text = stripComments(readFileSync(file, 'utf8'));
+      if (file.endsWith(join('model-provider', 'src', 'errors.ts'))) {
+        text = withoutRegistryBlock(text);
+      }
+      for (const match of text.matchAll(/['"](ASTER-[A-Z0-9-]+)['"]/g)) {
+        const code = match[1] ?? '';
+        if (code !== '') counts.set(code, (counts.get(code) ?? 0) + 1);
+      }
+    }
+  }
+  return counts;
+}
+
+const modelledInSource = collectCodes(MODEL_SRC_ROOTS);
+const identityInSource = collectCodes([IDENTITY_SRC_ROOT]);
 
 describe('M3 错误码与 contracts 注册表对齐', () => {
   it('契约闭集为 80 码，5 个 ASTER-DEP-* 全部登记', () => {
@@ -78,19 +182,39 @@ describe('M3 错误码与 contracts 注册表对齐', () => {
     expect(drifted, '重试性漂移清单').toEqual([]);
   });
 
-  it('双向对账：本地分类表键集合与 M3 实际抛出的码集合完全相等', () => {
-    const registered = Object.keys(MODEL_ERRORS).sort();
-    const emitted = [...M3_MODELLED_CODES].sort();
-    // 反向断言：M3 抛出的码必须全部在表内（删码 → 此处失败，不会落到 lookup 兜底）
-    for (const code of M3_MODELLED_CODES) {
-      expect(MODEL_ERRORS, `本地分类表漏登记 M3 实际抛出的码：${code}`).toHaveProperty(code);
+  it('模型域双向对账：源码派生集合 === MODEL_ERRORS 键集合', () => {
+    // 反向：源码抛出的码必须全部登记（删登记码 → 此处失败）
+    for (const code of modelledInSource) {
+      expect(MODEL_ERRORS, `本地分类表漏登记源码抛出的码：${code}`).toHaveProperty(code);
     }
-    // 正向断言：表内不得有 M3 不抛的僵尸码，避免「登记了却永不生效」
-    expect(registered, '本地分类表键集合').toEqual(emitted);
+    // 正向：登记表不得有源码未出现的僵尸码（源码删抛出点 → 此处失败）
+    expect(
+      Object.keys(MODEL_ERRORS).sort(),
+      'MODEL_ERRORS 与源码派生集合不一致（登记表有源码未抛出的码）',
+    ).toEqual(modelledInSource);
+  });
+
+  it('身份域双向对账：源码派生集合 === M3_DEP_CODES', () => {
+    expect(identityInSource, '身份域源码派生的码集合').toEqual([...M3_DEP_CODES].sort());
+  });
+
+  it('源码派生的码数量与归域口径一致（模型域 16 个 MODEL + 1 个 DEP）', () => {
+    // STREAM-STALLED 当前无抛出点，未登记；契约仍保留该码
+    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toHaveLength(16);
+    expect(modelledInSource.filter((code) => code.startsWith('ASTER-DEP-'))).toEqual([
+      'ASTER-DEP-CREDENTIAL-MISSING',
+    ]);
+    expect(identityInSource).toHaveLength(1);
+  });
+
+  it('源码抛出点计数快照：任一抛出点增删都必须复核', () => {
+    // 仅集合相等无法发现「同码多处抛出点，删掉其中一处」的退化，故用计数快照兜底
+    const counts = Object.fromEntries([...countCodes(MODEL_SRC_ROOTS)].sort());
+    expect(counts).toMatchSnapshot();
   });
 
   it('M3 实际抛出的码全部可在契约注册表中查到', () => {
-    for (const code of [...M3_MODELLED_CODES, ...M3_DEP_CODES]) {
+    for (const code of [...modelledInSource, ...identityInSource]) {
       expect(ERROR_CODES, `契约缺少 M3 抛出的码：${code}`).toContain(code);
       expect(ERROR_REGISTRY[code]).toBeDefined();
     }
