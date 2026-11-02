@@ -11,3 +11,4 @@ export * from './ignore.js';
 export * from './directory.js';
 export * from './file-read.js';
 export * from './atomic-save.js';
+export * from './watcher.js';

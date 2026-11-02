@@ -36,6 +36,8 @@ export const BUILTIN_IGNORE_PATTERNS: readonly string[] = [
   '.DS_Store',
   '__pycache__/',
   '.pnpm-store/',
+  // 原子保存的临时文件：正常流程由 rename 消费，残留时也不应进入文件树
+  '.*.aster-tmp-*',
 ];
 
 function escapeRegexChar(char: string): string {
