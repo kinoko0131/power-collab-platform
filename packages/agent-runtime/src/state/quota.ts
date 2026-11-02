@@ -22,6 +22,8 @@ export interface QuotaDecision {
   readonly status: 'granted' | 'queued';
   /** 排队名次从 1 开始；granted 时为 0 */
   readonly position: number;
+  /** queued 时附带的规范错误码，供调用方上报；granted 为 null */
+  readonly reasonCode: 'ASTER-TASK-QUOTA-EXCEEDED' | null;
 }
 
 const MIN_LIMIT = 1;
@@ -48,20 +50,40 @@ export class TaskQuotaGate {
     this.maxPerSession = maxPerSession;
   }
 
-  /** 超额返回 queued（调用方同时上报 ASTER-TASK-QUOTA-EXCEEDED），不抛错打断用户流程 */
+  /**
+   * fail-closed：名额不足直接抛 ASTER-TASK-QUOTA-EXCEEDED，绝不返回 queued 静默吞掉。
+   * 需要排队语义的调用方必须显式使用 enqueue。
+   */
   request(taskId: string, sessionId: string): QuotaDecision {
-    if (this.active.has(taskId) || this.queue.some((item) => item.taskId === taskId)) {
-      throw new AgentRuntimeError('ASTER-TASK-STATE-INVALID', {
-        reason: 'task_already_requested',
-        taskId,
-      });
-    }
+    this.assertNotRequested(taskId);
     if (this.canGrant(sessionId)) {
       this.active.set(taskId, sessionId);
-      return { status: 'granted', position: 0 };
+      return { status: 'granted', position: 0, reasonCode: null };
+    }
+    throw new AgentRuntimeError('ASTER-TASK-QUOTA-EXCEEDED', {
+      reason: this.active.size >= this.maxPerApp ? 'app_limit' : 'session_limit',
+      taskId,
+      sessionId,
+      active: this.active.size,
+      maxPerApp: this.maxPerApp,
+      sessionActive: this.sessionActiveCount(sessionId),
+      maxPerSession: this.maxPerSession,
+    });
+  }
+
+  /** 显式 FIFO 排队：调用方主动选择等待时使用，返回排位并携带规范错误码 */
+  enqueue(taskId: string, sessionId: string): QuotaDecision {
+    this.assertNotRequested(taskId);
+    if (this.canGrant(sessionId)) {
+      this.active.set(taskId, sessionId);
+      return { status: 'granted', position: 0, reasonCode: null };
     }
     this.queue.push({ taskId, sessionId });
-    return { status: 'queued', position: this.queue.length };
+    return {
+      status: 'queued',
+      position: this.queue.length,
+      reasonCode: 'ASTER-TASK-QUOTA-EXCEEDED',
+    };
   }
 
   /** 释放名额并返回本次被提升的任务（可能为空数组） */
@@ -102,6 +124,15 @@ export class TaskQuotaGate {
 
   queuedTaskIds(): readonly string[] {
     return this.queue.map((item) => item.taskId);
+  }
+
+  private assertNotRequested(taskId: string): void {
+    if (this.active.has(taskId) || this.queue.some((item) => item.taskId === taskId)) {
+      throw new AgentRuntimeError('ASTER-TASK-STATE-INVALID', {
+        reason: 'task_already_requested',
+        taskId,
+      });
+    }
   }
 
   private canGrant(sessionId: string): boolean {

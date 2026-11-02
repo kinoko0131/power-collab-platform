@@ -18,7 +18,19 @@ export * from './tool-bus/approval.js';
 export * from './tool-bus/scheduler.js';
 export * from './tool-bus/pairing.js';
 export * from './tool-bus/bus.js';
-export * from './fs/io.js';
+// 注意：不从包入口导出 atomicWriteFile，强制所有写入走 Tool Bus / checkpoint 审批路径
+export {
+  DEFAULT_MAX_READ_BYTES,
+  MAX_WRITE_BYTES,
+  fileExists,
+  hashFileOrNull,
+  looksBinary,
+  readTextFile,
+  removeIfExists,
+  sha256Bytes,
+  sha256Text,
+  type ReadTextResult,
+} from './fs/io.js';
 export * from './fs/paths.js';
 export * from './checkpoint/types.js';
 export * from './checkpoint/store.js';

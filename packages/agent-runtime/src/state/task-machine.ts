@@ -10,7 +10,8 @@
  * 作者：Sam（@sam）
  */
 import { AgentRuntimeError } from '../errors.js';
-import { isTerminalState, type TaskRecord, type TaskState } from '../types.js';
+import { validatePlan } from './plan.js';
+import { isTerminalState, type TaskPlan, type TaskRecord, type TaskState } from '../types.js';
 
 export const TRANSITION_TRIGGERS = [
   'agent.start',
@@ -41,13 +42,9 @@ export const TRANSITION_TRIGGERS = [
 
 export type TransitionTrigger = (typeof TRANSITION_TRIGGERS)[number];
 
-const AWAITING_STATES: readonly TaskState[] = [
-  'awaiting_plan_approval',
-  'awaiting_tool_approval',
-  'reviewing_diff',
-];
+const AWAITING_STATES: readonly TaskState[] = ['awaiting_plan_approval', 'awaiting_tool_approval'];
 
-/** 可被 T15（暂停）覆盖的状态：executing + awaiting_* */
+/** 可被 T15（暂停）覆盖的状态：executing + awaiting_*（spec §3.2 不包含 reviewing_diff） */
 const PAUSABLE_STATES: readonly TaskState[] = ['executing', ...AWAITING_STATES];
 
 export interface TransitionFacts {
@@ -56,6 +53,8 @@ export interface TransitionFacts {
   readonly modelSupportsTools?: boolean;
   readonly indexReady?: boolean;
   readonly budgetValid?: boolean;
+  /** T02 必须拿到真实计划并跑 validatePlan，不能只数失败次数 */
+  readonly plan?: TaskPlan;
   readonly invalidPlanCount?: number;
   readonly approvedPlanMatches?: boolean;
   readonly authorizationCoversCall?: boolean;
@@ -129,7 +128,8 @@ export const TASK_TRANSITIONS: readonly TransitionRule[] = [
     to: 'awaiting_plan_approval',
     trigger: 'plan.ready',
     guardName: 'plan_schema_valid',
-    guard: (f) => f.invalidPlanCount === undefined || f.invalidPlanCount < 2,
+    // fail-closed：没有计划事实一律视为守卫失败；有计划则必须真正通过 schema 校验
+    guard: (f) => f.plan !== undefined && validatePlan(f.plan).length === 0,
   },
   {
     id: 'T03',

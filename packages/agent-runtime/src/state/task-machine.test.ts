@@ -14,7 +14,13 @@ import {
   transition,
   type TransitionFacts,
 } from './task-machine.js';
-import { TASK_STATES, type TaskRecord, type TaskState } from '../types.js';
+import {
+  TASK_STATES,
+  type PlanStep,
+  type TaskPlan,
+  type TaskRecord,
+  type TaskState,
+} from '../types.js';
 
 const BASE_TASK: TaskRecord = {
   taskId: 'task_1',
@@ -32,6 +38,31 @@ function taskIn(state: TaskState, patch: Partial<TaskRecord> = {}): TaskRecord {
   return { ...BASE_TASK, state, ...patch };
 }
 
+/** 通过 schema 校验的计划；T02 必须真正跑 validatePlan 才放行 */
+const VALID_STEP: PlanStep = {
+  stepId: 'step_01',
+  intent: '定位失败日志',
+  tools: ['fs.read_file'],
+  targets: ['logs/build.log'],
+  risk: 'R0',
+  acceptance: '找到首个错误码',
+};
+
+const VALID_PLAN: TaskPlan = {
+  planId: 'plan_1',
+  taskId: 'task_1',
+  version: 1,
+  goal: '修复构建失败',
+  approved: false,
+  steps: [VALID_STEP],
+};
+
+/** 缺少验收标准的非法计划：T02 必须拒绝 */
+const INVALID_PLAN: TaskPlan = {
+  ...VALID_PLAN,
+  steps: [{ ...VALID_STEP, acceptance: '  ' }],
+};
+
 /** 每条迁移对应的「刚好满足守卫」事实 */
 const FACTS_BY_RULE: Record<string, TransitionFacts> = {
   T01: {
@@ -41,7 +72,7 @@ const FACTS_BY_RULE: Record<string, TransitionFacts> = {
     indexReady: true,
     budgetValid: true,
   },
-  T02: { invalidPlanCount: 0 },
+  T02: { plan: VALID_PLAN },
   T03: { invalidPlanCount: 2 },
   T04: { approvedPlanMatches: true },
   T06: { authorizationCoversCall: false },
@@ -110,6 +141,9 @@ describe('任务状态机迁移表', () => {
   it('守卫不满足时抛 guard_failed，而不是放行', () => {
     const cases: readonly [string, TaskState, TransitionFacts][] = [
       ['T01', 'created', {}],
+      // T02 必须真跑 schema：无计划事实、非法计划（缺 acceptance）都不得进入审批
+      ['T02', 'planning', {}],
+      ['T02', 'planning', { plan: INVALID_PLAN }],
       ['T03', 'planning', { invalidPlanCount: 1 }],
       ['T04', 'awaiting_plan_approval', { approvedPlanMatches: false }],
       ['T06', 'executing', { authorizationCoversCall: true }],
@@ -142,6 +176,30 @@ describe('任务状态机迁移表', () => {
         expect((error as AgentRuntimeError).details['reason']).toBe('guard_failed');
       }
     }
+  });
+
+  it('T02 只有通过 schema 的计划才能进入审批（BI-05 回归）', () => {
+    expect(transition(taskIn('planning'), 'plan.ready', { plan: VALID_PLAN }).to).toBe(
+      'awaiting_plan_approval',
+    );
+    // 缺计划事实或计划非法（acceptance 为空）都必须在守卫处拒绝
+    for (const facts of [{}, { plan: INVALID_PLAN }] as const) {
+      expect(() => transition(taskIn('planning'), 'plan.ready', facts)).toThrow(AgentRuntimeError);
+    }
+  });
+
+  it('T15 暂停只覆盖 executing / awaiting_*，reviewing_diff 必须抛非法迁移', () => {
+    for (const state of [
+      'executing',
+      'awaiting_plan_approval',
+      'awaiting_tool_approval',
+    ] as const) {
+      expect(transition(taskIn(state), 'pause', { inFlightCallsSettled: true }).to).toBe('paused');
+    }
+    expect(() =>
+      transition(taskIn('reviewing_diff'), 'pause', { inFlightCallsSettled: true }),
+    ).toThrow(AgentRuntimeError);
+    expect(legalTriggers('reviewing_diff').includes('pause')).toBe(false);
   });
 
   it('任意非终态可取消/失败/重启，终态不可再迁移', () => {

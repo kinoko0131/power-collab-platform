@@ -182,14 +182,50 @@ describe('计划校验', () => {
   });
 });
 
+/** 取出规范错误码与 details.reason，用于断言 fail-closed 行为 */
+function quotaError(run: () => unknown): AgentRuntimeError {
+  try {
+    run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(AgentRuntimeError);
+    return error as AgentRuntimeError;
+  }
+  throw new Error('应当抛出配额错误');
+}
+
 describe('并发闸门', () => {
-  it('单会话 1 个、全应用 2 个，超额 FIFO 排队', () => {
+  it('单会话 1 个、全应用 2 个：超额 fail-closed 抛 ASTER-TASK-QUOTA-EXCEEDED', () => {
     const gate = new TaskQuotaGate();
     expect(gate.request('t1', 's1').status).toBe('granted');
-    expect(gate.request('t2', 's1').status).toBe('queued');
+    const sessionLimited = quotaError(() => gate.request('t2', 's1'));
+    expect(sessionLimited.code).toBe('ASTER-TASK-QUOTA-EXCEEDED');
+    expect(sessionLimited.details['reason']).toBe('session_limit');
+    expect(sessionLimited.details['sessionActive']).toBe(1);
     expect(gate.request('t3', 's2').status).toBe('granted');
-    const queued = gate.request('t4', 's2');
-    expect(queued).toEqual({ status: 'queued', position: 2 });
+    const appLimited = quotaError(() => gate.request('t4', 's2'));
+    expect(appLimited.code).toBe('ASTER-TASK-QUOTA-EXCEEDED');
+    expect(appLimited.details['reason']).toBe('app_limit');
+    expect(appLimited.details['active']).toBe(2);
+    // 超限请求不应污染活动集合
+    expect(gate.activeCount()).toBe(2);
+    expect(gate.queuedTaskIds()).toEqual([]);
+  });
+
+  it('显式 enqueue 才排队：FIFO 补位并携带规范错误码', () => {
+    const gate = new TaskQuotaGate();
+    gate.request('t1', 's1');
+    const first = gate.enqueue('t2', 's1');
+    expect(first).toEqual({
+      status: 'queued',
+      position: 1,
+      reasonCode: 'ASTER-TASK-QUOTA-EXCEEDED',
+    });
+    gate.request('t3', 's2');
+    expect(gate.enqueue('t4', 's2')).toEqual({
+      status: 'queued',
+      position: 2,
+      reasonCode: 'ASTER-TASK-QUOTA-EXCEEDED',
+    });
     expect(gate.queuedTaskIds()).toEqual(['t2', 't4']);
     // 释放 s2 的名额：队首 t2 因会话已满被跳过，t4 补位（同会话 FIFO 仍在队内等待）
     const granted = gate.release('t3');
@@ -208,7 +244,7 @@ describe('并发闸门', () => {
     gate.request('t1', 's1');
     expect(() => gate.request('t1', 's1')).toThrow(AgentRuntimeError);
     expect(gate.dequeue('t1')).toBe(false);
-    gate.request('t2', 's2');
+    gate.enqueue('t2', 's2');
     expect(gate.dequeue('t2')).toBe(true);
     expect(gate.activeCount()).toBe(1);
     expect(() => gate.release('t9')).toThrow(AgentRuntimeError);
