@@ -254,6 +254,8 @@ describe('错误码注册表', () => {
       'ASTER-MODEL-QUOTA',
       'ASTER-MODEL-CONTENT-FILTER',
       'ASTER-MODEL-CANCELLED',
+      // spec/14 §4.4 + ADR-026：流已部分消费（partial=true），重试会重复输出
+      'ASTER-MODEL-STREAM-MALFORMED',
     ] as const) {
       expect(ERROR_REGISTRY[code].retryable, code).toBe(false);
     }

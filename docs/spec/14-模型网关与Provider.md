@@ -247,10 +247,13 @@ interface ProviderAdapter {
 | 连接失败 / DNS / TLS 握手 | 网络 | `ASTER-MODEL-NETWORK` | `network` | 可（`partial` 必为 false） |
 | 首字节前超时 | 超时 | `ASTER-MODEL-TIMEOUT` | `timeout` | 可（`partial=false`） |
 | 流空闲超时 / 断流 | 超时 | `ASTER-MODEL-STREAM-STALLED` | `timeout` | **仅当 `partial=false`** |
+| 流内帧非法 / 无法解析（SSE JSON 损坏） | 流格式损坏 | `ASTER-MODEL-STREAM-MALFORMED` | `server` | 否（`partial=true`） |
 | 内容审核 | 内容过滤 | `ASTER-MODEL-CONTENT-FILTER` | `content_filter` | 否 |
 | 调用方 abort | 取消 | `ASTER-MODEL-CANCELLED` | `cancelled` | 否 |
 
 **`partial` 判定**：任何已归一化输出的 delta 计入 `receivedDeltas`；`receivedDeltas > 0` 即 `partial=true`，此后的重试一律禁止（避免重复文本与重复工具调用）。工具调用参数分片已到达但未完成时，同样视为 `partial=true`。
+
+**`ASTER-MODEL-STREAM-MALFORMED` 的重试性**：流内帧非法时流已被部分消费（`partial=true`），重试会重复已输出的 token 并造成输出错位，因此该码固定不可重试（保守原则，见 §7.5）；如需继续会话，应由运行时重开回合而非原地重试。契约侧自 `bc6f8b5` 起的 `retryable=true` 于 ADR-026 修订为 `false`。
 
 ---
 
