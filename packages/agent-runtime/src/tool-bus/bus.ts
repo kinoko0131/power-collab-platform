@@ -39,7 +39,7 @@ export interface ToolBusDependencies<TContext> {
   readonly journal: EventJournal;
   readonly contextFor: (call: ToolInvocation) => TContext;
   readonly approvals?: ApprovalService;
-  readonly verifyCheckpoint?: (checkpointId: string, taskId: string) => boolean;
+  readonly verifyCheckpoint?: (checkpointId: string, taskId: string) => boolean | Promise<boolean>;
   readonly normalizePath?: (raw: string) => string;
   readonly maxParallel?: number;
   readonly now?: () => number;
@@ -304,11 +304,18 @@ export class ToolBus<TContext> {
       if (typeof checkpointId !== 'string' || checkpointId.length === 0) {
         return this.deny(call, 'ASTER-CKPT-NOT-FOUND', startedAt, 'checkpoint_required');
       }
-      if (
-        this.deps.verifyCheckpoint !== undefined &&
-        !this.deps.verifyCheckpoint(checkpointId, call.taskId)
-      ) {
-        return this.deny(call, 'ASTER-CKPT-NOT-FOUND', startedAt, 'checkpoint_not_found');
+      if (this.deps.verifyCheckpoint !== undefined) {
+        // 必须 await：真实 store.verify 是 async，漏 await 会把 Promise 当真值放行
+        let verified: boolean;
+        try {
+          verified = (await this.deps.verifyCheckpoint(checkpointId, call.taskId)) === true;
+        } catch (error) {
+          // 校验回调异常只让本次调用失败，不能把整批 invokeBatch 打挂
+          return this.fromError(call, call.indexInBatch ?? 0, error, startedAt);
+        }
+        if (!verified) {
+          return this.deny(call, 'ASTER-CKPT-NOT-FOUND', startedAt, 'checkpoint_not_found');
+        }
       }
     }
 

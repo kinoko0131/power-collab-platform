@@ -118,11 +118,22 @@ export function planBatch(
   return groups;
 }
 
-/** 组内并发上限：只统计无 key 的并行调用；带 key 的由串行链保证 */
+/**
+ * 组内并发上限：不同 barrierKey 可并行，同 key 由串行链约束。
+ * 只统计「无 key 调用数 + 不同 key 数」，避免把不同文件的读写误当成串行。
+ */
 export function groupConcurrency(group: ScheduleGroup, maxParallel = DEFAULT_MAX_PARALLEL): number {
   if (group.mode === 'exclusive') {
     return 1;
   }
-  const parallelCount = group.calls.filter((call) => call.barrierKey === null).length;
-  return Math.max(1, Math.min(maxParallel, parallelCount || 1));
+  const keys = new Set<string>();
+  let unkeyed = 0;
+  for (const call of group.calls) {
+    if (call.barrierKey === null) {
+      unkeyed += 1;
+    } else {
+      keys.add(call.barrierKey);
+    }
+  }
+  return Math.max(1, Math.min(maxParallel, unkeyed + keys.size));
 }

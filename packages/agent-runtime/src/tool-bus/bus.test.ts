@@ -98,7 +98,7 @@ function busWith(
   tools: Parameters<typeof registryOf>[0],
   extras: {
     approvals?: ApprovalService;
-    verifyCheckpoint?: (id: string, taskId: string) => boolean;
+    verifyCheckpoint?: (id: string, taskId: string) => boolean | Promise<boolean>;
     journal?: EventJournal;
   } = {},
 ): { bus: ToolBus<Record<string, never>>; journal: EventJournal; events: () => string[] } {
@@ -275,6 +275,99 @@ describe('Tool Bus 批次调度', () => {
     });
     expect(outcome.results.map((result) => result.status)).toEqual(['error', 'denied', 'denied']);
     expect(outcome.results[0]?.error?.details?.['reason']).toBe('unknown_tool');
+  });
+
+  it('不同文件的 read_file 真并行（BI-04 回归）', async () => {
+    let active = 0;
+    let peak = 0;
+    let started = 0;
+    const gate: { release?: () => void } = {};
+    const allStarted = new Promise<void>((resolve) => {
+      gate.release = resolve;
+    });
+    const { bus } = busWith([
+      {
+        name: 'fs.read_file',
+        run: async () => {
+          active += 1;
+          peak = Math.max(peak, active);
+          started += 1;
+          if (started === 3) {
+            gate.release?.();
+          }
+          // 若被串行化，第一个调用会等满 25ms 才返回，peak 只能为 1
+          await Promise.race([allStarted, new Promise((resolve) => setTimeout(resolve, 25))]);
+          active -= 1;
+          return 'ok';
+        },
+      },
+    ]);
+    const startedAt = Date.now();
+    const outcome = await bus.invokeBatch({
+      batchId: 'batch_1',
+      task: TASK,
+      plan: PLAN,
+      calls: [
+        call(0, 'fs.read_file', { path: 'a.ts' }),
+        call(1, 'fs.read_file', { path: 'b.ts' }),
+        call(2, 'fs.read_file', { path: 'c.ts' }),
+      ],
+    });
+    const elapsed = Date.now() - startedAt;
+    expect(outcome.counts.ok).toBe(3);
+    expect(peak).toBe(3); // 三文件同时进行，而非串行
+    expect(elapsed).toBeLessThan(60);
+  });
+
+  it('verifyCheckpoint 为 async 假值时拒绝放行（BI-03 回归）', async () => {
+    const { bus } = busWith(
+      [
+        {
+          name: 'fs.apply_patch',
+          descriptor: { requiresCheckpoint: true, sideEffects: ['fs.write'] },
+          run: async () => 'written',
+        },
+      ],
+      { verifyCheckpoint: async () => false },
+    );
+    const outcome = await bus.invokeBatch({
+      batchId: 'batch_1',
+      task: TASK,
+      plan: PLAN,
+      calls: [call(0, 'fs.apply_patch', { path: 'a.ts', checkpointId: 'ck' })],
+    });
+    expect(outcome.results[0]?.status).toBe('denied');
+    expect(outcome.results[0]?.error?.code).toBe('ASTER-CKPT-NOT-FOUND');
+  });
+
+  it('verifyCheckpoint 回调抛异常只影响该次调用，整批不 reject', async () => {
+    const { bus } = busWith(
+      [
+        {
+          name: 'fs.apply_patch',
+          descriptor: { requiresCheckpoint: true, sideEffects: ['fs.write'] },
+          run: async () => 'written',
+        },
+        { name: 'fs.read_file', run: async () => 'content' },
+      ],
+      {
+        verifyCheckpoint: async () => {
+          throw new Error('store offline');
+        },
+      },
+    );
+    const outcome = await bus.invokeBatch({
+      batchId: 'batch_1',
+      task: TASK,
+      plan: PLAN,
+      calls: [
+        call(0, 'fs.apply_patch', { path: 'a.ts', checkpointId: 'ck' }),
+        call(1, 'fs.read_file', { path: 'b.ts' }),
+      ],
+    });
+    expect(outcome.results).toHaveLength(2);
+    expect(outcome.results[0]?.status).toBe('error');
+    expect(outcome.results[1]?.status).toBe('ok');
   });
 
   it('apply_patch 缺少 checkpointId 必失败（写路径不可绕过）', async () => {
