@@ -12,10 +12,15 @@ import type { ErrorClass, GatewayError, ParseContext } from './types.js';
 /**
  * 归一化错误码 → 分类与建议重试。
  *
- * 错误码闭集由 `@aster/contracts` 的 `ERROR_REGISTRY` 统一登记（唯一来源）：
+ * 错误码闭集与「可重试性」的规范来源是 `@aster/contracts` 的 `ERROR_REGISTRY`；
+ * 本表是 M3 实现侧的分类映射（errorClass 由实现定义，重试性必须与契约一致）：
  * - 此处的键用 `satisfies Partial<Record<ErrorCode, …>>` 做编译期约束，未登记的码直接编译失败；
- * - `retryableHint` 必须与契约 `ERROR_REGISTRY[code].retryable` 逐项相等，
- *   由 `test/contract-alignment.test.ts` 运行时断言（spec/14 §7.5、spec/30 §2.4）。
+ * - `retryableHint` 必须与契约 `ERROR_REGISTRY[code].retryable` 逐项相等，且本表键集合与
+ *   M3 实际抛出的码集合双向对账，由 `test/contract-alignment.test.ts` 运行时断言
+ *   （spec/14 §7.5、spec/30 §2.4）。删码或改值都会让用例失败。
+ *
+ * 注：`ASTER-MODEL-STREAM-MALFORMED` 一律不可重试（partial 与否都一样），依据
+ * `spec/14 §4.4` 与 `ADR-026`；`recoverActions` 中的 retry 仅由用户显式触发。
  */
 export const MODEL_ERRORS = {
   'ASTER-MODEL-BAD-REQUEST': { errorClass: 'bad_request', retryableHint: false },
@@ -30,7 +35,8 @@ export const MODEL_ERRORS = {
   'ASTER-MODEL-CONTENT-FILTER': { errorClass: 'content_filter', retryableHint: false },
   'ASTER-MODEL-CANCELLED': { errorClass: 'cancelled', retryableHint: false },
   'ASTER-MODEL-TOOL-ARGS-INVALID': { errorClass: 'unknown', retryableHint: false },
-  'ASTER-MODEL-STREAM-MALFORMED': { errorClass: 'server', retryableHint: true },
+  // spec/14 §4.4 + ADR-026：一律不可重试（partial 与否均不自动重试）
+  'ASTER-MODEL-STREAM-MALFORMED': { errorClass: 'server', retryableHint: false },
   'ASTER-MODEL-UNKNOWN': { errorClass: 'unknown', retryableHint: false },
   'ASTER-MODEL-EGRESS-DENIED': { errorClass: 'unknown', retryableHint: false },
   'ASTER-MODEL-ENDPOINT-UNKNOWN': { errorClass: 'bad_request', retryableHint: false },

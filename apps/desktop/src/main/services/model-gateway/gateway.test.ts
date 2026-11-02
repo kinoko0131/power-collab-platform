@@ -170,6 +170,23 @@ describe('模型网关', () => {
     expect(harness.usage[0]).toMatchObject({ status: 'partial', errorCode: 'ASTER-MODEL-SERVER' });
   });
 
+  it('2xx 无响应体：抛 STREAM-MALFORMED 且一律不可重试，网关不自动重试', async () => {
+    // spec/14 §4.4 + ADR-026：partial 与否都不可重试；recoverActions 的 retry 仅用户显式触发
+    const harness = harnessOf({ adapter: { events: [] }, transport: { nullBody: true } });
+    const error = await captureThrow(
+      streamChat(harness.deps, requestOf(), new AbortController().signal),
+    );
+    expect((error as GatewayError).code).toBe('ASTER-MODEL-STREAM-MALFORMED');
+    expect((error as GatewayError).retryableHint).toBe(false);
+    expect((error as GatewayError).partial).toBe(false);
+    // 只出网一次：网关层没有对该码的自动重试循环
+    expect(harness.transport.calls).toHaveLength(1);
+    expect(harness.usage[0]).toMatchObject({
+      status: 'error',
+      errorCode: 'ASTER-MODEL-STREAM-MALFORMED',
+    });
+  });
+
   it('HTTP 401：按鉴权错误落库并保留 httpStatus', async () => {
     const harness = harnessOf({
       adapter: {

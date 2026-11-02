@@ -93,6 +93,8 @@ export interface FakeTransportOptions {
   status?: number;
   bodyText?: string;
   fail?: Error;
+  /** 2xx 但响应体为 null：模拟上游未返回可解析的流式响应体 */
+  nullBody?: boolean;
 }
 
 export interface FakeTransport {
@@ -121,7 +123,7 @@ export function fakeTransport(options: FakeTransportOptions = {}): FakeTransport
         return {
           status,
           headers: { 'content-type': 'application/json' },
-          body,
+          body: options.nullBody === true ? null : body,
           text: async () => bodyText,
         };
       },
