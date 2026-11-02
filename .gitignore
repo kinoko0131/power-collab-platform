@@ -76,3 +76,8 @@ vendor/*.dmg
 
 # ---- 受限档案（legal-hold）：仅存放第三方受限材料，禁止入库 ----
 legal-hold/
+
+# ---- 本地编排状态，不入库（阈值配置保留，见 docs/spec/35 §10.1 C-8） ----
+/ops/**
+!/ops/gates/
+!/ops/gates/thresholds.yaml
