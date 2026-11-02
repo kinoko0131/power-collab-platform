@@ -55,6 +55,18 @@ if [ ! -x "$(dirname "$0")/commit-msg" ]; then
   echo "[pre-commit] 警告：未找到可执行的 commit-msg 钩子，提交信息格式将不被校验" >&2
 fi
 
+# 4) O-6 钩子审计留痕：提交通过时写 pending 记录，由 post-commit 转成带 sha 的最终记录
+#    说明：--no-verify 会跳过全部钩子，因此"无审计记录"是可检测信号，但不是不可绕过的证明。
+if [ "$status" -eq 0 ]; then
+  git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+  if [ -n "$git_dir" ]; then
+    mkdir -p "$git_dir/hook-audit"
+    printf '{"ts":"%s","branch":"%s","hookPath":"%s","hooks":["pre-commit"]}\n' \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$current_branch" "$(cd "$(dirname "$0")" && pwd)" \
+      > "$git_dir/hook-audit/pending.json"
+  fi
+fi
+
 if [ "$status" -ne 0 ]; then
   echo "[pre-commit] 提交已阻断，可用 git commit --no-verify 仅限紧急且经审批的场景" >&2
 fi

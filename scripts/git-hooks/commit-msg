@@ -12,6 +12,13 @@ if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
   exit 0
 fi
 
+# O-6：记录 commit-msg 已实际执行，post-commit 据此生成含钩子清单的审计记录
+git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+if [ -n "$git_dir" ]; then
+  mkdir -p "$git_dir/hook-audit"
+  : > "$git_dir/hook-audit/commit-msg"
+fi
+
 CONVENTIONAL_PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'
 
 # 忽略注释行与空行，取首个有效行作为标题

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# post-commit：把钩子执行留痕转成带 sha 的审计记录（O-6），写入 $GIT_DIR/hook-audit.log
+# 边界：可检测而非不可绕过——跳过钩子只会留下缺失记录。作者：Sam（@sam）
+
+set -uo pipefail
+
+git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+[ -z "$git_dir" ] && exit 0
+
+sha="$(git rev-parse HEAD 2>/dev/null || true)"
+[ -z "$sha" ] && exit 0
+
+audit_dir="$git_dir/hook-audit"
+log="$git_dir/hook-audit.log"
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+hooks='["pre-commit"]'
+[ -f "$audit_dir/commit-msg" ] && hooks='["pre-commit","commit-msg"]'
+
+if [ -f "$audit_dir/pending.json" ]; then
+  printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":%s}\n' "$sha" "$ts" "$branch" "$hooks" >> "$log"
+  rm -f "$audit_dir/pending.json" "$audit_dir/commit-msg"
+else
+  # 无 pre-commit 痕迹：可能跳过了钩子或钩子未启用，保留可检测信号
+  printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
+    "$sha" "$ts" "$branch" >> "$log"
+fi
+
+exit 0

@@ -1,0 +1,17 @@
+{
+  "taskId": "B1-01",
+  "claimPath": "reports/B1-01/20261103T033000Z-gate-hardening/claim.json",
+  "owner": "implementer:B1-gate-hardening",
+  "paths": {
+    "write": [
+      "docs/spec/16-测试与发布.md",
+      "package.json",
+      "scripts/**",
+      "tests.lock.json",
+      "reports/B1-01/**"
+    ],
+    "read": ["docs/**", "scripts/**", "reports/**"]
+  },
+  "note": "B1 工程侧硬化：O-5 锁定覆盖率阈值配置并补反例；O-6 钩子审计留痕与 gate:hook-audit；新增 worktree 封装。不写三个并行模块目录与验收集。",
+  "leaseUntil": "2026-11-05T00:00:00Z"
+}
