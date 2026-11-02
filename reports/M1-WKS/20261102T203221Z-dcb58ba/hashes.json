@@ -1,0 +1,22 @@
+{
+  "algorithm": "sha256",
+  "generatedAt": "2026-11-02T20:37:56.454Z",
+  "files": {
+    "logs/g1-unit.log": "9ed12b71a57cc9d3c5211a1a57cbd7c216277fc7661a0059060434bbc71de852",
+    "logs/g2-coverage.log": "ef35e630eba23df2aaed5bc2290ef9f849f28643a89dee216528c08a063101d2",
+    "logs/g3-tsc-node.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/g4-tsc-renderer.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/g5-renderer-probe.log": "e71390de32181257a824657e4acff4437125499b8e90f15788c33f8ddd40b888",
+    "logs/g6-lint.log": "9924d1f1d916882f86983ad27a9d76bbada768422ebfc1e0443c31140a68a4e6",
+    "logs/g7-tests-lock.log": "8c85668a8e795519c531f1b15c2414445059d9cc8202f1f4329b1d344332fc80",
+    "logs/g8-scope.log": "730353b9c07a6f6009020cb77fd397b3caeafd0466e838ceb92c3ec0320935cc",
+    "logs/g9-evidence-verify.log": "6ca60fda06507ac31dc8700196ea6a676ec7a04abb6abbb0790e8403fcd3ff27",
+    "01-workbench.png": "7e989b5a4639c5bcdbdd987ecb487fc18305446c6f21c58775d5db47215c9e94",
+    "02-loading.png": "68fed970810a9202f17858b26b33d9312ccbdbd527c8cd5336d339c672aeb47e",
+    "03-error.png": "7261f9a672a004a7dde29d210305bccbd60ce58226e109dd59a12f5ce229bbcd",
+    "04-empty.png": "25072f3668f15dda64919a52ac578afba60bafc7d35f21e6ce9ee0fb157a98e6",
+    "05-readonly.png": "ba0458ad2af764d036a51efa396233d50a3a3a2c1ce40f875513c14acc5ab2cf",
+    "report.md": "f45315af14de7b711cc6cf815e473bc8fb0e7765a564fb295b8b7a1a01663cfc",
+    "claim.json": "aea6d7c87727a84145d2d87e39bf3e49439c73bad7cfe2fdf93075dc6fb03e04"
+  }
+}
