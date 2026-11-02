@@ -66,6 +66,15 @@
 
 - `hashes.json` 覆盖 `logs/**`、`coverage/coverage-summary.json`、`report.md`；`report.json` 与 `hashes.json` 自身因自引用关系排除（`hashes.json.excluded` 已注明）。
 - `report.json.hashes.bundleSelfSha256` = `hashes.json` 的实际 sha256；`hashes.testsLockSha256` 对齐仓库根 `tests.lock.json`。
-- 自校验：`node scripts/gates/evidence-verify.mjs reports/M2-AGT/20261102T230017Z-4cc3bfc/report.json` → **exit 0**（仅 `acceptance=null` 警告）。
+- 自校验（**干净 worktree**，非本地树）：`git worktree add /tmp/m2-verify dfdd0d9 --detach` 后运行
+  `node scripts/gates/evidence-verify.mjs reports/M2-AGT/20261102T230017Z-4cc3bfc/report.json` → **exit 0**（仅 `acceptance=null` 警告），日志见 `logs/g11-clean-worktree-verify.log`。
+
+## 8. 覆盖率文件被 `.gitignore` 吞掉的根因与修复
+
+- 第四轮验收发现：`report.json.artifacts[10]` 与 `hashes.json.files` 登记的 `coverage/coverage-summary.json`（sha256 `0672160e…`）**不在 git 树中**（`git ls-tree -r HEAD -- reports/M2-AGT/…/coverage` 为空）。
+- 根因：根 `.gitignore:53` 的 `coverage/` **不带前导 `/`**，匹配任意层级同名目录；`reports/**/coverage/**` 因此被一并忽略。
+- **验收记录称 main 已有 `!reports/**/coverage/**` 例外，实测不成立**：`git show origin/main:.gitignore | grep coverage` 只有 `53:coverage/` 一行，没有该否定规则。本分支 `.gitignore` 仅比 `fd61e12` 多 4 行（`!reports/**/logs/` 与说明），亦无 coverage 例外。故不存在"顺序/路径深度导致例外失效"的情况，而是规则本身不存在。
+- 修复：按验收要求**不改根 `.gitignore`**，以 `git add -f reports/M2-AGT/…/coverage/coverage-summary.json` 强制入库（提交 `dfdd0d9`，blob `a15c21f6`）；**未重新生成**，文件 sha256 仍为 `0672160ee23a094cfecb89080332de05d77e13bf9270e1eea97a1c76aca3c6c2`，与 `hashes.json` 记录一致，无需重算。
+- 验收方式已改为**干净 worktree**：仅在 `/tmp/m2-verify`（检出 `dfdd0d9`）中跑 `evidence-verify` 才算数，本地工作区结果不作为证据。
 
 作者：Sam（@sam）

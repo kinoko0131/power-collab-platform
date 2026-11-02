@@ -1,9 +1,9 @@
 {
   "algorithm": "sha256",
   "hashedFile": "hashes.json",
-  "sha256": "b0ef7171eb16558f29338d10f725339b03946c3890c5bbade0aed54850e5afd6",
+  "sha256": "d38ca3cf274eaeb23ed6e7dadd68f1b73fed713570f7504de4e2e3f3dd162846",
   "sealedBy": "implementer",
   "signedByAcceptance": false,
   "missingReason": "仓库无实现侧签名密钥机制，spec/33 §4.5 规定 bundle.sig 仅由 acceptance-agent 生成；实现方不伪造签名，待验收方补签 bundle.sig。",
-  "sealedAt": "2026-11-02T23:02:56Z"
+  "sealedAt": "2026-11-02T23:21:06Z"
 }

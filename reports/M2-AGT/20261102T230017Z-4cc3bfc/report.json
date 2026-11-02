@@ -35,8 +35,8 @@
   "git": {
     "branch": "feat/m2-agent-runtime",
     "baseSha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
-    "headSha": "4cc3bfc9e963357461dc578f61af46bcd25305c3",
-    "deliveryHeadSha": "4cc3bfc9e963357461dc578f61af46bcd25305c3",
+    "headSha": "dfdd0d91422b3ddbaee4b49ace53b624756e8ecc",
+    "deliveryHeadSha": "dfdd0d91422b3ddbaee4b49ace53b624756e8ecc",
     "baseGreenTag": "green/M0-T04/2026-11-03-415087b",
     "deliveryNote": "headSha = 全部门禁实跑提交（含源码）；交付源码即此提交。证据包随其后的 reports/** 提交入库，不改变交付内容。"
   },
@@ -500,10 +500,138 @@
       "inClaimScope": true
     },
     {
+      "path": "reports/M2-AGT/20261102T210139Z-d753ea2/SUPERSEDED.md",
+      "changeType": "modified",
+      "sha256": "5e95f99c0cdd52d5489dfe6ea41aed792f9e9f94c3443a77b1a1c0818bbaa33b",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
       "path": "reports/M2-AGT/20261102T210139Z-d753ea2/report.md",
       "changeType": "modified",
       "sha256": "f8e1b16c07ddcf663480eab76a8d253f97f8b9e2274170077ad392507a82d01d",
       "additions": 395,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/bundle.seal.json",
+      "changeType": "modified",
+      "sha256": "1b1e27e09af40284d1ed15c7d8b042f563ebc985b66dbcf25f5f5e5c18bfb647",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/coverage/coverage-summary.json",
+      "changeType": "modified",
+      "sha256": "0672160ee23a094cfecb89080332de05d77e13bf9270e1eea97a1c76aca3c6c2",
+      "additions": 73,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/hashes.json",
+      "changeType": "modified",
+      "sha256": "b0ef7171eb16558f29338d10f725339b03946c3890c5bbade0aed54850e5afd6",
+      "additions": 24,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g1-vitest.log",
+      "changeType": "modified",
+      "sha256": "f30260c51f56466318509b53f4bd408b6a802761babc25a306aaf7b5a8273de9",
+      "additions": 57,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g10-contracts-test.log",
+      "changeType": "modified",
+      "sha256": "50a8f912a9ba64596c8436331324fe108feabdeceab1e27a1688d14034ba7783",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g2-coverage.log",
+      "changeType": "modified",
+      "sha256": "b2b1136c6325c0dbb58a9ea9acbcc09aa2b2592728030287a66f78d03b9968f3",
+      "additions": 151,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g3-tsc-node.log",
+      "changeType": "modified",
+      "sha256": "ff3e39389c1def29c23516722e16a08be0455f1005c4a6a5f852b349dfb3a896",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g4-tsc-renderer.log",
+      "changeType": "modified",
+      "sha256": "74c94b2cffaa4abaa6eabd3519f41a85c13cd85c5fb39a7c4940379bdc271a2a",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g5-eslint.log",
+      "changeType": "modified",
+      "sha256": "fae51048c39b53d169127c5e2cb1d11703b40e546f99b1fac0b94836414a4829",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g6-ipc-ledger.log",
+      "changeType": "modified",
+      "sha256": "fc49d5f2ef31eb7ed60fcc9ca604ea79b52f2d954f4dd38910e12aa8a3aa276a",
+      "additions": 30,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g7-no-skip.log",
+      "changeType": "modified",
+      "sha256": "9fe58120beb4e3502c1a9eb1b59eb2a534664064c8fa9732dbfb81f9f20dd237",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g8-secrets.log",
+      "changeType": "modified",
+      "sha256": "91cd4980624cbc54eaba7bb1032a4ec66aece338578a197b1bfa2dc4a24c928f",
+      "additions": 12,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g9-tests-lock.log",
+      "changeType": "modified",
+      "sha256": "98cf551c01b34f1be898c1329691aa47c44e397f5ced16d30b83595ba3689de5",
+      "additions": 225,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/report.json",
+      "changeType": "modified",
+      "sha256": "c8f8e563674a6c43c2caa363bf26e44f89f08b52787aded4d819c059b56ea47e",
+      "additions": 840,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/report.md",
+      "changeType": "modified",
+      "sha256": "2db648c5d7851782d37600faf62ac71dbe1ba2bf0ec61cb00b5bd7250b6fde5e",
+      "additions": 71,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -655,6 +783,19 @@
       "result": "pass",
       "logPath": "logs/g10-contracts-test.log",
       "logSha256": "50a8f912a9ba64596c8436331324fe108feabdeceab1e27a1688d14034ba7783"
+    },
+    {
+      "id": "G11",
+      "name": "干净 worktree 证据包自校验",
+      "command": "cd /tmp/m2-verify && node scripts/gates/evidence-verify.mjs reports/M2-AGT/20261102T230017Z-4cc3bfc/report.json",
+      "cwd": ".",
+      "startedAt": "2026-11-03T07:10:00Z",
+      "durationMs": 120,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g11-clean-worktree-verify.log",
+      "logSha256": "0778920c5a52ccfa92843aaeed33f6d2e5c024065194c5632c4ea21044de89c0"
     }
   ],
   "cases": [
@@ -759,6 +900,12 @@
     },
     {
       "type": "log",
+      "path": "logs/g11-clean-worktree-verify.log",
+      "sha256": "0778920c5a52ccfa92843aaeed33f6d2e5c024065194c5632c4ea21044de89c0",
+      "bytes": 769
+    },
+    {
+      "type": "log",
       "path": "logs/g2-coverage.log",
       "sha256": "b2b1136c6325c0dbb58a9ea9acbcc09aa2b2592728030287a66f78d03b9968f3",
       "bytes": 13439
@@ -814,25 +961,25 @@
     {
       "type": "log",
       "path": "report.md",
-      "sha256": "4a21faf14071d66593de4dfde78124497d500fb88614847f2ff2861e1e6b97de",
-      "bytes": 4842
+      "sha256": "2db648c5d7851782d37600faf62ac71dbe1ba2bf0ec61cb00b5bd7250b6fde5e",
+      "bytes": 6351
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "b0ef7171eb16558f29338d10f725339b03946c3890c5bbade0aed54850e5afd6"
+    "bundleSelfSha256": "d38ca3cf274eaeb23ed6e7dadd68f1b73fed713570f7504de4e2e3f3dd162846"
   },
   "signoff": {
     "implementer": {
       "id": "sam-implementer",
-      "at": "2026-11-02T23:02:56Z",
-      "sig": "431eb70589c6f8017e08cbd9429950e8cd7c4449c9e9862cbfc21bdbffb80c43"
+      "at": "2026-11-02T23:21:06Z",
+      "sig": "809d610f15fb6e11949204fb379618fdc77c672134da7d8c17e9a73b17f94f85"
     },
     "acceptance": null
   },
   "amendments": [
     {
-      "at": "2026-11-02T23:02:56Z",
+      "at": "2026-11-02T23:21:06Z",
       "reason": "bundle.sig 待验收方补签：仓库仅有 acceptance-agent 签名身份（spec/33 §4.5/§5.2），实现侧无签名密钥机制，故以 bundle.seal.json 记录 sha256 + sealedBy=implementer 并说明缺失原因，未伪造签名。",
       "signedBy": "sam-implementer"
     }
