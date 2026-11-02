@@ -129,9 +129,10 @@ export class AgentSupervisor {
         createAppError('ASTER-AGENT-UNAVAILABLE', traceId, { agentState: this.state }),
       );
     }
-    // INV-10：同一任务 seq 严格 +1；seq 在发送前推进，保证消息编号可追溯
+    // INV-10：同一任务 seq 严格 +1。
+    // 只在投递成功后推进序号：投递失败或已取消时消息未送达 worker，
+    // 若仍占用序号，worker 的期望值会永久落后，该任务后续请求全部被判 SEQ-INVALID。
     const seq = (this.seqByTask.get(taskId) ?? 0) + 1;
-    this.seqByTask.set(taskId, seq);
     const request: WorkerRequest = {
       kind: 'request',
       v: AGENT_PROTOCOL_VERSION,
@@ -171,6 +172,8 @@ export class AgentSupervisor {
       }, this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS);
       try {
         handle.postMessage(request);
+        // 投递成功才占用该序号，保证主进程与 worker 的期望值同步
+        this.seqByTask.set(taskId, seq);
       } catch {
         this.settlePending(pending, {
           error: createAppError('ASTER-AGENT-UNAVAILABLE', traceId, { agentState: this.state }),

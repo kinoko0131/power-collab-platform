@@ -93,8 +93,15 @@ class FakeProcess implements AgentProcessHandle {
   }
 
   postMessage(message: unknown): void {
+    if (this.failNextPost) {
+      this.failNextPost = false;
+      throw new Error('post failed');
+    }
     this.posted.push(message);
   }
+
+  /** 模拟下一次投递抛错（进程已退出但未触发 onExit 的情形） */
+  failNextPost = false;
 
   onMessage(callback: (message: unknown) => void): void {
     this.messageCallbacks.push(callback);
@@ -241,6 +248,24 @@ describe('AgentSupervisor', () => {
     expect(secondRequest.seq).toBe(2);
     process.emitMessage(makeResponse(secondRequest, process.pid));
     await expect(second).resolves.toMatchObject({ seq: 2 });
+  });
+
+  it('投递失败不占用 seq：同一任务重试仍从 1 开始', async () => {
+    const harness = createHarness();
+    harness.supervisor.start();
+    const process = currentProcess(harness);
+    process.emitMessage(makeReady(process.pid));
+
+    process.failNextPost = true;
+    await expect(
+      harness.supervisor.request('ping', { traceId: TRACE_ID, taskId: 'task-1' }),
+    ).rejects.toMatchObject({ code: 'ASTER-AGENT-UNAVAILABLE' });
+
+    const retry = harness.supervisor.request('ping', { traceId: TRACE_ID, taskId: 'task-1' });
+    const retryRequest = lastRequest(process);
+    expect(retryRequest.seq).toBe(1);
+    process.emitMessage(makeResponse(retryRequest, process.pid));
+    await expect(retry).resolves.toMatchObject({ seq: 1 });
   });
 
   it('未 ready 时请求返回 ASTER-AGENT-UNAVAILABLE', async () => {
