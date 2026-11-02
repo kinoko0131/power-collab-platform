@@ -67,7 +67,9 @@ fi
 # 3b) tests.lock.json 票据闸门（spec/33 §6.2.5 结构性防复发）
 #     变更锁必须携带 reports/tickets/<id>.json（ticketUrl/signedBy/signedAt/artifactSha256）；
 #     内容与权威基线完全一致（去签署回退）直接放行。尾注校验由 commit-msg 承担。
-if ! vt_out="$(node scripts/gates/verifier-ticket.mjs --staged 2>&1)"; then
+#     校验器按钩子自身所在目录解析（core.hooksPath 可能是绝对路径，被复用到临时仓库做演练）
+hook_dir="$(cd "$(dirname "$0")" && pwd)"
+if ! vt_out="$(node "$hook_dir/../gates/verifier-ticket.mjs" --staged 2>&1)"; then
   echo "[pre-commit] tests.lock.json 变更被拒绝：缺少 verifier 票据或票据无效" >&2
   echo "[pre-commit] 详情：$vt_out" >&2
   echo "[pre-commit] 锁文件只能由验收方在 test/<taskId>-acceptance 分支重签（spec/33 §6.2）" >&2
