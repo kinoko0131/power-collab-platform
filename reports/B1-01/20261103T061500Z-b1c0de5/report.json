@@ -32,8 +32,8 @@
     "id": "impl-b1-gate-hardening",
     "model": "DeepSeek-V4.1-Flash",
     "startedAt": "2026-11-02T22:36:26.970Z",
-    "at": "2026-11-02T22:50:45.105Z",
-    "sig": "18ac9cc087db0d36dfa5c14f618b0cb71503f0c27609f629b367f58eaaee9cb6"
+    "at": "2026-11-02T22:54:35.578Z",
+    "sig": "df137797d91e657d7294d73ea5f3e9f9b805f992d6e5942022c4423983668091"
   },
   "git": {
     "branch": "chore/gate-hardening",
@@ -131,7 +131,7 @@
     {"id":"PRF-F02-9599","command":"临时把 core 阈值改为 95/99 后运行 coverage-core（结束即还原）","startedAt":"2026-11-02T22:38:22.657Z","durationMs":48,"expectedExitCode":1,"innerExitCode":1,"wrapperExitCode":0,"result":"expected-fail","failureClass":"THRESHOLD-COUNTEREXAMPLE","logPath":"logs/10-f02-threshold-9599.log","logSha256":"9a7c00a1ffe0de108a57c5b4d8918f1aa70114d93af2e54ef80b03d76a8abbeb"}
   ],
   "cases": [
-    {"tcId":"TC-GATE-01-A","name":"单元/契约/安全测试全通过","gate":"G1","status":"pass","durationMs":471,"assertionCount":97,"evidencePath":"logs/03-g1.log"}
+    {"tcId":"TC-GATE-01-A","name":"单元/契约/安全测试全通过","gate":"G1","status":"pass","durationMs":442,"note":"vitest 自报 Duration 442ms（logs/03-g1.log）","assertionCount":97,"evidencePath":"logs/03-g1.log"}
   ],
   "coverage": {
     "scope": "全局（apps/desktop/src/**）",
@@ -184,20 +184,20 @@
     "lastGreenTag": null
   },
   "amendments": [
-    {"id":"REQ-EXEMPT","at":"2026-11-02T22:50:45.105Z","signedBy":"impl-b1-gate-hardening","reason":"REQ-EXEMPT：B1 返工任务无 F 编号需求条目，reqs 为空并显式 --allow-empty-reqs"},
-    {"id":"ACCEPTANCE-NULL","at":"2026-11-02T22:50:45.105Z","signedBy":"impl-b1-gate-hardening","reason":"ACCEPTANCE-NULL：实现方不得自签验收，signoff.acceptance 保持 null"},
-    {"id":"OLD-PACK-SUPERSEDED","at":"2026-11-02T22:50:45.105Z","signedBy":"impl-b1-gate-hardening","reason":"OLD-PACK-SUPERSEDED：20261102T195843Z-07654f0 的旧验收件已改名移入 reference/，本包不引用旧结论"},
-    {"id":"CONFIG-EXCEPTION","at":"2026-11-02T22:50:45.105Z","signedBy":"impl-b1-gate-hardening","reason":"CONFIG-EXCEPTION：.gitignore 为 BI-2#5 授权的根配置例外，仅放行 reports/**/logs/** 与 reports/**/coverage/**"},
-    {"id":"SELF-SIGN-REVERTED","at":"2026-11-02T22:50:45.105Z","signedBy":"impl-b1-gate-hardening","reason":"SELF-SIGN-REVERTED：tests.lock.json 23→33 为实现方自签，已由 7dfdede 回退到权威基线，本轮不再签"},
-    {"id":"TESTS-LOCK-UNSIGNED","at":"2026-11-02T22:50:45.105Z","signedBy":"impl-b1-gate-hardening","reason":"TESTS-LOCK-UNSIGNED：tests-lock drift=11、不申请豁免（testsLockWaivers 为空），g0/CI 因此为红，待验收方重签"},
-    {"id":"E2E-PENDING-RATIFICATION","at":"2026-11-02T22:50:45.105Z","signedBy":"impl-b1-gate-hardening","reason":"E2E-PENDING-RATIFICATION：e2e 启动参数改动 +15/−1、断言 17→17、skip=0，仅在 report.md 给出摘要，未生成 ratification 文件，待验收方在 verdict 追认"},
-    {"id":"THRESHOLDS-EQUIVALENCE","at":"2026-11-02T22:50:45.105Z","signedBy":"impl-b1-gate-hardening","reason":"THRESHOLDS-EQUIVALENCE：以 thresholds-equivalence.json 逐项证明与权威源一致（valueChange=none），删除字符串自封的 thresholds-signoff.json，不冒充 arbiter"}
+    {"id":"REQ-EXEMPT","at":"2026-11-02T22:54:35.578Z","signedBy":"impl-b1-gate-hardening","reason":"REQ-EXEMPT：B1 返工任务无 F 编号需求条目，reqs 为空并显式 --allow-empty-reqs"},
+    {"id":"ACCEPTANCE-NULL","at":"2026-11-02T22:54:35.578Z","signedBy":"impl-b1-gate-hardening","reason":"ACCEPTANCE-NULL：实现方不得自签验收，signoff.acceptance 保持 null"},
+    {"id":"OLD-PACK-SUPERSEDED","at":"2026-11-02T22:54:35.578Z","signedBy":"impl-b1-gate-hardening","reason":"OLD-PACK-SUPERSEDED：20261102T195843Z-07654f0 的旧验收件已改名移入 reference/，本包不引用旧结论"},
+    {"id":"CONFIG-EXCEPTION","at":"2026-11-02T22:54:35.578Z","signedBy":"impl-b1-gate-hardening","reason":"CONFIG-EXCEPTION：.gitignore 为 BI-2#5 授权的根配置例外，仅放行 reports/**/logs/** 与 reports/**/coverage/**"},
+    {"id":"SELF-SIGN-REVERTED","at":"2026-11-02T22:54:35.578Z","signedBy":"impl-b1-gate-hardening","reason":"SELF-SIGN-REVERTED：tests.lock.json 23→33 为实现方自签，已由 7dfdede 回退到权威基线，本轮不再签"},
+    {"id":"TESTS-LOCK-UNSIGNED","at":"2026-11-02T22:54:35.578Z","signedBy":"impl-b1-gate-hardening","reason":"TESTS-LOCK-UNSIGNED：tests-lock drift=11、不申请豁免（testsLockWaivers 为空），g0/CI 因此为红，待验收方重签"},
+    {"id":"E2E-PENDING-RATIFICATION","at":"2026-11-02T22:54:35.578Z","signedBy":"impl-b1-gate-hardening","reason":"E2E-PENDING-RATIFICATION：e2e 启动参数改动 +15/−1、断言 17→17、skip=0，仅在 report.md 给出摘要，未生成 ratification 文件，待验收方在 verdict 追认"},
+    {"id":"THRESHOLDS-EQUIVALENCE","at":"2026-11-02T22:54:35.578Z","signedBy":"impl-b1-gate-hardening","reason":"THRESHOLDS-EQUIVALENCE：以 thresholds-equivalence.json 逐项证明与权威源一致（valueChange=none），删除字符串自封的 thresholds-signoff.json，不冒充 arbiter"}
   ],
   "signoff": {
     "implementer": {
       "id": "impl-b1-gate-hardening",
-      "at": "2026-11-02T22:50:45.105Z",
-      "sig": "391e28a4025c21436fff85e9e0de1e5a2d9456fbd4d57d42914b9b3ce5909c1b"
+      "at": "2026-11-02T22:54:35.578Z",
+      "sig": "f1ba941114e75094ef9c2ae6d08f66d2f93014acd181cb6b7bc1a1c437e53c00"
     },
     "acceptance": null
   },
