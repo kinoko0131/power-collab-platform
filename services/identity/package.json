@@ -11,6 +11,6 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --config vitest.config.ts"
+    "test": "cd ../.. && vitest run --config vitest.config.ts services/identity"
   }
 }
