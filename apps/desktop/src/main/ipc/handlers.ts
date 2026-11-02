@@ -19,6 +19,7 @@ import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsUnwatch,
   fsWatch,
   modelChat,
   settingsGet,
@@ -27,6 +28,7 @@ import {
   workspaceListRecent,
   workspaceOpen,
   workspaceRemoveRecent,
+  workspaceSetTrust,
 } from '@aster/contracts';
 import type { z } from 'zod';
 import type { AgentSupervisor } from '../lifecycle/agent-supervisor.js';
@@ -63,12 +65,14 @@ export interface HostServiceAdapters {
     readonly create?: HostCall<z.infer<typeof workspaceCreate.request>>;
     readonly listRecent?: HostCall<z.infer<typeof workspaceListRecent.request>>;
     readonly removeRecent?: HostCall<z.infer<typeof workspaceRemoveRecent.request>>;
+    readonly setTrust?: HostCall<z.infer<typeof workspaceSetTrust.request>>;
   };
   readonly fs?: {
     readonly readDir?: HostCall<z.infer<typeof fsReadDir.request>>;
     readonly readFile?: HostCall<z.infer<typeof fsReadFile.request>>;
     readonly save?: HostCall<z.infer<typeof fsSave.request>>;
     readonly watch?: HostCall<z.infer<typeof fsWatch.request>>;
+    readonly unwatch?: HostCall<z.infer<typeof fsUnwatch.request>>;
   };
   readonly settings?: {
     readonly get?: HostCall<z.infer<typeof settingsGet.request>>;
@@ -161,6 +165,8 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [fsReadFile.name, bind(fsReadFile, host, (h) => h.fs?.readFile)],
     [fsSave.name, bind(fsSave, host, (h) => h.fs?.save)],
     [fsWatch.name, bind(fsWatch, host, (h) => h.fs?.watch)],
+    [fsUnwatch.name, bind(fsUnwatch, host, (h) => h.fs?.unwatch)],
+    [workspaceSetTrust.name, bind(workspaceSetTrust, host, (h) => h.workspace?.setTrust)],
     [settingsGet.name, bind(settingsGet, host, (h) => h.settings?.get)],
     [settingsSave.name, bind(settingsSave, host, (h) => h.settings?.save)],
     [modelChat.name, bind(modelChat, host, (h) => h.model?.chat)],

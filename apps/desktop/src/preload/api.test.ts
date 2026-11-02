@@ -134,8 +134,9 @@ describe('preload API 暴露面', () => {
       'listRecent',
       'open',
       'removeRecent',
+      'setTrust',
     ]);
-    expect(Object.keys(api.fs).sort()).toEqual(['readDir', 'readFile', 'save', 'watch']);
+    expect(Object.keys(api.fs).sort()).toEqual(['readDir', 'readFile', 'save', 'unwatch', 'watch']);
     expect(Object.keys(api.settings).sort()).toEqual(['get', 'save']);
     expect(Object.keys(api.model)).toEqual(['chat']);
 
@@ -177,6 +178,10 @@ describe('M1/M3 通道映射', () => {
     ],
     ['aster.v1.workspace.listRecent', (api) => api.workspace.listRecent()],
     ['aster.v1.workspace.removeRecent', (api) => api.workspace.removeRecent({ path: '/tmp/ws' })],
+    [
+      'aster.v1.workspace.setTrust',
+      (api) => api.workspace.setTrust({ workspaceId: WORKSPACE_ID, trust: 'trusted' }),
+    ],
     ['aster.v1.fs.readDir', (api) => api.fs.readDir({ workspaceId: WORKSPACE_ID, path: 'src' })],
     [
       'aster.v1.fs.readFile',
@@ -187,6 +192,7 @@ describe('M1/M3 通道映射', () => {
       (api) => api.fs.save({ workspaceId: WORKSPACE_ID, path: 'src/a.ts', content: 'x' }),
     ],
     ['aster.v1.fs.watch', (api) => api.fs.watch({ workspaceId: WORKSPACE_ID })],
+    ['aster.v1.fs.unwatch', (api) => api.fs.unwatch({ subscriptionId: 'sub-1' })],
     ['aster.v1.settings.get', (api) => api.settings.get()],
     [
       'aster.v1.settings.save',

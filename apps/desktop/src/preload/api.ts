@@ -18,6 +18,7 @@ import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsUnwatch,
   fsWatch,
   isAppError,
   modelChat,
@@ -28,6 +29,7 @@ import {
   workspaceListRecent,
   workspaceOpen,
   workspaceRemoveRecent,
+  workspaceSetTrust,
   type AgentPingInput,
   type AgentPingResult,
   type AnyIpcChannel,
@@ -134,6 +136,16 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
           traceId,
         );
       },
+      async setTrust(input: InputOf<typeof workspaceSetTrust>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          workspaceSetTrust.name,
+          workspaceSetTrust,
+          { traceId, ...input },
+          traceId,
+        );
+      },
     }),
     fs: Object.freeze({
       async readDir(input: InputOf<typeof fsReadDir>) {
@@ -151,6 +163,10 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
       async watch(input: InputOf<typeof fsWatch>) {
         const traceId = createTraceId();
         return invokeChecked(invoke, fsWatch.name, fsWatch, { traceId, ...input }, traceId);
+      },
+      async unwatch(input: InputOf<typeof fsUnwatch>) {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, fsUnwatch.name, fsUnwatch, { traceId, ...input }, traceId);
       },
     }),
     settings: Object.freeze({

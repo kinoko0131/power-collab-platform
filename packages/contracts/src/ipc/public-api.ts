@@ -22,9 +22,11 @@ import type {
   WatchSubscriptionResult,
   WorkspaceCreateResult,
   WorkspaceOpenResult,
+  WorkspaceSetTrustResult,
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsUnwatch,
   fsWatch,
   modelChat,
   settingsSave,
@@ -32,6 +34,7 @@ import type {
   workspaceListRecent,
   workspaceOpen,
   workspaceRemoveRecent,
+  workspaceSetTrust,
 } from './host.js';
 
 export interface AgentPingInput {
@@ -61,12 +64,16 @@ export interface PreloadApi {
     removeRecent(
       input: RequestInput<typeof workspaceRemoveRecent>,
     ): Promise<IpcResult<{ ok: true }>>;
+    setTrust(
+      input: RequestInput<typeof workspaceSetTrust>,
+    ): Promise<IpcResult<WorkspaceSetTrustResult>>;
   };
   readonly fs: {
     readDir(input: RequestInput<typeof fsReadDir>): Promise<IpcResult<DirectoryPageResult>>;
     readFile(input: RequestInput<typeof fsReadFile>): Promise<IpcResult<OpenedTextFileResult>>;
     save(input: RequestInput<typeof fsSave>): Promise<IpcResult<SavedTextFileResult>>;
     watch(input: RequestInput<typeof fsWatch>): Promise<IpcResult<WatchSubscriptionResult>>;
+    unwatch(input: RequestInput<typeof fsUnwatch>): Promise<IpcResult<{ ok: true }>>;
   };
   readonly settings: {
     get(): Promise<IpcResult<SettingsSnapshot>>;

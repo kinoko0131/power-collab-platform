@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_EVENT_NAMES,
   ERROR_CODES,
   ERROR_REGISTRY,
   IPC_CHANNELS,
@@ -18,7 +19,9 @@ import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsUnwatch,
   fsWatch,
+  isAgentEventName,
   isAppError,
   modelChat,
   settingsGet,
@@ -27,6 +30,7 @@ import {
   workspaceListRecent,
   workspaceOpen,
   workspaceRemoveRecent,
+  workspaceSetTrust,
   type AnyIpcChannel,
 } from '@aster/contracts';
 
@@ -66,6 +70,10 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       return { traceId: VALID_TRACE_ID, limit: 5 };
     case workspaceRemoveRecent.name:
       return { traceId: VALID_TRACE_ID, path: '/tmp/ws' };
+    case workspaceSetTrust.name:
+      return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, trust: 'trusted' };
+    case fsUnwatch.name:
+      return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
     case fsReadDir.name:
       return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, path: 'src' };
     case fsReadFile.name:
@@ -112,8 +120,8 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 14 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    expect(IPC_CHANNELS).toHaveLength(14);
+  it('登记 16 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    expect(IPC_CHANNELS).toHaveLength(16);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -224,6 +232,81 @@ describe('错误码注册表', () => {
     expect(isAppError(null)).toBe(false);
     expect(isAppError('ASTER-INTERNAL')).toBe(false);
     expect(isAppError({ code: 'ASTER-INTERNAL' })).toBe(false);
+  });
+});
+
+describe('Agent 事件白名单（spec/12 §6.2）', () => {
+  /** M2 运行时当前使用的 47 项；用于证明“契约 ⊇ 实现”，避免代码里有、契约里没有 */
+  const M2_RUNTIME_EVENTS = [
+    'session.created',
+    'session.updated',
+    'session.archived',
+    'task.created',
+    'task.state_changed',
+    'task.paused',
+    'task.resumed',
+    'task.recovered',
+    'task.completed',
+    'task.failed',
+    'task.cancelled',
+    'plan.ready',
+    'plan.approved',
+    'plan.rejected',
+    'plan.updated',
+    'step.started',
+    'step.completed',
+    'step.failed',
+    'tool.invoke',
+    'tool.requested',
+    'tool.approval_required',
+    'tool.approved',
+    'tool.denied',
+    'tool.batch_started',
+    'tool.started',
+    'tool.progress',
+    'tool.result',
+    'tool.timeout',
+    'tool.cancelled',
+    'tool.batch_settled',
+    'diff.proposed',
+    'diff.reviewed',
+    'diff.rejected',
+    'diff.applied',
+    'checkpoint.created',
+    'checkpoint.restore_started',
+    'checkpoint.restored',
+    'checkpoint.failed',
+    'checkpoint.retention_exceeded',
+    'context.built',
+    'context.budget_warning',
+    'context.replace',
+    'context.compressed',
+    'context.compaction_started',
+    'context.compaction_summary',
+    'context.compaction_finished',
+    'context.compaction_aborted',
+  ];
+
+  it('共 65 项且无重复，命名符合 <域>.<动作> 小写点分', () => {
+    expect(AGENT_EVENT_NAMES).toHaveLength(65);
+    expect(new Set(AGENT_EVENT_NAMES).size).toBe(AGENT_EVENT_NAMES.length);
+    for (const name of AGENT_EVENT_NAMES) {
+      // 单段名（如 notice）与点分名都合法；段内允许下划线（task.state_changed）
+      expect(name).toMatch(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)*$/);
+    }
+  });
+
+  it('M2 运行时事件名除 tool.invoke（RPC 方法名）外全部已被契约覆盖', () => {
+    const missing = M2_RUNTIME_EVENTS.filter(
+      (name) => name !== 'tool.invoke' && !isAgentEventName(name),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('isAgentEventName 拒绝自造事件名与 tool.invoke', () => {
+    expect(isAgentEventName('context.built')).toBe(true);
+    expect(isAgentEventName('tool.invoke')).toBe(false);
+    expect(isAgentEventName('task.made_up')).toBe(false);
   });
 });
 

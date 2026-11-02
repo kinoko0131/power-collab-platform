@@ -17,6 +17,7 @@ import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsUnwatch,
   fsWatch,
   modelChat,
   settingsGet,
@@ -25,6 +26,7 @@ import {
   workspaceListRecent,
   workspaceOpen,
   workspaceRemoveRecent,
+  workspaceSetTrust,
   type AnyIpcChannel,
   type IpcResult,
 } from '@aster/contracts';
@@ -100,6 +102,11 @@ const CASES: readonly {
     value: { ok: true },
   },
   {
+    channel: workspaceSetTrust,
+    request: { traceId: TRACE_ID, workspaceId: WORKSPACE_ID, trust: 'trusted' },
+    value: { workspaceId: WORKSPACE_ID, trustState: 'trusted' },
+  },
+  {
     channel: fsReadDir,
     request: { traceId: TRACE_ID, workspaceId: WORKSPACE_ID, path: 'src' },
     value: {
@@ -140,6 +147,11 @@ const CASES: readonly {
     channel: fsWatch,
     request: { traceId: TRACE_ID, workspaceId: WORKSPACE_ID },
     value: { subscriptionId: 'sub-1' },
+  },
+  {
+    channel: fsUnwatch,
+    request: { traceId: TRACE_ID, subscriptionId: 'sub-1' },
+    value: { ok: true },
   },
   {
     channel: settingsGet,
@@ -199,12 +211,14 @@ function createAdapters(): HostServiceAdapters {
       create: pick(workspaceCreate),
       listRecent: pick(workspaceListRecent),
       removeRecent: pick(workspaceRemoveRecent),
+      setTrust: pick(workspaceSetTrust),
     },
     fs: {
       readDir: pick(fsReadDir),
       readFile: pick(fsReadFile),
       save: pick(fsSave),
       watch: pick(fsWatch),
+      unwatch: pick(fsUnwatch),
     },
     settings: { get: pick(settingsGet), save: pick(settingsSave) },
     model: { chat: pick(modelChat) },
@@ -269,7 +283,7 @@ function createHarness(host: HostServiceAdapters): Harness {
 }
 
 describe('宿主通道注册面', () => {
-  it('handlers Map 覆盖 14 条登记通道，未登记通道不会被 ipcMain.handle 注册', () => {
+  it('handlers Map 覆盖 16 条登记通道，未登记通道不会被 ipcMain.handle 注册', () => {
     const harness = createHarness(createAdapters());
 
     expect(new Set(harness.channels)).toEqual(new Set(IPC_CHANNELS.map((c) => c.name)));

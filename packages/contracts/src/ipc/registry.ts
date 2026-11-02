@@ -14,6 +14,7 @@ import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsUnwatch,
   fsWatch,
   modelChat,
   settingsGet,
@@ -22,6 +23,7 @@ import {
   workspaceListRecent,
   workspaceOpen,
   workspaceRemoveRecent,
+  workspaceSetTrust,
 } from './host.js';
 
 /**
@@ -37,10 +39,12 @@ export const IPC_CHANNELS = [
   workspaceCreate,
   workspaceListRecent,
   workspaceRemoveRecent,
+  workspaceSetTrust,
   fsReadDir,
   fsReadFile,
   fsSave,
   fsWatch,
+  fsUnwatch,
   settingsGet,
   settingsSave,
   modelChat,
