@@ -1,0 +1,68 @@
+# name: 10-f02-threshold-9599
+# command: 临时将 ops/gates/thresholds.yaml 的 core 改为 95/99 后运行 node scripts/gates/coverage-core.mjs，结束时还原
+# startedAt: 2026-11-02T21:41:02.402Z
+# durationMs: 47
+# exitCode: 0
+
+### thresholds.yaml core 现为 95/99
+core:
+  lines: 95
+  branches: 99
+
+global:
+### 运行 gate:coverage-core
+{
+  "ok": false,
+  "global": {
+    "lines": 92.97,
+    "branches": 82.73
+  },
+  "core": [
+    {
+      "file": "apps/desktop/src/main/ipc/guard.ts",
+      "lines": 100,
+      "branches": 100,
+      "ok": true,
+      "reason": "pass"
+    },
+    {
+      "file": "apps/desktop/src/main/ipc/router.ts",
+      "lines": 100,
+      "branches": 97.72,
+      "ok": false,
+      "reason": "行 100% / 分支 97.72% 未达 95/99"
+    },
+    {
+      "file": "apps/desktop/src/main/ipc/handlers.ts",
+      "lines": 100,
+      "branches": 100,
+      "ok": true,
+      "reason": "pass"
+    },
+    {
+      "file": "apps/desktop/src/main/window.ts",
+      "lines": 100,
+      "branches": 100,
+      "ok": true,
+      "reason": "pass"
+    },
+    {
+      "file": "apps/desktop/src/main/security.ts",
+      "lines": 100,
+      "branches": 100,
+      "ok": true,
+      "reason": "pass"
+    }
+  ],
+  "thresholds": {
+    "lines": 95,
+    "branches": 99
+  }
+}
+exit=1
+### 已还原为 90/80
+core:
+  lines: 90
+  branches: 80
+
+global:

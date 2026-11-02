@@ -1,0 +1,32 @@
+# name: 09-f02-threshold-1010
+# command: 临时将 ops/gates/thresholds.yaml 的 core 改为 10/10 后运行 node scripts/gates/coverage-core.mjs，结束时还原
+# startedAt: 2026-11-02T21:41:02.332Z
+# durationMs: 47
+# exitCode: 0
+
+### thresholds.yaml core 现为 10/10
+core:
+  lines: 10
+  branches: 10
+
+global:
+### 运行 gate:coverage-core
+{
+  "ok": false,
+  "error": "THRESHOLD_BELOW_FLOOR",
+  "thresholds": {
+    "lines": 10,
+    "branches": 10
+  },
+  "floor": {
+    "lines": 90,
+    "branches": 80
+  }
+}
+exit=1
+### 已还原为 90/80
+core:
+  lines: 90
+  branches: 80
+
+global:
