@@ -89,18 +89,17 @@ describe('editor session reducer', () => {
     expect(saving.phase).toBe('saving');
 
     const readonlyPolicy = buildEditorPolicy({ file: openFile(), workspaceReadOnly: true });
-    const readonlyState = applyEditorEvent(
-      createEditorSession(openFile(), readonlyPolicy),
-      { type: 'saveRequested' },
-    );
+    const readonlyState = applyEditorEvent(createEditorSession(openFile(), readonlyPolicy), {
+      type: 'saveRequested',
+    });
     expect(readonlyState.lastErrorCode).toBe('ASTER-FS-READ-ONLY');
   });
 
   it('保存成功清除脏标记并刷新基线', () => {
-    let state = applyEditorEvent(
-      createEditorSession(openFile(), policy),
-      { type: 'contentChanged', content: 'v2' },
-    );
+    let state = applyEditorEvent(createEditorSession(openFile(), policy), {
+      type: 'contentChanged',
+      content: 'v2',
+    });
     state = applyEditorEvent(state, { type: 'saveRequested' });
     state = applyEditorEvent(state, { type: 'saveSucceeded', sha256: 'sha-v2' });
     expect(state.phase).toBe('clean');
@@ -109,10 +108,10 @@ describe('editor session reducer', () => {
   });
 
   it('保存失败回退 dirty 并记录错误码', () => {
-    let state = applyEditorEvent(
-      createEditorSession(openFile(), policy),
-      { type: 'contentChanged', content: 'v2' },
-    );
+    let state = applyEditorEvent(createEditorSession(openFile(), policy), {
+      type: 'contentChanged',
+      content: 'v2',
+    });
     state = applyEditorEvent(state, { type: 'saveRequested' });
     state = applyEditorEvent(state, { type: 'saveFailed', code: 'ASTER-FS-PERMISSION' });
     expect(state.phase).toBe('dirty');
@@ -121,27 +120,28 @@ describe('editor session reducer', () => {
   });
 
   it('冲突与外部改动都进入 conflict', () => {
-    let state = applyEditorEvent(
-      createEditorSession(openFile(), policy),
-      { type: 'contentChanged', content: 'mine' },
-    );
+    let state = applyEditorEvent(createEditorSession(openFile(), policy), {
+      type: 'contentChanged',
+      content: 'mine',
+    });
     state = applyEditorEvent(state, { type: 'saveConflict', diskSha256: 'sha-disk', exists: true });
     expect(state.phase).toBe('conflict');
     expect(state.conflict).toEqual({ diskSha256: 'sha-disk', exists: true });
 
-    const external = applyEditorEvent(
-      createEditorSession(openFile(), policy),
-      { type: 'externalChanged', diskSha256: null, exists: false },
-    );
+    const external = applyEditorEvent(createEditorSession(openFile(), policy), {
+      type: 'externalChanged',
+      diskSha256: null,
+      exists: false,
+    });
     expect(external.phase).toBe('conflict');
     expect(external.conflict?.exists).toBe(false);
   });
 
   it('保留我的修改只清冲突，重载则替换内容', () => {
-    let state = applyEditorEvent(
-      createEditorSession(openFile(), policy),
-      { type: 'contentChanged', content: 'mine' },
-    );
+    let state = applyEditorEvent(createEditorSession(openFile(), policy), {
+      type: 'contentChanged',
+      content: 'mine',
+    });
     state = applyEditorEvent(state, { type: 'saveConflict', diskSha256: 'sha-disk', exists: true });
     const keep = applyEditorEvent(state, { type: 'conflictDismissed' });
     expect(keep.phase).toBe('dirty');

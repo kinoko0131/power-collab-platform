@@ -6,10 +6,7 @@
  *
  * 作者：Sam（@sam）
  */
-import {
-  applyEditorEvent,
-  type EditorSessionState,
-} from './editor-session.js';
+import { applyEditorEvent, type EditorSessionState } from './editor-session.js';
 
 export interface EditorSaveRequest {
   readonly path: string;
@@ -20,7 +17,12 @@ export interface EditorSaveRequest {
 
 export type EditorSavePortResult =
   | { readonly ok: true; readonly sha256: string }
-  | { readonly ok: false; readonly code: string; readonly diskSha256?: string | null; readonly exists?: boolean };
+  | {
+      readonly ok: false;
+      readonly code: string;
+      readonly diskSha256?: string | null;
+      readonly exists?: boolean;
+    };
 
 export interface EditorSavePort {
   save(request: EditorSaveRequest): Promise<EditorSavePortResult>;

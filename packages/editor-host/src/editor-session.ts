@@ -91,7 +91,10 @@ export function buildEditorPolicy(input: {
   return { readOnly: reasons.length > 0, reasons, warnings: input.file.warnings };
 }
 
-export function createEditorSession(file: EditorOpenFile, policy: EditorPolicy): EditorSessionState {
+export function createEditorSession(
+  file: EditorOpenFile,
+  policy: EditorPolicy,
+): EditorSessionState {
   return {
     path: file.path,
     phase: 'clean',
@@ -114,7 +117,11 @@ export type EditorEvent =
   | { readonly type: 'saveSucceeded'; readonly sha256: string }
   | { readonly type: 'saveFailed'; readonly code: string }
   | { readonly type: 'saveConflict'; readonly diskSha256: string | null; readonly exists: boolean }
-  | { readonly type: 'externalChanged'; readonly diskSha256: string | null; readonly exists: boolean }
+  | {
+      readonly type: 'externalChanged';
+      readonly diskSha256: string | null;
+      readonly exists: boolean;
+    }
   | { readonly type: 'conflictDismissed' }
   | { readonly type: 'reload'; readonly content: string; readonly sha256: string };
 
@@ -126,7 +133,10 @@ export type EditorEvent =
  * - 保存中不接受新的保存请求（避免并发写）；
  * - 冲突未解决前保持 conflict 阶段，编辑仍可继续但不会自动保存。
  */
-export function applyEditorEvent(state: EditorSessionState, event: EditorEvent): EditorSessionState {
+export function applyEditorEvent(
+  state: EditorSessionState,
+  event: EditorEvent,
+): EditorSessionState {
   switch (event.type) {
     case 'contentChanged': {
       if (state.readOnly || state.phase === 'saving') {

@@ -68,14 +68,24 @@ describe('saveEditorSession', () => {
   });
 
   it('基线冲突进入 conflict 并携带磁盘哈希', async () => {
-    const { port } = fakePort({ ok: false, code: 'ASTER-FS-CHANGED', diskSha256: 'sha-disk', exists: true });
+    const { port } = fakePort({
+      ok: false,
+      code: 'ASTER-FS-CHANGED',
+      diskSha256: 'sha-disk',
+      exists: true,
+    });
     const result = await saveEditorSession(dirtyState(), port);
     expect(result.outcome).toEqual({ kind: 'conflict', diskSha256: 'sha-disk', exists: true });
     expect(result.state.phase).toBe('conflict');
   });
 
   it('文件被外部删除时冲突标记 exists=false', async () => {
-    const { port } = fakePort({ ok: false, code: 'ASTER-FS-CHANGED', diskSha256: null, exists: false });
+    const { port } = fakePort({
+      ok: false,
+      code: 'ASTER-FS-CHANGED',
+      diskSha256: null,
+      exists: false,
+    });
     const result = await saveEditorSession(dirtyState(), port);
     expect(result.outcome).toEqual({ kind: 'conflict', diskSha256: null, exists: false });
   });

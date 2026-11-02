@@ -34,10 +34,7 @@ export type ReadOnlyMessageMap = Readonly<Partial<Record<EditorReadOnlyReason, s
  * 生成只读提示文案：文案由调用方注入（i18n 资源），这里不硬编码用户可见文本。
  * 多个原因用中文分号连接，顺序与策略顺序一致。
  */
-export function formatReadOnlyMessage(
-  policy: EditorPolicy,
-  messages: ReadOnlyMessageMap,
-): string {
+export function formatReadOnlyMessage(policy: EditorPolicy, messages: ReadOnlyMessageMap): string {
   const parts = policy.reasons.map((reason) => messages[reason] ?? reason);
   return parts.join('；');
 }
