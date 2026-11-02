@@ -27,6 +27,8 @@ export default defineConfig({
       'test/security/**/*.test.ts',
       'packages/**/*.test.ts',
       'apps/desktop/src/**/*.test.ts',
+      // 仿真服务与其契约测试统一由根配置执行（spec/35 SC-4，禁止第二套阈值）
+      'services/**/*.test.ts',
     ],
     // 显式排除 node_modules：自定义 exclude 会覆盖 Vitest 默认排除项，
     // 否则依赖包（如 zod）自带的测试文件会被误收集。
@@ -37,6 +39,12 @@ export default defineConfig({
       include: [
         'packages/contracts/src/**/*.ts',
         'packages/agent-runtime/src/**/*.ts',
+        // M3 交付包全部计入分母，避免"未统计=视为达标"
+        'packages/model-provider/src/**/*.ts',
+        'packages/settings/src/**/*.ts',
+        'packages/identity-client/src/**/*.ts',
+        'apps/desktop/src/main/services/**/*.ts',
+        'services/**/src/**/*.ts',
         'apps/desktop/src/main/lifecycle/logger.ts',
         'apps/desktop/src/main/lifecycle/agent-supervisor.ts',
         'apps/desktop/src/preload/api.ts',
