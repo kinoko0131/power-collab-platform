@@ -1,0 +1,271 @@
+# AGENTS.md
+
+> 本文档是仓库根级规则，优先级高于任何个人偏好与工具默认行为。
+> 适用于所有 AI 编码代理与人类贡献者。与 `spec/` 下文档冲突时，以 `spec/` 为准；`spec/` 未覆盖时，按本文档执行。
+> 作者：Sam（@sam） ｜ 版本：v0.1 ｜ 日期：2026-11-02
+
+---
+
+## 0. 项目定位
+
+本仓库实现一个**面向企业内网的类 Trae Agent 产品**：Electron + TypeScript 桌面 IDE，内置 Chat、Inline、补全、Agent（Builder/SOLO 共用运行时）、终端、预览、MCP、插件/Skill 市场与模板库。
+
+三条产品级不可妥协项：
+
+1. **代码默认不出内网**：非白名单端点请求数必须为 0。
+2. **写操作永不直落盘**：必须经过「提案 → diff → checkpoint → 原子应用」。
+3. **第三方代码永不获得桌面全权限**：插件/Skill 只能在独立进程内、经能力代理行动。
+
+本仓库**不包含、不引用、不反编译**任何 Trae 私有代码、协议、UI 资产、文案或像素值。行为对齐可以，资产复制禁止（见 `spec/17-ADR记录.md` ADR-009）。
+
+---
+
+## 1. 技术栈与版本（锁定）
+
+| 项 | 版本/约束 | 说明 |
+|---|---|---|
+| Node.js | 22.15.x（`.nvmrc` 固定） | CI 与本地必须一致 |
+| pnpm | 9.12.x（`packageManager` 字段固定） | 禁止 npm/yarn |
+| TypeScript | 5.7.x，`strict: true` | 禁止 `// @ts-ignore`，仅允许带 issue 链接的 `@ts-expect-error` |
+| Electron | 35.x（具体 patch 由 Spike S1 锁定） | 禁止跨大版本升级 |
+| React | 18.3.x | 渲染进程 |
+| Monaco Editor | 0.52.x | MIT，保留 attribution |
+| SQLite | better-sqlite3 11.x（WAL） | 仅主进程可写 |
+| tree-sitter | 0.24.x + 按语言 grammar | 索引进程 |
+| 构建 | Turborepo 2.x + electron-builder 25.x | 产物可复现 |
+| 测试 | Vitest 2.x + Playwright 1.48.x | 单测/集成/E2E |
+| Lint/格式 | ESLint 9 flat config + Prettier 3.3 | 提交前必须通过 |
+
+新增或升级任何依赖前，必须：确认许可证在允许清单内、记录到 SBOM、通过 `pnpm audit --prod` 高危门禁，并在 PR 描述中写明替换方案。
+
+---
+
+## 2. 目录约定与依赖方向
+
+```text
+apps/desktop/          Electron 客户端（main / preload / renderer / workers 入口）
+apps/market-server/    市场与身份服务端部署壳
+apps/admin-console/    管理后台（P1）
+packages/contracts/    IPC、AgentEvent、ToolDescriptor、ChatEvent 唯一类型源
+packages/agent-runtime/状态机、上下文、工具编排、预算（utility 进程）
+packages/model-gateway/Provider 适配、能力探测、重试、计量（运行于 main）
+packages/workspace-core/工作区、文件、diff、checkpoint（库，主进程调用）
+packages/storage/     SQLite schema、迁移、内容寻址 blob 读写（仅 main 可写）
+packages/indexer/     tree-sitter + FTS5 索引（utility 进程）
+packages/extension-host/插件/Skill 宿主与能力代理（utility 进程）
+packages/package-format/ .trplug/.trskill 打包、manifest、Ed25519 验签
+packages/telemetry/   事件白名单、脱敏、本地缓冲
+packages/ui-kit/      原创设计系统与设计令牌
+packages/test-support/测试夹具、假时钟、假模型、临时工作区、录制回放工具
+services/identity/    钉钉 OAuth、令牌、组织同步
+services/market-api/  包检索、下载令牌、撤销
+services/scan-worker/ 静态扫描与审核流水线
+services/template-service/ 模板库、密级、双层审批
+test/                  security / checkpoint / contract / e2e
+perf/                  启动、首字、索引、内存 harness
+spec/                  本套技术规范
+```
+
+**依赖方向（违反即阻断合并）**
+
+```text
+renderer → contracts（仅类型） + preload API
+preload  → contracts
+main     → contracts, workspace-core, storage, model-gateway, telemetry
+agent-runtime → contracts（不得依赖 storage / workspace-core / Electron API）
+indexer  → contracts（只读工作区，不得写业务库）
+extension-host → contracts（只能通过 Capability Broker 访问资源）
+services/* → contracts（服务端契约，不得引用客户端内部实现）
+ui-kit   → 无业务依赖（不得 import 任何 packages 业务包）
+```
+
+禁止出现反向依赖、跨层直接 import、`packages/*` 互相引用内部文件（只能走包入口 `index.ts`）。
+
+---
+
+## 3. 构建与运行命令
+
+```bash
+# 安装（干净机器）
+corepack enable
+pnpm install --frozen-lockfile
+
+# 开发
+pnpm dev:desktop                 # 启动 Electron + 热更新
+pnpm dev:market                  # 本地市场服务（Docker Compose）
+
+# 质量门禁（提交前必须全绿）
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test:unit
+pnpm test:contract
+pnpm test:security
+pnpm test:integration
+
+# 单包调试
+pnpm --filter @aster/agent-runtime test
+pnpm --filter @aster/agent-runtime test -- --watch
+
+# 数据库
+pnpm db:migrate                  # 执行待应用迁移
+pnpm db:migrate:dry              # 只打印将执行的 SQL
+pnpm db:verify                   # 校验 schema 与迁移记录一致
+
+# E2E 与性能
+pnpm test:e2e
+pnpm perf:smoke                  # 启动/首字/索引/内存基线
+
+# 打包
+pnpm package:mac                 # 需签名证书；CI 使用临时 keychain
+pnpm package:win                 # 需 Authenticode 证书
+
+# 离线内网构建
+pnpm fetch --frozen-lockfile     # 联网机预取，产物随离线包分发
+pnpm install --offline --frozen-lockfile
+pnpm build --offline
+```
+
+命令失败时**不得**用 `--no-verify`、`--force`、删除测试、放宽 lint 规则等方式绕过。必须修复根因，或在 PR 中记录经批准的例外。
+
+---
+
+## 4. 编码规范（可判定项）
+
+1. **TypeScript 严格模式**：`strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noImplicitOverride` 全开。禁止 `any`（除第三方类型适配层，且必须 `// any-allowed: <原因>`）。
+2. **公共边界必须 schema 校验**：IPC、工具入参、服务端请求体、插件 manifest 一律用 Zod schema；类型从 schema 推导，禁止手写重复类型。
+3. **契约唯一来源**：所有跨进程/跨服务类型只在 `packages/contracts` 定义。改动契约必须同步更新消费方并跑 `test:contract`。
+4. **文件规模**：单文件 ≤ 400 行，单函数 ≤ 60 行，圈复杂度 ≤ 12。超限需拆分，不得用注释分区糊弄。
+5. **命名**：文件 `kebab-case.ts`；类型/类 `PascalCase`；函数/变量 `camelCase`；常量 `SCREAMING_SNAKE_CASE`；IPC 通道 `aster.v1.<namespace>.<method>`；工具名 `<domain>.<verb>_<noun>`。
+6. **错误**：必须使用 `AppError`（`code`、`message`、`retryable`、`details`），禁止裸 `throw new Error('...')` 跨越模块边界。错误码集中登记在 `packages/contracts/errors.ts`。
+7. **日志**：结构化 JSON；字段 `ts`、`level`、`module`、`event`、`traceId`、`taskId?`、`code?`。禁止打印文件内容、提示词、密钥、令牌、完整路径（保留工作区相对路径）。
+8. **注释**：关键逻辑必须中文注释，解释「为什么」与约束，不写「做了什么」。以下位置强制注释：状态机迁移守卫、审批令牌签发/校验、路径规范化、checkpoint 哈希与原子写、重试/熔断、上下文预算裁剪。
+9. **i18n**：用户可见文案禁止硬编码，必须走 `t('key')`；禁止字符串拼接。
+10. **遥测**：新增事件必须先登记到 `packages/telemetry/events.ts` 白名单；payload 只允许标量与非敏感枚举。
+
+---
+
+## 5. 提交与分支规范
+
+**分支**
+
+- `main` 受保护，只接受 PR，禁止直接 push，禁止 force push。
+- 分支名：`feat/<模块>-<简述>`、`fix/<模块>-<简述>`、`chore/<简述>`、`spike/<编号>-<简述>`。
+- 一个 PR 只做一件事；超过 400 行有效 diff 必须拆分或说明理由。
+
+**提交信息（Conventional Commits）**
+
+```text
+<type>(<scope>): <中文简述>
+
+<为什么改，而不是改了什么>
+
+Refs: F-AGT-06, spec/12#5.3
+```
+
+`type` ∈ `feat|fix|refactor|perf|test|docs|build|ci|chore|revert`；`scope` 取包名（如 `agent-runtime`、`contracts`）。
+
+**PR 必填**
+
+1. 关联需求编号（`F-xxx`）或 ADR 编号。
+2. 变更类型与影响面（进程/IPC/DB/契约/安全）。
+3. 验证证据：命令 + 关键输出（禁止只写「已测试」）。
+4. 风险与回滚方式。
+5. 若改动契约/DB/权限模型，必须附对应 spec 更新链接。
+
+---
+
+## 6. 测试门槛（硬性）
+
+| 层级 | 范围 | 门槛 | 何时跑 |
+|---|---|---|---|
+| 单元 | 纯函数、状态机、schema、预算裁剪 | 改动包行覆盖 ≥70%；安全/审批/路径校验 ≥90% | 每次提交 |
+| 契约 | IPC、工具 schema、服务端 API、事件字段 | 100% 通过；破坏性变更必须新增版本 | 每次 PR |
+| 集成 | 主进程 + utility 进程 + SQLite + 文件系统 | 关键路径 100% 通过 | 每次 PR |
+| 安全 | 渲染隔离、IPC 白名单、egress、沙箱越权、密钥扫描 | 0 失败 | 每次 PR + 发布前 |
+| E2E | P0 闭环（登录→打开→Chat→Agent→diff→回滚） | 0 失败 | 合入 main 前 |
+| 性能 | 启动/首字/索引/内存 | 不劣化基线 10% 以上 | 每日 + 发布前 |
+
+**Agent 行为改动额外要求**：必须新增或更新 `fixtures/agent/<case>/` 的录制回放用例，并提交 `expected_events.jsonl`；不得只靠人工试跑。
+
+没有测试的代码视为未完成。修复 bug 必须先写能复现失败的测试。
+
+---
+
+## 7. 禁止事项（红线）
+
+1. **禁止触碰 Trae 私有资产**：不得复制其代码、协议、安装包资源、图标、文案、像素值、内部字段名；不得反编译或抓包其私有接口。参考仅限公开可验证行为。
+2. **禁止把密钥写进日志/配置/遥测/崩溃报告**：密钥只能进系统安全存储，只能由 `model-gateway` 在内存中解密。日志与诊断包中出现明文密钥即视为 Blocker。
+3. **禁止绕过审批直接执行高危命令**：R2/R3 工具无有效 `approvalToken` 一律拒绝；禁止在代码中硬编码 `approved: true`、跳过 `RiskGate`、复用令牌。
+4. **禁止 Agent 直接写磁盘**：只能 `fs.propose_patch` 产出虚拟变更集；落盘只能 `fs.apply_patch` 且必须先有 checkpoint。
+5. **禁止渲染进程获得 Node 能力**：不得设 `nodeIntegration: true`、`contextIsolation: false`、`sandbox: false`，不得向 renderer 暴露 `ipcRenderer`、`fs`、`child_process`。
+6. **禁止用 JS `vm`/`vm2` 作为插件安全边界**；禁止把 `fs/net/child_process` 直接交给插件。
+7. **禁止 utility 进程写业务数据库**：SQLite 写入只能经主进程；索引库由 indexer 独占。
+8. **禁止非幂等工具静默重试**：`term.run`、`fs.apply_patch`、`browser.click` 超时后不得自动重放。
+9. **禁止绕过 checkpoint 直接恢复/覆盖用户文件**；禁止改写用户 `.git`（不 commit、不 stash、不 checkout）。
+10. **禁止新增遥测字段未经白名单**；禁止上报代码、提示词、文件路径明文、命令全文。
+11. **禁止提交构建产物、证书、`.env`、本地数据库、`node_modules`**。
+12. **禁止 `--no-verify`、`--force`、删除/跳过失败测试、放宽门禁**。
+
+---
+
+## 8. 修改代码前的自检清单
+
+按顺序逐项确认，任一项为「否」则先停下来补信息：
+
+- [ ] 我读过了相关 `spec/` 章节与对应 ADR，知道这个改动的约束来源。
+- [ ] 我确认改动属于当前需求编号，没有顺手重构无关代码。
+- [ ] 我确认改动落在正确的包/进程，没有引入反向依赖。
+- [ ] 若改契约：我更新了 `packages/contracts`，并考虑旧版本兼容与版本号。
+- [ ] 若改 IPC：我登记了通道、参数/返回 schema、超时、错误码、权限。
+- [ ] 若改工具：我填了 `ToolDescriptor` 的 risk/sideEffects/timeout/idempotent/审批策略。
+- [ ] 若改 DB：我新增了编号迁移，未修改历史迁移，且写了回滚/降级说明。
+- [ ] 若改权限/审批/密钥/路径处理：我加了对应安全测试，并确认日志无敏感信息。
+- [ ] 若改 Agent 行为：我加了录制回放 fixture 与期望事件。
+- [ ] 我能给出验证命令与预期输出，而不是「应该没问题」。
+
+---
+
+## 9. 遇到不确定时的处理流程
+
+1. **先查**：`spec/10`–`spec/17` → 相关 ADR → `packages/contracts` 现有类型 → 现有测试。
+2. **仍不确定**：在 PR/任务中标记 `NEEDS DECISION`，列出 2–3 个选项、各自代价与不可逆性，交技术负责人；**不得自行猜测后大面积实现**。
+3. **涉及以下任一主题，必须走 ADR 新增，不得口头决定**：进程边界、IPC/工具协议、数据格式与迁移、安全边界、插件权限、模型出网策略、checkpoint 格式、发布/更新通道。
+4. **无法当场验证的技术点**：标记 `待实测`，写明验证方法、判定阈值、负责人；不得写成「已支持」。
+5. **与需求文档冲突**：以 `01-总PRD` 的行为验收为准；与架构冲突时以 `spec/17` 的 ADR 为准；两者都冲突时升级，不得擅自取舍。
+6. **发现已有代码违反规范**：不在功能 PR 中顺手大改；单独开 `refactor` PR，并保持行为不变。
+
+---
+
+## 10. AI 编码代理的额外约束
+
+- 只做被要求的改动；不新增「未来可能用到」的抽象、配置项或兼容层。
+- 不创建计划外的文档、示例、脚本；不修改与任务无关的格式。
+- 每次改动后必须实际运行相关测试，并在回复中给出命令与结果摘要；禁止声称「已通过」而无输出证据。
+- 不得在代码中留 `TODO`、`TBD`、占位实现或伪 API；要么实现，要么明确报阻塞。
+- 不得自动提交、推送、打 tag、发版，除非用户明确要求。
+- 生成代码署名作者为 `Sam（@sam）`，仅在文件头或提交信息中出现，不污染业务逻辑。
+
+---
+
+## 11. 版本与作者
+
+| 版本 | 日期 | 变更 | 作者 |
+|---|---|---|---|
+| v0.1 | 2026-11-02 | 首版仓库级代理规则 | Sam（@sam） |
+
+---
+
+## 12. 本项目的交付与验收纪律
+
+> 本节为本项目硬性制度，优先级等同本文档其他章节；细则见 `docs/spec/28-交付流程与子代理验收.md` 与 `docs/spec/29-版本管理与回滚.md`。
+
+- **项目绝对路径**：`/Users/samqiu/Downloads/LocalAgent`（所有路径、脚本与验收记录均以此为准，不使用相对路径替代）。
+- **模块交付必须走子代理验收**：每个交付单元（一个模块 + 一个任务号 + 一组 `F-xxx` 需求编号）完成后，必须由独立子代理在独立上下文中验收；验收须实跑门禁、逐条判定验收标准、抽查反例、检查测试是否被删改或跳过。
+- **实现方不得自我认可**：实现方 Agent 只能提交「待验收」，不得将任务标记为完成或通过，不得自签验收记录，不得自行合并 `main`。
+- **验收结论只有三态**：通过 / 有条件通过（列整改项与截止时间）/ 不通过（列阻断项）；禁止用「基本可用」「后续再补」替代判定。
+- **证据先于结论**：验收记录归档到 `docs/acceptance/<模块>/<日期>-<版本>.md`，每条判定必须指向可复现的命令输出、哈希或步骤；伪造证据视为不通过。
+- **回滚以 `git revert` 优先**：生成反向提交并保留审计链；`reset --hard` + 强推仅允许用于未共享的个人分支，禁止用于 `main`、`release/*`、`hotfix/*` 及他人可见分支。
+- **测试与门禁不可绕过**：禁止改测试以通过、跳过门禁、放宽 lint/TS/覆盖率门槛；违反者本次交付判「不通过」并登记流程偏差。
+
+作者：Sam（@sam） ｜ 日期：2026-11-02
