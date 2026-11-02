@@ -1,7 +1,7 @@
 # name: 05-e2e
-# command: corepack pnpm@9.12.3 test:e2e
-# startedAt: 2026-11-02T21:40:32.716Z
-# durationMs: 4140
+# command: corepack pnpm test:e2e
+# startedAt: 2026-11-02T22:36:32.429Z
+# durationMs: 2329
 # exitCode: 0
 
 
@@ -17,11 +17,11 @@ dist/renderer/styles.css  1505 bytes
 
  RUN  v2.1.9 <WORKTREE>
 
- ✓ apps/desktop/src/e2e/m0-smoke.test.ts (1 test) 3394ms
-   ✓ M0 冒烟：隔离基线 + 版本/健康 + ping seq + CSP + 导航拦截 3393ms
+ ✓ apps/desktop/src/e2e/m0-smoke.test.ts (1 test) 1743ms
+   ✓ M0 冒烟：隔离基线 + 版本/健康 + ping seq + CSP + 导航拦截 1743ms
 
  Test Files  1 passed (1)
       Tests  1 passed (1)
-   Start at  05:40:33
-   Duration  3.61s (transform 17ms, setup 0ms, collect 118ms, tests 3.39s, environment 0ms, prepare 20ms)
+   Start at  06:36:32
+   Duration  1.96s (transform 17ms, setup 0ms, collect 115ms, tests 1.74s, environment 0ms, prepare 22ms)
 

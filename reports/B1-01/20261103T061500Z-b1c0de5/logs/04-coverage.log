@@ -1,7 +1,7 @@
 # name: 04-coverage
-# command: corepack pnpm@9.12.3 test:coverage
-# startedAt: 2026-11-02T21:40:27.761Z
-# durationMs: 934
+# command: corepack pnpm test:coverage
+# startedAt: 2026-11-02T22:36:31.461Z
+# durationMs: 944
 # exitCode: 0
 
 
@@ -13,22 +13,22 @@
       Coverage enabled with v8
 
  ✓ apps/desktop/src/main/ipc/guard.test.ts (8 tests) 2ms
- ✓ apps/desktop/src/main/security.test.ts (4 tests) 3ms
  ✓ apps/desktop/src/main/window.test.ts (11 tests) 3ms
- ✓ packages/contracts/test/contracts.test.ts (8 tests) 6ms
- ✓ packages/agent-runtime/src/agent-worker.test.ts (6 tests) 5ms
- ✓ apps/desktop/src/preload/api.test.ts (9 tests) 8ms
- ✓ apps/desktop/src/main/lifecycle/agent-supervisor.test.ts (9 tests) 8ms
+ ✓ apps/desktop/src/main/security.test.ts (4 tests) 3ms
+ ✓ packages/contracts/test/contracts.test.ts (8 tests) 7ms
+ ✓ packages/agent-runtime/src/agent-worker.test.ts (6 tests) 6ms
+ ✓ apps/desktop/src/preload/api.test.ts (9 tests) 9ms
  ✓ apps/desktop/src/main/ipc/handlers.test.ts (10 tests) 9ms
- ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 11ms
- ✓ apps/desktop/src/security/renderer-isolation.test.ts (4 tests) 4ms
+ ✓ apps/desktop/src/main/lifecycle/agent-supervisor.test.ts (9 tests) 9ms
+ ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 12ms
+ ✓ apps/desktop/src/security/renderer-isolation.test.ts (4 tests) 3ms
  ✓ apps/desktop/src/main/lifecycle/logger.test.ts (4 tests) 2ms
  ✓ apps/desktop/src/main/ipc/channel-contract.test.ts (3 tests) 2ms
 
  Test Files  12 passed (12)
       Tests  97 passed (97)
-   Start at  05:40:28
-   Duration  541ms (transform 431ms, setup 0ms, collect 857ms, tests 63ms, environment 2ms, prepare 810ms)
+   Start at  06:36:31
+   Duration  559ms (transform 323ms, setup 0ms, collect 805ms, tests 67ms, environment 1ms, prepare 817ms)
 
  % Coverage report from v8
 -------------------|---------|----------|---------|---------|-------------------

@@ -1,8 +1,8 @@
 # name: 02-g0
-# command: corepack pnpm@9.12.3 g0
-# startedAt: 2026-11-02T21:40:23.250Z
-# durationMs: 3048
-# exitCode: 0
+# command: corepack pnpm g0
+# startedAt: 2026-11-02T22:36:27.389Z
+# durationMs: 3230
+# exitCode: 1
 
 
 > powercollab@0.1.0 g0 <WORKTREE>
@@ -26,129 +26,69 @@ All matched files use Prettier code style!
   }
 }
 {
-  "ok": true,
+  "ok": false,
   "mode": "verify",
-  "locked": 33,
+  "locked": 23,
   "checked": 33,
   "testFiles": 21,
-  "drift": []
-}
-{
-  "ok": true,
-  "scanned": 133,
-  "hits": [],
-  "allowed": 0
-}
-{
-  "ok": true,
-  "mode": "check",
-  "checked": 20,
-  "recorded": 0,
-  "warnings": [
+  "drift": [
     {
-      "sha": "a64bcb380be833cafbef27715d9264c4f5459b6d",
-      "reason": "no-audit-record"
+      "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "reason": "changed"
     },
     {
-      "sha": "f89839199bbfd716883529c47712dcfd16210e13",
-      "reason": "no-audit-record"
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
+      "reason": "new"
     },
     {
-      "sha": "b892db01c808de285232b877ec49effc2892ef0c",
-      "reason": "no-audit-record"
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts",
+      "reason": "new"
     },
     {
-      "sha": "db2a4b2d5677e00d0f2e1bca50636ab05413a473",
-      "reason": "no-audit-record"
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts",
+      "reason": "new"
     },
     {
-      "sha": "07654f0c68936b216356240087c421702689ea7c",
-      "reason": "no-audit-record"
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts",
+      "reason": "new"
     },
     {
-      "sha": "96843c26994474a56aacc717ac06fe4b072c0fbc",
-      "reason": "no-audit-record"
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts",
+      "reason": "new"
     },
     {
-      "sha": "3f2ab2f2ee0c185dce1f9eae70dd6ff155dd9251",
-      "reason": "no-audit-record"
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts",
+      "reason": "new"
     },
     {
-      "sha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
-      "reason": "no-audit-record"
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts",
+      "reason": "new"
     },
     {
-      "sha": "b79781bd57a89075a4f6d12e37eff3ca821a2e8a",
-      "reason": "no-audit-record"
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new"
     },
     {
-      "sha": "f9bcbfd315924119938599be29fc808328a9a32e",
-      "reason": "no-audit-record"
+      "path": "ops/gates/thresholds.yaml",
+      "reason": "new"
     },
     {
-      "sha": "71d1714eab27a707a8cc0a803d0cdb1824a43a53",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "32291c08c655a5f0fc990445d690c4d69c519f44",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "1e29b9caa02c8b7d3d40b409a2fc5f9dec3288c3",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "5507a5100e15a23079d7b64dc6c819184a9092a2",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "8788fa1276b9ec05ecb7c7846b03fdcc4fb3ba2b",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "e0a0048e17580fc06b624ac0164a0966776208b9",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "415087b30176da78969124eb9de2b655eb571a64",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "85f8147271a9bc725a62e2252e44c7d9b7d71ac8",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "9fa52312fd4c14e5f05d2cdbb6777c74a0f2143b",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "681949948579a7492882585d3f8e0a15f04b852b",
-      "reason": "no-audit-record"
+      "path": "vitest.config.ts",
+      "reason": "new"
     }
-  ],
-  "strict": false
+  ]
 }
-[no-skip] 扫描文件 121 个，命中 0 处
-[tests-lock] locked=33 checked=33 drift=0
-[secrets] 扫描文件 133 个，命中 0 处，豁免 0 处
-[hook-audit] checked=20 recorded=0 warnings=20
-[hook-audit] a64bcb38 -> no-audit-record
-[hook-audit] f8983919 -> no-audit-record
-[hook-audit] b892db01 -> no-audit-record
-[hook-audit] db2a4b2d -> no-audit-record
-[hook-audit] 07654f0c -> no-audit-record
-[hook-audit] 96843c26 -> no-audit-record
-[hook-audit] 3f2ab2f2 -> no-audit-record
-[hook-audit] fd61e12f -> no-audit-record
-[hook-audit] b79781bd -> no-audit-record
-[hook-audit] f9bcbfd3 -> no-audit-record
-[hook-audit] 71d1714e -> no-audit-record
-[hook-audit] 32291c08 -> no-audit-record
-[hook-audit] 1e29b9ca -> no-audit-record
-[hook-audit] 5507a510 -> no-audit-record
-[hook-audit] 8788fa12 -> no-audit-record
-[hook-audit] e0a0048e -> no-audit-record
-[hook-audit] 415087b3 -> no-audit-record
-[hook-audit] 85f81472 -> no-audit-record
-[hook-audit] 9fa52312 -> no-audit-record
-[hook-audit] 68194994 -> no-audit-record
+ ELIFECYCLE  Command failed with exit code 1.
+[no-skip] 扫描文件 122 个，命中 0 处
+[tests-lock] locked=23 checked=33 drift=11
+[tests-lock] apps/desktop/src/e2e/m0-smoke.test.ts -> changed
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
+[tests-lock] ops/gates/thresholds.yaml -> new
+[tests-lock] vitest.config.ts -> new

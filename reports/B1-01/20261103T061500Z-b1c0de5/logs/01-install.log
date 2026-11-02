@@ -1,11 +1,11 @@
 # name: 01-install
-# command: corepack pnpm@9.12.3 install --frozen-lockfile
-# startedAt: 2026-11-02T21:40:17.748Z
-# durationMs: 409
+# command: corepack pnpm install --frozen-lockfile
+# startedAt: 2026-11-02T22:36:26.970Z
+# durationMs: 396
 # exitCode: 0
 
 Scope: all 4 workspace projects
 Lockfile is up to date, resolution step is skipped
 Already up to date
 
-Done in 361ms
+Done in 356ms
