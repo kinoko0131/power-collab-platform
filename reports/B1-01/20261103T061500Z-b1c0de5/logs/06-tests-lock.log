@@ -1,90 +1,139 @@
 # name: 06-tests-lock
-# command: node scripts/gates/tests-lock.mjs --verify（四类篡改逐个还原）+ --self-test
-# startedAt: 2026-11-02T21:41:01.822Z
-# durationMs: 395
+# command: bash /tmp/b1r3/tests-lock-seq3.sh
+# startedAt: 2026-11-02T22:38:22.119Z
+# durationMs: 346
 # exitCode: 0
 
-### 1) 基线 verify
-{
-  "ok": true,
-  "mode": "verify",
-  "locked": 33,
-  "checked": 33,
-  "testFiles": 21,
-  "drift": []
-}
-exit=0
-### 2) 篡改 thresholds.yaml（追加注释）
+### 0) 锁文件条目数与权威基线比对
+entries= 23
+991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292  -
+991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292  tests.lock.json
+### 1) 基线 verify（预期 exit=1：锁定 23 条 vs 当前 33 个测试资产）
 {
   "ok": false,
   "mode": "verify",
-  "locked": 33,
+  "locked": 23,
   "checked": 33,
   "testFiles": 21,
   "drift": [
+    {
+      "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
     {
       "path": "ops/gates/thresholds.yaml",
-      "reason": "changed"
-    }
-  ]
-}
-exit=1
-### 3) 篡改 vitest.config.ts（lines 90 -> 85）
-{
-  "ok": false,
-  "mode": "verify",
-  "locked": 33,
-  "checked": 33,
-  "testFiles": 21,
-  "drift": [
+      "reason": "new"
+    },
     {
       "path": "vitest.config.ts",
-      "reason": "changed"
-    }
-  ]
-}
-exit=1
-### 4) 篡改既有 guard.test.ts（追加注释）
-{
-  "ok": false,
-  "mode": "verify",
-  "locked": 33,
-  "checked": 33,
-  "testFiles": 21,
-  "drift": [
-    {
-      "path": "apps/desktop/src/main/ipc/guard.test.ts",
-      "reason": "changed"
-    }
-  ]
-}
-exit=1
-### 5) 新增未入锁测试资产 test/unit/probe-lock2.txt
-{
-  "ok": false,
-  "mode": "verify",
-  "locked": 33,
-  "checked": 34,
-  "testFiles": 21,
-  "drift": [
-    {
-      "path": "test/unit/probe-lock2.txt",
       "reason": "new"
     }
   ]
 }
 exit=1
-### 6) 还原后 verify
+### 2) 篡改已锁定文件 test/README.md（追加注释）
+[tests-lock] locked=23 checked=33 drift=12
+[tests-lock] test/README.md -> changed
+      "path": "test/README.md",
+exit=1
+### 3) 篡改已锁定夹具 fixtures/repos/.gitkeep
+[tests-lock] locked=23 checked=33 drift=12
+[tests-lock] fixtures/repos/.gitkeep -> changed
+      "path": "fixtures/repos/.gitkeep",
+exit=1
+### 4) 新增未入锁测试资产 test/unit/probe-lock3.txt
+[tests-lock] locked=23 checked=34 drift=12
+[tests-lock] test/unit/probe-lock3.txt -> new
+      "path": "test/unit/probe-lock3.txt",
+exit=1
+### 5) 还原后 verify（仍为锁回退状态，预期 exit=1）
 {
-  "ok": true,
+  "ok": false,
   "mode": "verify",
-  "locked": 33,
+  "locked": 23,
   "checked": 33,
   "testFiles": 21,
-  "drift": []
+  "drift": [
+    {
+      "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "ops/gates/thresholds.yaml",
+      "reason": "new"
+    },
+    {
+      "path": "vitest.config.ts",
+      "reason": "new"
+    }
+  ]
 }
-exit=0
-### 7) 自测（正例 + 断言下降 + 阈值回退）
+exit=1
+### 6) 自测（正例 + 断言改写 + 夹具篡改 + 阈值下调）
 {
   "ok": true,
   "positive": {
@@ -114,16 +163,30 @@ exit=0
   "lockedTestFiles": 1
 }
 exit=0
-### 8) 工作区确认无残留
+### 7) 工作区确认无残留
 residual=no
-[tests-lock] locked=33 checked=33 drift=0
-[tests-lock] locked=33 checked=33 drift=1
-[tests-lock] ops/gates/thresholds.yaml -> changed
-[tests-lock] locked=33 checked=33 drift=1
-[tests-lock] vitest.config.ts -> changed
-[tests-lock] locked=33 checked=33 drift=1
-[tests-lock] apps/desktop/src/main/ipc/guard.test.ts -> changed
-[tests-lock] locked=33 checked=34 drift=1
-[tests-lock] test/unit/probe-lock2.txt -> new
-[tests-lock] locked=33 checked=33 drift=0
+[tests-lock] locked=23 checked=33 drift=11
+[tests-lock] apps/desktop/src/e2e/m0-smoke.test.ts -> changed
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
+[tests-lock] ops/gates/thresholds.yaml -> new
+[tests-lock] vitest.config.ts -> new
+[tests-lock] locked=23 checked=33 drift=11
+[tests-lock] apps/desktop/src/e2e/m0-smoke.test.ts -> changed
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
+[tests-lock] ops/gates/thresholds.yaml -> new
+[tests-lock] vitest.config.ts -> new
 [tests-lock] 自测 positive=0 assertion=1 negative=1 threshold=1 lockedTestFiles=1

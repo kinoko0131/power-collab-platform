@@ -1,7 +1,7 @@
 # name: 10-f02-threshold-9599
-# command: 临时将 ops/gates/thresholds.yaml 的 core 改为 95/99 后运行 node scripts/gates/coverage-core.mjs，结束时还原
-# startedAt: 2026-11-02T21:41:02.402Z
-# durationMs: 47
+# command: bash /tmp/b1r3/threshold-case.sh 95 99
+# startedAt: 2026-11-02T22:38:22.657Z
+# durationMs: 48
 # exitCode: 0
 
 ### thresholds.yaml core 现为 95/99

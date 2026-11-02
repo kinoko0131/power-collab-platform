@@ -1,7 +1,7 @@
 # name: 08-coverage-core-selftest
 # command: node scripts/gates/coverage-core.mjs --self-test
-# startedAt: 2026-11-02T21:41:02.287Z
-# durationMs: 23
+# startedAt: 2026-11-02T22:38:22.536Z
+# durationMs: 24
 # exitCode: 0
 
 {
