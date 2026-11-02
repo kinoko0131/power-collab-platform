@@ -2,7 +2,9 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": []
+    "types": [],
+    "skipLibCheck": true
   },
-  "include": ["apps/desktop/src/renderer/**/*.ts"]
+  "include": ["apps/desktop/src/renderer/**/*.ts"],
+  "exclude": ["apps/desktop/src/renderer/**/*.test.ts"]
 }

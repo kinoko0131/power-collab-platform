@@ -6,6 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_EVENT_NAMES,
+  DEPRECATED_ERROR_CODES,
   ERROR_CODES,
   ERROR_REGISTRY,
   IPC_CHANNELS,
@@ -15,11 +17,27 @@ import {
   createAppError,
   createIpcResultSchema,
   createTraceId,
+  fsReadDir,
+  fsReadFile,
+  fsSave,
+  fsUnwatch,
+  fsWatch,
+  isAgentEventName,
   isAppError,
+  modelChat,
+  settingsGet,
+  settingsSave,
+  workspaceCreate,
+  workspaceListRecent,
+  workspaceOpen,
+  workspaceRemoveRecent,
+  workspaceSetTrust,
   type AnyIpcChannel,
 } from '@aster/contracts';
 
 const VALID_TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+/** M1 createWorkspaceId 的 32 位小写十六进制形态 */
+const VALID_WORKSPACE_ID = '0123456789abcdef0123456789abcdef';
 
 /** 通过原型链确认 schema 继承自 zod 的 ZodType，避免根测试目录直接依赖 zod */
 function isZodType(value: unknown): boolean {
@@ -40,17 +58,71 @@ function isZodType(value: unknown): boolean {
   return false;
 }
 
-/** 每个通道的合法请求；agent.ping 额外要求 taskId */
+/** 每个通道的合法请求；新增通道必须在此给出最小合法样本 */
 function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
-  if (channel.name === agentPing.name) {
-    return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
+  switch (channel.name) {
+    case agentPing.name:
+      return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
+    case workspaceOpen.name:
+      return { traceId: VALID_TRACE_ID, path: '/tmp/ws' };
+    case workspaceCreate.name:
+      return { traceId: VALID_TRACE_ID, parentPath: '/tmp', name: 'ws' };
+    case workspaceListRecent.name:
+      return { traceId: VALID_TRACE_ID, limit: 5 };
+    case workspaceRemoveRecent.name:
+      return { traceId: VALID_TRACE_ID, path: '/tmp/ws' };
+    case workspaceSetTrust.name:
+      return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, trust: 'trusted' };
+    case fsUnwatch.name:
+      return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
+    case fsReadDir.name:
+      return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, path: 'src' };
+    case fsReadFile.name:
+    case fsSave.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        workspaceId: VALID_WORKSPACE_ID,
+        path: 'src/a.ts',
+        content: 'export {};\n',
+      };
+    case fsWatch.name:
+      return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, paths: ['src'] };
+    case settingsGet.name:
+      return { traceId: VALID_TRACE_ID };
+    case settingsSave.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        input: {
+          endpointId: 'ep-1',
+          label: '默认端点',
+          provider: 'deepseek',
+          baseUrl: 'https://api.deepseek.com',
+          model: 'deepseek-chat',
+          contextWindowLimit: 64000,
+          enabled: true,
+        },
+      };
+    case modelChat.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        request: {
+          requestId: 'req-1',
+          endpointId: 'ep-1',
+          model: 'deepseek-chat',
+          messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+          maxOutputTokens: 256,
+          stream: false,
+          metadata: { traceId: VALID_TRACE_ID, sessionId: 's-1', purpose: 'chat' },
+        },
+      };
+    default:
+      return { traceId: VALID_TRACE_ID };
   }
-  return { traceId: VALID_TRACE_ID };
 }
 
 describe('IPC 通道登记', () => {
-  it('恰好登记 3 个通道，名称、版本、超时、权限与错误码全部合法', () => {
-    expect(IPC_CHANNELS).toHaveLength(3);
+  it('登记 16 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    expect(IPC_CHANNELS).toHaveLength(16);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -161,6 +233,148 @@ describe('错误码注册表', () => {
     expect(isAppError(null)).toBe(false);
     expect(isAppError('ASTER-INTERNAL')).toBe(false);
     expect(isAppError({ code: 'ASTER-INTERNAL' })).toBe(false);
+  });
+
+  it('模型错误重试语义与 spec/14 §4.4、§7.5 对齐', () => {
+    // 冲突时取更保守一侧：context_overflow 与 unknown 均不可自动重试
+    expect(ERROR_REGISTRY['ASTER-MODEL-CONTEXT'].retryable).toBe(false);
+    expect(ERROR_REGISTRY['ASTER-MODEL-UNKNOWN'].retryable).toBe(false);
+    // 表格中明确可重试的类别仍保持可重试
+    for (const code of [
+      'ASTER-MODEL-RATE-LIMIT',
+      'ASTER-MODEL-SERVER',
+      'ASTER-MODEL-NETWORK',
+      'ASTER-MODEL-TIMEOUT',
+    ] as const) {
+      expect(ERROR_REGISTRY[code].retryable, code).toBe(true);
+    }
+    for (const code of [
+      'ASTER-MODEL-BAD-REQUEST',
+      'ASTER-MODEL-AUTH',
+      'ASTER-MODEL-QUOTA',
+      'ASTER-MODEL-CONTENT-FILTER',
+      'ASTER-MODEL-CANCELLED',
+      // spec/14 §4.4 + ADR-026：流已部分消费（partial=true），重试会重复输出
+      'ASTER-MODEL-STREAM-MALFORMED',
+    ] as const) {
+      expect(ERROR_REGISTRY[code].retryable, code).toBe(false);
+    }
+  });
+
+  it('工具侧通用失败码重试语义与 spec/13 §1.4 对齐', () => {
+    expect(ERROR_REGISTRY['ASTER-FS-CHANGED'].retryable).toBe(false);
+    expect(ERROR_REGISTRY['ASTER-APPROVAL-EXPIRED'].retryable).toBe(false);
+    expect(ERROR_REGISTRY['ASTER-APPROVAL-REPLAY'].retryable).toBe(false);
+    expect(ERROR_REGISTRY['ASTER-CANCELLED'].retryable).toBe(false);
+  });
+
+  it('spec/30 §2.4 的 5 个依赖统一码全部登记且不可重试', () => {
+    const depCodes = [
+      'ASTER-DEP-CREDENTIAL-MISSING',
+      'ASTER-DEP-CONTRACT-MISMATCH',
+      'ASTER-DEP-MODE-ILLEGAL',
+      'ASTER-DEP-PROFILE-NOT-FOUND',
+      'ASTER-DEP-ZEROCHANGE-VIOLATION',
+    ] as const;
+
+    for (const code of depCodes) {
+      expect(ERROR_CODES, code).toContain(code);
+      expect(ERROR_REGISTRY[code].retryable, code).toBe(false);
+    }
+    // 禁止各模块自造码：注册表外的 ASTER-DEP-* 一律视为契约缺口
+    expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-DEP-'))).toEqual([...depCodes]);
+  });
+
+  it('弃用错误码指向已登记的保留码，且只有既有通道引用旧码', () => {
+    for (const [legacy, replacement] of Object.entries(DEPRECATED_ERROR_CODES)) {
+      expect(ERROR_CODES, legacy).toContain(legacy);
+      expect(ERROR_CODES, replacement).toContain(replacement);
+      expect(ERROR_REGISTRY[replacement].message).toBe(ERROR_REGISTRY[legacy as never].message);
+
+      // 新增引用即扩散：旧的双码只允许出现在迁移计划登记的既有通道上
+      const referencing = IPC_CHANNELS.filter((channel) =>
+        channel.errorCodes.includes(legacy as never),
+      );
+      expect(
+        referencing.map((channel) => channel.name),
+        legacy,
+      ).toEqual(['aster.v1.workspace.open']);
+    }
+  });
+});
+
+describe('Agent 事件白名单（spec/12 §6.2）', () => {
+  /** M2 运行时当前使用的 47 项；用于证明“契约 ⊇ 实现”，避免代码里有、契约里没有 */
+  const M2_RUNTIME_EVENTS = [
+    'session.created',
+    'session.updated',
+    'session.archived',
+    'task.created',
+    'task.state_changed',
+    'task.paused',
+    'task.resumed',
+    'task.recovered',
+    'task.completed',
+    'task.failed',
+    'task.cancelled',
+    'plan.ready',
+    'plan.approved',
+    'plan.rejected',
+    'plan.updated',
+    'step.started',
+    'step.completed',
+    'step.failed',
+    'tool.invoke',
+    'tool.requested',
+    'tool.approval_required',
+    'tool.approved',
+    'tool.denied',
+    'tool.batch_started',
+    'tool.started',
+    'tool.progress',
+    'tool.result',
+    'tool.timeout',
+    'tool.cancelled',
+    'tool.batch_settled',
+    'diff.proposed',
+    'diff.reviewed',
+    'diff.rejected',
+    'diff.applied',
+    'checkpoint.created',
+    'checkpoint.restore_started',
+    'checkpoint.restored',
+    'checkpoint.failed',
+    'checkpoint.retention_exceeded',
+    'context.built',
+    'context.budget_warning',
+    'context.replace',
+    'context.compressed',
+    'context.compaction_started',
+    'context.compaction_summary',
+    'context.compaction_finished',
+    'context.compaction_aborted',
+  ];
+
+  it('共 65 项且无重复，命名符合 <域>.<动作> 小写点分', () => {
+    expect(AGENT_EVENT_NAMES).toHaveLength(65);
+    expect(new Set(AGENT_EVENT_NAMES).size).toBe(AGENT_EVENT_NAMES.length);
+    for (const name of AGENT_EVENT_NAMES) {
+      // 单段名（如 notice）与点分名都合法；段内允许下划线（task.state_changed）
+      expect(name).toMatch(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)*$/);
+    }
+  });
+
+  it('M2 运行时事件名除 tool.invoke（RPC 方法名）外全部已被契约覆盖', () => {
+    const missing = M2_RUNTIME_EVENTS.filter(
+      (name) => name !== 'tool.invoke' && !isAgentEventName(name),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('isAgentEventName 拒绝自造事件名与 tool.invoke', () => {
+    expect(isAgentEventName('context.built')).toBe(true);
+    expect(isAgentEventName('tool.invoke')).toBe(false);
+    expect(isAgentEventName('task.made_up')).toBe(false);
   });
 });
 
