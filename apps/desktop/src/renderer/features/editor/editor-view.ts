@@ -73,7 +73,11 @@ export function createEditorTabsView(
   };
 }
 
-function renderTab(tab: EditorTab, active: boolean, options: EditorTabsViewOptions): HTMLDivElement {
+function renderTab(
+  tab: EditorTab,
+  active: boolean,
+  options: EditorTabsViewOptions,
+): HTMLDivElement {
   const element = document.createElement('div');
   element.className = `pn-tab${active ? ' is-active' : ''}`;
   element.dataset['role'] = 'tab';

@@ -52,11 +52,10 @@ describe('tabs', () => {
   });
 
   it('更新脏标记与只读态', () => {
-    const state = updateEditorTab(
-      openEditorTab(createEditorTabs(), tab('a.ts')),
-      'a.ts',
-      { dirty: true, readOnly: true },
-    );
+    const state = updateEditorTab(openEditorTab(createEditorTabs(), tab('a.ts')), 'a.ts', {
+      dirty: true,
+      readOnly: true,
+    });
     expect(state.tabs[0]).toMatchObject({ dirty: true, readOnly: true });
   });
 

@@ -82,7 +82,10 @@ export interface EditorSessionView {
 }
 
 /** 从编辑器会话同步标签的脏标记与只读态 */
-export function syncTabFromSession(state: EditorTabsState, session: EditorSessionView): EditorTabsState {
+export function syncTabFromSession(
+  state: EditorTabsState,
+  session: EditorSessionView,
+): EditorTabsState {
   return updateEditorTab(state, session.path, {
     dirty: session.phase !== 'clean',
     readOnly: session.readOnly,
@@ -91,7 +94,10 @@ export function syncTabFromSession(state: EditorTabsState, session: EditorSessio
 
 /** 工作区相对路径 → 面包屑；根目录不产生空标签 */
 export function breadcrumbsForPath(filePath: string): Breadcrumb[] {
-  const segments = filePath.replace(/^\.?\//u, '').split('/').filter((segment) => segment.length > 0);
+  const segments = filePath
+    .replace(/^\.?\//u, '')
+    .split('/')
+    .filter((segment) => segment.length > 0);
   return segments.map((label, index) => ({
     label,
     path: segments.slice(0, index + 1).join('/'),

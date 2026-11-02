@@ -37,7 +37,11 @@ export interface FileTreeState {
 
 export type FileTreeAction =
   | { readonly type: 'rootsLoaded'; readonly roots: readonly FileTreeNode[] }
-  | { readonly type: 'childrenLoaded'; readonly path: string; readonly children: readonly FileTreeNode[] }
+  | {
+      readonly type: 'childrenLoaded';
+      readonly path: string;
+      readonly children: readonly FileTreeNode[];
+    }
   | { readonly type: 'toggle'; readonly path: string }
   | { readonly type: 'select'; readonly path: string }
   | { readonly type: 'loading'; readonly path: string; readonly loading: boolean }

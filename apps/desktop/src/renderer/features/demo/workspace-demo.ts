@@ -261,7 +261,10 @@ function mountWorkbench(): void {
     paneView.update({ kind: 'loading', path: 'src/main/index.ts' }, null);
   });
   document.querySelector('#state-error')?.addEventListener('click', () => {
-    paneView.update({ kind: 'error', path: 'src/main/index.ts', code: 'ASTER-FS-PERMISSION' }, null);
+    paneView.update(
+      { kind: 'error', path: 'src/main/index.ts', code: 'ASTER-FS-PERMISSION' },
+      null,
+    );
   });
   document.querySelector('#state-ready')?.addEventListener('click', () => {
     tabsState = { ...tabsState, activePath: 'README.md' };
