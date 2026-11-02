@@ -72,12 +72,17 @@ export function toWorkspaceRelative(root: string, absolutePath: string): string 
  * 拦截 `.git` 目录及其内部对象路径。
  *
  * 用户的 git 命令在终端里执行，编辑器/Agent 写入不得直接改版本库内部文件。
+ * 大小写不敏感平台（APFS/NTFS）必须按折叠后的段名比较，否则 `.Git/config`
+ * 这类大小写变体会绕过保护。
  */
-export function isGitInternalPath(relativePath: string): boolean {
+export function isGitInternalPath(
+  relativePath: string,
+  caseInsensitive = isCaseInsensitivePlatform(),
+): boolean {
   return relativePath
     .split('/')
     .filter((segment) => segment.length > 0)
-    .some((segment) => segment === '.git');
+    .some((segment) => (caseInsensitive ? segment.toLowerCase() : segment) === '.git');
 }
 
 function isAbsoluteLike(target: string): boolean {
@@ -102,11 +107,15 @@ export async function resolveInsideRoot(
   if (typeof target !== 'string' || target.includes('\0')) {
     return err('ASTER-FS-INVALID-ARGS');
   }
+  if (root.realRootPath.trim() === '') {
+    return err('ASTER-FS-INVALID-ARGS', { reason: 'missing_real_root' });
+  }
   const caseInsensitive = isCaseInsensitivePlatform();
-  const lexical = isAbsoluteLike(target)
-    ? path.resolve(target)
-    : path.resolve(root.rootPath, target);
-  if (!isPathInside(root.rootPath, lexical, caseInsensitive)) {
+  // 两个根路径必须先规范化：调用方可能传入带尾斜杠或未解析的展示路径
+  const displayRoot = normalizeRealPath(root.rootPath);
+  const realRoot = normalizeRealPath(root.realRootPath);
+  const lexical = isAbsoluteLike(target) ? path.resolve(target) : path.resolve(displayRoot, target);
+  if (!isPathInside(displayRoot, lexical, caseInsensitive)) {
     return err('ASTER-FS-OUTSIDE-WORKSPACE');
   }
 
@@ -122,7 +131,7 @@ export async function resolveInsideRoot(
     const parent = path.dirname(lexical);
     try {
       const realParent = normalizeRealPath(await realpath(parent));
-      if (!isPathInside(root.realRootPath, realParent, caseInsensitive)) {
+      if (!isPathInside(realRoot, realParent, caseInsensitive)) {
         return err('ASTER-FS-OUTSIDE-WORKSPACE');
       }
       realTarget = path.join(realParent, path.basename(lexical));
@@ -131,12 +140,13 @@ export async function resolveInsideRoot(
     }
   }
 
-  if (!isPathInside(root.realRootPath, realTarget, caseInsensitive)) {
+  // 真实路径（而非字符串前缀）判定，符号链接与中间目录逃逸都在这里被拦下
+  if (!isPathInside(realRoot, realTarget, caseInsensitive)) {
     return err('ASTER-FS-OUTSIDE-WORKSPACE');
   }
 
-  const relativePath = toWorkspaceRelative(root.realRootPath, realTarget);
-  if (options.forWrite === true && isGitInternalPath(relativePath)) {
+  const relativePath = toWorkspaceRelative(realRoot, realTarget);
+  if (options.forWrite === true && isGitInternalPath(relativePath, caseInsensitive)) {
     return err('ASTER-FS-READ-ONLY', { path: withTrailingGuard(relativePath) });
   }
 
@@ -174,7 +184,13 @@ export async function resolveInWorkspaceRoots(
 /** 读取路径信息；路径不存在或权限不足时返回可判定错误码 */
 export async function readPathInfo(
   absolutePath: string,
-): Promise<FsResult<{ readonly kind: 'file' | 'dir' | 'symlink'; readonly size: number; readonly mtimeMs: number }>> {
+): Promise<
+  FsResult<{
+    readonly kind: 'file' | 'dir' | 'symlink';
+    readonly size: number;
+    readonly mtimeMs: number;
+  }>
+> {
   try {
     const linkInfo = await lstat(absolutePath);
     // 符号链接只作为「指向」；类型判定以解析后的真实目标为准
