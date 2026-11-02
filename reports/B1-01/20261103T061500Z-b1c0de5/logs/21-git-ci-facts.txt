@@ -1,0 +1,48 @@
+# name: 21-git-ci-facts
+# command: gh pr view 4 / gh run view 41516768762 / git diff --stat fd61e12..a64bcb3
+# startedAt: 2026-11-02T21:41:50.948Z
+# durationMs: 3407
+# exitCode: 0
+
+### PR #4
+{"baseRefName":"main","headRefName":"chore/gate-hardening","headRefOid":"a64bcb380be833cafbef27715d9264c4f5459b6d","number":4,"state":"OPEN","url":"https://github.com/kinoko0131/power-collab-platform/pull/4"}
+
+### CI run 41516768762
+{"conclusion":"success","databaseId":41516768762,"headSha":"a64bcb380be833cafbef27715d9264c4f5459b6d","status":"completed","workflowName":"CI"}
+
+### CI 步骤结论
+{"conclusion":"success","name":"quality-and-supply-chain"}
+
+### git log fd61e12..a64bcb3
+a64bcb3 docs(b1): 重新采集返工证据（三步伪造判 trace-tree-mismatch）
+f898391 fix(gates): 钩子中止痕迹转 aborted 并判定 trace-tree-mismatch
+b892db0 docs(b1): 补充 CI e2e 验证记录并更新证据包
+db2a4b2 docs(b1): 新增 B1-01 返工证据包（PENDING-ACCEPTANCE）
+07654f0 fix(gates): 修正 post-commit 树字段解析并补正常路径自测
+96843c2 fix(gates): 加固钩子审计树比对、下沉覆盖率阈值并修复 CI e2e 环境
+3f2ab2f feat(gates): 锁定覆盖率阈值、增加钩子审计与工作树封装
+
+### git diff --stat fd61e12..a64bcb3
+ .github/workflows/ci.yml                           |  13 +-
+ apps/desktop/src/e2e/m0-smoke.test.ts              |  16 +-
+ ...257\225\344\270\216\345\217\221\345\270\203.md" |  32 ++
+ ops/gates/thresholds.yaml                          |  17 +
+ package.json                                       |   4 +-
+ .../20261102T195843Z-07654f0/acceptance/verdict.md | 235 +++++++++
+ .../20261102T195843Z-07654f0/cases/g1-vitest.json  |  10 +
+ reports/B1-01/20261102T195843Z-07654f0/claim.json  |  26 +
+ reports/B1-01/20261102T195843Z-07654f0/hashes.json |  33 ++
+ reports/B1-01/20261102T195843Z-07654f0/report.json | 569 +++++++++++++++++++++
+ .../20261103T033000Z-gate-hardening/claim.json     |  20 +
+ scripts/gates/coverage-core.mjs                    | 179 +++++--
+ scripts/gates/hook-audit.mjs                       | 214 ++++++++
+ scripts/gates/tests-lock.mjs                       |  34 +-
+ scripts/git-hooks/commit-msg                       |  22 +
+ scripts/git-hooks/post-commit                      |  55 ++
+ scripts/git-hooks/pre-commit                       |  23 +
+ scripts/worktree.mjs                               | 153 ++++++
+ tests.lock.json                                    |  14 +-
+ 19 files changed, 1620 insertions(+), 49 deletions(-)
+
+### tests.lock 数量对比（基线 -> 当前）
+baseline=23 current=33

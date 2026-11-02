@@ -1,0 +1,10 @@
+[
+  {
+    "tcId": "TC-GATE-01-A",
+    "name": "单元/契约/安全测试全通过",
+    "gate": "G1",
+    "status": "pass",
+    "durationMs": 471,
+    "assertionCount": 97
+  }
+]
