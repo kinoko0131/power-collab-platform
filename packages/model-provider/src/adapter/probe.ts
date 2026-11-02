@@ -7,7 +7,14 @@
  *
  * 作者：Sam（@sam）
  */
-import type { ModelCapabilities, ModelEndpoint, ProbeResult, ProbeStepResult, ProviderRequest, Transport } from '../types.js';
+import type {
+  ModelCapabilities,
+  ModelEndpoint,
+  ProbeResult,
+  ProbeStepResult,
+  ProviderRequest,
+  Transport,
+} from '../types.js';
 
 export type ProbeStep = 'P0' | 'P1' | 'P2' | 'P3' | 'P4';
 
@@ -23,11 +30,18 @@ export interface ProbeCapabilityInput {
   transport: Transport;
 }
 
-export function probeCapabilities(endpoint: ModelEndpoint, input: ProbeCapabilityInput): ModelCapabilities {
+export function probeCapabilities(
+  endpoint: ModelEndpoint,
+  input: ProbeCapabilityInput,
+): ModelCapabilities {
   return {
     ...endpoint.capabilities,
     toolChoice:
-      input.toolChoiceSupport === 'full' ? 'required' : input.toolChoiceSupport === 'auto_only' ? 'auto' : 'unsupported',
+      input.toolChoiceSupport === 'full'
+        ? 'required'
+        : input.toolChoiceSupport === 'auto_only'
+          ? 'auto'
+          : 'unsupported',
     usageInStream: input.streamUsage,
   };
 }
@@ -44,7 +58,10 @@ const PROBE_TOOL = {
 /** 探测请求全部落在同一端点，不引入额外域名（保持出网白名单不变） */
 export function createProbePlan(endpoint: ModelEndpoint, streamUsage: boolean): ProbePlanItem[] {
   const url = `${endpoint.baseUrl.replace(/\/+$/, '')}/chat/completions`;
-  const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json' };
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    accept: 'application/json',
+  };
   const streamHeaders: Record<string, string> = { ...headers, accept: 'text/event-stream' };
   const minimal = {
     model: endpoint.model,
@@ -75,7 +92,11 @@ export function createProbePlan(endpoint: ModelEndpoint, streamUsage: boolean): 
         url,
         method: 'POST',
         headers: streamHeaders,
-        body: { ...minimal, stream: true, ...(streamUsage ? { stream_options: { include_usage: true } } : {}) },
+        body: {
+          ...minimal,
+          stream: true,
+          ...(streamUsage ? { stream_options: { include_usage: true } } : {}),
+        },
       },
     },
   ];

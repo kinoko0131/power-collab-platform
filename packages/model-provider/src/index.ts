@@ -54,5 +54,16 @@ export type { ProbeCapabilityInput, ProbePlanItem, ProbeStep } from './adapter/p
 export { createDeepSeekAdapter } from './adapter/deepseek.js';
 export { createPrivateOpenAiAdapter } from './adapter/private-openai.js';
 export type { PrivateOpenAiOptions } from './adapter/private-openai.js';
-export { CassetteTransport, canonicalJson, createTimedTransport, hashProviderRequest, parseCassette } from './transport/cassette.js';
-export type { CassetteRecord, CassetteTiming, CassetteTransportOptions, AdvancingClock } from './transport/cassette.js';
+export {
+  CassetteTransport,
+  canonicalJson,
+  createTimedTransport,
+  hashProviderRequest,
+  parseCassette,
+} from './transport/cassette.js';
+export type {
+  CassetteRecord,
+  CassetteTiming,
+  CassetteTransportOptions,
+  AdvancingClock,
+} from './transport/cassette.js';

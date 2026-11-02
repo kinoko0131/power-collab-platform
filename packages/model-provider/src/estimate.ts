@@ -30,7 +30,8 @@ export function estimateTokens(messages: ChatMessage[], tools: ToolSchema[] = []
     total += estimateTextTokens(message.role);
     for (const part of message.content) {
       if (part.type === 'text') total += estimateTextTokens(part.text);
-      else if (part.type === 'image') total += 85; // 图片按保守固定值，不在本地解码
+      else if (part.type === 'image')
+        total += 85; // 图片按保守固定值，不在本地解码
       else total += 16;
     }
     if (message.toolCalls !== undefined) {

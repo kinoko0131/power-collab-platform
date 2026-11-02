@@ -189,7 +189,11 @@ function readName(error: unknown): string | undefined {
 }
 
 /** 传输层异常 → 归一化错误；不允许把 400 泛化成 unknown（spec/14 §3.1 保真） */
-export function classifyThrown(error: unknown, ctx?: ParseContext, httpStatus?: number): GatewayError {
+export function classifyThrown(
+  error: unknown,
+  ctx?: ParseContext,
+  httpStatus?: number,
+): GatewayError {
   if (isGatewayError(error)) {
     return {
       ...error,
@@ -200,7 +204,8 @@ export function classifyThrown(error: unknown, ctx?: ParseContext, httpStatus?: 
   }
   const name = readName(error);
   if (name === 'AbortError') return contextError('ASTER-MODEL-CANCELLED', '调用方已取消请求', ctx);
-  if (name === 'TimeoutError') return contextError('ASTER-MODEL-TIMEOUT', '请求超时', ctx, httpStatus);
+  if (name === 'TimeoutError')
+    return contextError('ASTER-MODEL-TIMEOUT', '请求超时', ctx, httpStatus);
   const code = readCode(error);
   if (code !== undefined && TIMEOUT_CODES.has(code)) {
     return contextError('ASTER-MODEL-TIMEOUT', '连接或首字节超时', ctx, httpStatus);

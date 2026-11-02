@@ -109,7 +109,13 @@ export interface ChatRequest {
 
 /** 网关归一化事件（spec/14 §2.5）；适配器只产出下列事件 */
 export type GatewayEvent =
-  | { type: 'gateway.started'; requestId: string; endpointId: string; model: string; startedAt: number }
+  | {
+      type: 'gateway.started';
+      requestId: string;
+      endpointId: string;
+      model: string;
+      startedAt: number;
+    }
   | { type: 'gateway.text_delta'; requestId: string; delta: string; index: number }
   | { type: 'gateway.reasoning_delta'; requestId: string; delta: string; index: number }
   | {

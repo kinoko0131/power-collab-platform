@@ -44,7 +44,11 @@ export class ToolCallAggregator {
       if (chunk.name !== undefined) existing.name = chunk.name;
       if (chunk.argsDelta !== undefined) existing.args += chunk.argsDelta;
     }
-    const event: GatewayEvent = { type: 'gateway.tool_call_delta', requestId: this.ctx.requestId, index: chunk.index };
+    const event: GatewayEvent = {
+      type: 'gateway.tool_call_delta',
+      requestId: this.ctx.requestId,
+      index: chunk.index,
+    };
     if (chunk.id !== undefined) event.id = chunk.id;
     if (chunk.name !== undefined) event.name = chunk.name;
     if (chunk.argsDelta !== undefined) event.argsDelta = chunk.argsDelta;

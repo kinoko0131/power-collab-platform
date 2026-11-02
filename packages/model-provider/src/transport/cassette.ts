@@ -141,7 +141,12 @@ export function createTimedTransport(input: {
           if (chunk !== undefined) yield encoder.encode(chunk);
         }
       })();
-      return { status: input.status ?? 200, headers: input.headers ?? {}, body, text: async () => bodyText };
+      return {
+        status: input.status ?? 200,
+        headers: input.headers ?? {},
+        body,
+        text: async () => bodyText,
+      };
     },
   };
 }

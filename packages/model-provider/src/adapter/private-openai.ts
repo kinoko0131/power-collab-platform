@@ -12,7 +12,10 @@ import type { ProviderAdapter, Transport } from '../types.js';
 
 export type PrivateOpenAiOptions = Omit<OpenAiCompatibleOptions, 'provider' | 'transport'>;
 
-export function createPrivateOpenAiAdapter(transport: Transport, overrides: PrivateOpenAiOptions = {}): ProviderAdapter {
+export function createPrivateOpenAiAdapter(
+  transport: Transport,
+  overrides: PrivateOpenAiOptions = {},
+): ProviderAdapter {
   return createOpenAiCompatibleAdapter({
     provider: 'openai-compatible',
     reasoningField: 'reasoning',

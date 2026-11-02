@@ -39,7 +39,16 @@ export interface OpenAiCompatibleOptions {
   transport: Transport;
 }
 
-const KNOWN_TOP = new Set(['id', 'object', 'created', 'model', 'choices', 'usage', 'system_fingerprint', 'service_tier']);
+const KNOWN_TOP = new Set([
+  'id',
+  'object',
+  'created',
+  'model',
+  'choices',
+  'usage',
+  'system_fingerprint',
+  'service_tier',
+]);
 const KNOWN_DELTA = new Set([
   'role',
   'content',
@@ -66,9 +75,7 @@ function asNumber(value: unknown): number | undefined {
 function textOf(content: unknown): string {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
-    return content
-      .map((part) => (isRecord(part) ? asString(part['text']) ?? '' : ''))
-      .join('');
+    return content.map((part) => (isRecord(part) ? (asString(part['text']) ?? '') : '')).join('');
   }
   return '';
 }
@@ -90,7 +97,11 @@ function toProviderMessages(messages: ChatMessage[]): Record<string, unknown>[] 
     if (message.role === 'tool') {
       return { role: 'tool', tool_call_id: message.toolCallId ?? '', content: text };
     }
-    if (message.role === 'assistant' && message.toolCalls !== undefined && message.toolCalls.length > 0) {
+    if (
+      message.role === 'assistant' &&
+      message.toolCalls !== undefined &&
+      message.toolCalls.length > 0
+    ) {
       return {
         role: 'assistant',
         content: text === '' ? null : text,
@@ -116,7 +127,9 @@ function toProviderTools(tools: ToolSchema[]): Record<string, unknown>[] {
   }));
 }
 
-function stripAuthHeaders(headers: Readonly<Record<string, string>> | undefined): Record<string, string> {
+function stripAuthHeaders(
+  headers: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
   const output: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers ?? {})) {
     if (/^(authorization|api[-_]?key|x-api-key|proxy-authorization)$/i.test(key)) continue;
@@ -148,7 +161,9 @@ function usageFromFrame(usage: unknown): { input: number; output: number; cached
   return cached === undefined ? { input, output } : { input, output, cached };
 }
 
-function toolCallDelta(raw: unknown): { index: number; id?: string; name?: string; argsDelta?: string } | null {
+function toolCallDelta(
+  raw: unknown,
+): { index: number; id?: string; name?: string; argsDelta?: string } | null {
   if (!isRecord(raw)) return null;
   const index = asNumber(raw['index']);
   if (index === undefined) return null;
@@ -195,10 +210,15 @@ export function createOpenAiCompatibleAdapter(options: OpenAiCompatibleOptions):
       if (request.topP !== undefined) body['top_p'] = request.topP;
       if (request.stop !== undefined && request.stop.length > 0) body['stop'] = request.stop;
       if (canStreamUsage) body['stream_options'] = { include_usage: true };
-      if (request.tools !== undefined && request.tools.length > 0 && endpoint.capabilities.functionCalling) {
+      if (
+        request.tools !== undefined &&
+        request.tools.length > 0 &&
+        endpoint.capabilities.functionCalling
+      ) {
         body['tools'] = toProviderTools(request.tools);
         const choice = request.toolChoice ?? 'auto';
-        body['tool_choice'] = choice === 'required' && toolChoiceSupport !== 'full' ? 'auto' : choice;
+        body['tool_choice'] =
+          choice === 'required' && toolChoiceSupport !== 'full' ? 'auto' : choice;
       }
       const headers: Record<string, string> = {
         'content-type': 'application/json',
@@ -213,7 +233,10 @@ export function createOpenAiCompatibleAdapter(options: OpenAiCompatibleOptions):
       };
     },
 
-    async *parseStream(chunks: AsyncIterable<Uint8Array>, ctx: ParseContext): AsyncGenerator<GatewayEvent> {
+    async *parseStream(
+      chunks: AsyncIterable<Uint8Array>,
+      ctx: ParseContext,
+    ): AsyncGenerator<GatewayEvent> {
       const aggregator = new ToolCallAggregator(ctx);
       let finishReason: FinishReason | null = null;
       let sawDone = false;
@@ -272,7 +295,12 @@ export function createOpenAiCompatibleAdapter(options: OpenAiCompatibleOptions):
             if (reasoning !== '') {
               markFirstToken();
               ctx.state.receivedDeltas += 1;
-              yield { type: 'gateway.reasoning_delta', requestId: ctx.requestId, delta: reasoning, index: 0 };
+              yield {
+                type: 'gateway.reasoning_delta',
+                requestId: ctx.requestId,
+                delta: reasoning,
+                index: 0,
+              };
             }
           }
           const toolCalls = delta['tool_calls'];
@@ -315,14 +343,18 @@ export function createOpenAiCompatibleAdapter(options: OpenAiCompatibleOptions):
         finishReason,
         durationMs: ctx.clock.now() - ctx.startedAt,
       };
-      if (ctx.state.firstTokenAt !== undefined) done.firstTokenMs = ctx.state.firstTokenAt - ctx.startedAt;
+      if (ctx.state.firstTokenAt !== undefined)
+        done.firstTokenMs = ctx.state.firstTokenAt - ctx.startedAt;
       yield done;
     },
 
     classifyError(error: unknown, httpStatus?: number, parseCtx?: ParseContext): GatewayError {
       if (httpStatus !== undefined) {
         const body = isRecord(error) && isRecord(error['body']) ? error['body'] : undefined;
-        const headers = isRecord(error) && isRecord(error['headers']) ? (error['headers'] as Record<string, string>) : undefined;
+        const headers =
+          isRecord(error) && isRecord(error['headers'])
+            ? (error['headers'] as Record<string, string>)
+            : undefined;
         return classifyHttpStatus(httpStatus, body, parseCtx, headers);
       }
       return classifyThrown(error, parseCtx);
@@ -354,8 +386,9 @@ function makeUsageEvent(
 function embeddedStreamError(error: Record<string, unknown>, ctx: ParseContext): GatewayError {
   const message = asString(error['message']) ?? '上游在流中返回错误';
   const type = asString(error['type']) ?? '';
-  const code = type.includes('content_filter') || message.includes('content_filter')
-    ? 'ASTER-MODEL-CONTENT-FILTER'
-    : 'ASTER-MODEL-SERVER';
+  const code =
+    type.includes('content_filter') || message.includes('content_filter')
+      ? 'ASTER-MODEL-CONTENT-FILTER'
+      : 'ASTER-MODEL-SERVER';
   return contextError(code, message, ctx);
 }
