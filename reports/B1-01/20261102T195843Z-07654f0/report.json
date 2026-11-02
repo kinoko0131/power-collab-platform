@@ -1,0 +1,554 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "B1-01",
+  "runId": "20261102T195843Z-07654f0",
+  "milestone": "B1",
+  "status": "PENDING-ACCEPTANCE",
+  "reqs": [],
+  "claim": {
+    "claimPath": "reports/B1-01/20261102T195843Z-07654f0/claim.json",
+    "pathsWrite": [
+      ".github/**",
+      "apps/desktop/src/e2e/**",
+      "docs/spec/16-测试与发布.md",
+      "ops/gates/**",
+      "package.json",
+      "scripts/**",
+      "tests.lock.json",
+      "reports/B1-01/**"
+    ],
+    "pathsRead": [
+      "docs/**",
+      "scripts/**",
+      "reports/**",
+      "apps/**",
+      "ops/**"
+    ],
+    "leaseUntil": "2026-11-05T00:00:00Z"
+  },
+  "implementer": {
+    "id": "impl-b1-gate-hardening",
+    "model": "DeepSeek-V4.1-Flash",
+    "startedAt": "2026-11-02T19:40:00Z",
+    "at": "2026-11-02T20:01:06.706Z",
+    "sig": "8efc3b52450de140396155f2d56658449f1369e73305195b92c99ffc77135f49"
+  },
+  "amendments": [
+    {
+      "field": "reqs",
+      "reason": "REQ-EXEMPT：B1 工程硬化任务无对应 F 编号（spec/33 E-01），reqs 为空需 --allow-empty-reqs 放行",
+      "evidence": "report.json"
+    },
+    {
+      "field": "signoff.acceptance",
+      "reason": "ACCEPTANCE-NULL：实现方不得自签验收，status=PENDING-ACCEPTANCE 时 acceptance 置 null",
+      "evidence": "report.json"
+    },
+    {
+      "field": "status",
+      "reason": "REWORK：PR #4 验收 PENDING-FIX（F-01/F-02/F-03），本包为返工后待验收，不写 GREEN",
+      "evidence": "acceptance/verdict.md"
+    }
+  ],
+  "git": {
+    "branch": "chore/gate-hardening",
+    "baseSha": "fd61e12",
+    "headSha": "07654f0c68936b216356240087c421702689ea7c",
+    "baseGreenTag": null
+  },
+  "env": {
+    "os": "macos",
+    "arch": "arm64",
+    "node": "22.15.1",
+    "pnpm": "9.12.3",
+    "electron": "35.7.5",
+    "vitest": "2.1.9",
+    "playwright": "1.48.2",
+    "environmentId": "macos-local-worktree-/tmp/m0-gate-hardening"
+  },
+  "changedFiles": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "changeType": "modified",
+      "sha256": "fa4cc1bf2b8640d2c638b4d83ea179e59cd93b94e04a40252ccc63e275ffe99f",
+      "additions": 11,
+      "deletions": 2,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "changeType": "modified",
+      "sha256": "59e6c105fc40c48cc08ccfe8ee2dc1091e250918732ae5eab72052634824af4b",
+      "additions": 15,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "docs/spec/16-测试与发布.md",
+      "changeType": "modified",
+      "sha256": "1fc266bd2fbc7072ad95d6c6cd4ed9db765bf2b08282ac4abf16dc1d5712b90b",
+      "additions": 32,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "ops/gates/thresholds.yaml",
+      "changeType": "modified",
+      "sha256": "56bb362ce3b040bf983bf6ec51e02500892cbbaf298f555b39b5df3bee909fee",
+      "additions": 17,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "package.json",
+      "changeType": "modified",
+      "sha256": "0dce942c0f9513e7f6d7aa46e81318d0271a4a395a55d939844c890c4cc702f7",
+      "additions": 3,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/B1-01/20261103T033000Z-gate-hardening/claim.json",
+      "changeType": "modified",
+      "sha256": "d7fada227b2590eb9b93bbc6fe52b72a308a7880db5339621fc2f0f9d05efff6",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/coverage-core.mjs",
+      "changeType": "modified",
+      "sha256": "5940f463ed741f8b6f3764027a103844465b0e796de19a9d05f972c66ef9147f",
+      "additions": 143,
+      "deletions": 36,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/hook-audit.mjs",
+      "changeType": "modified",
+      "sha256": "230e18984b2d33c4314ae9cce657649528e9aedc9a175bdc04b7730f02b949f3",
+      "additions": 214,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/gates/tests-lock.mjs",
+      "changeType": "modified",
+      "sha256": "a863ed37371441dc1a5eb747ce2869ba87bda3f5ff32d3fd2f6e10da4e92aaba",
+      "additions": 27,
+      "deletions": 7,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/git-hooks/commit-msg",
+      "changeType": "modified",
+      "sha256": "4bcaac8676ccf57afca15534b2c7878c45c4f4d9810755d97f0865b13c895e94",
+      "additions": 18,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/git-hooks/post-commit",
+      "changeType": "modified",
+      "sha256": "93e7ec1bc2633acd1bd4e479fc0c78753a61b7e95a1095fb89e371ce38530ea0",
+      "additions": 43,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/git-hooks/pre-commit",
+      "changeType": "modified",
+      "sha256": "a1b15e4f4a4997bc2ea138c4932224ad73367969edf86d614b2970330f814f41",
+      "additions": 22,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/worktree.mjs",
+      "changeType": "modified",
+      "sha256": "0689875d0083d03f706de614328a5e0e22b81250fc831376d8c37eb89445fdb3",
+      "additions": 153,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "tests.lock.json",
+      "changeType": "modified",
+      "sha256": "78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334",
+      "additions": 12,
+      "deletions": 2,
+      "inClaimScope": true
+    }
+  ],
+  "gates": [
+    {
+      "id": "G0",
+      "name": "g0 静态门禁（含 hook-audit）",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "pnpm g0",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:02.471Z",
+      "durationMs": 2940,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/02-g0.log",
+      "logSha256": "f0ed8cf892b22761a990abbf874b28db1290d9180c79cef2ba93bbb4dda9c722",
+      "logBytes": 3662
+    },
+    {
+      "id": "G1",
+      "name": "g1 单元/契约/安全",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "pnpm g1",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:05.416Z",
+      "durationMs": 712,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/03-g1.log",
+      "logSha256": "7d5e44e77e5a8e2391047b00d5b568b668e2b98774a4f7c250375db2bb7caa94",
+      "logBytes": 1919
+    },
+    {
+      "id": "G-COV",
+      "name": "覆盖率 + 核心阈值",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "pnpm test:coverage",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:06.139Z",
+      "durationMs": 908,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/04-coverage.log",
+      "logSha256": "71f645dc5fe22871ef660347f20c0e4c7a55d5c5714f0acaed36d6601673d338",
+      "logBytes": 5416
+    },
+    {
+      "id": "G-E2E",
+      "name": "Electron 冒烟 e2e（macOS 本地）",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "pnpm test:e2e",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:07.051Z",
+      "durationMs": 2020,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/05-e2e.log",
+      "logSha256": "66da82645ee01594e59a90452aeba5f060d85fc6297353769e5afe49e075183f",
+      "logBytes": 986
+    },
+    {
+      "id": "G-DOC",
+      "name": "环境探测",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "node scripts/gates/doctor.mjs",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:09.080Z",
+      "durationMs": 138,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/06-gate-doctor.log",
+      "logSha256": "f51481f07b7ff8004e8392f04e3841ab26bbf27ada90a5c2d6d38b6abe9935b5",
+      "logBytes": 869
+    },
+    {
+      "id": "G-NS",
+      "name": "禁用标记扫描",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "node scripts/gates/no-skip.mjs",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:09.699Z",
+      "durationMs": 34,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/08-gate-no-skip.log",
+      "logSha256": "3934878c3c77ad6fe0bf0c9bb5ea04b93d9828373c1cd99e860b0d69c5ef13c0",
+      "logBytes": 256
+    },
+    {
+      "id": "G-LOCK",
+      "name": "测试资产哈希锁",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "node scripts/gates/tests-lock.mjs --verify",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:09.735Z",
+      "durationMs": 30,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/09-gate-tests-lock.log",
+      "logSha256": "3e31fcbb870f492909edfb37c5b2036b52c1c8f18c8f7e6eb165afaf1d442771",
+      "logBytes": 146
+    },
+    {
+      "id": "G-IPC",
+      "name": "IPC 双向清单",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "node scripts/gates/ipc-ledger.mjs",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:09.854Z",
+      "durationMs": 19,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/11-gate-ipc-ledger.log",
+      "logSha256": "678a5e1faceb32e0bbc804c361a9bbbc83260a4023bb3c94cae955cb27414d07",
+      "logBytes": 243
+    },
+    {
+      "id": "G-SEC",
+      "name": "密钥扫描",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "node scripts/gates/secrets.mjs",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:09.898Z",
+      "durationMs": 33,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/13-gate-secrets.log",
+      "logSha256": "752715a5b209c6ee626448d2cd8fcadb9a579fdf5e661b91a4912a70a2d1f98c",
+      "logBytes": 126
+    },
+    {
+      "id": "G-SCOPE",
+      "name": "claim 越界校验",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "node scripts/gates/scope.mjs --claim … --diff fd61e12..07654f0",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:09.933Z",
+      "durationMs": 28,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/14-gate-scope.log",
+      "logSha256": "7a6bc22ca1e8bd2caed500f1b12e233acdbd8be9d3400df98f71025aff2087a4",
+      "logBytes": 1243
+    },
+    {
+      "id": "G-HOOK",
+      "name": "钩子审计（warning 级）",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "node scripts/gates/hook-audit.mjs",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:09.962Z",
+      "durationMs": 34,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/15-gate-hook-audit.log",
+      "logSha256": "88c3255acf6fb57ced6e3e14fad8073aef43091c4be1ade75e71eae7fa6121cd",
+      "logBytes": 2766
+    },
+    {
+      "id": "G-CORE",
+      "name": "核心文件覆盖率阈值",
+      "milestone": "B1",
+      "result": "pass",
+      "command": "node scripts/gates/coverage-core.mjs",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:10.398Z",
+      "durationMs": 18,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "logPath": "logs/17-gate-coverage-core.log",
+      "logSha256": "0c8258e78b2116ee262ea1f1ae3db3d88c991859cd727563dd134e3915fc8605",
+      "logBytes": 900
+    }
+  ],
+  "proofs": [
+    {
+      "name": "F-01 三步伪造链被识别（自测内断言）",
+      "expectedExitCode": 0,
+      "actualExitCode": 0,
+      "passed": true,
+      "command": "node scripts/gates/hook-audit.mjs --self-test",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:19.958Z",
+      "durationMs": 418,
+      "timeoutMs": 300000,
+      "exitCode": 0,
+      "logPath": "logs/19-f01-forge-drill.log",
+      "logSha256": "8e262eae7c8737ab2c61b7d3b6112c1cb60c34ce7e12955d23e1007762951e12",
+      "logBytes": 519
+    },
+    {
+      "name": "F-02 核心阈值改 10/10 必须红",
+      "expectedExitCode": 1,
+      "actualExitCode": 1,
+      "passed": true,
+      "command": "node scripts/gates/coverage-core.mjs（配置 10/10）",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:20.382Z",
+      "durationMs": 21,
+      "timeoutMs": 300000,
+      "exitCode": 1,
+      "logPath": "logs/20-f02-core-threshold-counterexample.log",
+      "logSha256": "b14b3c5f199adbd77230896419eaf6f8c36b4b0490a4bb3ef0fa95ed78cfa071",
+      "logBytes": 167
+    },
+    {
+      "name": "O-5 全局阈值 lines 90→50 必须红",
+      "expectedExitCode": 1,
+      "actualExitCode": 1,
+      "passed": true,
+      "command": "node scripts/gates/tests-lock.mjs --verify（lines 50）",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:20.411Z",
+      "durationMs": 30,
+      "timeoutMs": 300000,
+      "exitCode": 1,
+      "logPath": "logs/21-o5-global-threshold-counterexample.log",
+      "logSha256": "3fa7cf872111066ee02b7062cb1ff0f094530b48076f02f8ea75e85ae60fe706",
+      "logBytes": 263
+    },
+    {
+      "name": "F-01 正常提交记录（hooks 全跑 + tree）",
+      "expectedExitCode": 0,
+      "actualExitCode": 0,
+      "passed": true,
+      "command": "git log -1 + hook-audit.log 末行",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:20.453Z",
+      "durationMs": 8,
+      "timeoutMs": 300000,
+      "exitCode": 0,
+      "logPath": "logs/22-f01-normal-record-sha.log",
+      "logSha256": "aa16888e9483968668903e62c28f533829e7e008e94f6a771753df26fac1ea16",
+      "logBytes": 238
+    },
+    {
+      "name": "hook-audit 自测（纯函数 + 真实演练）",
+      "expectedExitCode": 0,
+      "actualExitCode": 0,
+      "passed": true,
+      "command": "node scripts/gates/hook-audit.mjs --self-test",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:09.999Z",
+      "durationMs": 398,
+      "timeoutMs": 300000,
+      "exitCode": 0,
+      "logPath": "logs/16-gate-hook-audit-self-test.log",
+      "logSha256": "8e262eae7c8737ab2c61b7d3b6112c1cb60c34ce7e12955d23e1007762951e12",
+      "logBytes": 519
+    },
+    {
+      "name": "coverage-core 自测（配置驱动 + 下限守卫）",
+      "expectedExitCode": 0,
+      "actualExitCode": 0,
+      "passed": true,
+      "command": "node scripts/gates/coverage-core.mjs --self-test",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T19:59:10.418Z",
+      "durationMs": 19,
+      "timeoutMs": 300000,
+      "exitCode": 0,
+      "logPath": "logs/18-gate-coverage-core-self-test.log",
+      "logSha256": "a3a37e6cc869b8c7e3aa69e9f26cd5cd2224ae5fc6f935934a6079042357725e",
+      "logBytes": 108
+    }
+  ],
+  "cases": [
+    {
+      "tcId": "TC-GATE-01-A",
+      "name": "单元/契约/安全测试全通过",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 448,
+      "assertionCount": 97
+    }
+  ],
+  "coverage": {
+    "scope": "packages/contracts/src + packages/agent-runtime/src + apps/desktop 核心（含安全核心 5 文件）",
+    "lines": {
+      "total": 1138,
+      "covered": 1058,
+      "skipped": 0,
+      "pct": 92.97
+    },
+    "branches": {
+      "total": 249,
+      "covered": 206,
+      "skipped": 0,
+      "pct": 82.73
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 75,
+      "diffLines": 0
+    },
+    "pass": true,
+    "core": [
+      {
+        "file": "apps/desktop/src/main/ipc/guard.ts",
+        "lines": null,
+        "branches": null
+      },
+      {
+        "file": "apps/desktop/src/main/ipc/router.ts",
+        "lines": null,
+        "branches": null
+      },
+      {
+        "file": "apps/desktop/src/main/ipc/handlers.ts",
+        "lines": null,
+        "branches": null
+      },
+      {
+        "file": "apps/desktop/src/main/window.ts",
+        "lines": null,
+        "branches": null
+      },
+      {
+        "file": "apps/desktop/src/main/security.ts",
+        "lines": null,
+        "branches": null
+      }
+    ]
+  },
+  "perf": null,
+  "visual": null,
+  "artifacts": [
+    {
+      "type": "log",
+      "path": "logs/02-g0.log",
+      "sha256": "f0ed8cf892b22761a990abbf874b28db1290d9180c79cef2ba93bbb4dda9c722",
+      "bytes": 3662
+    },
+    {
+      "type": "log",
+      "path": "logs/04-coverage.log",
+      "sha256": "71f645dc5fe22871ef660347f20c0e4c7a55d5c5714f0acaed36d6601673d338",
+      "bytes": 5416
+    },
+    {
+      "type": "log",
+      "path": "logs/05-e2e.log",
+      "sha256": "66da82645ee01594e59a90452aeba5f060d85fc6297353769e5afe49e075183f",
+      "bytes": 986
+    }
+  ],
+  "rollback": {
+    "strategy": "revert commit",
+    "ref": "fd61e12"
+  },
+  "testsLockWaivers": [],
+  "signoff": {
+    "implementer": {
+      "id": "impl-b1-gate-hardening",
+      "at": "2026-11-02T20:01:06.713Z",
+      "sig": "134f0d1539d313c62db26ceea4db50e180da6c28fd4c5644d7873d85a70a7166"
+    },
+    "acceptance": null
+  },
+  "hashes": {
+    "testsLockSha256": "78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334",
+    "bundleSelfSha256": "af44a9fc5541852097c20259cbc0490dfdae396a4d50d975f462333c0d9604dd"
+  }
+}
