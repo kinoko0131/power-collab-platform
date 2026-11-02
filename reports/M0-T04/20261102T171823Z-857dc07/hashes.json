@@ -1,0 +1,590 @@
+{
+  "generatedAt": "2026-11-02T17:23:45.581Z",
+  "base": "e15138549c813bab876ab652b1a57934988fee19",
+  "head": "857dc07153dce9824b8fa5e89591de1199c08abb",
+  "artifacts": [
+    {
+      "path": "apps/desktop/dist/main/index.js",
+      "bytes": 156897,
+      "sha256": "14b7fc51588c9cd7ef5e56e675999029f799fd76d12a3019a26fadc5d92cbcd2"
+    },
+    {
+      "path": "apps/desktop/dist/preload/index.js",
+      "bytes": 133403,
+      "sha256": "d5fce06b86410820bbd46ebe74615409921c14aafca27dacbe492ad07cc614ae"
+    },
+    {
+      "path": "apps/desktop/dist/workers/agent/index.js",
+      "bytes": 134801,
+      "sha256": "8cedb8830b9dbffc89b7e3bf4657dfd767d03a4c41d1c70b24f2402589fae989"
+    },
+    {
+      "path": "apps/desktop/dist/renderer/renderer.js",
+      "bytes": 1652,
+      "sha256": "ff501671b88a01e511ade69766cdfcffd2470c41b07746c4c60e8fa1fece6684"
+    },
+    {
+      "path": "apps/desktop/dist/renderer/index.html",
+      "bytes": 1546,
+      "sha256": "683a344328cae291cb07ae287eb0dd7a608d4561886c1b344d70161d4f8f7f48"
+    },
+    {
+      "path": "apps/desktop/dist/renderer/styles.css",
+      "bytes": 1505,
+      "sha256": "aa5e1c791df1b83d949315a94715978598dd2825506db155dbb0198d6b8c4905"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "bytes": 100237,
+      "sha256": "1be6f60aef977cbc570111b87a79867fb9bd62a570446cd41efd8439f03f09c3"
+    }
+  ],
+  "logs": [
+    {
+      "path": "logs/G0.log",
+      "sha256": "4e0170f4a027f20cd3a5adc0c27ada8d3726a70654c5ce369506d68abd494470",
+      "bytes": 221
+    },
+    {
+      "path": "logs/G1-coverage.log",
+      "sha256": "cfddcb6577afc50b2ae34e91f9080ed7f02f387b36f9bc06c48295b5c2433edf",
+      "bytes": 3615
+    },
+    {
+      "path": "logs/G1.log",
+      "sha256": "eb6102c52b6985a0fdccab3ab8e6c9fd4359d0db1aa0b83aae718d6550d6144c",
+      "bytes": 2595
+    },
+    {
+      "path": "logs/G3-e2e.log",
+      "sha256": "69d9b64559f874c0b9c9d657f2aba16aa8621c75978f282802d8f80f5b19697b",
+      "bytes": 994
+    }
+  ],
+  "evidenceFiles": [
+    {
+      "path": "report.json",
+      "sha256": "121a424070f09009b540ce3cf9e81b13c6a4d0dad4ed22451383b78f7cdfe453",
+      "bytes": 20024
+    },
+    {
+      "path": "report.md",
+      "sha256": "4966cbac89fefdbd97bf073c862ced1691936a63a65705b7737cdb0e173ec3b0",
+      "bytes": 12197
+    },
+    {
+      "path": "timings.tsv",
+      "sha256": "baf6eaa8032937c893b5f17df5ef5ee5f5aa5a1263d563bcde2059a9905ff031",
+      "bytes": 192
+    },
+    {
+      "path": "logs/G0.log",
+      "sha256": "4e0170f4a027f20cd3a5adc0c27ada8d3726a70654c5ce369506d68abd494470",
+      "bytes": 221
+    },
+    {
+      "path": "logs/G1-coverage.log",
+      "sha256": "cfddcb6577afc50b2ae34e91f9080ed7f02f387b36f9bc06c48295b5c2433edf",
+      "bytes": 3615
+    },
+    {
+      "path": "logs/G1.log",
+      "sha256": "eb6102c52b6985a0fdccab3ab8e6c9fd4359d0db1aa0b83aae718d6550d6144c",
+      "bytes": 2595
+    },
+    {
+      "path": "logs/G3-e2e.log",
+      "sha256": "69d9b64559f874c0b9c9d657f2aba16aa8621c75978f282802d8f80f5b19697b",
+      "bytes": 994
+    },
+    {
+      "path": "coverage/coverage-summary.json",
+      "sha256": "8c2547c51fe450cb6a7affe42f3d91934d1e5eaed9241d6bf1661dfccfdd4613",
+      "bytes": 4718
+    },
+    {
+      "path": "review/internal-review.md",
+      "sha256": "faac4104a99474b7afab67d7697d3e33fcc8a041b8cc24f7e6f1c7f978ba66b2",
+      "bytes": 6974
+    },
+    {
+      "path": "review/re-review-seq-fix.md",
+      "sha256": "651173c865c1bb3928ea43ae498e89c2d3241d751715b67c5bf36f9723337174",
+      "bytes": 1855
+    }
+  ],
+  "changedFiles": [
+    {
+      "path": ".npmrc",
+      "changeType": "added",
+      "sha256": "2734361797dba10d58dd62bf034b3b1cb07472e3f7eb8b18fb77d70e798e60a1",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": ".nvmrc",
+      "changeType": "added",
+      "sha256": "e1677620f62097e30fac6695180333d8eb9ead4fe5b1d1d6e01b76e049780059",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": ".prettierignore",
+      "changeType": "added",
+      "sha256": "e28ae650672938ca52d62452f507d999ce22325aa1397923e3ca4033e170dab9",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": ".prettierrc.json",
+      "changeType": "added",
+      "sha256": "3e63d0ce44fb8ca6b7fd8ade462b0cf0177627aee4fafb8bc71703bf1c14ed8e",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/package.json",
+      "changeType": "added",
+      "sha256": "17d1dbc42dc83894d620ab538ff1a092643816fa5cb035bce6c147da7f2a00fe",
+      "additions": 22,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/scripts/build.mjs",
+      "changeType": "added",
+      "sha256": "1112ba556e434e862f04b3b1b79372068b8e409a51c19f6162435970b003c5df",
+      "additions": 97,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "changeType": "added",
+      "sha256": "a05dd90a8c7af4fe4bccbcdac0988f3925a577250a5cd78533fc5b12ebc5f574",
+      "additions": 229,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/index.ts",
+      "changeType": "added",
+      "sha256": "b0041ccee9d6913219d905b6c44f0a3d4bebab74c22115c70cef844f46ae2289",
+      "additions": 154,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/channel-contract.test.ts",
+      "changeType": "added",
+      "sha256": "fb53c6b1d87760bb9b5910e37bbb7cae5ede69fc801027f786c6bf751075bf74",
+      "additions": 90,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/guard.test.ts",
+      "changeType": "added",
+      "sha256": "b99bf3b13a6592843bebdbf774c9dbb85647aadfee6830882aae23b53f12cf3f",
+      "additions": 46,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/guard.ts",
+      "changeType": "added",
+      "sha256": "e920e3853a3943048871ea3260fd74296b5681845646a9e68ce5d61d764e5927",
+      "additions": 14,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.ts",
+      "changeType": "added",
+      "sha256": "ece5d7231228220bd98529714747120bbe8999d03dc8be60df7a9c9233d3fa8e",
+      "additions": 78,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/router.ts",
+      "changeType": "added",
+      "sha256": "9ab616c3c71c3316a69beec41960ea8947e6338f6b7d1ad7b791b0caa2c7cc95",
+      "additions": 198,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/lifecycle/agent-process.ts",
+      "changeType": "added",
+      "sha256": "555acc04334855d8ab9d5338159ea2fb3f4b8ea3052f9470882810f5d9c035a1",
+      "additions": 43,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/lifecycle/agent-supervisor.test.ts",
+      "changeType": "added",
+      "sha256": "b40b9a7a53e6544d0421c6eab7322212ebd240d6dcb4cb9a4e17c7cde3ca34d1",
+      "additions": 401,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/lifecycle/agent-supervisor.ts",
+      "changeType": "added",
+      "sha256": "8c37f91b6e799cb1502ea386a71bfb7e6002e475b947d443e14c039d8ffb1887",
+      "additions": 401,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/lifecycle/logger.test.ts",
+      "changeType": "added",
+      "sha256": "0da2f30c19b0e1397a31b366b21801f152ca6ffb61ef7be52ce97eb80de08629",
+      "additions": 117,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/lifecycle/logger.ts",
+      "changeType": "added",
+      "sha256": "d65384d1ab1d1b52cb3655148bce433d8fec2e81ef30bdc60ee7ee926edc2899",
+      "additions": 106,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/security.ts",
+      "changeType": "added",
+      "sha256": "5a5550d34da2f72736140a71434ed4f48f1c4cbd7adaf5235df803f7868e9f5a",
+      "additions": 33,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/window.ts",
+      "changeType": "added",
+      "sha256": "1da92151f97fb51bccb0e10e91fed0b74af5f442b6636464803d47d104df8ffc",
+      "additions": 82,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "changeType": "added",
+      "sha256": "2c3527c398de4dc82607a3df28e9be32c12e06864d087f12005e6a55b4cfc3ed",
+      "additions": 192,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/api.ts",
+      "changeType": "added",
+      "sha256": "937324dab0ee7f71d21e4538288b5a342ce390793d2aa27bfa67bce6c8aa3a7e",
+      "additions": 75,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/index.ts",
+      "changeType": "added",
+      "sha256": "976d0f2ce001d66d2e9cd94d85e8db21a96cd36cb8353be7cedbffa8d1f6a03b",
+      "additions": 38,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/env.d.ts",
+      "changeType": "added",
+      "sha256": "746b58de651aaf223f685ea7b5417bcc60735cd0c7d54c7ee151214e3f21723c",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/index.html",
+      "changeType": "added",
+      "sha256": "683a344328cae291cb07ae287eb0dd7a608d4561886c1b344d70161d4f8f7f48",
+      "additions": 51,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/index.ts",
+      "changeType": "added",
+      "sha256": "4870ac6d0abb20eb1598d5a53e2340501733e0dcfbecbbbd7eb4f562d9563f43",
+      "additions": 61,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/styles.css",
+      "changeType": "added",
+      "sha256": "aa5e1c791df1b83d949315a94715978598dd2825506db155dbb0198d6b8c4905",
+      "additions": 94,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/security/renderer-isolation.test.ts",
+      "changeType": "added",
+      "sha256": "2a4583e5272ad38ba22f6fd87e2ff1b5929460627b98b9c2c3435563a31e6a70",
+      "additions": 89,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/workers/agent/index.ts",
+      "changeType": "added",
+      "sha256": "4e8a99f9a4cab16c501a82811ba287901f451e89171efc997a9dcb9d24b4f13e",
+      "additions": 68,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/tsconfig.json",
+      "changeType": "added",
+      "sha256": "ff776623da6e1ab29b97bf3f14ada6f5fd9b62bfe8d0372aa9bbe73b644c81d3",
+      "additions": 8,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "eslint.config.js",
+      "changeType": "added",
+      "sha256": "6c05d3d6882f5f1727237cc21a0eb67e1102c5c629193736d936a352a1160a29",
+      "additions": 84,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "package.json",
+      "changeType": "added",
+      "sha256": "b476cf77c726d215fb7667b6861ecd39c487d8e69688bd77214197223e370c8b",
+      "additions": 44,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/package.json",
+      "changeType": "added",
+      "sha256": "69e84dfc8691cea745b80461b48906dd3741d9c5c6abf1c31e6b62e72feb2db7",
+      "additions": 19,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/agent-worker.test.ts",
+      "changeType": "added",
+      "sha256": "664ecd6d3692c294903efe909fd21571995849555c1373b615aa42f109072489",
+      "additions": 178,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/agent-worker.ts",
+      "changeType": "added",
+      "sha256": "7fcaa461611cee1e8586537460ac52373e2edef5d387d5657efb48f8ad92a3ed",
+      "additions": 195,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/index.ts",
+      "changeType": "added",
+      "sha256": "21d5680f853af753751978067ab425217ecd9e3c787aad1111fc583874b7edc3",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/tsconfig.json",
+      "changeType": "added",
+      "sha256": "ce10f23848117fbc62829fdc2365581e35afda992d703b2c1e88c6fe9060d530",
+      "additions": 8,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/package.json",
+      "changeType": "added",
+      "sha256": "ec73cfb7c18a61ad4b04233a2d6671e184a68ad0c68cb60baee4da6cc186b813",
+      "additions": 18,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/agent-protocol.ts",
+      "changeType": "added",
+      "sha256": "a4b5fb558dd772f9987e02464eb1566f3c48caabaace0998588687dee54745e4",
+      "additions": 111,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/errors.ts",
+      "changeType": "added",
+      "sha256": "b1a7c97bb34b24c1a042be5164676efc2c573dacad6f47dd630bc8b77c5507f2",
+      "additions": 134,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ids.ts",
+      "changeType": "added",
+      "sha256": "ea18d3f1739fd3fa98bed7f5ebeac19ad6dbac1c1d661ce1bc3b8f15d787f519",
+      "additions": 36,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/index.ts",
+      "changeType": "added",
+      "sha256": "f6f8cfb8780c999e9f27b14a395a6c57b63cc220b2eea30adae537f438962273",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/agent-ping-schema.ts",
+      "changeType": "added",
+      "sha256": "9d29e7ba5d2b0f77cf42e48c8723964052a9208f8233e84610e0f60ad8fb3905",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/agent.ts",
+      "changeType": "added",
+      "sha256": "f6c35d80dc5355ae6a86e581682295970eaceeeb303d68e89ba2ce8b9af8bd89",
+      "additions": 32,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/app.ts",
+      "changeType": "added",
+      "sha256": "4acdd0591b330b8c502cf85d8e6e3afd29302629cbaaba7c869866e4c74a5920",
+      "additions": 45,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/channel.ts",
+      "changeType": "added",
+      "sha256": "03a2cc71167eaddb529e61f55d850fb63f2c224b0beb81175eb622848d69eaa4",
+      "additions": 60,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/public-api.ts",
+      "changeType": "added",
+      "sha256": "f466ab1326d8f8c5be2cfc89fa8096c561dffbbef4a9b22c31472355171ddbd3",
+      "additions": 23,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/registry.ts",
+      "changeType": "added",
+      "sha256": "ed3f79d7aee2541a17fa338b2866a77e378b1a1a290ed59d4b200e1bbab514ea",
+      "additions": 53,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/result.ts",
+      "changeType": "added",
+      "sha256": "cee636cf38848608920819b9be43f3e2f2f9ce8583d69abca6e827888596596e",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "changeType": "added",
+      "sha256": "d96e71f90dde0ca32815ce7e109de4c0ec1ad198a261ffb4a9390056818498e4",
+      "additions": 183,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/tsconfig.json",
+      "changeType": "added",
+      "sha256": "ce10f23848117fbc62829fdc2365581e35afda992d703b2c1e88c6fe9060d530",
+      "additions": 8,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "changeType": "added",
+      "sha256": "1be6f60aef977cbc570111b87a79867fb9bd62a570446cd41efd8439f03f09c3",
+      "additions": 3154,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "changeType": "added",
+      "sha256": "843d5d9f6acea6b1d00c765197b601e88b1a4fdd9588f3a28e52814993f5c0ff",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "tsconfig.base.json",
+      "changeType": "added",
+      "sha256": "8ac19fa294557584957a48fb58e30f311014073a052a2b8c725b1eb95522d0d4",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "tsconfig.node.json",
+      "changeType": "added",
+      "sha256": "62e504386ca43d93f8dae5310b065598131489fc2b7ce1127859d6a1451afdbc",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "tsconfig.renderer.json",
+      "changeType": "added",
+      "sha256": "2f8e5417397576c77538075348d9f3dc1cca7444e415a2e165e9dcc6444f550a",
+      "additions": 8,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "turbo.json",
+      "changeType": "added",
+      "sha256": "d57bc1ea71b16a2d545ff58e491a65ed2d6194278ac4440a0a742f8efc7be31b",
+      "additions": 13,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "vitest.config.ts",
+      "changeType": "added",
+      "sha256": "daf72b2948bad8cb9a240ac77991a749b07688e1584263a263188eca577a87c3",
+      "additions": 42,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "vitest.e2e.config.ts",
+      "changeType": "added",
+      "sha256": "cae4223dd4d51b90ae0366332a5401bdc468b6429ee6d08b4d6ed651db747a55",
+      "additions": 14,
+      "deletions": 0,
+      "inClaimScope": true
+    }
+  ]
+}

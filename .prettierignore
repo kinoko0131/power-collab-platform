@@ -7,3 +7,5 @@ dist/
 coverage/
 fixtures/
 vendor/
+# 证据包为门禁产出物，按原样归档，不参与格式门禁
+reports/**
