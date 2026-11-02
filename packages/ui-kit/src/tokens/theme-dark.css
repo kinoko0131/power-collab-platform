@@ -1,0 +1,238 @@
+/**
+ * Powercollab 深色主题（映射，不是反相）
+ * 作者：Sam（@sam）
+ *
+ * 口径：docs/spec/21-UI组件与DesignToken.md §1、§1.9
+ * 策略：默认主题为浅色；深色由 data-theme="dark" 显式开启，或 data-theme="auto" 跟随系统。
+ * 规则：语义色提亮并降饱和；背景按 neutral 档位重取，不做色相反转。
+ */
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* ---------- primitive 中性色（深色取值，蓝灰，非紫灰） ---------- */
+  --pn-primitive-neutral-0: #0f1113;
+  --pn-primitive-neutral-1: #14181c; /* 画布 */
+  --pn-primitive-neutral-2: #1b2026; /* 卡片 */
+  --pn-primitive-neutral-3: #22282f; /* 内嵌、骨架 */
+  --pn-primitive-neutral-4: #262d34; /* 浮层 */
+  --pn-primitive-neutral-5: #2c343c;
+  --pn-primitive-neutral-6: #3a444e;
+  --pn-primitive-neutral-7: #6b7681; /* 3.54:1 控件边界 */
+  --pn-primitive-neutral-8: #a7b1bb; /* 7.53:1 二级文字 */
+  --pn-primitive-neutral-9: #e6ebf0; /* 14.78:1 一级文字 */
+
+  /* ---------- 点缀色 ---------- */
+  --pn-color-brand: #2f639f; /* 白字 6.17:1 */
+  --pn-color-brand-hover: #27578c; /* 7.43:1 */
+  --pn-color-brand-active: #1f4470; /* 9.78:1 */
+  --pn-color-brand-subtle: #24384d; /* 其上文字 5.51:1 */
+  --pn-color-brand-subtle-hover: #2b4359;
+  --pn-color-brand-disabled: #8fb3da33;
+  --pn-color-on-brand: #ffffff;
+  --pn-color-brand-text: #8fb3da; /* 7.52:1 */
+  --pn-color-brand-text-light: #2a5c96; /* 兼容位：§8 的表仍写浅色值 */
+  --pn-color-brand-line: #8fb3da;
+
+  /* ---------- 语义色（提亮降饱和，不用浅色值直接填充） ---------- */
+  --pn-color-success: #77be93; /* 卡片 7.47:1 */
+  --pn-color-success-hover: #8fcfa8;
+  --pn-color-success-active: #66a981;
+  --pn-color-success-subtle: #1c3327; /* 其上文字 6.17:1 */
+  --pn-color-success-border: #33583f;
+
+  --pn-color-error: #e28c8c; /* 卡片 6.53:1 */
+  --pn-color-error-hover: #ec9f9f;
+  --pn-color-error-active: #c97878;
+  --pn-color-error-subtle: #3a2123; /* 其上文字 5.88:1 */
+  --pn-color-error-border: #6a3a3a;
+
+  --pn-color-warning: #dca94e; /* 卡片 7.67:1 */
+  --pn-color-warning-hover: #e8bc6c;
+  --pn-color-warning-active: #c4923f;
+  --pn-color-warning-subtle: #33290f; /* 其上文字 6.71:1 */
+  --pn-color-warning-border: #5c4a22;
+
+  --pn-color-info: #8ab6d2; /* 卡片 7.57:1 */
+  --pn-color-info-hover: #9fc5dd;
+  --pn-color-info-active: #76a3c0;
+  --pn-color-info-subtle: #1e2e3a; /* 其上文字 6.44:1 */
+  --pn-color-info-border: #3a5364;
+
+  --pn-color-accent-review: #a99be8; /* 卡片 6.67:1 */
+  --pn-color-accent-review-subtle: #262033; /* 其上文字 6.39:1 */
+
+  /* 实底两主题共用：深色不把浅色文字色拿去当底色 */
+  --pn-color-success-solid: #2c784b;
+  --pn-color-success-on-solid: #ffffff;
+  --pn-color-error-solid: #b23a3a;
+  --pn-color-error-on-solid: #ffffff;
+  --pn-color-warning-solid: #c9821a;
+  --pn-color-warning-on-solid: #1c232a;
+  --pn-color-info-solid: #3c6a8c;
+  --pn-color-info-on-solid: #ffffff;
+
+  /* ---------- 语义背景 / 前景 ---------- */
+  --pn-color-bg-canvas: var(--pn-primitive-neutral-1); /* #14181C */
+  --pn-color-bg-surface: var(--pn-primitive-neutral-2); /* #1B2026 */
+  --pn-color-bg-raised: var(--pn-primitive-neutral-3); /* #22282F */
+  --pn-color-bg-overlay: var(--pn-primitive-neutral-4); /* #262D34 */
+  --pn-color-bg-selected: var(--pn-color-brand-subtle);
+  --pn-color-bg-hover: #e6ebf00d;
+  --pn-color-bg-active: #e6ebf014;
+  --pn-color-bg-disabled: #20262c;
+  --pn-color-bg-inverse: var(--pn-primitive-neutral-9);
+
+  /* 浅底强调三档：仅用于徽标 / 胶囊，不得作正文背景（21 §1.4） */
+  --pn-color-tint-8: #2b3036;
+  --pn-color-tint-12: #33383e;
+  --pn-color-tint-16: #3b4046;
+
+  --pn-color-fg-primary: #e6ebf0; /* 13.66:1 on 卡片 */
+  --pn-color-fg-secondary: #a7b1bb; /* 7.53:1 */
+  --pn-color-fg-tertiary: #7f8a95; /* 4.66:1 */
+  --pn-color-fg-disabled: #6b7681; /* 3.30:1 */
+  --pn-color-fg-on-inverse: #14181c;
+  --pn-color-fg-link: #8fb3da;
+  --pn-color-fg-code: #e6ebf0;
+
+  /* ---------- 描边 ---------- */
+  --pn-color-border-subtle: #2c343c;
+  --pn-color-border-default: #6b7681; /* 3.54:1 */
+  --pn-color-border-strong: #a7b1bb; /* 7.53:1 */
+  --pn-color-border-focus: #8fb3da; /* 7.52:1 */
+  --pn-color-border-error: #e28c8c;
+  --pn-color-border-warning: #dca94e;
+
+  /* ---------- 差异视图 ---------- */
+  --pn-diff-add-bg: #1c3327;
+  --pn-diff-add-fg: #77be93; /* 6.17:1 */
+  --pn-diff-del-bg: #3a2123;
+  --pn-diff-del-fg: #e28c8c; /* 5.88:1 */
+  --pn-diff-mod-bg: #1e2e3a;
+  --pn-diff-gutter: #7f8a95; /* 4.66:1 */
+  --pn-diff-hunk-bg: #262033;
+
+  /* ---------- 密级色 ---------- */
+  --pn-classify-l1: #77be93; /* 7.47:1 */
+  --pn-classify-l2: #8fb3da; /* 7.52:1 */
+  --pn-classify-l3: #dca94e; /* 7.67:1 */
+  --pn-classify-l4: #e28c8c; /* 6.53:1 */
+
+  /* ---------- L 形态专用阶梯（仅暗色使用） ---------- */
+  --pn-color-bg-lite-1: #171c22;
+  --pn-color-bg-lite-2: #1e242b;
+  --pn-color-bg-lite-3: #262d35;
+}
+
+/* data-theme="auto" 时跟随系统；此块与上方内容必须保持同步 */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    color-scheme: dark;
+
+    --pn-primitive-neutral-0: #0f1113;
+    --pn-primitive-neutral-1: #14181c;
+    --pn-primitive-neutral-2: #1b2026;
+    --pn-primitive-neutral-3: #22282f;
+    --pn-primitive-neutral-4: #262d34;
+    --pn-primitive-neutral-5: #2c343c;
+    --pn-primitive-neutral-6: #3a444e;
+    --pn-primitive-neutral-7: #6b7681;
+    --pn-primitive-neutral-8: #a7b1bb;
+    --pn-primitive-neutral-9: #e6ebf0;
+
+    --pn-color-brand: #2f639f;
+    --pn-color-brand-hover: #27578c;
+    --pn-color-brand-active: #1f4470;
+    --pn-color-brand-subtle: #24384d;
+    --pn-color-brand-subtle-hover: #2b4359;
+    --pn-color-brand-disabled: #8fb3da33;
+    --pn-color-on-brand: #ffffff;
+    --pn-color-brand-text: #8fb3da;
+    --pn-color-brand-text-light: #2a5c96;
+    --pn-color-brand-line: #8fb3da;
+
+    --pn-color-success: #77be93;
+    --pn-color-success-hover: #8fcfa8;
+    --pn-color-success-active: #66a981;
+    --pn-color-success-subtle: #1c3327;
+    --pn-color-success-border: #33583f;
+
+    --pn-color-error: #e28c8c;
+    --pn-color-error-hover: #ec9f9f;
+    --pn-color-error-active: #c97878;
+    --pn-color-error-subtle: #3a2123;
+    --pn-color-error-border: #6a3a3a;
+
+    --pn-color-warning: #dca94e;
+    --pn-color-warning-hover: #e8bc6c;
+    --pn-color-warning-active: #c4923f;
+    --pn-color-warning-subtle: #33290f;
+    --pn-color-warning-border: #5c4a22;
+
+    --pn-color-info: #8ab6d2;
+    --pn-color-info-hover: #9fc5dd;
+    --pn-color-info-active: #76a3c0;
+    --pn-color-info-subtle: #1e2e3a;
+    --pn-color-info-border: #3a5364;
+
+    --pn-color-accent-review: #a99be8;
+    --pn-color-accent-review-subtle: #262033;
+
+    --pn-color-success-solid: #2c784b;
+    --pn-color-success-on-solid: #ffffff;
+    --pn-color-error-solid: #b23a3a;
+    --pn-color-error-on-solid: #ffffff;
+    --pn-color-warning-solid: #c9821a;
+    --pn-color-warning-on-solid: #1c232a;
+    --pn-color-info-solid: #3c6a8c;
+    --pn-color-info-on-solid: #ffffff;
+
+    --pn-color-bg-canvas: var(--pn-primitive-neutral-1);
+    --pn-color-bg-surface: var(--pn-primitive-neutral-2);
+    --pn-color-bg-raised: var(--pn-primitive-neutral-3);
+    --pn-color-bg-overlay: var(--pn-primitive-neutral-4);
+    --pn-color-bg-selected: var(--pn-color-brand-subtle);
+    --pn-color-bg-hover: #e6ebf00d;
+    --pn-color-bg-active: #e6ebf014;
+    --pn-color-bg-disabled: #20262c;
+    --pn-color-bg-inverse: var(--pn-primitive-neutral-9);
+
+    /* 浅底强调三档：仅用于徽标 / 胶囊，不得作正文背景（21 §1.4） */
+    --pn-color-tint-8: #2b3036;
+    --pn-color-tint-12: #33383e;
+    --pn-color-tint-16: #3b4046;
+
+    --pn-color-fg-primary: #e6ebf0;
+    --pn-color-fg-secondary: #a7b1bb;
+    --pn-color-fg-tertiary: #7f8a95;
+    --pn-color-fg-disabled: #6b7681;
+    --pn-color-fg-on-inverse: #14181c;
+    --pn-color-fg-link: #8fb3da;
+    --pn-color-fg-code: #e6ebf0;
+
+    --pn-color-border-subtle: #2c343c;
+    --pn-color-border-default: #6b7681;
+    --pn-color-border-strong: #a7b1bb;
+    --pn-color-border-focus: #8fb3da;
+    --pn-color-border-error: #e28c8c;
+    --pn-color-border-warning: #dca94e;
+
+    --pn-diff-add-bg: #1c3327;
+    --pn-diff-add-fg: #77be93;
+    --pn-diff-del-bg: #3a2123;
+    --pn-diff-del-fg: #e28c8c;
+    --pn-diff-mod-bg: #1e2e3a;
+    --pn-diff-gutter: #7f8a95;
+    --pn-diff-hunk-bg: #262033;
+
+    --pn-classify-l1: #77be93;
+    --pn-classify-l2: #8fb3da;
+    --pn-classify-l3: #dca94e;
+    --pn-classify-l4: #e28c8c;
+
+    --pn-color-bg-lite-1: #171c22;
+    --pn-color-bg-lite-2: #1e242b;
+    --pn-color-bg-lite-3: #262d35;
+  }
+}
