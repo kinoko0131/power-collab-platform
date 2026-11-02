@@ -318,7 +318,10 @@ export interface TransitionOutcome {
   readonly reasonCode: string;
 }
 
-export function findTransition(state: TaskState, trigger: TransitionTrigger): TransitionRule | undefined {
+export function findTransition(
+  state: TaskState,
+  trigger: TransitionTrigger,
+): TransitionRule | undefined {
   return TASK_TRANSITIONS.find((rule) => rule.trigger === trigger && rule.from.includes(state));
 }
 

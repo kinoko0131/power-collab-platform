@@ -6,7 +6,11 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRuntimeError } from '../errors.js';
 import { EventJournal, createMemoryEventSink } from './journal.js';
-import { createSqliteEventSink, type SqliteConnection, type SqliteStatement } from './sqlite-sink.js';
+import {
+  createSqliteEventSink,
+  type SqliteConnection,
+  type SqliteStatement,
+} from './sqlite-sink.js';
 
 type Row = Record<string, string | number>;
 
@@ -21,7 +25,8 @@ function createFakeDb(): { db: SqliteConnection; rows: Row[] } {
     },
     INSERT(params) {
       const duplicated = rows.some(
-        (row) => row['task_id'] === params['taskId'] && Number(row['seq']) === Number(params['seq']),
+        (row) =>
+          row['task_id'] === params['taskId'] && Number(row['seq']) === Number(params['seq']),
       );
       if (duplicated) {
         throw new Error('UNIQUE constraint failed: task_events.task_id, task_events.seq');
@@ -40,7 +45,8 @@ function createFakeDb(): { db: SqliteConnection; rows: Row[] } {
     SELECT_LIST(params) {
       return rows
         .filter(
-          (row) => row['task_id'] === params['taskId'] && Number(row['seq']) > Number(params['afterSeq']),
+          (row) =>
+            row['task_id'] === params['taskId'] && Number(row['seq']) > Number(params['afterSeq']),
         )
         .sort((left, right) => Number(left['seq']) - Number(right['seq']));
     },
@@ -90,7 +96,10 @@ describe('事件日志', () => {
     const resumed = second.append({ taskId: 't1', type: 'tool.result' });
     expect(resumed.seq).toBe(3);
     expect(second.replay('t1').map((event) => event.seq)).toEqual([1, 2, 3]);
-    expect(second.replay('t1', 1).map((event) => event.type)).toEqual(['tool.started', 'tool.result']);
+    expect(second.replay('t1', 1).map((event) => event.type)).toEqual([
+      'tool.started',
+      'tool.result',
+    ]);
     expect(rows).toHaveLength(3);
   });
 
@@ -116,19 +125,20 @@ describe('事件日志', () => {
   it('未知事件类型与重入写被拒绝', () => {
     const base = createMemoryEventSink();
     let reentered = false;
-    let journal: EventJournal;
+    const holder: { journal?: EventJournal } = {};
     const reentrant = {
       lastSeq: base.lastSeq,
       listByTask: base.listByTask,
       append(event: Parameters<typeof base.append>[0]) {
         if (!reentered) {
           reentered = true;
-          journal.append({ taskId: 't1', type: 'task.created' });
+          holder.journal?.append({ taskId: 't1', type: 'task.created' });
         }
         base.append(event);
       },
     };
-    journal = new EventJournal(reentrant);
+    const journal = new EventJournal(reentrant);
+    holder.journal = journal;
     expect(() => journal.append({ taskId: 't1', type: 'custom.event' as never })).toThrow(
       AgentRuntimeError,
     );

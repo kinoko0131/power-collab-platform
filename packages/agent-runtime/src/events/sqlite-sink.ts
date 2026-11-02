@@ -7,7 +7,12 @@
  * 作者：Sam（@sam）
  */
 import { AgentRuntimeError } from '../errors.js';
-import { AGENT_EVENT_TYPES, type AgentEvent, type AgentEventType, type EventVisibility } from './types.js';
+import {
+  AGENT_EVENT_TYPES,
+  type AgentEvent,
+  type AgentEventType,
+  type EventVisibility,
+} from './types.js';
 import type { EventSink } from './journal.js';
 
 export const TASK_EVENTS_DDL = `
@@ -58,7 +63,10 @@ function toEvent(row: Record<string, unknown>): AgentEvent {
   }
   const visibility = String(row['visibility']);
   if (visibility !== 'ui' && visibility !== 'internal') {
-    throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'stored_visibility_invalid', visibility });
+    throw new AgentRuntimeError('ASTER-INTERNAL', {
+      reason: 'stored_visibility_invalid',
+      visibility,
+    });
   }
   return {
     eventId: String(row['event_id']),

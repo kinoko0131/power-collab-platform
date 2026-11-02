@@ -90,7 +90,9 @@ describe('任务状态机迁移表', () => {
   it.each(TASK_STATES)('%s 状态：合法触发成功，其余触发一律抛非法迁移', (state) => {
     const legal = new Set(legalTriggers(state));
     for (const trigger of TRANSITION_TRIGGERS) {
-      const rule = TASK_TRANSITIONS.find((item) => item.trigger === trigger && item.from.includes(state));
+      const rule = TASK_TRANSITIONS.find(
+        (item) => item.trigger === trigger && item.from.includes(state),
+      );
       if (rule === undefined) {
         expect(legal.has(trigger)).toBe(false);
         try {
@@ -99,7 +101,7 @@ describe('任务状态机迁移表', () => {
         } catch (error) {
           expect(error).toBeInstanceOf(AgentRuntimeError);
           expect((error as AgentRuntimeError).code).toBe('ASTER-TASK-STATE-INVALID');
-          expect((error as AgentRuntimeError).details.reason).toBe('illegal_transition');
+          expect((error as AgentRuntimeError).details['reason']).toBe('illegal_transition');
         }
       }
     }
@@ -137,7 +139,7 @@ describe('任务状态机迁移表', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(AgentRuntimeError);
         expect((error as AgentRuntimeError).code).toBe('ASTER-TASK-STATE-INVALID');
-        expect((error as AgentRuntimeError).details.reason).toBe('guard_failed');
+        expect((error as AgentRuntimeError).details['reason']).toBe('guard_failed');
       }
     }
   });

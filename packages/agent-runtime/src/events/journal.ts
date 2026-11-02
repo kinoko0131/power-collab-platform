@@ -9,7 +9,12 @@
  * 作者：Sam（@sam）
  */
 import { AgentRuntimeError } from '../errors.js';
-import { AGENT_EVENT_TYPES, type AgentEvent, type AgentEventType, type EventVisibility } from './types.js';
+import {
+  AGENT_EVENT_TYPES,
+  type AgentEvent,
+  type AgentEventType,
+  type EventVisibility,
+} from './types.js';
 
 export interface EventSink {
   lastSeq(taskId: string): number;
@@ -49,7 +54,10 @@ export class EventJournal {
       throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'journal_reentrant_write' });
     }
     if (!(AGENT_EVENT_TYPES as readonly string[]).includes(input.type)) {
-      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'unknown_event_type', type: input.type });
+      throw new AgentRuntimeError('ASTER-INTERNAL', {
+        reason: 'unknown_event_type',
+        type: input.type,
+      });
     }
     this.writing = true;
     try {

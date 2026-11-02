@@ -39,7 +39,9 @@ function plan(overrides: Partial<TaskPlan> = {}): TaskPlan {
 
 describe('会话生命周期', () => {
   it('允许 legal 迁移，归档/删除前必须无活动任务', () => {
-    expect(transitionSession({ sessionId: 's', state: 'created' }, 'activate').state).toBe('active');
+    expect(transitionSession({ sessionId: 's', state: 'created' }, 'activate').state).toBe(
+      'active',
+    );
     expect(
       transitionSession({ sessionId: 's', state: 'active' }, 'idle', { idleElapsed: true }).state,
     ).toBe('idle');
@@ -164,7 +166,9 @@ describe('计划校验', () => {
 
   it('未批准计划与旧 planId 不得复用（INV-07）', () => {
     expect(() => assertApprovedPlan(plan(), 'plan_1')).not.toThrow();
-    expect(() => assertApprovedPlan(plan({ approved: false }), 'plan_1')).toThrow(AgentRuntimeError);
+    expect(() => assertApprovedPlan(plan({ approved: false }), 'plan_1')).toThrow(
+      AgentRuntimeError,
+    );
     expect(() => assertApprovedPlan(plan(), 'plan_0')).toThrow(AgentRuntimeError);
     expect(() => assertStepInApprovedPlan(plan(), 'step_02')).toThrow(AgentRuntimeError);
     expect(() => assertStepInApprovedPlan(plan({ approved: false }), 'step_01')).toThrow(

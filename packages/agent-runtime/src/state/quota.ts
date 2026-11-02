@@ -105,7 +105,9 @@ export class TaskQuotaGate {
   }
 
   private canGrant(sessionId: string): boolean {
-    return this.active.size < this.maxPerApp && this.sessionActiveCount(sessionId) < this.maxPerSession;
+    return (
+      this.active.size < this.maxPerApp && this.sessionActiveCount(sessionId) < this.maxPerSession
+    );
   }
 
   /** FIFO 补位：只提升队首可放行的任务；被会话上限挡住的队首保持原位，不倒序 */
