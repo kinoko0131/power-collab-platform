@@ -40,7 +40,7 @@
     "baseGreenTag": null,
     "codeHead": "a64bcb380be833cafbef27715d9264c4f5459b6d",
     "diffRange": "fd61e12..a64bcb3",
-    "evidenceCommit": "PENDING-BUNDLE-COMMIT",
+    "evidenceCommit": "00335f79557eb9eae13733d72c5a3fcd539dea10",
     "note": "codeHead 为本轮代码交付；evidenceCommit 为本证据包引入提交；PR #4 未合并"
   },
   "env": {
