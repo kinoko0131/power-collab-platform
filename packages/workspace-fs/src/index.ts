@@ -9,3 +9,5 @@ export * from './workspace.js';
 export * from './recent-projects.js';
 export * from './ignore.js';
 export * from './directory.js';
+export * from './file-read.js';
+export * from './atomic-save.js';
