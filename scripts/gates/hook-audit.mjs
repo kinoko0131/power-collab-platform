@@ -159,7 +159,7 @@ function selfTest() {
     drill.normal.note === null &&
     Array.isArray(drill.forged.hooks) &&
     drill.forged.hooks.length === 0 &&
-    drill.forged.reasons.length > 0 &&
+    drill.forged.reasons.includes('trace-tree-mismatch') &&
     drill.stale.note === 'trace-tree-mismatch' &&
     Array.isArray(drill.stale.hooks) &&
     drill.stale.hooks.length === 0;

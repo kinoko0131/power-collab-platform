@@ -33,9 +33,21 @@ if [ -f "$audit_dir/pending.json" ]; then
     printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"trace-tree-mismatch","pendingTree":"%s","headTree":"%s"}\n' \
       "$sha" "$ts" "$branch" "$pending_tree" "$head_tree" >> "$log"
   fi
-  rm -f "$audit_dir/pending.json" "$audit_dir/commit-msg"
+  rm -f "$audit_dir/pending.json" "$audit_dir/aborted.json" "$audit_dir/commit-msg"
+elif [ -f "$audit_dir/aborted.json" ]; then
+  # 上次提交被 commit-msg 中止（留下了中止时刻的树 hash）。本次提交没有再跑钩子，
+  # 因此一律记录 hooks=[]；若内容与中止时不同 → trace-tree-mismatch（验收方三步伪造链）。
+  aborted_tree="$(sed -n 's#.*"tree":"\([0-9a-f]*\)".*#\1#p' "$audit_dir/aborted.json" 2>/dev/null | head -n 1)"
+  if [ -n "$head_tree" ] && [ -n "$aborted_tree" ] && [ "$head_tree" != "$aborted_tree" ]; then
+    printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"trace-tree-mismatch","pendingTree":"%s","headTree":"%s"}\n' \
+      "$sha" "$ts" "$branch" "$aborted_tree" "$head_tree" >> "$log"
+  else
+    printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
+      "$sha" "$ts" "$branch" >> "$log"
+  fi
+  rm -f "$audit_dir/aborted.json" "$audit_dir/commit-msg"
 else
-  # 无 pre-commit 痕迹：可能跳过了钩子或钩子未启用，保留可检测信号
+  # 无任何痕迹：可能跳过了钩子或钩子未启用，保留可检测信号
   printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
     "$sha" "$ts" "$branch" >> "$log"
 fi

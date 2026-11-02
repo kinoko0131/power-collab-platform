@@ -20,11 +20,15 @@ if [ -n "$git_dir" ]; then
   : > "$audit_dir/commit-msg"
 fi
 
-# 提交被本钩子中止时必须清理痕迹，否则残留的 marker/pending 会被后续 --no-verify 提交消费，
-# 伪造出"钩子全跑"的审计记录（验收 F-01）。
-cleanup_audit() {
+# 提交被本钩子中止时：删除"已执行"标记，并把 pending 转为 aborted（保留暂存树 hash）。
+# 这样既不会让残留 pending 被后续提交当作"钩子全跑"，又能在 post-commit 中识别
+# "中止后换内容再跳过钩子提交"（F-01 验收方三步伪造链 → trace-tree-mismatch）。
+abort_audit() {
   [ -z "$git_dir" ] && return 0
-  rm -f "$audit_dir/commit-msg" "$audit_dir/pending.json"
+  if [ -f "$audit_dir/pending.json" ]; then
+    mv -f "$audit_dir/pending.json" "$audit_dir/aborted.json"
+  fi
+  rm -f "$audit_dir/commit-msg"
 }
 
 CONVENTIONAL_PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'
@@ -39,7 +43,7 @@ esac
 
 if [ -z "$subject" ]; then
   echo "[commit-msg] 提交信息为空，拒绝提交" >&2
-  cleanup_audit
+  abort_audit
   exit 1
 fi
 
@@ -47,13 +51,13 @@ if ! printf '%s' "$subject" | grep -Eq "$CONVENTIONAL_PATTERN"; then
   echo "[commit-msg] 提交信息不符合 Conventional Commits 基本格式：$subject" >&2
   echo "[commit-msg] 期望形如：type(scope): subject" >&2
   echo "[commit-msg] type ∈ feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert" >&2
-  cleanup_audit
+  abort_audit
   exit 1
 fi
 
 if [ "${#subject}" -gt 100 ]; then
   echo "[commit-msg] 提交信息标题超过 100 字符：${#subject} 字符" >&2
-  cleanup_audit
+  abort_audit
   exit 1
 fi
 
