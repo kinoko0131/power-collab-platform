@@ -1,0 +1,1080 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "M1-WKS",
+  "runId": "20261102T213227Z-8e71036",
+  "milestone": "M1",
+  "status": "PENDING-ACCEPTANCE",
+  "reqs": [
+    "F-WKS-01",
+    "F-WKS-02"
+  ],
+  "claim": {
+    "claimPath": "reports/M1-WKS/20261102T213227Z-8e71036/claim.json",
+    "pathsWrite": [
+      "packages/workspace-fs/**",
+      "packages/editor-host/**",
+      "apps/desktop/src/renderer/features/**",
+      "reports/M1-WKS/**",
+      "tsconfig.renderer.json"
+    ],
+    "pathsRead": [
+      "docs/**",
+      "packages/contracts/src/**",
+      "apps/desktop/src/main/**",
+      "apps/desktop/src/preload/**",
+      "test/**",
+      "fixtures/**"
+    ]
+  },
+  "implementer": {
+    "id": "sam-implementer",
+    "model": "DeepSeek-V4.1-Flash",
+    "startedAt": "2026-11-03T03:40:00Z"
+  },
+  "git": {
+    "branch": "feat/m1-workspace",
+    "baseSha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
+    "headSha": "8e71036c9690570de703f8dc26394c52fd532df7",
+    "baseGreenTag": "green/M0-T04/2026-11-03-415087b"
+  },
+  "env": {
+    "os": "macos",
+    "arch": "arm64",
+    "node": "22.23.2",
+    "pnpm": "9.12.3",
+    "electron": "35.7.5",
+    "vitest": "2.1.9",
+    "playwright": "1.48.2",
+    "environmentId": "macos-arm64-local"
+  },
+  "changedFiles": [
+    {
+      "path": "apps/desktop/src/renderer/features/demo/workspace-demo.html",
+      "changeType": "added",
+      "sha256": "360610aaad630c52927a0875377d6a0be5fc40c88c5c7529bd37ea18ca787b1e",
+      "additions": 166,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/demo/workspace-demo.ts",
+      "changeType": "added",
+      "sha256": "ed088931c54327ba159909571857670504e0f6aeb059f924242e3ef1fb77813b",
+      "additions": 298,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/editor/editor-view-model.test.ts",
+      "changeType": "added",
+      "sha256": "f219f6aa4b25b26ab29a251b5f1a21879f6b02ee2dd805b5cd96120dea465bdd",
+      "additions": 104,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/editor/editor-view-model.ts",
+      "changeType": "added",
+      "sha256": "4b9261d921aacdab76181ab1dbaea2ea527b2705862df9d9be48581e9014b64f",
+      "additions": 123,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/editor/editor-view.ts",
+      "changeType": "added",
+      "sha256": "4fdf58cf0cb620572fd22d8f7df494da09182c4de2eec3c6fb077a7b0400f109",
+      "additions": 299,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/file-tree-model.test.ts",
+      "changeType": "added",
+      "sha256": "a5909dfa8f50b1679e4337c246f3c7754f356225c76dfe15e8e6ecd1b996d1b0",
+      "additions": 139,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/file-tree-model.ts",
+      "changeType": "added",
+      "sha256": "e3156180af1223a8cf8c1a2856dec76b42fbdf7553d1ebcc442d22dd1fbedd49",
+      "additions": 211,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/file-tree-view.ts",
+      "changeType": "added",
+      "sha256": "2ee670642df7373d403013891c27079ec7642f923e4e00c18183d8f608ed226a",
+      "additions": 260,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/recent-projects-view.ts",
+      "changeType": "added",
+      "sha256": "cb41dff357d4755b5b53684f97171f820cbf0cc094eedab3cddd9db516745762",
+      "additions": 126,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/recent-projects.test.ts",
+      "changeType": "added",
+      "sha256": "d56c18a467c53de4865fe1e7b3e46893589a4d50165e6b9f4b9eb5b6ac4afbb5",
+      "additions": 56,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/recent-projects.ts",
+      "changeType": "added",
+      "sha256": "229a5d522354706eb30c8fec97b6a3ccd08ca8c9c418d558000a7465043536c5",
+      "additions": 54,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/shared/editor-pane.css",
+      "changeType": "added",
+      "sha256": "611a0a8e43c2322b3fdb8b79bf5a3fc97631bd9e8f5598052380536c3e2a278f",
+      "additions": 98,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/shared/recent-projects.css",
+      "changeType": "added",
+      "sha256": "4d46ce5c0bd474530415b3c62dd722a8a3b76d356cd8ccdc98ab99357afac5d7",
+      "additions": 117,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/shared/workbench.css",
+      "changeType": "added",
+      "sha256": "15919ceb697761dba1d4613f9ab0747d78226d8b6fdde712d22096f3b9a2809a",
+      "additions": 328,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/package.json",
+      "changeType": "added",
+      "sha256": "39495c1c2030e717aa0c76208e836d6417249bb6e54f60a8d6c62aeed783fb80",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/editor-session.test.ts",
+      "changeType": "added",
+      "sha256": "75424c89f366a5c31472c61b488f4acb69c63db8e576feb302ad12f1d5f37743",
+      "additions": 159,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/editor-session.ts",
+      "changeType": "added",
+      "sha256": "2c6476b8408a2ba2ab16cb1bf41be8b4c534a414c58687f77d62a64df61f1caa",
+      "additions": 205,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/index.ts",
+      "changeType": "added",
+      "sha256": "40a2d52c263aa32384a898bd0b71a27c9f46cd0f3528e235c1247f5161d05287",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/language.test.ts",
+      "changeType": "added",
+      "sha256": "9c5e8b25169d416191da08d959fd7ebb020cf43f4fb7dc1133bdbe7eb814610d",
+      "additions": 37,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/language.ts",
+      "changeType": "added",
+      "sha256": "6461516a4819bcf67ea5362a280ac293cc025374dba41d9616fe384a7ef1e710",
+      "additions": 81,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/monaco-adapter.test.ts",
+      "changeType": "added",
+      "sha256": "4eb4c937f2a03b74e044d4e80561d76f1ae3032dab05510c6c4ffc2696f63921",
+      "additions": 132,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/monaco-adapter.ts",
+      "changeType": "added",
+      "sha256": "af8ea49c07ad8d679bc29e7a7b7b0f0080aede66e9ffa2ce79e87490caac5afb",
+      "additions": 91,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/save-flow.test.ts",
+      "changeType": "added",
+      "sha256": "41613513842ffebeade06d0f126ac5a263f77ba8f464c3aa9dcaec5168426066",
+      "additions": 154,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/src/save-flow.ts",
+      "changeType": "added",
+      "sha256": "555763cdd83506c839de5ab818dab591445ee4535a934df8d897cc8fca4721a2",
+      "additions": 105,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/editor-host/tsconfig.json",
+      "changeType": "added",
+      "sha256": "9537dafc1b59999a0833ddc12afbd17064593f500c9379c1fdc6fdba1b5f21c7",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/package.json",
+      "changeType": "added",
+      "sha256": "d2f8489b3ee50020b65f5f3d5d6b5e1165e2844bd21f4a99569af817b681613d",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/atomic-save.test.ts",
+      "changeType": "added",
+      "sha256": "b490b97f6194298b0c201ef215158faefd73362ba988a23d33fb36a8d951deab",
+      "additions": 214,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/atomic-save.ts",
+      "changeType": "added",
+      "sha256": "bd5e1fdf7c55978c522c3d5608ebcfe5f92de160eed14f9aeea8645f655a3bf7",
+      "additions": 208,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/directory.test.ts",
+      "changeType": "added",
+      "sha256": "686da2b1f509647ea862df74b1c1a7ae0aae7f3473c11e240123a020b53dcf0f",
+      "additions": 209,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/directory.ts",
+      "changeType": "added",
+      "sha256": "ad5ee51e9d86cb9e692ce87d7c390c975c7ab9a9b7de40096bd31d31bd60ffee",
+      "additions": 284,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/errors.ts",
+      "changeType": "added",
+      "sha256": "0568f758c156fe56893ce069845523ad94abdd305a7fafb925a7ee10938d8fd2",
+      "additions": 109,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/file-read.test.ts",
+      "changeType": "added",
+      "sha256": "3684a140806937a26d561df5e5f692626f2debc64f8e87d36fe0da329c642abb",
+      "additions": 142,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/file-read.ts",
+      "changeType": "added",
+      "sha256": "56ea22f0cb3202ff6925824b6299c5a5e9102f31e05366fced6711e57fc00aef",
+      "additions": 263,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/ignore.test.ts",
+      "changeType": "added",
+      "sha256": "c650ff43332dbee9729ae08d25c963899e562298fc9a97bbcc7caa09be8d7af0",
+      "additions": 121,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/ignore.ts",
+      "changeType": "added",
+      "sha256": "4390571899db7d0f2172eea0c5e36d0146237ddfe2fd254c5a50ac6f6f666823",
+      "additions": 250,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/index.ts",
+      "changeType": "added",
+      "sha256": "ca67a14c488c9629fe328b31cf267fc8d22897d998cd1ccdfa716a8bdf290f5f",
+      "additions": 14,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.acceptance.test.ts",
+      "changeType": "added",
+      "sha256": "d052d0c3715e24de33284db1a270188443aa8d1b232f226ed5304572775a480f",
+      "additions": 206,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.test.ts",
+      "changeType": "added",
+      "sha256": "b0977841eff7ad3fa2cf5596572b6bc5517ad3fe90101f8bd6a0718f183bdc0a",
+      "additions": 156,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.ts",
+      "changeType": "added",
+      "sha256": "c873a8ab2f0fbc698d0cf1f8bc85e5d1aa7e90bdc43e090f7c32e094e836f7d0",
+      "additions": 201,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/recent-projects.test.ts",
+      "changeType": "added",
+      "sha256": "7ae56e3c6dab535ab6daab0538c411f8d2c7360d404960de09986889a7da133d",
+      "additions": 64,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/recent-projects.ts",
+      "changeType": "added",
+      "sha256": "1daeedc8c8a31b2e48ea2f3436a17e641b44aef7d861444722a9565c607c8eec",
+      "additions": 98,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/watcher.test.ts",
+      "changeType": "added",
+      "sha256": "d71a4a932f9a951f7699c224a49f430f0ca79edc77caf65d8f3f03a77094fdf2",
+      "additions": 172,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/watcher.ts",
+      "changeType": "added",
+      "sha256": "0dcba5f124c6c7226cec1f136a898249a59b5aed8277c2bd78ef16456fcddd19",
+      "additions": 227,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/workspace.test.ts",
+      "changeType": "added",
+      "sha256": "bc6a84e396528d2679bb7ee3eba33b67d062db9c0811e046f97daae6a3f90cf0",
+      "additions": 158,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/src/workspace.ts",
+      "changeType": "added",
+      "sha256": "94f00237d0014339fe82c1fddcb387188246c7ae0583ba4238e283914f52654c",
+      "additions": 206,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/workspace-fs/tsconfig.json",
+      "changeType": "added",
+      "sha256": "9537dafc1b59999a0833ddc12afbd17064593f500c9379c1fdc6fdba1b5f21c7",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/01-workbench.png",
+      "changeType": "added",
+      "sha256": "7e989b5a4639c5bcdbdd987ecb487fc18305446c6f21c58775d5db47215c9e94",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/02-loading.png",
+      "changeType": "added",
+      "sha256": "68fed970810a9202f17858b26b33d9312ccbdbd527c8cd5336d339c672aeb47e",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/03-error.png",
+      "changeType": "added",
+      "sha256": "7261f9a672a004a7dde29d210305bccbd60ce58226e109dd59a12f5ce229bbcd",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/04-empty.png",
+      "changeType": "added",
+      "sha256": "25072f3668f15dda64919a52ac578afba60bafc7d35f21e6ce9ee0fb157a98e6",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/05-readonly.png",
+      "changeType": "added",
+      "sha256": "ba0458ad2af764d036a51efa396233d50a3a3a2c1ce40f875513c14acc5ab2cf",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/claim.json",
+      "changeType": "added",
+      "sha256": "aea6d7c87727a84145d2d87e39bf3e49439c73bad7cfe2fdf93075dc6fb03e04",
+      "additions": 24,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/hashes.json",
+      "changeType": "added",
+      "sha256": "e8a76d7b1bdcb981e5fcd71d6869c32dbf067c538043d7a5a997c7e92598771d",
+      "additions": 22,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g1-unit.log",
+      "changeType": "added",
+      "sha256": "9ed12b71a57cc9d3c5211a1a57cbd7c216277fc7661a0059060434bbc71de852",
+      "additions": 37,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g2-coverage.log",
+      "changeType": "added",
+      "sha256": "ef35e630eba23df2aaed5bc2290ef9f849f28643a89dee216528c08a063101d2",
+      "additions": 52,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g3-tsc-node.log",
+      "changeType": "added",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g4-tsc-renderer.log",
+      "changeType": "added",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g5-renderer-probe.log",
+      "changeType": "added",
+      "sha256": "e71390de32181257a824657e4acff4437125499b8e90f15788c33f8ddd40b888",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g6-lint.log",
+      "changeType": "added",
+      "sha256": "9924d1f1d916882f86983ad27a9d76bbada768422ebfc1e0443c31140a68a4e6",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g7-tests-lock.log",
+      "changeType": "added",
+      "sha256": "8c85668a8e795519c531f1b15c2414445059d9cc8202f1f4329b1d344332fc80",
+      "additions": 132,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g8-scope.log",
+      "changeType": "added",
+      "sha256": "730353b9c07a6f6009020cb77fd397b3caeafd0466e838ceb92c3ec0320935cc",
+      "additions": 143,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/logs/g9-evidence-verify.log",
+      "changeType": "added",
+      "sha256": "6ca60fda06507ac31dc8700196ea6a676ec7a04abb6abbb0790e8403fcd3ff27",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/report.json",
+      "changeType": "added",
+      "sha256": "90a1c06d15b2d8d82ceb94d5fc51e9bf80d082b6505ea3f8ebc905b9623d8116",
+      "additions": 937,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261102T203221Z-dcb58ba/report.md",
+      "changeType": "added",
+      "sha256": "f45315af14de7b711cc6cf815e473bc8fb0e7765a564fb295b8b7a1a01663cfc",
+      "additions": 119,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T040000Z-29cddaa/01-workbench.png",
+      "changeType": "added",
+      "sha256": "7e989b5a4639c5bcdbdd987ecb487fc18305446c6f21c58775d5db47215c9e94",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T040000Z-29cddaa/02-loading.png",
+      "changeType": "added",
+      "sha256": "68fed970810a9202f17858b26b33d9312ccbdbd527c8cd5336d339c672aeb47e",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T040000Z-29cddaa/03-error.png",
+      "changeType": "added",
+      "sha256": "7261f9a672a004a7dde29d210305bccbd60ce58226e109dd59a12f5ce229bbcd",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T040000Z-29cddaa/04-empty.png",
+      "changeType": "added",
+      "sha256": "25072f3668f15dda64919a52ac578afba60bafc7d35f21e6ce9ee0fb157a98e6",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T040000Z-29cddaa/05-readonly.png",
+      "changeType": "added",
+      "sha256": "ba0458ad2af764d036a51efa396233d50a3a3a2c1ce40f875513c14acc5ab2cf",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T040000Z-29cddaa/report.md",
+      "changeType": "added",
+      "sha256": "fe40335038b2219ad4414b399d85a304d486d57529fa28e4f260fe54c3157b44",
+      "additions": 254,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/hashes.json",
+      "changeType": "added",
+      "sha256": "7f0afa39079505aca7ecf42c1cb98e44a0a171107743dc1129a5fcfc33f6b78b",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g1-unit.log",
+      "changeType": "added",
+      "sha256": "5016779a6e2ef2dc471ed402326e51c6a8be6a371ef7b313e37e8b1693edd83c",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g2-coverage.log",
+      "changeType": "added",
+      "sha256": "537e56a462a6da850c35951dbd0acb0feb561f20357f876bd5998a780c68ca4f",
+      "additions": 55,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g3-tsc-node.log",
+      "changeType": "added",
+      "sha256": "ec82eeb44a92e95705923e73382f52ba01057bd658cd06f32f4e6caeb1bb2f7f",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g4-tsc-renderer.log",
+      "changeType": "added",
+      "sha256": "c0b3b95880ef1a0c7228631247db7950d154f0ce41354cef882afaf6e0d86dff",
+      "additions": 14,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g5-tsc-renderer-skiplibcheck.log",
+      "changeType": "added",
+      "sha256": "edb3b57dda3491d5bee8dab5c1ddd8cc69cc315a0dbdd33fd7c3133fee28ef68",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g6-lint.log",
+      "changeType": "added",
+      "sha256": "3937902899edc564f311a5e3ace976a9f36e5b208df52b00a25c31ac2e2c33d1",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g7-tests-lock.log",
+      "changeType": "added",
+      "sha256": "91f252f261b621b80f5bdf98bd8b0a116e8aa1f40d1610545751c90c178c0946",
+      "additions": 133,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g8-scope.log",
+      "changeType": "added",
+      "sha256": "ec3c67a854c2545edc4d7ee06350242986b951684aa2a8d44dc10d6dd7fb011f",
+      "additions": 12,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/logs/g9-evidence-verify.log",
+      "changeType": "added",
+      "sha256": "839a6920a680f2e1038623965e4c542ebb4469921733a209a2e6f32b64244a6e",
+      "additions": 13,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/20261103T043000Z-08626e9/report.json",
+      "changeType": "added",
+      "sha256": "f987944313d59b6f30d3d9c02d421cdb56b242e559693cd27eed719eb5f1e394",
+      "additions": 827,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M1-WKS/contract-requests.md",
+      "changeType": "added",
+      "sha256": "7de347e784bf68066c18ff1380a7818dac70fdabc94be7b75585868d2048c2e0",
+      "additions": 219,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "tsconfig.renderer.json",
+      "changeType": "modified",
+      "sha256": "fd1ee2dd0f1086913b1b57e01bfe70252cb5bb4a9c2c00d456dcbaa0c828c1d2",
+      "additions": 2,
+      "deletions": 1,
+      "inClaimScope": true
+    }
+  ],
+  "gates": [
+    {
+      "id": "G1",
+      "name": "单元测试",
+      "command": "npx vitest run",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:33:17.832Z",
+      "durationMs": 1225,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g1-unit.log",
+      "logSha256": "2f1ea2c2aa9ba83fceff4611bf31e9cb45490fceb21c0fe44ad1860316e6645d"
+    },
+    {
+      "id": "G2",
+      "name": "M1 模块覆盖率",
+      "command": "npx vitest run packages/workspace-fs packages/editor-host apps/desktop/src/renderer --coverage --coverage.reporter=text --coverage.reporter=json-summary --coverage.include='packages/workspace-fs/src/**/*.ts' --coverage.include='packages/editor-host/src/**/*.ts' --coverage.include='apps/desktop/src/renderer/features/**/*-model.ts' --coverage.include='apps/desktop/src/renderer/features/files/recent-projects.ts' --coverage.thresholds.lines=90 --coverage.thresholds.branches=75",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:33:19.058Z",
+      "durationMs": 1103,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g2-coverage.log",
+      "logSha256": "e0833eac713daab515537bacfe9764f8682a7e8cc6bf203a1a51993e9923b769"
+    },
+    {
+      "id": "G3",
+      "name": "主进程类型检查",
+      "command": "npx tsc -p tsconfig.node.json --noEmit",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:33:20.162Z",
+      "durationMs": 1013,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g3-tsc-node.log",
+      "logSha256": "6db5fa0fc7f964185948e12f80ca661d8fe9290df00361508a6c0fc7c6153cc2"
+    },
+    {
+      "id": "G4",
+      "name": "渲染进程类型检查",
+      "command": "npx tsc -p tsconfig.renderer.json --noEmit",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:33:21.176Z",
+      "durationMs": 770,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g4-tsc-renderer.log",
+      "logSha256": "ab54303c263e5ea6920751a48ff9ad9116ed5cbcfc2f42d7a1d0c67e63f32754"
+    },
+    {
+      "id": "G5",
+      "name": "渲染进程未被豁免探针",
+      "command": "bash -c probe",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:33:21.947Z",
+      "durationMs": 1513,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g5-renderer-probe.log",
+      "logSha256": "e71390de32181257a824657e4acff4437125499b8e90f15788c33f8ddd40b888"
+    },
+    {
+      "id": "G6",
+      "name": "静态检查",
+      "command": "npx eslint . && npx prettier --check .",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:33:23.461Z",
+      "durationMs": 1917,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g6-lint.log",
+      "logSha256": "7f08c7cbf109f87f111e18670547060a4eccbeccecf27b09c276097112b64a2f"
+    },
+    {
+      "id": "G7",
+      "name": "tests-lock 门禁",
+      "command": "node scripts/gates/tests-lock.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:33:25.378Z",
+      "durationMs": 41,
+      "timeoutMs": 300000,
+      "exitCode": 1,
+      "result": "fail",
+      "failureClass": "tests-lock-drift-expected",
+      "logPath": "logs/g7-tests-lock.log",
+      "logSha256": "daf3166d4127dc301921852ac7a8b709cd2f6002f3e8c477cd6fda60be3eacdb"
+    },
+    {
+      "id": "G8",
+      "name": "scope 门禁",
+      "command": "node scripts/gates/scope.mjs --claim reports/M1-WKS/20261102T213227Z-8e71036/claim.json --diff fd61e12..HEAD",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:33:25.421Z",
+      "durationMs": 37,
+      "timeoutMs": 300000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g8-scope.log",
+      "logSha256": "0f7c9ccd4ee9659d198d3add496220f9c17bc292f7bd1424dc214ccbd5be58d0"
+    },
+    {
+      "id": "G9",
+      "name": "证据包自校验",
+      "command": "node scripts/gates/evidence-verify.mjs reports/M1-WKS/20261102T213227Z-8e71036/report.json",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:34:34.547Z",
+      "durationMs": 37,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g9-evidence-verify.log",
+      "logSha256": "39d67fef000fb85bbcdebd171ea3691b74a9e713c37940bd25e369169dd7f995"
+    }
+  ],
+  "cases": [
+    {
+      "tcId": "TC-WKS-01-A",
+      "title": "工作区打开：目录/权限/只读",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 3,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-02-A",
+      "title": "工作区创建：名称校验与已存在拒绝",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 3,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-03-A",
+      "title": "路径守卫：兄弟目录前缀与 ..",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 4,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-04-A",
+      "title": "路径守卫：符号链接读/写逃逸",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 5,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-05-A",
+      "title": "路径守卫：多根工作区穿越",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 2,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-06-A",
+      "title": "路径守卫：.git 读放行写阻断",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 4,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-07-A",
+      "title": "忽略规则：内置优先与 gitignore 子集",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 6,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-08-A",
+      "title": "文件树：分页与大目录标记",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 4,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-09-A",
+      "title": "读取：编码探测与超大文件降级",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 5,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-10-A",
+      "title": "保存：原子替换与外部改动冲突",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 6,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-11-A",
+      "title": "监听：去抖与 rename 归一化",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 4,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-WKS-12-A",
+      "title": "渲染模型：虚拟窗口与标签页状态",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 5,
+      "evidencePath": "logs/g1-unit.log"
+    }
+  ],
+  "coverage": {
+    "scope": "packages/workspace-fs/src + packages/editor-host/src + renderer 纯函数模型（不含 DOM 视图与演示入口）",
+    "lines": {
+      "covered": 1562,
+      "total": 1694,
+      "pct": 92.2
+    },
+    "branches": {
+      "covered": 508,
+      "total": 594,
+      "pct": 85.52
+    },
+    "functions": {
+      "covered": 101,
+      "total": 106,
+      "pct": 95.28
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 75,
+      "diffLines": 80
+    },
+    "pass": true
+  },
+  "artifacts": [
+    {
+      "type": "log",
+      "path": "logs/g1-unit.log",
+      "sha256": "2f1ea2c2aa9ba83fceff4611bf31e9cb45490fceb21c0fe44ad1860316e6645d",
+      "bytes": 3857
+    },
+    {
+      "type": "log",
+      "path": "logs/g2-coverage.log",
+      "sha256": "e0833eac713daab515537bacfe9764f8682a7e8cc6bf203a1a51993e9923b769",
+      "bytes": 5008
+    },
+    {
+      "type": "log",
+      "path": "logs/g3-tsc-node.log",
+      "sha256": "6db5fa0fc7f964185948e12f80ca661d8fe9290df00361508a6c0fc7c6153cc2",
+      "bytes": 48
+    },
+    {
+      "type": "log",
+      "path": "logs/g4-tsc-renderer.log",
+      "sha256": "ab54303c263e5ea6920751a48ff9ad9116ed5cbcfc2f42d7a1d0c67e63f32754",
+      "bytes": 52
+    },
+    {
+      "type": "log",
+      "path": "logs/g5-renderer-probe.log",
+      "sha256": "e71390de32181257a824657e4acff4437125499b8e90f15788c33f8ddd40b888",
+      "bytes": 480
+    },
+    {
+      "type": "log",
+      "path": "logs/g6-lint.log",
+      "sha256": "7f08c7cbf109f87f111e18670547060a4eccbeccecf27b09c276097112b64a2f",
+      "bytes": 137
+    },
+    {
+      "type": "log",
+      "path": "logs/g7-tests-lock.log",
+      "sha256": "daf3166d4127dc301921852ac7a8b709cd2f6002f3e8c477cd6fda60be3eacdb",
+      "bytes": 4747
+    },
+    {
+      "type": "log",
+      "path": "logs/g8-scope.log",
+      "sha256": "0f7c9ccd4ee9659d198d3add496220f9c17bc292f7bd1424dc214ccbd5be58d0",
+      "bytes": 10033
+    },
+    {
+      "type": "log",
+      "path": "logs/g9-evidence-verify.log",
+      "sha256": "39d67fef000fb85bbcdebd171ea3691b74a9e713c37940bd25e369169dd7f995",
+      "bytes": 488
+    },
+    {
+      "type": "screenshot",
+      "path": "01-workbench.png",
+      "sha256": "7e989b5a4639c5bcdbdd987ecb487fc18305446c6f21c58775d5db47215c9e94",
+      "bytes": 179906
+    },
+    {
+      "type": "screenshot",
+      "path": "02-loading.png",
+      "sha256": "68fed970810a9202f17858b26b33d9312ccbdbd527c8cd5336d339c672aeb47e",
+      "bytes": 167738
+    },
+    {
+      "type": "screenshot",
+      "path": "03-error.png",
+      "sha256": "7261f9a672a004a7dde29d210305bccbd60ce58226e109dd59a12f5ce229bbcd",
+      "bytes": 176674
+    },
+    {
+      "type": "screenshot",
+      "path": "04-empty.png",
+      "sha256": "25072f3668f15dda64919a52ac578afba60bafc7d35f21e6ce9ee0fb157a98e6",
+      "bytes": 178511
+    },
+    {
+      "type": "screenshot",
+      "path": "05-readonly.png",
+      "sha256": "ba0458ad2af764d036a51efa396233d50a3a3a2c1ce40f875513c14acc5ab2cf",
+      "bytes": 181845
+    },
+    {
+      "type": "log",
+      "path": "report.md",
+      "sha256": "a45e992cddd8e72f58980f9fb915b127fb85613b6f230114379958127c8accb9",
+      "bytes": 6733
+    },
+    {
+      "type": "log",
+      "path": "claim.json",
+      "sha256": "171d1aa26148eb82b19ba180e6ac9c1c02fe0a698a05a96a6d9150dd2671bb95",
+      "bytes": 792
+    }
+  ],
+  "hashes": {
+    "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
+    "bundleSelfSha256": "9a3b1210cc9abbc588adb26c3ecbe1303b0d9b205b8b8c133eb7e8492c210f33"
+  },
+  "signoff": {
+    "implementer": {
+      "id": "sam-implementer",
+      "at": "2026-11-03T04:38:00.000Z",
+      "sig": "7637f453f53688b916df7cfbe99681d962ae32a2d9759af13a8e65224ab47c61"
+    },
+    "acceptance": null
+  }
+}
