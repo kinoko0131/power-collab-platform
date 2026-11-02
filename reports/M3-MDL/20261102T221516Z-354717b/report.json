@@ -1685,6 +1685,16 @@
       "id": "AMD-11",
       "reason": "契约对齐：错误码表用 contracts ErrorCode 做编译期约束，新增 contract-alignment 用例对账 80 码；修正 ASTER-MODEL-STREAM-MALFORMED 的 retryable 为契约值 true",
       "evidence": "packages/model-provider/src/errors.ts；packages/model-provider/test/contract-alignment.test.ts；logs/05-vitest-main.txt"
+    },
+    {
+      "id": "AMD-12",
+      "reason": "deliveryHeadSha=1d35e55：本包 git.headSha=354717b 与 r3 交付 HEAD 1d35e55 相差 7 个 docs 提交（23 文件、纯 reports/M3-MDL/**），代码树差异 0 行；等价性复核：git diff 354717b..1d35e55 -- packages apps services fixtures vitest.config.ts 为空",
+      "evidence": "git diff --stat 354717b..1d35e55；git diff 354717b..1d35e55 -- packages apps services fixtures vitest.config.ts"
+    },
+    {
+      "id": "AMD-13",
+      "reason": "本包 §2.2「ASTER-MODEL-STREAM-MALFORMED 改为 retryable=true」的处置已被 main 契约 PR #9（b1c6d42）+ ADR-026 取代：该码一律不可重试（partial 与否一致），recoverActions 的 retry 仅由用户显式触发；依据 spec/14 §4.4 与 ADR-026，原始字段与原始 report.md 未直改",
+      "evidence": "spec/14 §4.4；ADR-026；reports/M3-MDL/20261102T225342Z-6f3383e/report.md §2"
     }
   ]
 }
