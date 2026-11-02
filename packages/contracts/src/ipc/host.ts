@@ -1,0 +1,398 @@
+/**
+ * M1 workspace/file 与 M3 gateway/settings 的宿主通道契约（集成方落地）。
+ *
+ * 本文件只定义契约：请求/响应 schema、错误码、超时、权限、版本。
+ * 业务实现由各模块分支提供（`packages/workspace-fs`、`packages/settings`、
+ * `packages/model-provider`），主进程仅通过适配器注入接线，不在契约层写逻辑。
+ *
+ * 与契约申请的已知差异（以实现为准，申请中未同步）：
+ * - `trustState` 取 `trusted | restricted`（M1 实现），而非申请中的 `untrusted`；
+ * - `fs.readFile` 返回 `readOnlyReasons[]` 数组（M1 允许多重只读原因）；
+ * - `fs.readDir` 返回 `returned` / `ignored`，与 `DirectoryPage` 字段一致。
+ *
+ * 作者：Sam（@sam）
+ */
+import { z } from 'zod';
+import { defineIpcChannel, TraceIdSchema } from './channel.js';
+
+/** 工作区 ID：M1 `createWorkspaceId` 产出的 32 位小写十六进制 */
+const WorkspaceIdSchema = z
+  .string()
+  .regex(/^[0-9a-f]{32}$/, 'workspaceId 必须是 32 位小写十六进制');
+
+/** 工作区相对路径：拒绝绝对路径、反斜杠、空段与 `.`/`..` 段 */
+const RelativePathSchema = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine(
+    (value) =>
+      !value.startsWith('/') &&
+      !value.includes('\\') &&
+      value.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..'),
+    '必须是工作区内规范化的相对路径',
+  );
+
+const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'sha256 必须是 64 位小写十六进制');
+
+/** 所有宿主通道都至少可能返回这三种 IPC 级失败 */
+const IPC_ERRORS = ['ASTER-IPC-INVALID-ARGS', 'ASTER-TIMEOUT', 'ASTER-INTERNAL'] as const;
+
+const FS_READ_ERRORS = [
+  ...IPC_ERRORS,
+  'ASTER-FS-NOT-FOUND',
+  'ASTER-FS-PERMISSION',
+  'ASTER-FS-OUTSIDE-WORKSPACE',
+  'ASTER-FS-INVALID-ARGS',
+] as const;
+
+const RecentProjectEntrySchema = z.object({
+  path: z.string().min(1).max(4096),
+  name: z.string().min(1).max(256),
+  lastOpenedAt: z.number().int().min(0),
+  indexStatus: z.enum(['idle', 'indexing', 'ready', 'partial']),
+  available: z.boolean(),
+});
+
+export const workspaceOpen = defineIpcChannel({
+  name: 'aster.v1.workspace.open',
+  version: 1,
+  request: z.object({ traceId: TraceIdSchema, path: z.string().min(1).max(4096) }),
+  response: z.object({
+    workspaceId: WorkspaceIdSchema,
+    rootPath: z.string().min(1).max(4096),
+    trustState: z.enum(['trusted', 'restricted']),
+    readOnly: z.boolean(),
+    hasGitDir: z.boolean(),
+    openedAt: z.number().int().min(0),
+  }),
+  errorCodes: [
+    ...IPC_ERRORS,
+    'ASTER-FS-NOT-FOUND',
+    'ASTER-FS-PERMISSION',
+    'ASTER-FS-NOT-DIRECTORY',
+    'ASTER-WORKSPACE-UNTRUSTED',
+  ],
+  timeoutMs: 10_000,
+  permission: 'workspace.read',
+  idempotent: false,
+});
+
+export const workspaceCreate = defineIpcChannel({
+  name: 'aster.v1.workspace.create',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    parentPath: z.string().min(1).max(4096),
+    name: z.string().min(1).max(256),
+  }),
+  response: z.object({
+    workspaceId: WorkspaceIdSchema,
+    rootPath: z.string().min(1).max(4096),
+  }),
+  errorCodes: [
+    ...IPC_ERRORS,
+    'ASTER-FS-INVALID-ARGS',
+    'ASTER-FS-PERMISSION',
+    'ASTER-WORKSPACE-EXISTS',
+  ],
+  timeoutMs: 10_000,
+  permission: 'workspace.write',
+  idempotent: false,
+});
+
+export const workspaceListRecent = defineIpcChannel({
+  name: 'aster.v1.workspace.listRecent',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    // 默认与上限均为 10，与 M1 MAX_RECENT_PROJECTS 对齐
+    limit: z.number().int().min(1).max(10).optional(),
+  }),
+  response: z.object({ items: z.array(RecentProjectEntrySchema) }),
+  errorCodes: [...IPC_ERRORS, 'ASTER-WORKSPACE-STORE-CORRUPT'],
+  timeoutMs: 5_000,
+  permission: 'workspace.read',
+  idempotent: true,
+});
+
+export const workspaceRemoveRecent = defineIpcChannel({
+  name: 'aster.v1.workspace.removeRecent',
+  version: 1,
+  request: z.object({ traceId: TraceIdSchema, path: z.string().min(1).max(4096) }),
+  response: z.object({ ok: z.literal(true) }),
+  errorCodes: [...IPC_ERRORS, 'ASTER-FS-INVALID-ARGS'],
+  timeoutMs: 5_000,
+  permission: 'workspace.write',
+  idempotent: true,
+});
+
+export const fsReadDir = defineIpcChannel({
+  name: 'aster.v1.fs.readDir',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    workspaceId: WorkspaceIdSchema,
+    path: RelativePathSchema,
+    cursor: z.string().min(1).max(256).optional(),
+    pageSize: z.number().int().min(1).max(1000).optional(),
+  }),
+  response: z.object({
+    entries: z.array(
+      z.object({
+        path: RelativePathSchema,
+        name: z.string().min(1).max(256),
+        kind: z.enum(['file', 'dir', 'symlink']),
+        sizeBytes: z.number().int().min(0),
+        mtimeMs: z.number().min(0),
+      }),
+    ),
+    total: z.number().int().min(0),
+    returned: z.number().int().min(0),
+    nextCursor: z.string().min(1).max(256).nullable(),
+    virtualized: z.boolean(),
+    ignored: z.boolean(),
+  }),
+  errorCodes: [...FS_READ_ERRORS, 'ASTER-FS-READ-ONLY'],
+  timeoutMs: 10_000,
+  permission: 'fs.read',
+  idempotent: true,
+});
+
+export const fsReadFile = defineIpcChannel({
+  name: 'aster.v1.fs.readFile',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    workspaceId: WorkspaceIdSchema,
+    path: RelativePathSchema,
+  }),
+  response: z.object({
+    path: RelativePathSchema,
+    encoding: z.enum(['utf-8', 'utf-16le', 'utf-16be', 'gbk', 'unknown']),
+    content: z.string(),
+    sizeBytes: z.number().int().min(0),
+    sha256: Sha256Schema,
+    readOnly: z.boolean(),
+    readOnlyReasons: z.array(
+      z.enum(['too-large', 'binary', 'encoding-unknown', 'save-unsupported-encoding']),
+    ),
+    warnings: z.array(
+      z.enum([
+        'encoding-detected-gbk',
+        'encoding-detection-failed',
+        'file-too-large',
+        'binary-preview-skipped',
+      ]),
+    ),
+    truncated: z.boolean(),
+  }),
+  errorCodes: [...FS_READ_ERRORS, 'ASTER-FS-BINARY', 'ASTER-FS-ENCODING', 'ASTER-FS-TOO-LARGE'],
+  timeoutMs: 10_000,
+  permission: 'fs.read',
+  idempotent: true,
+});
+
+export const fsSave = defineIpcChannel({
+  name: 'aster.v1.fs.save',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    workspaceId: WorkspaceIdSchema,
+    path: RelativePathSchema,
+    content: z.string(),
+    /** 打开时记录的 sha256；提供时作为外部改动冲突基线 */
+    expectedSha256: Sha256Schema.optional(),
+    /** 用户确认覆盖后为 true，跳过基线校验 */
+    overwrite: z.boolean().optional(),
+  }),
+  response: z.object({
+    path: RelativePathSchema,
+    sha256: Sha256Schema,
+    sizeBytes: z.number().int().min(0),
+    created: z.boolean(),
+  }),
+  errorCodes: [
+    ...IPC_ERRORS,
+    'ASTER-FS-CHANGED',
+    'ASTER-FS-READ-ONLY',
+    'ASTER-FS-DISK-FULL',
+    'ASTER-FS-PERMISSION',
+    'ASTER-FS-OUTSIDE-WORKSPACE',
+    'ASTER-WORKSPACE-UNTRUSTED',
+  ],
+  timeoutMs: 15_000,
+  permission: 'fs.write',
+  idempotent: false,
+});
+
+export const fsWatch = defineIpcChannel({
+  name: 'aster.v1.fs.watch',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    workspaceId: WorkspaceIdSchema,
+    paths: z.array(RelativePathSchema).max(256).optional(),
+  }),
+  response: z.object({ subscriptionId: z.string().min(1).max(128) }),
+  errorCodes: [...FS_READ_ERRORS],
+  timeoutMs: 5_000,
+  permission: 'fs.read',
+  idempotent: false,
+});
+
+const ModelSettingsRecordSchema = z.object({
+  endpointId: z.string().min(1).max(64),
+  label: z.string().min(1).max(64),
+  provider: z.enum(['deepseek', 'openai-compatible']),
+  baseUrl: z.string().url().max(2048),
+  model: z.string().min(1).max(128),
+  /** 只出现钥匙串条目 ID，永不出现明文密钥 */
+  keyRef: z.string().min(1).max(256).optional(),
+  contextWindowLimit: z.number().int().positive(),
+  maxOutputTokens: z.number().int().positive(),
+  enabled: z.boolean(),
+  secretStorageMode: z.enum(['system-keychain', 'encrypted-file']),
+  updatedAt: z.number().int().min(0),
+});
+
+const SETTINGS_ERRORS = [...IPC_ERRORS, 'ASTER-SETTINGS-INVALID', 'ASTER-SETTINGS-STORE'] as const;
+const SECRET_ERRORS = ['ASTER-SECRET-UNAVAILABLE', 'ASTER-SECRET-DECRYPT'] as const;
+
+export const settingsGet = defineIpcChannel({
+  name: 'aster.v1.settings.get',
+  version: 1,
+  request: z.object({ traceId: TraceIdSchema }),
+  response: z.object({ records: z.array(ModelSettingsRecordSchema) }),
+  errorCodes: [...SETTINGS_ERRORS, ...SECRET_ERRORS],
+  timeoutMs: 10_000,
+  permission: 'settings.read',
+  idempotent: true,
+});
+
+export const settingsSave = defineIpcChannel({
+  name: 'aster.v1.settings.save',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    input: z.object({
+      endpointId: z.string().min(1).max(64),
+      label: z.string().min(1).max(64),
+      provider: z.enum(['deepseek', 'openai-compatible']),
+      baseUrl: z.string().url().max(2048),
+      model: z.string().min(1).max(128),
+      /** 仅写入时使用，主进程直接进钥匙串，不落库、不入审计 */
+      apiKey: z.string().min(1).max(4096).optional(),
+      contextWindowLimit: z.number().int().positive(),
+      maxOutputTokens: z.number().int().positive().optional(),
+      enabled: z.boolean(),
+    }),
+  }),
+  response: z.object({
+    record: ModelSettingsRecordSchema,
+    changedFields: z.array(z.string().min(1).max(128)),
+    auditId: z.string().min(1).max(128),
+  }),
+  errorCodes: [...SETTINGS_ERRORS, ...SECRET_ERRORS],
+  timeoutMs: 15_000,
+  permission: 'settings.write',
+  idempotent: false,
+});
+
+const ContentPartSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('text'), text: z.string() }),
+  z.object({
+    type: z.literal('image'),
+    artifactRef: z.string().min(1).max(256),
+    mime: z.string().min(1).max(128),
+  }),
+  z.object({
+    type: z.literal('file_ref'),
+    path: z.string().min(1).max(4096),
+    startLine: z.number().int().min(1).optional(),
+    endLine: z.number().int().min(1).optional(),
+  }),
+]);
+
+const ToolCallSchema = z.object({
+  id: z.string().min(1).max(128),
+  name: z.string().min(1).max(128),
+  arguments: z.record(z.string(), z.unknown()),
+});
+
+const ChatMessageSchema = z.object({
+  role: z.enum(['system', 'user', 'assistant', 'tool']),
+  content: z.array(ContentPartSchema),
+  name: z.string().min(1).max(128).optional(),
+  toolCallId: z.string().min(1).max(128).optional(),
+  toolCalls: z.array(ToolCallSchema).optional(),
+});
+
+export const modelChat = defineIpcChannel({
+  name: 'aster.v1.model.chat',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    request: z.object({
+      requestId: z.string().min(1).max(128),
+      endpointId: z.string().min(1).max(64),
+      model: z.string().min(1).max(128),
+      messages: z.array(ChatMessageSchema).min(1),
+      tools: z
+        .array(
+          z.object({
+            name: z.string().min(1).max(128),
+            description: z.string().max(4096),
+            parameters: z.record(z.string(), z.unknown()),
+          }),
+        )
+        .optional(),
+      toolChoice: z.enum(['auto', 'required', 'none']).optional(),
+      temperature: z.number().min(0).max(2).optional(),
+      topP: z.number().min(0).max(1).optional(),
+      maxOutputTokens: z.number().int().positive(),
+      stop: z.array(z.string().min(1).max(64)).optional(),
+      /** 本轮只落地聚合式调用；事件流推送由后续批次单独设计 */
+      stream: z.boolean(),
+      metadata: z.object({
+        traceId: TraceIdSchema,
+        sessionId: z.string().min(1).max(128),
+        purpose: z.enum(['agent', 'chat', 'inline', 'completion', 'summarize', 'probe']),
+        taskId: z.string().min(1).max(128).optional(),
+      }),
+      attempt: z.number().int().min(1).optional(),
+    }),
+  }),
+  response: z.object({
+    requestId: z.string().min(1).max(128),
+    finishReason: z.enum(['stop', 'length', 'tool_calls', 'content_filter']),
+    content: z.string(),
+    toolCalls: z.array(ToolCallSchema),
+    usage: z.object({
+      promptTokens: z.number().int().min(0),
+      completionTokens: z.number().int().min(0),
+    }),
+  }),
+  errorCodes: [
+    ...IPC_ERRORS,
+    'ASTER-MODEL-UNAVAILABLE',
+    'ASTER-MODEL-AUTH',
+    'ASTER-MODEL-NETWORK',
+    'ASTER-MODEL-RATE-LIMIT',
+    'ASTER-MODEL-CONTEXT-SMALL',
+  ],
+  timeoutMs: 60_000,
+  permission: 'model.invoke',
+  idempotent: false,
+});
+
+export type WorkspaceOpenResult = z.infer<typeof workspaceOpen.response>;
+export type WorkspaceCreateResult = z.infer<typeof workspaceCreate.response>;
+export type RecentProjectsResult = z.infer<typeof workspaceListRecent.response>;
+export type DirectoryPageResult = z.infer<typeof fsReadDir.response>;
+export type OpenedTextFileResult = z.infer<typeof fsReadFile.response>;
+export type SavedTextFileResult = z.infer<typeof fsSave.response>;
+export type WatchSubscriptionResult = z.infer<typeof fsWatch.response>;
+export type SettingsSnapshot = z.infer<typeof settingsGet.response>;
+export type SettingsSaveResult = z.infer<typeof settingsSave.response>;
+export type ModelChatResult = z.infer<typeof modelChat.response>;
