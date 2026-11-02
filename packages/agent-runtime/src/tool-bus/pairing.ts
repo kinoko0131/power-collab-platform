@@ -4,6 +4,7 @@
  *
  * 作者：Sam（@sam）
  */
+import { ERROR_REGISTRY } from '@aster/contracts';
 import { AgentRuntimeError, toRuntimeError } from '../errors.js';
 import {
   EMPTY_METRICS,
@@ -76,7 +77,11 @@ export function completePairing(
       settledBy: 'synthesized',
       ...(call.batchId === undefined ? {} : { batchId: call.batchId }),
       indexInBatch: call.indexInBatch ?? index,
-      error: { code: 'ASTER-NOT-EXECUTED', message: 'missing_result', retryable: false },
+      error: {
+        code: 'ASTER-NOT-EXECUTED',
+        message: 'missing_result',
+        retryable: ERROR_REGISTRY['ASTER-NOT-EXECUTED'].retryable,
+      },
       metrics: EMPTY_METRICS,
     };
   });

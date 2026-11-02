@@ -4,6 +4,8 @@
  *
  * 作者：Sam（@sam）
  */
+import type { ErrorCode } from '@aster/contracts';
+
 export const TASK_STATES = [
   'created',
   'planning',
@@ -93,7 +95,8 @@ export interface ToolArtifact {
 }
 
 export interface ToolError {
-  readonly code: string;
+  /** 必须是契约注册表中的码，禁止运行时自造未登记错误码 */
+  readonly code: ErrorCode;
   readonly message: string;
   readonly retryable: boolean;
   readonly details?: Record<string, string | number | boolean>;

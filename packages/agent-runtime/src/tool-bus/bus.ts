@@ -10,6 +10,7 @@
  *
  * 作者：Sam（@sam）
  */
+import { ERROR_REGISTRY, type ErrorCode } from '@aster/contracts';
 import { AgentRuntimeError, toRuntimeError } from '../errors.js';
 import type { EventJournal } from '../events/journal.js';
 import {
@@ -403,14 +404,15 @@ export class ToolBus<TContext> {
   private synthetic(
     entry: { call: ToolInvocation; index?: number; indexInBatch: number },
     status: ToolStatus,
-    code: string,
+    code: ErrorCode,
     reason: string,
     durationMs = 0,
   ): ToolResult {
     const error: ToolError = {
       code,
       message: reason,
-      retryable: false,
+      // 可重试性取自契约注册表，不允许在此处硬编码
+      retryable: ERROR_REGISTRY[code].retryable,
       details: { reason },
     };
     return {
