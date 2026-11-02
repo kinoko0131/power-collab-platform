@@ -191,20 +191,35 @@ describe('DeepSeek 适配器', () => {
     }
   });
 
-  it('HTTP 状态映射符合 §7.5 分类表', () => {
+  it('HTTP 状态映射符合 §7.5 分类表（5xx 全段可重试）', () => {
     const adapter = createDeepSeekAdapter(offlineTransport());
-    const cases: Array<[number, string, string]> = [
-      [400, 'ASTER-MODEL-BAD-REQUEST', 'bad_request'],
-      [401, 'ASTER-MODEL-AUTH', 'auth'],
-      [402, 'ASTER-MODEL-QUOTA', 'quota'],
-      [429, 'ASTER-MODEL-RATE-LIMIT', 'rate_limit'],
-      [500, 'ASTER-MODEL-SERVER', 'server'],
-      [503, 'ASTER-MODEL-SERVER', 'server'],
+    const cases: Array<[number, string, string, boolean]> = [
+      [400, 'ASTER-MODEL-BAD-REQUEST', 'bad_request', false],
+      [401, 'ASTER-MODEL-AUTH', 'auth', false],
+      [402, 'ASTER-MODEL-QUOTA', 'quota', false],
+      [429, 'ASTER-MODEL-RATE-LIMIT', 'rate_limit', true],
+      [500, 'ASTER-MODEL-SERVER', 'server', true],
+      [503, 'ASTER-MODEL-SERVER', 'server', true],
+      // 非标准 5xx（CDN/WAF 常见）必须落在 server 且可重试
+      [505, 'ASTER-MODEL-SERVER', 'server', true],
+      [520, 'ASTER-MODEL-SERVER', 'server', true],
+      [522, 'ASTER-MODEL-SERVER', 'server', true],
+      [524, 'ASTER-MODEL-SERVER', 'server', true],
+      [599, 'ASTER-MODEL-SERVER', 'server', true],
+      [408, 'ASTER-MODEL-TIMEOUT', 'timeout', true],
     ];
-    for (const [status, code, errorClass] of cases) {
+    for (const [status, code, errorClass, retryable] of cases) {
       const error = adapter.classifyError({ body: { error: { message: 'x' } } }, status);
       expect(error.code).toBe(code);
       expect(error.errorClass).toBe(errorClass);
+      expect(error.retryableHint).toBe(retryable);
+      expect(error.httpStatus).toBe(status);
+    }
+    // 4xx 其余（含 404/410/418/451）一律不可重试，避免把客户端问题误当服务端抖动
+    for (const status of [404, 410, 418, 451]) {
+      const error = adapter.classifyError({ body: { error: { message: 'x' } } }, status);
+      expect(error.code).toBe('ASTER-MODEL-BAD-REQUEST');
+      expect(error.retryableHint).toBe(false);
     }
     const overflow = adapter.classifyError(
       { body: { error: { message: 'This model maximum context length is 4096 tokens' } } },
@@ -216,6 +231,17 @@ describe('DeepSeek 适配器', () => {
       429,
     );
     expect(rate.retryAfterMs).toBe(2000);
+  });
+
+  it('上游回显无前缀密钥时错误消息必须脱敏', () => {
+    const adapter = createDeepSeekAdapter(offlineTransport());
+    const opaque = 'Zx9Qw8Er7Ty6Ui5Op4As3Df2';
+    const error = adapter.classifyError(
+      { body: { error: { message: `invalid key ${opaque}` } } },
+      401,
+    );
+    expect(error.message).not.toContain(opaque);
+    expect(error.message).toContain('[REDACTED]');
   });
 
   it('传输异常映射：取消、超时、网络', () => {

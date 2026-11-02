@@ -5,7 +5,7 @@
  *
  * 作者：Sam（@sam）
  */
-import { containsAnySecret } from './redaction.js';
+import { containsAnySecret, redactDeep } from './redaction.js';
 import type { UsageRecord } from './types.js';
 
 export interface DiagnosticEndpoint {
@@ -42,7 +42,7 @@ export interface DiagnosticsInput {
 }
 
 export function createDiagnosticsBundle(input: DiagnosticsInput): DiagnosticsBundle {
-  return {
+  const bundle: DiagnosticsBundle = {
     generatedAt: input.generatedAt,
     endpoints: input.endpoints,
     usage: input.usage,
@@ -50,6 +50,8 @@ export function createDiagnosticsBundle(input: DiagnosticsInput): DiagnosticsBun
     secretStorageMode: input.secretStorageMode,
     notes: input.notes ?? [],
   };
+  // 诊断包出口强制脱敏：日志与备注可能含上游回显文本
+  return redactDeep(bundle);
 }
 
 /** 返回命中明文的密钥数量；0 才允许外发 */

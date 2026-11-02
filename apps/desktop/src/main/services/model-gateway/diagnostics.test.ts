@@ -57,19 +57,37 @@ describe('诊断包', () => {
     expect(countPlaintextSecrets(bundle, [SECRET])).toBe(0);
   });
 
-  it('一旦有明文混入即被扫描发现（防止误发诊断包）', () => {
+  it('诊断包出口强制脱敏：明文与无前缀密钥都不会进包', () => {
+    const opaque = 'Zx9Qw8Er7Ty6Ui5Op4As3Df2';
     const bundle = createDiagnosticsBundle({
       generatedAt: 1,
       endpoints: [],
       usage: [],
       logs: [
         { code: 'LEAK', requestId: 'req-1', endpointId: 'dep.deepseek', message: `key=${SECRET}` },
+        {
+          code: 'ECHO',
+          requestId: 'req-1',
+          endpointId: 'dep.deepseek',
+          message: `上游回显 ${opaque}`,
+        },
       ],
       secretStorageMode: 'encrypted-file',
-      notes: ['降级存储'],
+      notes: ['降级存储', 'Authorization: Bearer abcdef0123456789'],
     });
-    expect(countPlaintextSecrets(bundle, [SECRET])).toBe(1);
-    expect(containsAnySecret(bundle, [SECRET])).toBe(true);
+    const serialized = JSON.stringify(bundle);
+    expect(serialized).not.toContain(SECRET);
+    expect(serialized).not.toContain(opaque);
+    expect(serialized).not.toContain('abcdef0123456789');
+    expect(serialized).toContain('[REDACTED]');
+    expect(countPlaintextSecrets(bundle, [SECRET, opaque])).toBe(0);
+  });
+
+  it('扫描器仍能发现未经出口脱敏的明文（防止误发）', () => {
+    const raw = {
+      logs: [{ message: `key=${SECRET}` }],
+    };
+    expect(containsAnySecret(raw, [SECRET])).toBe(true);
   });
 
   it('redactSecrets 精确替换密钥并保持结构', () => {

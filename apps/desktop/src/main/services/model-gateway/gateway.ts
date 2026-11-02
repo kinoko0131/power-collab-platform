@@ -13,6 +13,7 @@
  */
 import { assertEndpointEgress } from './endpoint-guard.js';
 import { GatewayError, isGatewayError } from './errors.js';
+import { createRedactingLogger } from './redaction.js';
 import { buildUsageRecord } from './usage.js';
 import type {
   EndpointConfig,
@@ -82,6 +83,8 @@ export async function* streamChat(
 ): AsyncGenerator<GatewayEvent> {
   const startedAt = deps.clock.now();
   const attempt = request.attempt ?? 1;
+  // 日志出口统一脱敏：调用方注入的 logger 可能直写文件/诊断包，不能依赖它自觉
+  const logger = createRedactingLogger(deps.logger);
   const endpoint = deps.endpoints.get(request.endpointId);
   if (endpoint === undefined) {
     throw new GatewayError({
@@ -119,7 +122,7 @@ export async function* streamChat(
     clock: deps.clock,
     state: { receivedDeltas: 0 },
     onDiagnostic: (diagnostic) => {
-      deps.logger.log({
+      logger.log({
         level: 'warn',
         code: diagnostic.code,
         requestId: request.requestId,
@@ -142,7 +145,7 @@ export async function* streamChat(
     model: endpoint.model,
     startedAt,
   };
-  deps.logger.log({
+  logger.log({
     level: 'info',
     code: 'MODEL-REQUEST-START',
     requestId: request.requestId,
@@ -229,7 +232,7 @@ export async function* streamChat(
       }),
     );
     recorded = true;
-    deps.logger.log({
+    logger.log({
       level: 'info',
       code: 'MODEL-REQUEST-DONE',
       requestId: request.requestId,
@@ -269,7 +272,7 @@ export async function* streamChat(
         }),
       );
     }
-    deps.logger.log({
+    logger.log({
       level: 'warn',
       code: gatewayError.code,
       requestId: request.requestId,

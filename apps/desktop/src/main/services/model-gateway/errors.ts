@@ -4,6 +4,7 @@
  * 作者：Sam（@sam）
  */
 import type { GatewayErrorPort } from './types.js';
+import { redactText } from './redaction.js';
 
 export interface GatewayErrorInput {
   code: string;
@@ -28,7 +29,8 @@ export class GatewayError extends Error implements GatewayErrorPort {
   readonly retryAfterMs?: number;
 
   constructor(input: GatewayErrorInput) {
-    super(input.message);
+    // 异常序列化出口：即使上游回显了凭证，也不允许原样带出
+    super(redactText(input.message));
     this.name = 'GatewayError';
     this.code = input.code;
     this.errorClass = input.errorClass;

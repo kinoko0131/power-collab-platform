@@ -130,7 +130,7 @@ export function classifyHttpStatus(
   else if (status === 422) {
     const hit = CONTEXT_OVERFLOW_HINTS.some((hint) => message.toLowerCase().includes(hint));
     code = hit ? 'ASTER-MODEL-CONTEXT' : 'ASTER-MODEL-BAD-REQUEST';
-  } else if (status >= 500 && status <= 504) code = 'ASTER-MODEL-SERVER';
+  } else if (status >= 500 && status <= 599) code = 'ASTER-MODEL-SERVER';
   else if (status === 408) {
     code = 'ASTER-MODEL-TIMEOUT';
     explicitClass = 'timeout';
@@ -218,14 +218,30 @@ export function classifyThrown(
 }
 
 /**
- * 脱敏：移除 URL 查询串、Bearer 值、api_key/Authorization 片段与常见密钥前缀。
+ * 脱敏：移除 URL 查询串、Bearer 值、api_key/Authorization 片段、常见密钥前缀，
+ * 以及无前缀但形态为长随机串的凭证（上游回显非 `sk-` 密钥时的兜底）。
  * 保留域名与路径（诊断需要），但绝不保留查询串与凭证。
  */
 export function sanitizeErrorMessage(message: string): string {
   let output = message;
   output = output.replace(/(https?:\/\/[^\s?#]+)\?\S*/gi, '$1');
   output = output.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]');
-  output = output.replace(/(api[_-]?key|authorization)=[^&\s,;]+/gi, '$1=[REDACTED]');
+  output = output.replace(
+    /(api[_-]?key|authorization|access[_-]?token|refresh[_-]?token|secret|password)(\s*[=:]\s*)([^&"'\s,;]+)/gi,
+    '$1$2[REDACTED]',
+  );
   output = output.replace(/sk-[A-Za-z0-9_-]{8,}/g, '[REDACTED]');
+  output = output.replace(/\b[A-Za-z0-9_-]{20,}\b/g, (token) =>
+    looksLikeOpaqueSecret(token) ? '[REDACTED]' : token,
+  );
   return output.slice(0, 512);
+}
+
+/** 长随机串启发式：≥20、字母+数字混合；uuid/路径/域名不误伤 */
+function looksLikeOpaqueSecret(token: string): boolean {
+  if (token.length < 20) return false;
+  if (!/[0-9]/.test(token) || !/[A-Za-z]/.test(token)) return false;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(token)) return false;
+  if (token.includes('/') || token.includes('.') || token.includes(':')) return false;
+  return true;
 }
