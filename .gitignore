@@ -44,9 +44,16 @@ snapshots/
 checkpoints/
 logs/
 *.log
+# 证据包例外（spec/33 §4.5 AG-1）：reports/** 下的 logs/ 是可复算证据，必须入库；
+# 根级与业务目录的 logs/ 仍按本地产物忽略。否定规则必须写在忽略规则之后。
+!reports/**/logs/
+!reports/**/logs/**
 
 # ---- 测试与覆盖率 ----
 coverage/
+# 同上：仅放行证据包内的 coverage 摘要（coverage-summary.json）
+!reports/**/coverage/
+!reports/**/coverage/**
 .nyc_output/
 playwright-report/
 test-results/
