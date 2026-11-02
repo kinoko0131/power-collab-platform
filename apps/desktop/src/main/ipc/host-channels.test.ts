@@ -1,0 +1,327 @@
+/**
+ * 宿主通道接线测试（M1 workspace/file + M3 settings/model）。
+ *
+ * 每个新通道固定三条用例：
+ * 1) 未注册通道必拒绝（router 注册面 = handlers Map，未登记即调不到）；
+ * 2) 参数校验必拒绝（缺 traceId / 缺必填字段一律 ASTER-IPC-INVALID-ARGS）；
+ * 3) 正常调用返回统一信封 `{ ok: true, value, traceId }`。
+ *
+ * 断言通过捕获 `ipcMain.handle` 的注册表驱动，不依赖真实 Electron。
+ *
+ * 作者：Sam（@sam）
+ */
+import { pathToFileURL } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  IPC_CHANNELS,
+  fsReadDir,
+  fsReadFile,
+  fsSave,
+  fsWatch,
+  modelChat,
+  settingsGet,
+  settingsSave,
+  workspaceCreate,
+  workspaceListRecent,
+  workspaceOpen,
+  workspaceRemoveRecent,
+  type AnyIpcChannel,
+  type IpcResult,
+} from '@aster/contracts';
+import type { BrowserWindow } from 'electron';
+
+import type { AgentSnapshot, AgentSupervisor } from '../lifecycle/agent-supervisor.js';
+import type { Logger } from '../lifecycle/logger.js';
+import { createIpcHandlers, type HostServiceAdapters } from './handlers.js';
+import { registerIpcRouter } from './router.js';
+
+const TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+const WORKSPACE_ID = '0123456789abcdef0123456789abcdef';
+const SHA256 = 'a'.repeat(64);
+const ALLOWED_URL = pathToFileURL('/app/dist/renderer/index.html').href;
+const FRAME = { frameTreeNodeId: 7, processId: 4242, url: ALLOWED_URL };
+
+const electronMock = vi.hoisted(() => ({
+  registrations: [] as { channel: string; handler: (...args: never[]) => unknown }[],
+}));
+
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: (channel: string, handler: (...args: never[]) => unknown): void => {
+      electronMock.registrations.push({ channel, handler });
+    },
+  },
+}));
+
+const RECORD = {
+  endpointId: 'ep-1',
+  label: '默认端点',
+  provider: 'deepseek' as const,
+  baseUrl: 'https://api.deepseek.com',
+  model: 'deepseek-chat',
+  contextWindowLimit: 64000,
+  maxOutputTokens: 4096,
+  enabled: true,
+  secretStorageMode: 'system-keychain' as const,
+  updatedAt: 1_000,
+};
+
+/** 每个通道的最小合法请求与适配器返回值，值必须能通过通道 response schema */
+const CASES: readonly {
+  readonly channel: AnyIpcChannel;
+  readonly request: Record<string, unknown>;
+  readonly value: unknown;
+}[] = [
+  {
+    channel: workspaceOpen,
+    request: { traceId: TRACE_ID, path: '/tmp/ws' },
+    value: {
+      workspaceId: WORKSPACE_ID,
+      rootPath: '/tmp/ws',
+      trustState: 'trusted',
+      readOnly: false,
+      hasGitDir: true,
+      openedAt: 1,
+    },
+  },
+  {
+    channel: workspaceCreate,
+    request: { traceId: TRACE_ID, parentPath: '/tmp', name: 'ws' },
+    value: { workspaceId: WORKSPACE_ID, rootPath: '/tmp/ws' },
+  },
+  {
+    channel: workspaceListRecent,
+    request: { traceId: TRACE_ID, limit: 5 },
+    value: { items: [] },
+  },
+  {
+    channel: workspaceRemoveRecent,
+    request: { traceId: TRACE_ID, path: '/tmp/ws' },
+    value: { ok: true },
+  },
+  {
+    channel: fsReadDir,
+    request: { traceId: TRACE_ID, workspaceId: WORKSPACE_ID, path: 'src' },
+    value: {
+      entries: [],
+      total: 0,
+      returned: 0,
+      nextCursor: null,
+      virtualized: false,
+      ignored: false,
+    },
+  },
+  {
+    channel: fsReadFile,
+    request: { traceId: TRACE_ID, workspaceId: WORKSPACE_ID, path: 'src/a.ts' },
+    value: {
+      path: 'src/a.ts',
+      encoding: 'utf-8',
+      content: '',
+      sizeBytes: 0,
+      sha256: SHA256,
+      readOnly: false,
+      readOnlyReasons: [],
+      warnings: [],
+      truncated: false,
+    },
+  },
+  {
+    channel: fsSave,
+    request: {
+      traceId: TRACE_ID,
+      workspaceId: WORKSPACE_ID,
+      path: 'src/a.ts',
+      content: 'x',
+    },
+    value: { path: 'src/a.ts', sha256: SHA256, sizeBytes: 1, created: false },
+  },
+  {
+    channel: fsWatch,
+    request: { traceId: TRACE_ID, workspaceId: WORKSPACE_ID },
+    value: { subscriptionId: 'sub-1' },
+  },
+  {
+    channel: settingsGet,
+    request: { traceId: TRACE_ID },
+    value: { records: [RECORD] },
+  },
+  {
+    channel: settingsSave,
+    request: {
+      traceId: TRACE_ID,
+      input: {
+        endpointId: 'ep-1',
+        label: '默认端点',
+        provider: 'deepseek',
+        baseUrl: 'https://api.deepseek.com',
+        model: 'deepseek-chat',
+        contextWindowLimit: 64000,
+        enabled: true,
+      },
+    },
+    value: { record: RECORD, changedFields: ['label'], auditId: 'audit-1' },
+  },
+  {
+    channel: modelChat,
+    request: {
+      traceId: TRACE_ID,
+      request: {
+        requestId: 'req-1',
+        endpointId: 'ep-1',
+        model: 'deepseek-chat',
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+        maxOutputTokens: 256,
+        stream: false,
+        metadata: { traceId: TRACE_ID, sessionId: 's-1', purpose: 'chat' },
+      },
+    },
+    value: {
+      requestId: 'req-1',
+      finishReason: 'stop',
+      content: 'ok',
+      toolCalls: [],
+      usage: { promptTokens: 1, completionTokens: 1 },
+    },
+  },
+];
+
+/** 以 CASES 的值构造全量适配器，保证每条通道都有接线目标 */
+function createAdapters(): HostServiceAdapters {
+  const reply = (value: unknown) => async (): Promise<unknown> => value;
+  const byName = new Map(CASES.map((item) => [item.channel.name, item.value]));
+  const pick = (channel: AnyIpcChannel): (() => Promise<unknown>) =>
+    reply(byName.get(channel.name));
+
+  return {
+    workspace: {
+      open: pick(workspaceOpen),
+      create: pick(workspaceCreate),
+      listRecent: pick(workspaceListRecent),
+      removeRecent: pick(workspaceRemoveRecent),
+    },
+    fs: {
+      readDir: pick(fsReadDir),
+      readFile: pick(fsReadFile),
+      save: pick(fsSave),
+      watch: pick(fsWatch),
+    },
+    settings: { get: pick(settingsGet), save: pick(settingsSave) },
+    model: { chat: pick(modelChat) },
+  };
+}
+
+const SNAPSHOT: AgentSnapshot = { state: 'ready', restarts: 0, lastHeartbeatAt: 1, pid: 4321 };
+
+function createAgent(): AgentSupervisor {
+  return {
+    snapshot: (): AgentSnapshot => SNAPSHOT,
+    request: async (): Promise<unknown> => ({ pong: true, seq: 1, agentPid: 4321 }),
+  } as unknown as AgentSupervisor;
+}
+
+function createLogger(): Logger {
+  const noop = (): void => undefined;
+  return { debug: noop, info: noop, warn: noop, error: noop };
+}
+
+afterEach(() => {
+  electronMock.registrations.length = 0;
+});
+
+interface Harness {
+  readonly invoke: (channelName: string, request: unknown) => Promise<IpcResult<unknown>>;
+  readonly channels: readonly string[];
+}
+
+function createHarness(host: HostServiceAdapters): Harness {
+  electronMock.registrations.length = 0;
+  const map = createIpcHandlers({
+    version: '0.1.0',
+    buildId: 'test',
+    startedAt: 0,
+    agent: createAgent(),
+    host,
+  });
+  registerIpcRouter({
+    logger: createLogger(),
+    getMainWindow: () =>
+      ({
+        webContents: { isDestroyed: () => false, mainFrame: FRAME },
+      }) as unknown as BrowserWindow,
+    allowedUrlPrefixes: [ALLOWED_URL],
+    handlers: map,
+  });
+
+  const invoke = async (channelName: string, request: unknown): Promise<IpcResult<unknown>> => {
+    const registration = electronMock.registrations.find((item) => item.channel === channelName);
+    if (registration === undefined) {
+      throw new Error(`通道未注册：${channelName}`);
+    }
+    // 真实 ipcMain 传给处理器的是 invoke 事件对象，来源校验读取 event.senderFrame
+    return (await registration.handler(
+      { senderFrame: FRAME } as never,
+      request as never,
+    )) as IpcResult<unknown>;
+  };
+
+  return { invoke, channels: [...map.keys()] };
+}
+
+describe('宿主通道注册面', () => {
+  it('handlers Map 覆盖 14 条登记通道，未登记通道不会被 ipcMain.handle 注册', () => {
+    const harness = createHarness(createAdapters());
+
+    expect(new Set(harness.channels)).toEqual(new Set(IPC_CHANNELS.map((c) => c.name)));
+    expect(electronMock.registrations).toHaveLength(IPC_CHANNELS.length);
+    expect(electronMock.registrations.map((item) => item.channel)).not.toContain(
+      'aster.v1.evil.channel',
+    );
+  });
+
+  it('未注册通道调用必拒绝', async () => {
+    const harness = createHarness(createAdapters());
+
+    await expect(harness.invoke('aster.v1.evil.channel', { traceId: TRACE_ID })).rejects.toThrow(
+      /通道未注册/,
+    );
+  });
+});
+
+describe.each(CASES)('通道 $channel.name', ({ channel, request, value }) => {
+  it('正常调用返回统一信封', async () => {
+    const harness = createHarness(createAdapters());
+    const result = await harness.invoke(channel.name, request);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error(`期望成功信封：${JSON.stringify(result.error)}`);
+    }
+    expect(result.value).toEqual(value);
+    expect(result.traceId).toBe(TRACE_ID);
+  });
+
+  it('参数校验失败返回 ASTER-IPC-INVALID-ARGS', async () => {
+    const harness = createHarness(createAdapters());
+    // 缺 traceId 必然失败；请求只有 traceId 的通道用非法类型再证一次
+    const result = await harness.invoke(channel.name, { traceId: 'not-a-ulid' });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error('期望失败信封');
+    }
+    expect(result.error.code).toBe('ASTER-IPC-INVALID-ARGS');
+    expect(result.error.details?.['channel']).toBe(channel.name);
+  });
+
+  it('适配器未装配时返回 ASTER-IPC-UNIMPLEMENTED', async () => {
+    const harness = createHarness({});
+    const result = await harness.invoke(channel.name, request);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error('期望失败信封');
+    }
+    expect(result.error.code).toBe('ASTER-IPC-UNIMPLEMENTED');
+  });
+});
