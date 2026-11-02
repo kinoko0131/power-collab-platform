@@ -42,7 +42,7 @@
     "mergeCommit": "0c7d5fa7228448d52085eefd1c2401a7720de5a5",
     "codeHead": "1bb7a43dc33ae1dc2c95570a246d9dde82ebab29",
     "diffRange": "b1c6d427eec497355a776013de264cc55abdc53a..1bb7a43dc33ae1dc2c95570a246d9dde82ebab29",
-    "evidenceCommit": "PENDING",
+    "evidenceCommit": "63eb8c51ecb29b035f291efad6bcdb2bee6d1026",
     "note": "第四轮收尾：origin/main 前进两次（5b34744 M1 → b1c6d42 PR#9 契约修订），已以 merge commit 0c7d5fa 合入本分支（不 rebase/不 force），基线由 fd61e12 更新为 b1c6d42；codeHead 为 preload 白名单同步提交 1bb7a43；PR #4 未合并"
   },
   "env": {
