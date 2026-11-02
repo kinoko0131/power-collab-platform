@@ -1,0 +1,46 @@
+/**
+ * IPC 来源守卫单测（spec/33 §3 G1、spec/34 §1.4：security 位置）。
+ * 前缀必须精确到 renderer/index.html；目录、相邻目录与远程协议一律拒绝。
+ *
+ * 作者：Sam（@sam）
+ */
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+import { isTrustedSourceUrl } from './guard.js';
+
+// apps/desktop/src/main/ipc → 仓库根，共 5 层
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..');
+const RENDERER_HTML = path.join(REPO_ROOT, 'apps/desktop/dist/renderer/index.html');
+const RENDERER_URL = pathToFileURL(RENDERER_HTML).href;
+const ALLOWED_PREFIXES = [RENDERER_URL];
+
+describe('isTrustedSourceUrl', () => {
+  it('接受渲染页自身以及带 hash 的地址', () => {
+    expect(isTrustedSourceUrl(RENDERER_URL, ALLOWED_PREFIXES)).toBe(true);
+    expect(isTrustedSourceUrl(`${RENDERER_URL}#main`, ALLOWED_PREFIXES)).toBe(true);
+  });
+
+  it('拒绝 http(s)、目录外文件、前缀相近目录、目录地址与空字符串', () => {
+    expect(isTrustedSourceUrl('https://example.com/', ALLOWED_PREFIXES)).toBe(false);
+    expect(isTrustedSourceUrl('http://localhost:3000/index.html', ALLOWED_PREFIXES)).toBe(false);
+    expect(isTrustedSourceUrl('file:///tmp/evil.html', ALLOWED_PREFIXES)).toBe(false);
+
+    const similarDirectory = pathToFileURL(
+      path.join(REPO_ROOT, 'apps/desktop/dist/renderer-evil/index.html'),
+    ).href;
+    expect(isTrustedSourceUrl(similarDirectory, ALLOWED_PREFIXES)).toBe(false);
+
+    const directoryUrl = pathToFileURL(path.join(REPO_ROOT, 'apps/desktop/dist/renderer/')).href;
+    expect(isTrustedSourceUrl(directoryUrl, ALLOWED_PREFIXES)).toBe(false);
+
+    expect(isTrustedSourceUrl('', ALLOWED_PREFIXES)).toBe(false);
+  });
+
+  it('空或空字符串前缀不会误放行远程地址', () => {
+    expect(isTrustedSourceUrl('https://example.com/', [])).toBe(false);
+    expect(isTrustedSourceUrl('https://example.com/', [''])).toBe(false);
+  });
+});
