@@ -1,7 +1,7 @@
 # name: 10-f02-threshold-9599
 # command: bash /tmp/b1r3/threshold-case.sh 95 99
-# startedAt: 2026-11-02T22:38:22.657Z
-# durationMs: 48
+# startedAt: 2026-11-02T23:03:20.752Z
+# durationMs: 51
 # exitCode: 0
 
 ### thresholds.yaml core 现为 95/99
@@ -14,8 +14,8 @@ global:
 {
   "ok": false,
   "global": {
-    "lines": 92.97,
-    "branches": 82.73
+    "lines": 94.23,
+    "branches": 85.53
   },
   "core": [
     {
@@ -28,9 +28,9 @@ global:
     {
       "file": "apps/desktop/src/main/ipc/router.ts",
       "lines": 100,
-      "branches": 97.72,
+      "branches": 97.82,
       "ok": false,
-      "reason": "行 100% / 分支 97.72% 未达 95/99"
+      "reason": "行 100% / 分支 97.82% 未达 95/99"
     },
     {
       "file": "apps/desktop/src/main/ipc/handlers.ts",

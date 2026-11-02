@@ -1,14 +1,14 @@
 # name: 07-coverage-core
 # command: node scripts/gates/coverage-core.mjs
-# startedAt: 2026-11-02T22:38:22.489Z
-# durationMs: 23
+# startedAt: 2026-11-02T23:03:20.528Z
+# durationMs: 27
 # exitCode: 0
 
 {
   "ok": true,
   "global": {
-    "lines": 92.97,
-    "branches": 82.73
+    "lines": 94.23,
+    "branches": 85.53
   },
   "core": [
     {
@@ -21,7 +21,7 @@
     {
       "file": "apps/desktop/src/main/ipc/router.ts",
       "lines": 100,
-      "branches": 97.72,
+      "branches": 97.82,
       "ok": true,
       "reason": "pass"
     },
