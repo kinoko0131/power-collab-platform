@@ -67,3 +67,5 @@ export type {
   CassetteTransportOptions,
   AdvancingClock,
 } from './transport/cassette.js';
+export { createHttpTransport } from './transport/http.js';
+export type { HttpTransportOptions } from './transport/http.js';
