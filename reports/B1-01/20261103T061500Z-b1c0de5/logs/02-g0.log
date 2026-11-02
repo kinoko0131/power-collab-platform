@@ -1,7 +1,7 @@
 # name: 02-g0
 # command: corepack pnpm g0
-# startedAt: 2026-11-02T22:36:27.389Z
-# durationMs: 3230
+# startedAt: 2026-11-02T23:03:10.109Z
+# durationMs: 4361
 # exitCode: 1
 
 
@@ -29,12 +29,36 @@ All matched files use Prettier code style!
   "ok": false,
   "mode": "verify",
   "locked": 23,
-  "checked": 33,
-  "testFiles": 21,
+  "checked": 50,
+  "testFiles": 38,
   "drift": [
     {
       "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
       "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/editor/editor-view-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/file-tree-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/recent-projects.test.ts",
+      "reason": "new"
     },
     {
       "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
@@ -73,15 +97,77 @@ All matched files use Prettier code style!
       "reason": "new"
     },
     {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "packages/editor-host/src/editor-session.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/language.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/monaco-adapter.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/save-flow.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/atomic-save.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/directory.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/file-read.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/ignore.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.acceptance.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/watcher.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/workspace.test.ts",
+      "reason": "new"
+    },
+    {
       "path": "vitest.config.ts",
       "reason": "new"
     }
   ]
 }
  ELIFECYCLE  Command failed with exit code 1.
-[no-skip] 扫描文件 122 个，命中 0 处
-[tests-lock] locked=23 checked=33 drift=11
+[no-skip] 扫描文件 171 个，命中 0 处
+[tests-lock] locked=23 checked=50 drift=31
 [tests-lock] apps/desktop/src/e2e/m0-smoke.test.ts -> changed
+[tests-lock] apps/desktop/src/main/ipc/handlers.test.ts -> changed
+[tests-lock] apps/desktop/src/main/ipc/host-channels.test.ts -> new
+[tests-lock] apps/desktop/src/preload/api.test.ts -> changed
+[tests-lock] apps/desktop/src/renderer/features/editor/editor-view-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/file-tree-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/recent-projects.test.ts -> new
 [tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts -> new
 [tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts -> new
 [tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts -> new
@@ -91,4 +177,18 @@ All matched files use Prettier code style!
 [tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
 [tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
 [tests-lock] ops/gates/thresholds.yaml -> new
+[tests-lock] packages/contracts/test/contracts.test.ts -> changed
+[tests-lock] packages/editor-host/src/editor-session.test.ts -> new
+[tests-lock] packages/editor-host/src/language.test.ts -> new
+[tests-lock] packages/editor-host/src/monaco-adapter.test.ts -> new
+[tests-lock] packages/editor-host/src/save-flow.test.ts -> new
+[tests-lock] packages/workspace-fs/src/atomic-save.test.ts -> new
+[tests-lock] packages/workspace-fs/src/directory.test.ts -> new
+[tests-lock] packages/workspace-fs/src/file-read.test.ts -> new
+[tests-lock] packages/workspace-fs/src/ignore.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.acceptance.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.test.ts -> new
+[tests-lock] packages/workspace-fs/src/recent-projects.test.ts -> new
+[tests-lock] packages/workspace-fs/src/watcher.test.ts -> new
+[tests-lock] packages/workspace-fs/src/workspace.test.ts -> new
 [tests-lock] vitest.config.ts -> new

@@ -1,7 +1,7 @@
 # name: 03-g1
 # command: corepack pnpm g1
-# startedAt: 2026-11-02T22:36:30.643Z
-# durationMs: 794
+# startedAt: 2026-11-02T23:03:14.495Z
+# durationMs: 1394
 # exitCode: 0
 
 
@@ -11,21 +11,38 @@
 
  RUN  v2.1.9 <WORKTREE>
 
- ✓ apps/desktop/src/main/ipc/guard.test.ts (8 tests) 2ms
- ✓ apps/desktop/src/main/security.test.ts (4 tests) 2ms
  ✓ apps/desktop/src/main/window.test.ts (11 tests) 3ms
- ✓ packages/contracts/test/contracts.test.ts (8 tests) 8ms
- ✓ apps/desktop/src/preload/api.test.ts (9 tests) 5ms
- ✓ apps/desktop/src/main/ipc/handlers.test.ts (10 tests) 7ms
- ✓ apps/desktop/src/main/lifecycle/agent-supervisor.test.ts (9 tests) 9ms
- ✓ packages/agent-runtime/src/agent-worker.test.ts (6 tests) 11ms
- ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 15ms
- ✓ apps/desktop/src/main/lifecycle/logger.test.ts (4 tests) 3ms
- ✓ apps/desktop/src/main/ipc/channel-contract.test.ts (3 tests) 3ms
- ✓ apps/desktop/src/security/renderer-isolation.test.ts (4 tests) 4ms
+ ✓ packages/workspace-fs/src/path-guard.acceptance.test.ts (15 tests) 22ms
+ ✓ packages/contracts/test/contracts.test.ts (15 tests) 14ms
+ ✓ apps/desktop/src/main/ipc/handlers.test.ts (10 tests) 6ms
+ ✓ apps/desktop/src/preload/api.test.ts (26 tests) 7ms
+ ✓ apps/desktop/src/main/lifecycle/agent-supervisor.test.ts (9 tests) 15ms
+ ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 17ms
+ ✓ apps/desktop/src/main/ipc/host-channels.test.ts (41 tests) 17ms
+ ✓ packages/workspace-fs/src/atomic-save.test.ts (10 tests) 89ms
+ ✓ packages/editor-host/src/editor-session.test.ts (10 tests) 3ms
+ ✓ packages/editor-host/src/save-flow.test.ts (8 tests) 4ms
+ ✓ packages/workspace-fs/src/file-read.test.ts (11 tests) 32ms
+ ✓ packages/workspace-fs/src/workspace.test.ts (9 tests) 39ms
+ ✓ packages/workspace-fs/src/watcher.test.ts (7 tests) 40ms
+ ✓ packages/agent-runtime/src/agent-worker.test.ts (6 tests) 12ms
+ ✓ packages/workspace-fs/src/directory.test.ts (12 tests) 410ms
+ ✓ packages/workspace-fs/src/path-guard.test.ts (13 tests) 187ms
+ ✓ apps/desktop/src/renderer/features/files/file-tree-model.test.ts (11 tests) 7ms
+ ✓ apps/desktop/src/main/ipc/guard.test.ts (8 tests) 2ms
+ ✓ apps/desktop/src/main/security.test.ts (4 tests) 4ms
+ ✓ packages/editor-host/src/monaco-adapter.test.ts (5 tests) 3ms
+ ✓ apps/desktop/src/main/lifecycle/logger.test.ts (4 tests) 5ms
+ ✓ apps/desktop/src/security/renderer-isolation.test.ts (4 tests) 8ms
+ ✓ packages/workspace-fs/src/ignore.test.ts (11 tests) 30ms
+ ✓ apps/desktop/src/renderer/features/editor/editor-view-model.test.ts (9 tests) 9ms
+ ✓ packages/workspace-fs/src/recent-projects.test.ts (6 tests) 2ms
+ ✓ apps/desktop/src/renderer/features/files/recent-projects.test.ts (4 tests) 2ms
+ ✓ packages/editor-host/src/language.test.ts (4 tests) 3ms
+ ✓ apps/desktop/src/main/ipc/channel-contract.test.ts (3 tests) 2ms
 
- Test Files  12 passed (12)
-      Tests  97 passed (97)
-   Start at  06:36:30
-   Duration  442ms (transform 325ms, setup 0ms, collect 825ms, tests 73ms, environment 1ms, prepare 671ms)
+ Test Files  29 passed (29)
+      Tests  307 passed (307)
+   Start at  07:03:14
+   Duration  1.03s (transform 704ms, setup 0ms, collect 1.67s, tests 996ms, environment 3ms, prepare 1.70s)
 

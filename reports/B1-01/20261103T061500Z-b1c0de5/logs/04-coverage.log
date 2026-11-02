@@ -1,7 +1,7 @@
 # name: 04-coverage
 # command: corepack pnpm test:coverage
-# startedAt: 2026-11-02T22:36:31.461Z
-# durationMs: 944
+# startedAt: 2026-11-02T23:03:15.915Z
+# durationMs: 1694
 # exitCode: 0
 
 
@@ -12,36 +12,53 @@
  RUN  v2.1.9 <WORKTREE>
       Coverage enabled with v8
 
- ✓ apps/desktop/src/main/ipc/guard.test.ts (8 tests) 2ms
  ✓ apps/desktop/src/main/window.test.ts (11 tests) 3ms
- ✓ apps/desktop/src/main/security.test.ts (4 tests) 3ms
- ✓ packages/contracts/test/contracts.test.ts (8 tests) 7ms
+ ✓ packages/workspace-fs/src/path-guard.acceptance.test.ts (15 tests) 16ms
+ ✓ apps/desktop/src/main/lifecycle/agent-supervisor.test.ts (9 tests) 6ms
+ ✓ apps/desktop/src/preload/api.test.ts (26 tests) 7ms
+ ✓ apps/desktop/src/main/ipc/handlers.test.ts (10 tests) 7ms
+ ✓ packages/contracts/test/contracts.test.ts (15 tests) 31ms
+ ✓ apps/desktop/src/main/ipc/host-channels.test.ts (41 tests) 26ms
+ ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 17ms
+ ✓ packages/editor-host/src/editor-session.test.ts (10 tests) 26ms
+ ✓ packages/workspace-fs/src/directory.test.ts (12 tests) 344ms
+ ✓ packages/workspace-fs/src/watcher.test.ts (7 tests) 40ms
+ ✓ packages/workspace-fs/src/atomic-save.test.ts (10 tests) 91ms
+ ✓ packages/workspace-fs/src/workspace.test.ts (9 tests) 42ms
  ✓ packages/agent-runtime/src/agent-worker.test.ts (6 tests) 6ms
- ✓ apps/desktop/src/preload/api.test.ts (9 tests) 9ms
- ✓ apps/desktop/src/main/ipc/handlers.test.ts (10 tests) 9ms
- ✓ apps/desktop/src/main/lifecycle/agent-supervisor.test.ts (9 tests) 9ms
- ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 12ms
- ✓ apps/desktop/src/security/renderer-isolation.test.ts (4 tests) 3ms
- ✓ apps/desktop/src/main/lifecycle/logger.test.ts (4 tests) 2ms
- ✓ apps/desktop/src/main/ipc/channel-contract.test.ts (3 tests) 2ms
+ ✓ packages/editor-host/src/save-flow.test.ts (8 tests) 6ms
+ ✓ packages/workspace-fs/src/file-read.test.ts (11 tests) 88ms
+ ✓ apps/desktop/src/renderer/features/files/file-tree-model.test.ts (11 tests) 3ms
+ ✓ packages/workspace-fs/src/path-guard.test.ts (13 tests) 210ms
+ ✓ apps/desktop/src/main/ipc/guard.test.ts (8 tests) 3ms
+ ✓ apps/desktop/src/security/renderer-isolation.test.ts (4 tests) 5ms
+ ✓ packages/editor-host/src/monaco-adapter.test.ts (5 tests) 4ms
+ ✓ apps/desktop/src/main/security.test.ts (4 tests) 4ms
+ ✓ packages/workspace-fs/src/ignore.test.ts (11 tests) 34ms
+ ✓ apps/desktop/src/main/lifecycle/logger.test.ts (4 tests) 4ms
+ ✓ apps/desktop/src/renderer/features/editor/editor-view-model.test.ts (9 tests) 6ms
+ ✓ packages/workspace-fs/src/recent-projects.test.ts (6 tests) 2ms
+ ✓ apps/desktop/src/main/ipc/channel-contract.test.ts (3 tests) 3ms
+ ✓ packages/editor-host/src/language.test.ts (4 tests) 2ms
+ ✓ apps/desktop/src/renderer/features/files/recent-projects.test.ts (4 tests) 2ms
 
- Test Files  12 passed (12)
-      Tests  97 passed (97)
-   Start at  06:36:31
-   Duration  559ms (transform 323ms, setup 0ms, collect 805ms, tests 67ms, environment 1ms, prepare 817ms)
+ Test Files  29 passed (29)
+      Tests  307 passed (307)
+   Start at  07:03:16
+   Duration  1.28s (transform 674ms, setup 0ms, collect 1.65s, tests 1.04s, environment 5ms, prepare 1.99s)
 
  % Coverage report from v8
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   92.97 |    82.73 |   93.05 |   92.97 |                   
+All files          |   94.23 |    85.53 |   94.28 |   94.23 |                   
  ...sktop/src/main |     100 |      100 |     100 |     100 |                   
   security.ts      |     100 |      100 |     100 |     100 |                   
   window.ts        |     100 |      100 |     100 |     100 |                   
- ...p/src/main/ipc |     100 |    98.57 |     100 |     100 |                   
+ ...p/src/main/ipc |     100 |    99.02 |     100 |     100 |                   
   guard.ts         |     100 |      100 |     100 |     100 |                   
   handlers.ts      |     100 |      100 |     100 |     100 |                   
-  router.ts        |     100 |    97.72 |     100 |     100 | 127               
+  router.ts        |     100 |    97.82 |     100 |     100 | 127               
  ...main/lifecycle |   86.45 |    69.81 |    86.2 |   86.45 |                   
   ...supervisor.ts |   84.98 |    69.87 |   94.73 |   84.98 | ...73-374,398-399 
   logger.ts        |   92.95 |    69.56 |      70 |   92.95 | 64-65,81-83       
@@ -49,23 +66,40 @@ All files          |   92.97 |    82.73 |   93.05 |   92.97 |
   api.ts           |     100 |      100 |     100 |     100 |                   
  ...nt-runtime/src |   92.36 |       84 |     100 |   92.36 |                   
   agent-worker.ts  |   92.36 |       84 |     100 |   92.36 | ...42-143,185-186 
- .../contracts/src |      94 |       80 |      80 |      94 |                   
+ .../contracts/src |   97.67 |    82.35 |   83.33 |   97.67 |                   
   ...t-protocol.ts |   84.21 |    57.14 |       0 |   84.21 | ...,53-54,106-111 
   errors.ts        |     100 |      100 |     100 |     100 |                   
+  events.ts        |     100 |      100 |     100 |     100 |                   
   ids.ts           |     100 |      100 |     100 |     100 |                   
   result.ts        |       0 |        0 |       0 |       0 |                   
- ...tracts/src/ipc |   94.39 |    66.66 |     100 |   94.39 |                   
+ ...tracts/src/ipc |   98.84 |    72.72 |     100 |   98.84 |                   
   ...ing-schema.ts |     100 |      100 |     100 |     100 |                   
   agent.ts         |     100 |      100 |     100 |     100 |                   
   app.ts           |     100 |      100 |     100 |     100 |                   
-  channel.ts       |   66.66 |       25 |     100 |   66.66 | 51-52,54-55,57-58 
+  channel.ts       |   78.57 |       25 |     100 |   78.57 | 63-64,66-67,69-70 
+  host.ts          |     100 |      100 |     100 |     100 |                   
   registry.ts      |     100 |      100 |     100 |     100 |                   
+ ...ditor-host/src |    98.9 |     85.5 |    92.3 |    98.9 |                   
+  ...or-session.ts |   99.11 |    84.84 |     100 |   99.11 | 199               
+  language.ts      |     100 |      100 |     100 |     100 |                   
+  ...co-adapter.ts |   94.87 |    81.81 |      80 |   94.87 | 84-85             
+  save-flow.ts     |     100 |    84.21 |     100 |     100 | 66,83-85          
+ ...rkspace-fs/src |   90.24 |    85.48 |   94.59 |   90.24 |                   
+  atomic-save.ts   |   85.61 |    79.54 |     100 |   85.61 | ...87-190,197-199 
+  directory.ts     |   89.83 |    86.36 |     100 |   89.83 | ...42-243,254-255 
+  errors.ts        |   92.64 |    66.66 |     100 |   92.64 | 90-91,101,103,106 
+  file-read.ts     |   95.37 |    91.04 |     100 |   95.37 | ...79-180,213-214 
+  ignore.ts        |   91.75 |    90.54 |     100 |   91.75 | ...14-115,222-223 
+  path-guard.ts    |   95.79 |    84.37 |     100 |   95.79 | ...40,174,199-200 
+  ...t-projects.ts |   98.18 |    78.57 |     100 |   98.18 | 37                
+  watcher.ts       |    77.7 |    86.27 |   66.66 |    77.7 | ...11-213,220-227 
+  workspace.ts     |   92.24 |     82.6 |     100 |   92.24 | ...57-158,165-166 
 -------------------|---------|----------|---------|---------|-------------------
 {
   "ok": true,
   "global": {
-    "lines": 92.97,
-    "branches": 82.73
+    "lines": 94.23,
+    "branches": 85.53
   },
   "core": [
     {
@@ -78,7 +112,7 @@ All files          |   92.97 |    82.73 |   93.05 |   92.97 |
     {
       "file": "apps/desktop/src/main/ipc/router.ts",
       "lines": 100,
-      "branches": 97.72,
+      "branches": 97.82,
       "ok": true,
       "reason": "pass"
     },
