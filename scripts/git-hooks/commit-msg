@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# commit-msg 钩子：校验提交信息是否符合 Conventional Commits 基本格式
+# 说明：git 在 pre-commit 阶段尚未生成提交信息（实测 COMMIT_EDITMSG 为空或残留上一次内容），
+#       因此提交信息校验必须放在 commit-msg 阶段，$1 为本次提交信息文件路径。
+# 作者：Sam（@sam）
+
+set -uo pipefail
+
+msg_file="${1:-}"
+if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
+  echo "[commit-msg] 未获取到提交信息文件，跳过校验" >&2
+  exit 0
+fi
+
+CONVENTIONAL_PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'
+
+# 忽略注释行与空行，取首个有效行作为标题
+subject="$(grep -v -E '^[[:space:]]*#' "$msg_file" 2>/dev/null | sed -e '/./,$!d' | head -n 1)"
+
+# 合并提交（Merge/Revert 自动生成的信息）不参与格式校验
+case "$subject" in
+  "Merge "*|'Revert "') exit 0 ;;
+esac
+
+if [ -z "$subject" ]; then
+  echo "[commit-msg] 提交信息为空，拒绝提交" >&2
+  exit 1
+fi
+
+if ! printf '%s' "$subject" | grep -Eq "$CONVENTIONAL_PATTERN"; then
+  echo "[commit-msg] 提交信息不符合 Conventional Commits 基本格式：$subject" >&2
+  echo "[commit-msg] 期望形如：type(scope): subject" >&2
+  echo "[commit-msg] type ∈ feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert" >&2
+  exit 1
+fi
+
+if [ "${#subject}" -gt 100 ]; then
+  echo "[commit-msg] 提交信息标题超过 100 字符：${#subject} 字符" >&2
+  exit 1
+fi
+
+exit 0
