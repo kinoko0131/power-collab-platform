@@ -86,6 +86,11 @@ function forgeDrill() {
     writeFileSync(path.join(work, 'README.md'), 'init\n');
     gitRun(work, ['add', 'README.md']);
     gitRun(work, ['commit', '-m', 'chore: init']);
+    // 正常路径也必须被正确识别（防止 tree 解析缺陷把合法提交误判为失配）
+    const normalSha = gitRun(work, ['rev-parse', 'HEAD']);
+    const normalRecord = readAuditLog(path.join(work, '.git')).find(
+      (item) => item.sha === normalSha,
+    );
 
     writeFileSync(path.join(work, 'benign.txt'), 'benign\n');
     gitRun(work, ['add', 'benign.txt']);
@@ -116,6 +121,7 @@ function forgeDrill() {
 
     return {
       step1Blocked: blocked,
+      normal: { hooks: normalRecord?.hooks ?? null, note: normalRecord?.note ?? null },
       forged: { hooks: forgedRecord?.hooks ?? null, reasons: forgedWarnings.map((w) => w.reason) },
       stale: { note: staleRecord?.note ?? null, hooks: staleRecord?.hooks ?? null },
     };
@@ -148,6 +154,9 @@ function selfTest() {
     mismatched.length === 1 &&
     mismatched[0].reason === 'trace-tree-mismatch' &&
     drill.step1Blocked &&
+    Array.isArray(drill.normal.hooks) &&
+    drill.normal.hooks.length === REQUIRED_HOOKS.length &&
+    drill.normal.note === null &&
     Array.isArray(drill.forged.hooks) &&
     drill.forged.hooks.length === 0 &&
     drill.forged.reasons.length > 0 &&

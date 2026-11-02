@@ -21,8 +21,8 @@ ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 head_tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"
 
 if [ -f "$audit_dir/pending.json" ]; then
-  # 从 pending 提取 tree（本文件与 pre-commit 共用固定字段格式）
-  pending_tree="$(sed -n 's#.*"tree":"([0-9a-f]*)".*#\1#p' "$audit_dir/pending.json" 2>/dev/null | head -n 1)"
+  # 从 pending 提取 tree（本文件与 pre-commit 共用固定字段格式；BSD/GNU sed 均需转义分组括号）
+  pending_tree="$(sed -n 's#.*"tree":"\([0-9a-f]*\)".*#\1#p' "$audit_dir/pending.json" 2>/dev/null | head -n 1)"
   if [ -n "$head_tree" ] && [ -n "$pending_tree" ] && [ "$head_tree" = "$pending_tree" ]; then
     hooks='["pre-commit"]'
     [ -f "$audit_dir/commit-msg" ] && hooks='["pre-commit","commit-msg"]'
