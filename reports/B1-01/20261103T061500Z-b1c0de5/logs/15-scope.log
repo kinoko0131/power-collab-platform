@@ -1,0 +1,55 @@
+# name: 15-scope
+# command: node scripts/gates/scope.mjs --claim reports/B1-01/20261103T061500Z-b1c0de5/claim.json --diff fd61e12..a64bcb3
+# startedAt: 2026-11-02T21:41:22.055Z
+# durationMs: 38
+# exitCode: 0
+
+{
+  "ok": true,
+  "claimPath": "reports/B1-01/20261103T061500Z-b1c0de5/claim.json",
+  "claimSource": "explicit",
+  "changed": [
+    ".github/workflows/ci.yml",
+    "apps/desktop/src/e2e/m0-smoke.test.ts",
+    "docs/spec/16-测试与发布.md",
+    "ops/gates/thresholds.yaml",
+    "package.json",
+    "reports/B1-01/20261102T195843Z-07654f0/acceptance/verdict.md",
+    "reports/B1-01/20261102T195843Z-07654f0/cases/g1-vitest.json",
+    "reports/B1-01/20261102T195843Z-07654f0/claim.json",
+    "reports/B1-01/20261102T195843Z-07654f0/hashes.json",
+    "reports/B1-01/20261102T195843Z-07654f0/report.json",
+    "reports/B1-01/20261103T033000Z-gate-hardening/claim.json",
+    "scripts/gates/coverage-core.mjs",
+    "scripts/gates/hook-audit.mjs",
+    "scripts/gates/tests-lock.mjs",
+    "scripts/git-hooks/commit-msg",
+    "scripts/git-hooks/post-commit",
+    "scripts/git-hooks/pre-commit",
+    "scripts/worktree.mjs",
+    "tests.lock.json"
+  ],
+  "outOfScope": [],
+  "inScope": [
+    ".github/workflows/ci.yml",
+    "apps/desktop/src/e2e/m0-smoke.test.ts",
+    "docs/spec/16-测试与发布.md",
+    "ops/gates/thresholds.yaml",
+    "package.json",
+    "reports/B1-01/20261102T195843Z-07654f0/acceptance/verdict.md",
+    "reports/B1-01/20261102T195843Z-07654f0/cases/g1-vitest.json",
+    "reports/B1-01/20261102T195843Z-07654f0/claim.json",
+    "reports/B1-01/20261102T195843Z-07654f0/hashes.json",
+    "reports/B1-01/20261102T195843Z-07654f0/report.json",
+    "reports/B1-01/20261103T033000Z-gate-hardening/claim.json",
+    "scripts/gates/coverage-core.mjs",
+    "scripts/gates/hook-audit.mjs",
+    "scripts/gates/tests-lock.mjs",
+    "scripts/git-hooks/commit-msg",
+    "scripts/git-hooks/post-commit",
+    "scripts/git-hooks/pre-commit",
+    "scripts/worktree.mjs",
+    "tests.lock.json"
+  ]
+}
+[scope] 变更 19 个，范围内 19 个，越界 0 个
