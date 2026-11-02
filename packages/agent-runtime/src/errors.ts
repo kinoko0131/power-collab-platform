@@ -46,6 +46,8 @@ export const RUNTIME_ERROR_CODES = [
   'ASTER-USER-CANCELLED',
   'ASTER-CANCELLED',
   'ASTER-TIMEOUT',
+  'ASTER-MODEL-CONTEXT',
+  'ASTER-MODEL-TOKEN-DRIFT',
   'ASTER-INTERNAL',
 ] as const;
 
@@ -97,6 +99,8 @@ const ERROR_SPECS: Record<RuntimeErrorCode, RuntimeErrorSpec> = {
   'ASTER-USER-CANCELLED': { message: '用户取消', retryable: false },
   'ASTER-CANCELLED': { message: '操作已取消', retryable: false },
   'ASTER-TIMEOUT': { message: '操作超时', retryable: true },
+  'ASTER-MODEL-CONTEXT': { message: '上下文超出模型窗口', retryable: true },
+  'ASTER-MODEL-TOKEN-DRIFT': { message: 'Token 估算与 provider 偏差过大', retryable: true },
   'ASTER-INTERNAL': { message: '运行时内部错误', retryable: false },
 };
 
@@ -121,7 +125,10 @@ export function isAgentRuntimeError(value: unknown): value is AgentRuntimeError 
 }
 
 /** 未知异常一律收敛为 ASTER-INTERNAL，禁止把原始 message 传给上层 */
-export function toRuntimeError(error: unknown, fallbackDetails: ErrorDetails = {}): AgentRuntimeError {
+export function toRuntimeError(
+  error: unknown,
+  fallbackDetails: ErrorDetails = {},
+): AgentRuntimeError {
   if (isAgentRuntimeError(error)) {
     return error;
   }
