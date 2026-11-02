@@ -6,9 +6,17 @@
  *
  * 作者：Sam（@sam）
  */
+import type { ErrorCode } from '@aster/contracts';
 import type { ErrorClass, GatewayError, ParseContext } from './types.js';
 
-/** 归一化错误码 → 分类与建议重试（建议不具约束力，最终以 §7.5 表为准） */
+/**
+ * 归一化错误码 → 分类与建议重试。
+ *
+ * 错误码闭集由 `@aster/contracts` 的 `ERROR_REGISTRY` 统一登记（唯一来源）：
+ * - 此处的键用 `satisfies Partial<Record<ErrorCode, …>>` 做编译期约束，未登记的码直接编译失败；
+ * - `retryableHint` 必须与契约 `ERROR_REGISTRY[code].retryable` 逐项相等，
+ *   由 `test/contract-alignment.test.ts` 运行时断言（spec/14 §7.5、spec/30 §2.4）。
+ */
 export const MODEL_ERRORS = {
   'ASTER-MODEL-BAD-REQUEST': { errorClass: 'bad_request', retryableHint: false },
   'ASTER-MODEL-AUTH': { errorClass: 'auth', retryableHint: false },
@@ -22,13 +30,15 @@ export const MODEL_ERRORS = {
   'ASTER-MODEL-CONTENT-FILTER': { errorClass: 'content_filter', retryableHint: false },
   'ASTER-MODEL-CANCELLED': { errorClass: 'cancelled', retryableHint: false },
   'ASTER-MODEL-TOOL-ARGS-INVALID': { errorClass: 'unknown', retryableHint: false },
-  'ASTER-MODEL-STREAM-MALFORMED': { errorClass: 'server', retryableHint: false },
+  'ASTER-MODEL-STREAM-MALFORMED': { errorClass: 'server', retryableHint: true },
   'ASTER-MODEL-UNKNOWN': { errorClass: 'unknown', retryableHint: false },
   'ASTER-MODEL-EGRESS-DENIED': { errorClass: 'unknown', retryableHint: false },
   'ASTER-MODEL-ENDPOINT-UNKNOWN': { errorClass: 'bad_request', retryableHint: false },
   'ASTER-MODEL-CASSETTE-MISS': { errorClass: 'unknown', retryableHint: false },
   'ASTER-DEP-CREDENTIAL-MISSING': { errorClass: 'auth', retryableHint: false },
-} as const satisfies Record<string, { errorClass: ErrorClass; retryableHint: boolean }>;
+} as const satisfies Partial<
+  Record<ErrorCode, { errorClass: ErrorClass; retryableHint: boolean }>
+>;
 
 export type ModelErrorCode = keyof typeof MODEL_ERRORS;
 
