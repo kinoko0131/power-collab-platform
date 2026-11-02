@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Sam (@sam)",
-  "description": "Agent 独立进程内的运行时骨架（状态机全量实现留待 M3-T01）",
+  "description": "Agent 运行时：状态机、Tool Bus、首批工具、Checkpoint、上下文与事件流",
   "exports": {
     ".": "./src/index.ts"
   },

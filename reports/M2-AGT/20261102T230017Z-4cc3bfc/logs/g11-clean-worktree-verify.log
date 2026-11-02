@@ -1,0 +1,21 @@
+# command: cd /tmp/m2-verify && node scripts/gates/evidence-verify.mjs reports/M2-AGT/20261102T230017Z-4cc3bfc/report.json
+# worktree: /tmp/m2-verify（git worktree add /tmp/m2-verify dfdd0d9 --detach）
+# commit: dfdd0d9（已含 coverage/coverage-summary.json 的强制入库 blob a15c21f6）
+# startedAt: 2026-11-03T07:10:00Z
+# exitCode: 0
+
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [
+    "signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名"
+  ],
+  "checked": {
+    "report": true,
+    "hashes": true,
+    "artifacts": true,
+    "logs": true
+  }
+}
+
+[stderr] [evidence-verify] 警告：signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名
