@@ -4,7 +4,7 @@
  * 作者：Sam（@sam）
  */
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -134,6 +134,154 @@ describe('Checkpoint 存储', () => {
     );
     const outcomes = await checkpoints.reconcilePendingRestores();
     expect(outcomes[0]?.action).toBe('needs_attention');
+  });
+
+  it('双文件恢复全有或全无：缺 blob 时预校验失败，两个文件都不动（BI-01）', async () => {
+    await writeFile(join(workspace, 'a.txt'), 'a1\n', 'utf8');
+    await writeFile(join(workspace, 'b.txt'), 'b1\n', 'utf8');
+    const checkpoints = store();
+    const manifest = await checkpoints.create({
+      taskId: 'task_1',
+      trigger: 'manual',
+      message: 'v1',
+      paths: ['a.txt', 'b.txt'],
+    });
+    await writeFile(join(workspace, 'a.txt'), 'a2\n', 'utf8');
+    await writeFile(join(workspace, 'b.txt'), 'b2\n', 'utf8');
+    // 删掉第二个 blob：必须在校验阶段就失败，绝不能先回滚 a.txt
+    const secondSha = manifest.files[1]?.sha256;
+    expect(secondSha).toMatch(/^[0-9a-f]{64}$/);
+    await rm(join(checkpointRoot, 'blobs', secondSha as string));
+    try {
+      await checkpoints.restore(manifest.checkpointId);
+      throw new Error('应当拒绝恢复');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AgentRuntimeError);
+      expect((error as AgentRuntimeError).code).toBe('ASTER-CKPT-CORRUPT');
+      expect((error as AgentRuntimeError).details['reason']).toBe('blob_missing');
+    }
+    expect(await readFile(join(workspace, 'a.txt'), 'utf8')).toBe('a2\n');
+    expect(await readFile(join(workspace, 'b.txt'), 'utf8')).toBe('b2\n');
+  });
+
+  it('双文件写到一半失败时用 pre_restore 回滚已完成部分（BI-01）', async () => {
+    await mkdir(join(workspace, 'locked'), { recursive: true });
+    await writeFile(join(workspace, 'a.txt'), 'a1\n', 'utf8');
+    await writeFile(join(workspace, 'locked', 'b.txt'), 'b1\n', 'utf8');
+    const checkpoints = store();
+    const manifest = await checkpoints.create({
+      taskId: 'task_1',
+      trigger: 'manual',
+      message: 'v1',
+      paths: ['a.txt', 'locked/b.txt'],
+    });
+    await writeFile(join(workspace, 'a.txt'), 'a2\n', 'utf8');
+    await writeFile(join(workspace, 'locked', 'b.txt'), 'b2\n', 'utf8');
+    // 锁住目录：a.txt 能写，locked/b.txt 写失败（rename/temp 均无权限）
+    await chmod(join(workspace, 'locked'), 0o555);
+    try {
+      await expect(checkpoints.restore(manifest.checkpointId)).rejects.toThrow(/回滚/);
+    } finally {
+      await chmod(join(workspace, 'locked'), 0o755);
+    }
+    // 已完成部分（a.txt 的中间态 a1）必须被 pre_restore 回滚回 a2
+    expect(await readFile(join(workspace, 'a.txt'), 'utf8')).toBe('a2\n');
+    expect(await readFile(join(workspace, 'locked', 'b.txt'), 'utf8')).toBe('b2\n');
+    const journal = JSON.parse(
+      await readFile(join(checkpointRoot, 'restores', `${manifest.checkpointId}.json`), 'utf8'),
+    ) as { status: string };
+    expect(journal.status).toBe('rolled_back');
+  });
+
+  it('回滚无法开始（pre 快照丢失）时标记 unavailable 并阻止后续恢复（BI-01）', async () => {
+    await mkdir(join(workspace, 'locked'), { recursive: true });
+    await writeFile(join(workspace, 'a.txt'), 'a1\n', 'utf8');
+    await writeFile(join(workspace, 'locked', 'b.txt'), 'b1\n', 'utf8');
+    const checkpoints = store();
+    const manifest = await checkpoints.create({
+      taskId: 'task_1',
+      trigger: 'manual',
+      message: 'v1',
+      paths: ['a.txt', 'locked/b.txt'],
+    });
+    await writeFile(join(workspace, 'a.txt'), 'a2\n', 'utf8');
+    await writeFile(join(workspace, 'locked', 'b.txt'), 'b2\n', 'utf8');
+    // 模拟 pre_restore 清单在失败后丢失：后续 get 一律返回 null，回滚无从开始
+    const realGet = checkpoints.get.bind(checkpoints);
+    let lookups = 0;
+    checkpoints.get = async (checkpointId) => {
+      lookups += 1;
+      return lookups === 1 ? realGet(checkpointId) : null;
+    };
+    await chmod(join(workspace, 'locked'), 0o555);
+    try {
+      await expect(checkpoints.restore(manifest.checkpointId)).rejects.toThrow(/回滚/);
+    } finally {
+      await chmod(join(workspace, 'locked'), 0o755);
+    }
+    // a.txt 已被部分回滚、b.txt 未回滚：现场不可信，必须标记 unavailable
+    expect(await readFile(join(workspace, 'a.txt'), 'utf8')).toBe('a1\n');
+    const journal = JSON.parse(
+      await readFile(join(checkpointRoot, 'restores', `${manifest.checkpointId}.json`), 'utf8'),
+    ) as { status: string; unavailable?: boolean };
+    expect(journal.status).toBe('failed');
+    expect(journal.unavailable).toBe(true);
+    // 不可信状态下拒绝任何新的恢复
+    try {
+      await checkpoints.restore(manifest.checkpointId);
+      throw new Error('应当阻止恢复');
+    } catch (error) {
+      expect((error as AgentRuntimeError).details['reason']).toBe('restore_blocked');
+    }
+    // failed 必须进入对账；pre 缺失则待人工
+    const outcomes = await checkpoints.reconcilePendingRestores();
+    expect(outcomes[0]?.action).toBe('needs_attention');
+  });
+
+  it('对账覆盖 completed 跳过、failed 重试、pre 缺失待人工', async () => {
+    const checkpoints = store();
+    const write = (id: string, body: Record<string, unknown>): Promise<void> =>
+      atomicWriteFile(
+        join(checkpointRoot, 'restores', `${id}.json`),
+        Buffer.from(JSON.stringify({ checkpointId: id, taskId: 'task_1', startedAt: 1, ...body })),
+      );
+    await write('ck_done', { status: 'completed', preRestoreCheckpointId: 'ck_any' });
+    await write('ck_failed', { status: 'failed', preRestoreCheckpointId: 'ck_missing_pre' });
+    await write('ck_started', { status: 'started', preRestoreCheckpointId: 'ck_missing_pre' });
+    const outcomes = await checkpoints.reconcilePendingRestores();
+    expect(outcomes.map((item) => [item.checkpointId, item.action])).toEqual([
+      ['ck_failed', 'needs_attention'],
+      ['ck_started', 'needs_attention'],
+    ]);
+  });
+
+  it('二进制文件按原始字节快照并可完整回滚', async () => {
+    const binary = Buffer.from([0, 1, 2, 255, 0, 70, 13, 10]);
+    await writeFile(join(workspace, 'blob.bin'), binary);
+    const checkpoints = store();
+    const manifest = await checkpoints.create({
+      taskId: 'task_1',
+      trigger: 'manual',
+      message: 'bin',
+      paths: ['blob.bin'],
+    });
+    await writeFile(join(workspace, 'blob.bin'), Buffer.from([9, 9, 9]));
+    await checkpoints.restore(manifest.checkpointId);
+    expect(Buffer.compare(await readFile(join(workspace, 'blob.bin')), binary)).toBe(0);
+  });
+
+  it('删除类变更（快照时文件不存在）恢复后文件被移除', async () => {
+    const checkpoints = store();
+    const manifest = await checkpoints.create({
+      taskId: 'task_1',
+      trigger: 'manual',
+      message: 'new-file',
+      paths: ['later.txt'],
+    });
+    expect(manifest.files[0]?.sha256).toBeNull();
+    await writeFile(join(workspace, 'later.txt'), 'created\n', 'utf8');
+    await checkpoints.restore(manifest.checkpointId);
+    await expect(readFile(join(workspace, 'later.txt'), 'utf8')).rejects.toThrow();
   });
 
   it('kill -9 故障注入后目标文件不存在半写内容', async () => {
