@@ -1,0 +1,173 @@
+# M2-AGT 修复证据包（验收 PENDING-FIX → 待验收）
+
+- runId：`20261102T210139Z-d753ea2`
+- 分支：`feat/m2-agent-runtime`（同一分支修复，未新开分支）
+- 基线：`origin/main` = `fd61e12`（green tag `green/M0-T04/2026-11-03-415087b`）
+- 修复提交：`a97c5e5`、`eccb816`、`6338035`、`83d848b`、`d753ea2`
+- 裁决依据：`docs/acceptance/M2-AGT/2026-11-03-m2/verdict.md`（BI-01 ~ BI-06）
+- 状态：**PENDING-ACCEPTANCE（待验收）**，实现方不自签 GREEN
+- 采集环境：macOS（Darwin 25.x）、Node `v22.23.2`、Vitest `2.1.9`
+- 采集位置：`/tmp/m2-agent`（`git worktree`，主检出未改动）
+
+> 所有命令与退出码均为本轮真实执行结果；未使用 `--no-verify`、未 force push、未 `git add -A`。
+
+---
+
+## 1. 结论
+
+| 编号 | 验收方判定 | 本轮修复 | 反例证据 |
+| --- | --- | --- | --- |
+| BI-01 | checkpoint 恢复部分提交 | **已修复**：恢复前预校验全部 blob（缺失/hash 不符零写入）；写入失败用 `pre_restore` 回滚已完成部分；回滚无法完成时写 `failed + unavailable` 并阻断后续恢复；`failed` 进入对账重试 | §2.1，退出码 0 |
+| BI-02 | 压缩事务可拆配对 / 半压缩落盘 | **已修复**：`begin`/`commit` 双重校验配对边界；提交顺序改为「内存校验 → 单点写 `context.replace`」，任何失败回滚内存；重叠区间二次压缩校验失败，只保留 1 个 `replace` | §2.2，退出码 0 |
+| BI-03 | 写闸门可被 async 假值击穿 | **已修复**：`verifyCheckpoint` 支持 `boolean \| Promise<boolean>`，调用处 `await` 且严格 `=== true`；回调异常仅让该次调用 `error`，整批不 reject | §2.3，退出码 0 |
+| BI-04 | 并发退化为串行 | **已修复**：`groupConcurrency` 按「无 key 调用数 + 不同 barrierKey 数」计算槽位；三文件 `read_file` 实测同时进行（peak=3，总耗时 < 60ms） | §2.3，退出码 0 |
+| BI-05 | 状态守卫失真 | **已修复**：T02 真正调用 `validatePlan`（缺 `plan` 事实即守卫失败）；T15 移除 `reviewing_diff`（依据 spec/12 §3.2：暂停只覆盖 `executing` / `awaiting_*`） | §2.4，退出码 0 |
+| BI-06 | 配额静默 | **已修复**：`request` 超额直接抛 `ASTER-TASK-QUOTA-EXCEEDED`（fail-closed，区分 `session_limit` / `app_limit`）；排队语义由 `enqueue` 显式承担并携带 `reasonCode` | §2.4，退出码 0 |
+| 额外 1 | `atomicWriteFile` 可从包入口直写 | **已修复**：`index.ts` 改为显式白名单导出，不再导出 `atomicWriteFile` | `grep` 检查（§3） |
+| 额外 2 | `checkpoint/store.ts` 覆盖率不足 | **已达标**：行覆盖 **86.51%**、分支 **83.18%**（要求 ≥85%），缺口集中在 restore/对账失败分支，已补测 | §3 |
+
+---
+
+## 2. 反例：命令与退出码
+
+全部在 `/tmp/m2-agent` 执行，`corepack pnpm exec vitest run ...`。
+
+### 2.1 双文件中断恢复（BI-01）
+
+```bash
+corepack pnpm exec vitest run packages/agent-runtime/src/checkpoint -t "双文件"
+# 2 passed | 9 skipped → exit 0
+corepack pnpm exec vitest run packages/agent-runtime/src/checkpoint -t "回滚无法开始"
+# 1 passed | 10 skipped → exit 0
+```
+
+覆盖的反例：
+
+1. **缺第二个 blob**：`restore()` 在预校验阶段抛 `ASTER-CKPT-CORRUPT { reason:'blob_missing' }`，`a.txt`/`b.txt` 均保持修改后的内容，**零写入**。
+2. **写到一半失败**：`a.txt` 已回滚、`locked/b.txt` 写入失败 → 用 `pre_restore` 快照回滚 `a.txt`，日志落 `rolled_back`，两文件都回到恢复前状态。
+3. **回滚无法开始**：`pre_restore` 清单丢失（测试替身返回 `null`）→ 日志 `failed + unavailable:true`；再次 `restore()` 抛 `restore_blocked`；`reconcilePendingRestores()` 返回 `needs_attention`。
+
+实现要点（`packages/agent-runtime/src/checkpoint/store.ts`）：
+
+- `restore()`：`assertRestoreNotBlocked()` → `get()` → `prevalidate()`（全部 blob 可读且 hash 匹配）→ `create(pre_restore)` → 写 `started`（含 `totalFiles`/`appliedFiles`）→ 逐文件写并更新进度。
+- `applyManifest()` 增加「内容已等于目标则跳过」的幂等判断：回滚只重写真正被改过的文件，避免把未动过的文件误判为回滚失败。
+- `failRestore()`：先把 `failed` 落盘（进入对账），再尝试回滚；成功写 `rolled_back`，失败写 `unavailable:true` 并拒绝后续恢复。
+- `reconcilePendingRestores()`：`completed` 跳过、`rolled_back` 返回 `none`、`started`/`failed` 均尝试回滚，失败或无 `pre` 返回 `needs_attention`。
+
+### 2.2 压缩拆配对 / 重叠二次压缩（BI-02）
+
+```bash
+corepack pnpm exec vitest run packages/agent-runtime/src/context/compaction.test.ts -t "拆到区间外"
+# 1 passed | 7 skipped → exit 0
+corepack pnpm exec vitest run packages/agent-runtime/src/context/compaction.test.ts -t "重叠区间二次压缩"
+# 1 passed | 7 skipped → exit 0
+corepack pnpm exec vitest run packages/agent-runtime/src/context/compaction.test.ts -t "context.replace 写入失败"
+# 1 passed | 7 skipped → exit 0
+```
+
+覆盖的反例：
+
+1. `compact(1..1)`：seq1 为带 `tool_calls` 的 assistant、seq2 为其 `tool_result` → 抛 `ASTER-MODEL-CONTEXT { reason:'compaction_splits_pairing' }`，且**不写任何压缩事件**。
+2. 先合法压缩 `1..4`，再压缩重叠区间 `1..2` → 第二次在 `applyReplace` 校验处失败（`shadowed_mismatch`），日志中 `context.replace` 始终只有 1 条，内存活动消息保持 `[1,5,6]`。
+3. 注入 `context.replace` 落盘失败 → 内存快照回滚，日志序为 `started → summary → aborted`，**磁盘无 `replace`**。
+
+实现要点（`context/compaction.ts`、`context/history.ts`）：
+
+- 新增 `assertRangePairsIntact()`，在 `begin()` 与 `commit()` 各执行一次；任一配对组横跨区间边界即拒绝。
+- `commit()` 改为 `snapshotState()` → `recordSummary` + `applyReplace`（内存校验）→ 写 `summary`/`replace`（失败 `restoreState`）→ 写 `finished`。
+- `compact()` 失败时按 `hasReplacement()` 分流：已单点提交则 `release`（由 `recover` 补终态），否则 `abort`，避免 `replace` 之后再写 `aborted`。
+
+### 2.3 async verify 假值 / 三文件并行（BI-03、BI-04）
+
+```bash
+corepack pnpm exec vitest run packages/agent-runtime/src/tool-bus/bus.test.ts -t "async 假值"
+# 1 passed | 14 skipped → exit 0
+corepack pnpm exec vitest run packages/agent-runtime/src/tool-bus/bus.test.ts -t "真并行"
+# 1 passed | 14 skipped → exit 0
+```
+
+覆盖的反例：
+
+1. `verifyCheckpoint: async () => false`：旧实现把 `Promise(false)` 当真值放行；现在 `await` 后严格 `=== true` 判定，结果为 `denied + ASTER-CKPT-NOT-FOUND`。
+2. `verifyCheckpoint` 抛异常：该次调用 `status='error'`，同批另一个调用仍为 `ok`，`invokeBatch` 不 reject。
+3. 三个不同路径的 `read_file`：断言 `counts.ok === 3`、并发峰值 `peak === 3`、总耗时 `< 60ms`（串行下限为 25ms×3 = 75ms）。
+
+实现要点：
+
+- `ToolBusDependencies.verifyCheckpoint` 类型放宽为 `boolean | Promise<boolean>`；`runCall()` 用 `try/catch` + `await`，异常走 `fromError()`。
+- `groupConcurrency()` 返回 `min(maxParallel, 无 key 调用数 + 不同 barrierKey 数)`；同 key 仍由 `chains` 串行链约束。
+
+### 2.4 非法 plan / 第二活动任务（BI-05、BI-06）
+
+```bash
+corepack pnpm exec vitest run packages/agent-runtime/src/state/task-machine.test.ts -t "T02 只有通过 schema"
+# 1 passed | 40 skipped → exit 0
+corepack pnpm exec vitest run packages/agent-runtime/src/state/task-machine.test.ts -t "T15 暂停"
+# 1 passed | 40 skipped → exit 0
+corepack pnpm exec vitest run packages/agent-runtime/src/state/rules.test.ts -t "超额 fail-closed"
+# 1 passed | 7 skipped → exit 0
+```
+
+覆盖的反例：
+
+1. T02：`acceptance` 为空白（schema 非法）或缺少 `plan` 事实 → 抛 `ASTER-TASK-STATE-INVALID { reason:'guard_failed' }`；合法计划可进入 `awaiting_plan_approval`。
+2. T15：`reviewing_diff + pause` 抛非法迁移，`legalTriggers('reviewing_diff')` 不含 `pause`。
+3. 配额：同会话第二个活动任务 `request('t2','s1')` 抛 `ASTER-TASK-QUOTA-EXCEEDED { reason:'session_limit', sessionActive:1 }`；全应用第 3 个抛 `app_limit`，且超限请求不污染活动集合/排队队列。显式 `enqueue` 仍返回 `{status:'queued', reasonCode:'ASTER-TASK-QUOTA-EXCEEDED'}`。
+
+### 2.5 包入口不再暴露 atomicWriteFile
+
+```bash
+grep -nE "export.*atomicWriteFile" packages/agent-runtime/src/index.ts
+# （无输出）→ exit 1
+```
+
+`index.ts` 对 `fs/io.js` 改为显式命名导出白名单：`DEFAULT_MAX_READ_BYTES`、`MAX_WRITE_BYTES`、`fileExists`、`hashFileOrNull`、`looksBinary`、`readTextFile`、`removeIfExists`、`sha256Bytes`、`sha256Text`、`ReadTextResult`。
+
+---
+
+## 3. 门禁与覆盖率
+
+| 门禁 | 命令 | 退出码 | 结果 |
+| --- | --- | --- | --- |
+| 静态门禁 | `corepack pnpm g0` | **0** | prettier / eslint / tsc(node+renderer) / no-skip / tests-lock / secrets 全部通过（扫描 180 文件，命中 0） |
+| 全仓单测 | `corepack pnpm g1` | **0** | 25 个测试文件、225 个用例全部通过 |
+| 覆盖率 | `corepack pnpm test:coverage` | **0** | 全局行 **92.65%**、分支 **84.42%**；安全核心 5 文件 `ok:true` |
+| 测试锁 | `node scripts/gates/tests-lock.mjs --verify` | **0** | 44 个受管文件、34 个测试文件无漂移 |
+
+单文件覆盖率（本轮目标）：
+
+| 文件 | 行 | 分支 | 函数 | 要求 |
+| --- | --- | --- | --- | --- |
+| `packages/agent-runtime/src/checkpoint/store.ts` | **86.51%** | 83.18% | 95% | 行 ≥85%（达标） |
+
+> 说明：`store.ts` 剩余未覆盖行集中在「blob 读取失败 / hash 不符」的二次防御分支与 `snapshot_failed` 兜底，均已由预校验提前拦截。
+
+---
+
+## 4. 提交与范围
+
+```bash
+git log --oneline origin/main..HEAD | head -6
+# d753ea2 chore(agent-runtime): 更新 M2 测试资产锁
+# 83d848b fix(agent-runtime): 状态守卫与配额 fail-closed 收敛
+# 6338035 fix(agent-runtime): 写闸门 await 校验并修正组内并行度统计
+# eccb816 fix(agent-runtime): 压缩区间按配对边界校验且失败不落盘
+# a97c5e5 fix(agent-runtime): checkpoint 恢复改为全有或全无
+# aa19aec docs(m2-agt): 提交 M2 运行时证据包与契约缺口清单
+```
+
+本轮改动只落在 `packages/agent-runtime/**`、`tests.lock.json` 与本证据目录；未触碰 `packages/contracts/**`、`test/**`、`fixtures/**` 与根配置。
+
+---
+
+## 5. 契约说明与已知限制
+
+- **T15 删除 `reviewing_diff`**：依据 `docs/spec/12-Agent运行时协议.md` §3.2，暂停只允许从 `executing` 与 `awaiting_plan_approval` / `awaiting_tool_approval` 进入；无新契约缺口。
+- **配额语义**：`request()` 为 fail-closed（超额抛 `ASTER-TASK-QUOTA-EXCEEDED`），`enqueue()` 为显式 FIFO 排队并携带同一错误码，符合 spec/12 §9.1「报错误码 + FIFO 排队」。
+- **已知限制 1**：目录权限故障注入（`chmod 0o555`）依赖非 root 运行环境；root/CI 容器下应改用其他注入方式，结论不变。
+- **已知限制 2**：`pre_restore` 清单丢失场景使用测试替身模拟（`get()` 返回 `null`），用于确定性覆盖 `unavailable` 与 `needs_attention` 分支。
+- **已知限制 3**：`store.ts` 的行覆盖 86.51% 满足本轮 ≥85% 要求，但低于全局 90% 阈值；剩余缺口为二次防御分支，后续可结合故障注入框架继续补齐。
+
+---
+
+作者：Sam（@sam）
