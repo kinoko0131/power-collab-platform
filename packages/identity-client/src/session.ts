@@ -14,7 +14,14 @@
  */
 import { AUTH_CODES, IdentityError } from './errors.js';
 import { GRACE_PERIOD_MS, REFRESH_SECRET_REF } from './types.js';
-import type { AuditPort, ClockPort, IdentityGatewayPort, IdentityProfile, SecretStorePort, SessionState } from './types.js';
+import type {
+  AuditPort,
+  ClockPort,
+  IdentityGatewayPort,
+  IdentityProfile,
+  SecretStorePort,
+  SessionState,
+} from './types.js';
 
 export interface SessionOptions {
   gateway: IdentityGatewayPort;
@@ -89,7 +96,10 @@ export class IdentitySession {
     }
 
     try {
-      const rotated = await this.options.gateway.refresh({ refreshToken, deviceId: this.options.deviceId });
+      const rotated = await this.options.gateway.refresh({
+        refreshToken,
+        deviceId: this.options.deviceId,
+      });
       await this.options.secrets.write(REFRESH_SECRET_REF, rotated.tokens.refreshToken);
       this.accessToken = rotated.tokens.accessToken;
       this.lastOnlineAt = this.options.clock.now();

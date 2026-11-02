@@ -5,7 +5,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import { AUTH_CODES, ORG_CODES } from '../src/errors.js';
-import { AUTH_RECOVERY, buildLoginViewModel, describeSession, explainAuthError } from '../src/view-model.js';
+import {
+  AUTH_RECOVERY,
+  buildLoginViewModel,
+  describeSession,
+  explainAuthError,
+} from '../src/view-model.js';
 
 const ALL_CODES = [...Object.values(AUTH_CODES), ...Object.values(ORG_CODES)];
 
@@ -27,10 +32,19 @@ describe('错误码 → 恢复动作映射', () => {
   });
 
   it('不可重试的错误码给出管理员/设置类引导', () => {
-    for (const code of [AUTH_CODES.ORG_NOT_ALLOWED, AUTH_CODES.DEVICE_LOCKED, ORG_CODES.ORG_DATA_INVALID, ORG_CODES.DIRECTORY_FORBIDDEN]) {
+    for (const code of [
+      AUTH_CODES.ORG_NOT_ALLOWED,
+      AUTH_CODES.DEVICE_LOCKED,
+      ORG_CODES.ORG_DATA_INVALID,
+      ORG_CODES.DIRECTORY_FORBIDDEN,
+    ]) {
       const explanation = explainAuthError(code);
       expect(explanation.retryable).toBe(false);
-      expect(explanation.actions.some((item) => item.id === 'open_settings' || item.id === 'contact_admin')).toBe(true);
+      expect(
+        explanation.actions.some(
+          (item) => item.id === 'open_settings' || item.id === 'contact_admin',
+        ),
+      ).toBe(true);
     }
   });
 

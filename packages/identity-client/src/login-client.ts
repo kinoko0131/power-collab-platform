@@ -9,9 +9,22 @@
  * 作者：Sam（@sam）
  */
 import { AUTH_CODES, IdentityError } from './errors.js';
-import { assertCallback, buildAuthorizeUrl, createPkcePair, generateState, isLoopbackRedirect, parseCallbackUrl } from './pkce.js';
+import {
+  assertCallback,
+  buildAuthorizeUrl,
+  createPkcePair,
+  generateState,
+  isLoopbackRedirect,
+  parseCallbackUrl,
+} from './pkce.js';
 import { REFRESH_SECRET_REF } from './types.js';
-import type { AuditPort, ClockPort, IdentityGatewayPort, IdentityProfile, SecretStorePort } from './types.js';
+import type {
+  AuditPort,
+  ClockPort,
+  IdentityGatewayPort,
+  IdentityProfile,
+  SecretStorePort,
+} from './types.js';
 
 export interface LoginClientOptions {
   gateway: IdentityGatewayPort;
@@ -53,7 +66,10 @@ export class DingTalkLoginClient {
 
   async beginLogin(): Promise<BeginLoginResult> {
     if (!isLoopbackRedirect(this.options.redirectUri)) {
-      throw new IdentityError(AUTH_CODES.PARAMS_INVALID, '回调必须是 http://127.0.0.1:<port>/callback');
+      throw new IdentityError(
+        AUTH_CODES.PARAMS_INVALID,
+        '回调必须是 http://127.0.0.1:<port>/callback',
+      );
     }
     const pair = createPkcePair();
     const state = generateState();

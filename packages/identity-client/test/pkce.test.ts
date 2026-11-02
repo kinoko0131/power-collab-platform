@@ -67,7 +67,10 @@ describe('PKCE', () => {
 describe('回调校验', () => {
   it('先拒绝授权错误，再校验 state（顺序不可交换）', () => {
     const error = capture(() =>
-      assertCallback({ error: 'access_denied', state: 'wrong' } as Parameters<typeof assertCallback>[0], 'expected'),
+      assertCallback(
+        { error: 'access_denied', state: 'wrong' } as Parameters<typeof assertCallback>[0],
+        'expected',
+      ),
     );
     expect(error.code).toBe(AUTH_CODES.ACCESS_DENIED);
   });

@@ -50,7 +50,12 @@ export interface RefreshInput {
 
 /** 身份网关端口：仿真与真实实现结构一致，切换只改注入（spec/30 §2.2） */
 export interface IdentityGatewayPort {
-  createQr(input: { state: string; codeChallenge: string; redirectUri: string; deviceId: string }): Promise<QrTicket>;
+  createQr(input: {
+    state: string;
+    codeChallenge: string;
+    redirectUri: string;
+    deviceId: string;
+  }): Promise<QrTicket>;
   pollQr(qrId: string): Promise<QrPollResult>;
   exchange(input: ExchangeInput): Promise<{ tokens: AuthTokens; profile: IdentityProfile }>;
   refresh(input: RefreshInput): Promise<{ tokens: AuthTokens }>;

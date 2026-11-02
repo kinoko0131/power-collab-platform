@@ -84,7 +84,9 @@ function action(id: ViewActionId, primary: boolean): ViewAction {
 }
 
 /** 错误码 → 恢复动作的一一映射（16 条，PBC-ACC-04 表驱动断言用） */
-export const AUTH_RECOVERY: Readonly<Record<string, { title: string; description: string; retryable: boolean; action: ViewActionId }>> = {
+export const AUTH_RECOVERY: Readonly<
+  Record<string, { title: string; description: string; retryable: boolean; action: ViewActionId }>
+> = {
   [AUTH_CODES.PARAMS_INVALID]: {
     title: '登录请求异常',
     description: '登录参数不完整，已为你重建登录流程。',
@@ -191,13 +193,23 @@ export function explainAuthError(code: string, failureCount = 0): ErrorExplanati
       title: '登录失败',
       description: '发生了未识别的错误，请重试或复制诊断信息。',
       retryable: true,
-      actions: [action('retry', true), action('copy_diagnostics', false), action('open_settings', false)],
+      actions: [
+        action('retry', true),
+        action('copy_diagnostics', false),
+        action('open_settings', false),
+      ],
     };
   }
   const actions = [action(entry.action, true)];
   if (!entry.retryable) actions.push(action('open_settings', false));
   if (failureCount >= 3) actions.push(action('copy_diagnostics', false));
-  return { code, title: entry.title, description: entry.description, retryable: entry.retryable, actions };
+  return {
+    code,
+    title: entry.title,
+    description: entry.description,
+    retryable: entry.retryable,
+    actions,
+  };
 }
 
 const PHASE_COPY: Record<LoginPhase, { title: string; description: string }> = {
@@ -213,9 +225,13 @@ const PHASE_COPY: Record<LoginPhase, { title: string; description: string }> = {
 
 export function buildLoginViewModel(input: LoginViewInput): LoginViewModel {
   const copy = PHASE_COPY[input.phase];
-  const error = input.phase === 'error' ? explainAuthError(input.errorCode ?? 'UNKNOWN', input.failureCount ?? 0) : null;
+  const error =
+    input.phase === 'error'
+      ? explainAuthError(input.errorCode ?? 'UNKNOWN', input.failureCount ?? 0)
+      : null;
   const qr = input.qr ?? null;
-  const statusText = qr !== null ? `二维码有效期 ${qr.expiresInSec}s${qr.refreshed ? '（已自动刷新）' : ''}` : null;
+  const statusText =
+    qr !== null ? `二维码有效期 ${qr.expiresInSec}s${qr.refreshed ? '（已自动刷新）' : ''}` : null;
 
   let actions: ViewAction[];
   switch (input.phase) {
@@ -279,6 +295,11 @@ export function describeSession(state: SessionState, graceRemainingMs: number): 
         readOnlyOverlay: true,
       };
     case 'SIGNED_OUT':
-      return { state, text: '已退出登录，工作区保持只读', actions: [action('relogin', true)], readOnlyOverlay: true };
+      return {
+        state,
+        text: '已退出登录，工作区保持只读',
+        actions: [action('relogin', true)],
+        readOnlyOverlay: true,
+      };
   }
 }

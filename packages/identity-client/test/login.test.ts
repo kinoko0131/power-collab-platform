@@ -24,7 +24,10 @@ function createHarness(input?: { redirectUri?: string; orgAllowed?: boolean }): 
   const clock = new FakeClock();
   const secrets = new MemorySecrets();
   const audit = new MemoryAudit();
-  const idp = createMockIdp({ clock, ...(input?.orgAllowed !== undefined ? { orgAllowed: input.orgAllowed } : {}) });
+  const idp = createMockIdp({
+    clock,
+    ...(input?.orgAllowed !== undefined ? { orgAllowed: input.orgAllowed } : {}),
+  });
   const client = new DingTalkLoginClient({
     gateway: idp,
     secrets,
@@ -69,14 +72,19 @@ describe('钉钉扫码登录', () => {
     expect(result.state).toBe('ONLINE');
     expect(result.profile.userId).toBe('u-1001');
     expect(harness.secrets.has(REFRESH_SECRET_REF)).toBe(true);
-    expect(harness.audit.list().map((event) => event.type)).toEqual(['auth.login.begin', 'auth.login.success']);
+    expect(harness.audit.list().map((event) => event.type)).toEqual([
+      'auth.login.begin',
+      'auth.login.success',
+    ]);
     expect(harness.audit.toJson()).not.toMatch(/refresh-\d|access-\d|code-\d/u);
   });
 
   it('state 不匹配时拒绝并清空进行中的登录（AUTH-2003）', async () => {
     const harness = createHarness();
     await harness.client.beginLogin();
-    const error = await capture(harness.client.completeLogin(`${LOOPBACK}?code=code-1&state=forged`));
+    const error = await capture(
+      harness.client.completeLogin(`${LOOPBACK}?code=code-1&state=forged`),
+    );
     expect(error.code).toBe(AUTH_CODES.VALIDATION_FAILED);
     expect(harness.client.pendingState).toBeNull();
     expect(harness.secrets.has(REFRESH_SECRET_REF)).toBe(false);
@@ -100,7 +108,9 @@ describe('钉钉扫码登录', () => {
   it('用户取消登录按 AUTH-2005 处理且不写密钥', async () => {
     const harness = createHarness();
     const begin = await harness.client.beginLogin();
-    const error = await capture(harness.client.completeLogin(`${LOOPBACK}?error=access_denied&state=${begin.state}`));
+    const error = await capture(
+      harness.client.completeLogin(`${LOOPBACK}?error=access_denied&state=${begin.state}`),
+    );
     expect(error.code).toBe(AUTH_CODES.ACCESS_DENIED);
     expect(harness.secrets.has(REFRESH_SECRET_REF)).toBe(false);
   });

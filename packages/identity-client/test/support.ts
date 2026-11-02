@@ -175,10 +175,16 @@ export function createMockIdp(options: MockIdpOptions): MockIdp {
         : { status: entry.status };
     },
 
-    async exchange(input: ExchangeInput): Promise<{ tokens: AuthTokens; profile: IdentityProfile }> {
+    async exchange(
+      input: ExchangeInput,
+    ): Promise<{ tokens: AuthTokens; profile: IdentityProfile }> {
       counters.exchange += 1;
       const entry = [...qrs.values()].find((item) => item.authCode === input.authCode);
-      if (entry === undefined || entry.status !== 'confirmed' || options.clock.now() >= entry.expiresAt) {
+      if (
+        entry === undefined ||
+        entry.status !== 'confirmed' ||
+        options.clock.now() >= entry.expiresAt
+      ) {
         throw new IdentityError(AUTH_CODES.CODE_CONSUMED, '授权码已使用或已过期');
       }
       // PKCE 校验：用客户端提供的 verifier 重算 challenge，必须与创建二维码时一致

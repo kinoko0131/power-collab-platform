@@ -33,7 +33,9 @@ function createHarness(input?: { initialLastOnlineAt?: number }): Harness {
     clock,
     audit,
     deviceId: 'device-1',
-    ...(input?.initialLastOnlineAt !== undefined ? { initialLastOnlineAt: input.initialLastOnlineAt } : {}),
+    ...(input?.initialLastOnlineAt !== undefined
+      ? { initialLastOnlineAt: input.initialLastOnlineAt }
+      : {}),
   });
   return { clock, secrets, audit, idp, session };
 }
@@ -53,7 +55,9 @@ async function login(harness: Harness): Promise<void> {
   harness.idp.confirm(begin.qrId);
   const polled = await harness.idp.pollQr(begin.qrId);
   if (polled.authCode === undefined) throw new Error('mock 未返回授权码');
-  const result = await client.completeLogin(`${LOOPBACK}?code=${polled.authCode}&state=${begin.state}`);
+  const result = await client.completeLogin(
+    `${LOOPBACK}?code=${polled.authCode}&state=${begin.state}`,
+  );
   harness.session.adoptLogin(result);
 }
 

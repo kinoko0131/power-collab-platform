@@ -22,7 +22,10 @@ export function challengeFor(verifier: string): string {
   return base64url(createHash('sha256').update(verifier).digest());
 }
 
-export function createPkcePair(verifier = createCodeVerifier()): { verifier: string; challenge: string } {
+export function createPkcePair(verifier = createCodeVerifier()): {
+  verifier: string;
+  challenge: string;
+} {
   if (verifier.length < 43 || verifier.length > 128) {
     throw new IdentityError(AUTH_CODES.VALIDATION_FAILED, 'code_verifier 长度必须在 43-128 之间');
   }
