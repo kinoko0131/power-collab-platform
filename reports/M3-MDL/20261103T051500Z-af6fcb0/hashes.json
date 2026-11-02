@@ -1,0 +1,21 @@
+{
+  "files": {
+    "report.md": "65ff313b1df42fbb12beb52bd3b6ae315386f26b747a630601aa7060dad9b336",
+    "contract-requests.md": "504c2f493b49ff6328618960b3958e0b7cea56999181385da16c344940bd8113",
+    "ui-preview.html": "381ee13132f3a66d4c1514f05a40412350808c9fc18750417bb6b2ed3e96f31c",
+    "logs/coverage-summary.json": "18c411177d9a4ea148c9d770ff0441dbf4a29f4a458bfe286e734d445587e3fe",
+    "claim.json": "83abbaaab9fbc5420713b97c1690b8dfa68b4c4f99bd61a874855e0f50efbde1",
+    "logs/01-tsc-node.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/02-tsc-renderer.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/03-eslint.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/05-vitest-main.txt": "844eeb4ad554adf284625fc29aba0c87ea608a2a5fe8e5208c6f209e55604e06",
+    "logs/06-coverage.txt": "3402c53f92ec4f607d0ad8e1f37ed4cb77174a096959f5eeb2f475f9118af7b0",
+    "logs/04-prettier-branch.txt": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20",
+    "logs/07-tsc-identity.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/08-gate-doctor.txt": "4bbdea60af1499e1d41ecd81993d6302d0ef967b55d56458e5154cf8ff8d0844",
+    "logs/09-gate-no-skip.txt": "6add1af54552f3d9f314ea37ed7fff103d102fbec4630a6141a52cb0c38b1350",
+    "logs/10-gate-secrets.txt": "0cd6c077021038d6b1d3ef1fb9b45a2e38a8a70d45cf8ff0ab046f1aea2edda4",
+    "logs/11-gate-ipc-ledger.txt": "678a5e1faceb32e0bbc804c361a9bbbc83260a4023bb3c94cae955cb27414d07",
+    "logs/12-gate-coverage-core.txt": "85090ace3c1d137f89704bb813a6cfa3092974503ac50adb5a423e1cea6556c7"
+  }
+}
