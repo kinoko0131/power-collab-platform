@@ -38,16 +38,28 @@ export function validateBaseUrl(raw: string): BaseUrlResult {
   try {
     url = new URL(raw);
   } catch {
-    return { ok: false, error: { code: 'SETTINGS-BASE-URL-INVALID', message: 'Base URL 不是合法 URL' } };
+    return {
+      ok: false,
+      error: { code: 'SETTINGS-BASE-URL-INVALID', message: 'Base URL 不是合法 URL' },
+    };
   }
   if (url.username !== '' || url.password !== '') {
-    return { ok: false, error: { code: 'SETTINGS-BASE-URL-CREDENTIAL', message: 'Base URL 不得内嵌凭证' } };
+    return {
+      ok: false,
+      error: { code: 'SETTINGS-BASE-URL-CREDENTIAL', message: 'Base URL 不得内嵌凭证' },
+    };
   }
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopbackHost(url.hostname))) {
-    return { ok: false, error: { code: 'SETTINGS-BASE-URL-INSECURE', message: '仅允许 HTTPS，HTTP 仅限回环地址' } };
+    return {
+      ok: false,
+      error: { code: 'SETTINGS-BASE-URL-INSECURE', message: '仅允许 HTTPS，HTTP 仅限回环地址' },
+    };
   }
   if (url.search !== '' || url.hash !== '') {
-    return { ok: false, error: { code: 'SETTINGS-BASE-URL-INVALID', message: 'Base URL 不得包含查询串或片段' } };
+    return {
+      ok: false,
+      error: { code: 'SETTINGS-BASE-URL-INVALID', message: 'Base URL 不得包含查询串或片段' },
+    };
   }
   const normalized = `${url.origin}${url.pathname}`.replace(/\/+$/, '');
   return { ok: true, value: normalized };
@@ -55,7 +67,10 @@ export function validateBaseUrl(raw: string): BaseUrlResult {
 
 export function validateModelSettings(input: ModelSettingsInput): ValidationResult {
   if (!ENDPOINT_ID.test(input.endpointId)) {
-    return error('SETTINGS-ENDPOINT-ID-INVALID', 'endpointId 必须是 3-64 位小写标识，禁止直接使用 URL');
+    return error(
+      'SETTINGS-ENDPOINT-ID-INVALID',
+      'endpointId 必须是 3-64 位小写标识，禁止直接使用 URL',
+    );
   }
   const url = validateBaseUrl(input.baseUrl);
   if (!url.ok) return url;
@@ -73,9 +88,13 @@ export function validateModelSettings(input: ModelSettingsInput): ValidationResu
   if (input.contextWindowLimit < 1024 || input.contextWindowLimit > 1_048_576) {
     return error('SETTINGS-CONTEXT-LIMIT-INVALID', 'context 上限必须在 1024 到 1048576 之间');
   }
-  const maxOutput = input.maxOutputTokens ?? Math.min(8192, Math.floor(input.contextWindowLimit / 4));
+  const maxOutput =
+    input.maxOutputTokens ?? Math.min(8192, Math.floor(input.contextWindowLimit / 4));
   if (maxOutput <= 0 || maxOutput > input.contextWindowLimit / 2) {
-    return error('SETTINGS-MAX-OUTPUT-INVALID', 'maxOutputTokens 必须为正且不超过 context 上限的一半');
+    return error(
+      'SETTINGS-MAX-OUTPUT-INVALID',
+      'maxOutputTokens 必须为正且不超过 context 上限的一半',
+    );
   }
   if (input.apiKey !== undefined) {
     if (input.apiKey.length < 8 || hasControlChars(input.apiKey) || /\s/.test(input.apiKey)) {

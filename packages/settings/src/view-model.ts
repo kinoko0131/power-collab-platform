@@ -62,7 +62,10 @@ export function buildSettingsViewModel(input: {
         ? (input.storageNotice ?? '系统钥匙串不可用，密钥已降级为本地加密文件存储。')
         : '',
     saveState: input.saveState ?? 'idle',
-    error: input.errorCode === undefined || input.errorCode === null ? null : explainError(input.errorCode),
+    error:
+      input.errorCode === undefined || input.errorCode === null
+        ? null
+        : explainError(input.errorCode),
   };
 }
 

@@ -21,7 +21,10 @@ export interface CommandRunner {
 const DEFAULT_SERVICE = 'com.aster.localagent.model-keys';
 
 /** 系统钥匙串后端；命令失败一律以稳定错误码抛出，由上层决定降级 */
-export function createKeychainBackend(runner: CommandRunner, service = DEFAULT_SERVICE): SecretBackend {
+export function createKeychainBackend(
+  runner: CommandRunner,
+  service = DEFAULT_SERVICE,
+): SecretBackend {
   async function read(ref: string): Promise<string | null> {
     const result = await runner.run(['find-generic-password', '-s', service, '-a', ref, '-w']);
     if (result.code !== 0) return null;
@@ -34,8 +37,18 @@ export function createKeychainBackend(runner: CommandRunner, service = DEFAULT_S
     degraded: false,
     read,
     async write(ref: string, secret: string): Promise<void> {
-      const result = await runner.run(['add-generic-password', '-U', '-s', service, '-a', ref, '-w', secret]);
-      if (result.code !== 0) throw new SettingsError('SETTINGS-KEYCHAIN-FAILED', '写入系统钥匙串失败');
+      const result = await runner.run([
+        'add-generic-password',
+        '-U',
+        '-s',
+        service,
+        '-a',
+        ref,
+        '-w',
+        secret,
+      ]);
+      if (result.code !== 0)
+        throw new SettingsError('SETTINGS-KEYCHAIN-FAILED', '写入系统钥匙串失败');
     },
     async delete(ref: string): Promise<void> {
       const result = await runner.run(['delete-generic-password', '-s', service, '-a', ref]);
@@ -63,7 +76,10 @@ function safeName(ref: string): string {
 }
 
 /** 加密文件后端：文件权限由调用方的 FileIo 保证（生产实现写入 0600） */
-export function createEncryptedFileBackend(io: FileIo, options: EncryptedFileOptions): SecretBackend {
+export function createEncryptedFileBackend(
+  io: FileIo,
+  options: EncryptedFileOptions,
+): SecretBackend {
   function pathOf(ref: string): string {
     return `${options.dir.replace(/\/+$/, '')}/${safeName(ref)}`;
   }

@@ -33,7 +33,9 @@ describe('设置页视图模型', () => {
   });
 
   it('降级存储时给出明确提示', () => {
-    const view = buildSettingsViewModel({ record: recordOf({ secretStorageMode: 'encrypted-file' }) });
+    const view = buildSettingsViewModel({
+      record: recordOf({ secretStorageMode: 'encrypted-file' }),
+    });
     expect(view.secretStorageMode).toBe('encrypted-file');
     expect(view.storageNotice).toContain('加密文件');
   });
@@ -47,7 +49,11 @@ describe('设置页视图模型', () => {
     expect(explainError('ASTER-MODEL-AUTH').retryAction).toBe('edit_settings');
     expect(explainError('ASTER-MODEL-RATE-LIMIT').retryAction).toBe('retry_later');
     expect(explainError('UNKNOWN-CODE').retryAction).toBe('retry');
-    const view = buildSettingsViewModel({ record: recordOf(), errorCode: 'SETTINGS-BASE-URL-INSECURE', saveState: 'error' });
+    const view = buildSettingsViewModel({
+      record: recordOf(),
+      errorCode: 'SETTINGS-BASE-URL-INSECURE',
+      saveState: 'error',
+    });
     expect(view.saveState).toBe('error');
     expect(view.error?.title).toContain('不安全');
   });

@@ -8,7 +8,8 @@
  */
 import type { AuditSink, SettingsAuditEvent, SettingsAction } from './types.js';
 
-const SENSITIVE_FIELD = /api[_-]?key|secret|password|authorization|cookie|access[_-]?token|refresh[_-]?token/i;
+const SENSITIVE_FIELD =
+  /api[_-]?key|secret|password|authorization|cookie|access[_-]?token|refresh[_-]?token/i;
 
 /** 字段值脱敏：敏感字段不保留任何原文；已遮罩的值（••••/REDACTED）保持原样 */
 export function redactFieldValue(field: string, value: string): string {

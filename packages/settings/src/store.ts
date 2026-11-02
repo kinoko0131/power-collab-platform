@@ -32,9 +32,19 @@ interface ClockLike {
   now(): number;
 }
 
-const DIFF_FIELDS = ['label', 'baseUrl', 'model', 'contextWindowLimit', 'maxOutputTokens', 'enabled'] as const;
+const DIFF_FIELDS = [
+  'label',
+  'baseUrl',
+  'model',
+  'contextWindowLimit',
+  'maxOutputTokens',
+  'enabled',
+] as const;
 
-function diffFields(previous: ModelSettingsRecord | undefined, next: ModelSettingsInput): FieldChange[] {
+function diffFields(
+  previous: ModelSettingsRecord | undefined,
+  next: ModelSettingsInput,
+): FieldChange[] {
   if (previous === undefined) {
     return [{ field: 'endpointId', to: next.endpointId }].concat(
       DIFF_FIELDS.map((field) => ({ field, to: String(next[field]) })),
@@ -77,7 +87,11 @@ export class ModelSettingsStore {
     const previous = this.records.get(input.endpointId);
     const checked = validateModelSettings(input);
     if (!checked.ok) {
-      this.appendRejected(actor, previous === undefined ? 'model.endpoint.create' : 'model.endpoint.update', input.endpointId);
+      this.appendRejected(
+        actor,
+        previous === undefined ? 'model.endpoint.create' : 'model.endpoint.update',
+        input.endpointId,
+      );
       throw new SettingsError(checked.error.code, checked.error.message);
     }
     const value = checked.value;
@@ -100,7 +114,8 @@ export class ModelSettingsStore {
       model: value.model,
       keyRef,
       contextWindowLimit: value.contextWindowLimit,
-      maxOutputTokens: value.maxOutputTokens ?? Math.min(8192, Math.floor(value.contextWindowLimit / 4)),
+      maxOutputTokens:
+        value.maxOutputTokens ?? Math.min(8192, Math.floor(value.contextWindowLimit / 4)),
       enabled: value.enabled,
       secretStorageMode: this.secret.mode,
       updatedAt: this.clock.now(),

@@ -73,7 +73,10 @@ describe('ModelSettingsStore', () => {
     expect(JSON.stringify(record).includes(SECRET)).toBe(false);
 
     const events = audit.list();
-    expect(events.map((event) => event.action)).toEqual(['model.api_key.set', 'model.endpoint.create']);
+    expect(events.map((event) => event.action)).toEqual([
+      'model.api_key.set',
+      'model.endpoint.create',
+    ]);
     const serialized = JSON.stringify(events);
     expect(serialized.includes(SECRET)).toBe(false);
     expect(serialized).toContain(maskSecret(SECRET));
@@ -104,9 +107,9 @@ describe('ModelSettingsStore', () => {
 
   it('非法配置被拒绝并留下 rejected 审计', async () => {
     const { store, audit } = makeStore();
-    await expect(store.upsert(inputOf({ baseUrl: 'http://api.deepseek.com/v1' }))).rejects.toBeInstanceOf(
-      SettingsError,
-    );
+    await expect(
+      store.upsert(inputOf({ baseUrl: 'http://api.deepseek.com/v1' })),
+    ).rejects.toBeInstanceOf(SettingsError);
     const rejected = audit.list().at(-1);
     expect(rejected).toMatchObject({ result: 'rejected', endpointId: 'dep.deepseek' });
   });

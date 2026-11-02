@@ -31,8 +31,12 @@ describe('validateModelSettings', () => {
   });
 
   it('拒绝公网 HTTP 与 URL 内嵌凭证', () => {
-    expect(validateModelSettings(inputOf({ baseUrl: 'http://api.deepseek.com/v1' })).ok).toBe(false);
-    const withCredential = validateModelSettings(inputOf({ baseUrl: 'https://user:pass@api.deepseek.com/v1' }));
+    expect(validateModelSettings(inputOf({ baseUrl: 'http://api.deepseek.com/v1' })).ok).toBe(
+      false,
+    );
+    const withCredential = validateModelSettings(
+      inputOf({ baseUrl: 'https://user:pass@api.deepseek.com/v1' }),
+    );
     expect(withCredential.ok).toBe(false);
     if (!withCredential.ok) expect(withCredential.error.code).toBe('SETTINGS-BASE-URL-CREDENTIAL');
   });
@@ -52,7 +56,9 @@ describe('validateModelSettings', () => {
   it('拒绝越界 context 与不合法的输出上限', () => {
     expect(validateModelSettings(inputOf({ contextWindowLimit: 512 })).ok).toBe(false);
     expect(validateModelSettings(inputOf({ contextWindowLimit: 2_000_000 })).ok).toBe(false);
-    const tooLarge = validateModelSettings(inputOf({ contextWindowLimit: 4096, maxOutputTokens: 4096 }));
+    const tooLarge = validateModelSettings(
+      inputOf({ contextWindowLimit: 4096, maxOutputTokens: 4096 }),
+    );
     expect(tooLarge.ok).toBe(false);
     if (!tooLarge.ok) expect(tooLarge.error.code).toBe('SETTINGS-MAX-OUTPUT-INVALID');
   });

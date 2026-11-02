@@ -44,5 +44,8 @@ export function encryptSecret(plain: string, key: Buffer): EncryptedEnvelope {
 export function decryptSecret(envelope: EncryptedEnvelope, key: Buffer): string {
   const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv, 'base64'));
   decipher.setAuthTag(Buffer.from(envelope.tag, 'base64'));
-  return Buffer.concat([decipher.update(Buffer.from(envelope.data, 'base64')), decipher.final()]).toString('utf8');
+  return Buffer.concat([
+    decipher.update(Buffer.from(envelope.data, 'base64')),
+    decipher.final(),
+  ]).toString('utf8');
 }
