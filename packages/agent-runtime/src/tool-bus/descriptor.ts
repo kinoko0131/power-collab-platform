@@ -5,9 +5,16 @@
  * 作者：Sam（@sam）
  */
 import { AgentRuntimeError } from '../errors.js';
-import type { ExecutionMode, ToolConcurrency, ToolRisk, ToolArtifact, ToolInvocation } from '../types.js';
+import type {
+  ExecutionMode,
+  ToolConcurrency,
+  ToolRisk,
+  ToolArtifact,
+  ToolInvocation,
+} from '../types.js';
 
-export const TOOL_NAME_PATTERN = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/;
+/** 工具名形如 `fs.read_file`、`ask_user`（spec/13 允许单段名，如 ask_user） */
+export const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 
 export type SideEffect = 'none' | 'fs.read' | 'fs.write' | 'process' | 'network' | 'external';
 
@@ -39,7 +46,11 @@ export type ToolArguments = Readonly<Record<string, unknown>>;
 
 export interface ToolExecutor<TContext> {
   readonly descriptor: ToolDescriptor;
-  execute(context: TContext, args: ToolArguments, invocation: ToolInvocation): Promise<ToolExecution>;
+  execute(
+    context: TContext,
+    args: ToolArguments,
+    invocation: ToolInvocation,
+  ): Promise<ToolExecution>;
 }
 
 export interface ToolRegistry<TContext> {
@@ -53,7 +64,10 @@ const MAX_TIMEOUT_MS = 3_600_000;
 /** 描述符自检：不合规的工具不允许注册（宁可启动失败，也不带病运行） */
 export function assertDescriptor(descriptor: ToolDescriptor): void {
   if (!TOOL_NAME_PATTERN.test(descriptor.name)) {
-    throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'tool_name_invalid', tool: descriptor.name });
+    throw new AgentRuntimeError('ASTER-INTERNAL', {
+      reason: 'tool_name_invalid',
+      tool: descriptor.name,
+    });
   }
   if (descriptor.timeoutMs < MIN_TIMEOUT_MS || descriptor.timeoutMs > MAX_TIMEOUT_MS) {
     throw new AgentRuntimeError('ASTER-INTERNAL', {

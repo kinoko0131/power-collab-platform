@@ -55,7 +55,11 @@ export class ApprovalService {
   private readonly ttlMs: number;
   private readonly consumed = new Set<string>();
 
-  constructor(options: { readonly secret: string; readonly now?: () => number; readonly ttlMs?: number }) {
+  constructor(options: {
+    readonly secret: string;
+    readonly now?: () => number;
+    readonly ttlMs?: number;
+  }) {
     if (options.secret.length < 16) {
       throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'approval_secret_too_short' });
     }
@@ -88,7 +92,10 @@ export class ApprovalService {
     }
     const [body, signature] = token.split('.');
     if (body === undefined || signature === undefined) {
-      throw new AgentRuntimeError('ASTER-APPROVAL-INVALID', { reason: 'malformed', callId: binding.callId });
+      throw new AgentRuntimeError('ASTER-APPROVAL-INVALID', {
+        reason: 'malformed',
+        callId: binding.callId,
+      });
     }
     const expected = createHmac('sha256', this.secret).update(body).digest();
     const actual = Buffer.from(signature, 'base64url');
