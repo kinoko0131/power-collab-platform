@@ -1,0 +1,23 @@
+{
+  "taskId": "M1-WKS",
+  "claimPath": "reports/M1-WKS/20261102T221832Z-79592ce/claim.json",
+  "owner": "implementer:M1-WKS-feat",
+  "paths": {
+    "write": [
+      "packages/workspace-fs/**",
+      "packages/editor-host/**",
+      "apps/desktop/src/renderer/features/**",
+      "reports/M1-WKS/**",
+      "tsconfig.renderer.json"
+    ],
+    "read": [
+      "docs/**",
+      "packages/contracts/src/**",
+      "apps/desktop/src/main/**",
+      "apps/desktop/src/preload/**",
+      "test/**",
+      "fixtures/**"
+    ]
+  },
+  "note": "M1-WKS：工作区与编辑器模块。tsconfig.renderer.json 为跨所有权例外，仅按第一轮验收 S1 最小修复加 skipLibCheck:true（1 行，提交 92f8d3c），已在 PR 中标注需配置所有者确认；其余均在授权写路径内。"
+}

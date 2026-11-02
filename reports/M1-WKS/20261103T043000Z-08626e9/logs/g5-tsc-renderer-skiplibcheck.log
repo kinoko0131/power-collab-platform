@@ -1,0 +1,3 @@
+$ npx tsc -p tsconfig.renderer.json --noEmit --skipLibCheck
+exit=0
+

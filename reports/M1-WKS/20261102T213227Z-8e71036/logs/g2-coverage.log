@@ -1,0 +1,54 @@
+$ npx vitest run packages/workspace-fs packages/editor-host apps/desktop/src/renderer --coverage --coverage.reporter=text --coverage.reporter=json-summary --coverage.include='packages/workspace-fs/src/**/*.ts' --coverage.include='packages/editor-host/src/**/*.ts' --coverage.include='apps/desktop/src/renderer/features/**/*-model.ts' --coverage.include='apps/desktop/src/renderer/features/files/recent-projects.ts' --coverage.thresholds.lines=90 --coverage.thresholds.branches=75
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m1-workspace[39m
+      [2mCoverage enabled with [22m[33mv8[39m
+
+ [32m✓[39m packages/editor-host/src/editor-session.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/save-flow.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/path-guard.acceptance.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 24[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/watcher.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 32[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/file-read.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 39[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/workspace.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 46[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/atomic-save.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 64[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/path-guard.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 85[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/renderer/features/files/file-tree-model.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/monaco-adapter.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/renderer/features/files/recent-projects.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/ignore.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 16[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/recent-projects.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/renderer/features/editor/editor-view-model.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/language.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/directory.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 353[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m16 passed[39m[22m[90m (16)[39m
+[2m      Tests [22m [1m[32m145 passed[39m[22m[90m (145)[39m
+[2m   Start at [22m 05:33:19
+[2m   Duration [22m 709ms[2m (transform 355ms, setup 0ms, collect 724ms, tests 689ms, environment 2ms, prepare 1.06s)[22m
+
+[34m % [39m[2mCoverage report from [22m[33mv8[39m
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |    92.2 |    85.52 |   95.28 |    92.2 |                   
+ ...eatures/editor |    94.2 |     90.9 |     100 |    94.2 |                   
+  ...view-model.ts |    94.2 |     90.9 |     100 |    94.2 | 49-50,61-62       
+ ...features/files |   94.73 |    82.35 |     100 |   94.73 |                   
+  ...tree-model.ts |    93.7 |    78.57 |     100 |    93.7 | ...99-200,206-207 
+  ...t-projects.ts |     100 |      100 |     100 |     100 |                   
+ ...ditor-host/src |    98.9 |     85.5 |    92.3 |    98.9 |                   
+  ...or-session.ts |   99.11 |    84.84 |     100 |   99.11 | 199               
+  language.ts      |     100 |      100 |     100 |     100 |                   
+  ...co-adapter.ts |   94.87 |    81.81 |      80 |   94.87 | 84-85             
+  save-flow.ts     |     100 |    84.21 |     100 |     100 | 66,83-85          
+ ...rkspace-fs/src |   90.24 |    85.48 |   94.59 |   90.24 |                   
+  atomic-save.ts   |   85.61 |    79.54 |     100 |   85.61 | ...87-190,197-199 
+  directory.ts     |   89.83 |    86.36 |     100 |   89.83 | ...42-243,254-255 
+  errors.ts        |   92.64 |    66.66 |     100 |   92.64 | 90-91,100,102,105 
+  file-read.ts     |   95.37 |    91.04 |     100 |   95.37 | ...79-180,213-214 
+  ignore.ts        |   91.75 |    90.54 |     100 |   91.75 | ...14-115,222-223 
+  path-guard.ts    |   95.79 |    84.37 |     100 |   95.79 | ...40,174,199-200 
+  ...t-projects.ts |   98.18 |    78.57 |     100 |   98.18 | 37                
+  watcher.ts       |    77.7 |    86.27 |   66.66 |    77.7 | ...11-213,220-227 
+  workspace.ts     |   92.24 |     82.6 |     100 |   92.24 | ...57-158,165-166 
+-------------------|---------|----------|---------|---------|-------------------
+exit=0

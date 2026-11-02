@@ -1,0 +1,15 @@
+{
+  "name": "@aster/editor-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "编辑器宿主：语言识别、只读策略、Monaco 绑定与会话状态机",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
