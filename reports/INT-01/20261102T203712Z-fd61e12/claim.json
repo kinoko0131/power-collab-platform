@@ -5,6 +5,7 @@
   "paths": {
     "write": [
       "packages/contracts/src/errors.ts",
+      "packages/contracts/src/events.ts",
       "packages/contracts/src/index.ts",
       "packages/contracts/src/ipc/channel.ts",
       "packages/contracts/src/ipc/host.ts",
@@ -18,14 +19,17 @@
       "apps/desktop/src/main/ipc/handlers.test.ts",
       "apps/desktop/src/main/ipc/host-channels.test.ts",
       "vitest.config.ts",
+      "tsconfig.node.json",
+      "tsconfig.renderer.json",
+      ".gitignore",
       "package.json",
       "apps/desktop/package.json",
       "pnpm-lock.yaml",
       "tests.lock.json",
       "reports/INT-01/**"
     ],
-    "read": ["docs/**", "reports/M1-WKS/**", "reports/M3-MDL/**"]
+    "read": ["docs/**", "reports/M1-WKS/**", "reports/M2-AGT/**", "reports/M3-MDL/**"]
   },
-  "note": "INT-01 集成方契约落地：按 M1-WKS 与 M3-MDL 契约申请定义 workspace/file 与 settings/model 通道，preload 白名单桥 + main 接线（适配器注入，不写业务逻辑），覆盖率分母纳入 M1/M3 新包，锁定 jsdom 26.1.0 与 monaco-editor 0.57.0。不触碰 apps/desktop/src/workers/agent/**、packages/agent-runtime/**（M2 在写）。tests.lock.json 的 8 条 docs/acceptance 漂移为 origin/main 基线既有问题，本次一并修正。",
+  "note": "INT-01 集成方契约落地：按 M1-WKS/M2-AGT/M3-MDL 三份契约申请定义 workspace/file、settings/model 通道与 M2 的 37 项错误码（按域分组）与 spec/12 §6.2 事件白名单；preload 白名单桥 + main 接线（适配器注入，不写业务逻辑）；覆盖率分母纳入 M1/M3 新包与 M2 三子模块；配置裁决：renderer 加 skipLibCheck 但 *.test.ts 移交 node 工程、.gitignore 放行 reports 证据日志。不触碰 apps/desktop/src/workers/agent/**、packages/agent-runtime/**（M2 在写）。tests.lock.json 已还原为 origin/main 基线（实现方自签不合纪律，由验收方独立重签）。",
   "leaseUntil": "2026-11-04T00:00:00Z"
 }
