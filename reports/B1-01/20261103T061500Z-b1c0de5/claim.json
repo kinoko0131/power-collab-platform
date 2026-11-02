@@ -8,6 +8,7 @@
       ".github/**",
       "apps/desktop/src/e2e/**",
       "docs/spec/16-测试与发布.md",
+      "docs/spec/33-Agent自运行开发与自验证规范.md",
       "ops/gates/**",
       "package.json",
       "scripts/**",
@@ -22,6 +23,6 @@
       "ops/**"
     ]
   },
-  "note": "B1 工程硬化返工（BI-1/BI-2）：在当前 HEAD 重采可复算证据包；.gitignore 放行 reports/**/logs 与 reports/**/coverage（根配置授权例外）；阈值与 e2e 签认记录归档。",
+  "note": "B1 工程硬化返工（BI-1/BI-2 + 第三轮 PENDING-FIX 修复）：在当前 HEAD 重采可复算证据包；.gitignore 放行 reports/**/logs 与 reports/**/coverage（根配置授权例外）；阈值改为等价性证明；spec/33 §6.2.5 登记 tests.lock 票据闸门。",
   "leaseUntil": "2026-11-05T00:00:00Z"
 }

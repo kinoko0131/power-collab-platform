@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "B1-01",
+  "documentType": "threshold-equivalence-proof",
+  "producedBy": "impl-b1-gate-hardening",
+  "producedAt": "2026-11-03T06:35:00Z",
+  "boundary": "本文件由实现方出具，仅做等价性证明，不是 arbiter 签认，不冒充任何签署方。",
+  "artifact": "ops/gates/thresholds.yaml",
+  "artifactSha256": "56bb362ce3b040bf983bf6ec51e02500892cbbaf298f555b39b5df3bee909fee",
+  "valueChange": "none",
+  "equivalence": [
+    {
+      "scope": "core（逐文件）",
+      "yamlPath": "ops/gates/thresholds.yaml",
+      "yamlLines": "11-13",
+      "yamlValues": { "lines": 90, "branches": 80 },
+      "authoritativeSource": "scripts/gates/coverage-core.mjs",
+      "sourceLines": "32",
+      "sourceSnippet": "const FLOOR = { lines: 90, branches: 80 };",
+      "sourceSha256": "5940f463ed741f8b6f3764027a103844465b0e796de19a9d05f972c66ef9147f",
+      "identical": true
+    },
+    {
+      "scope": "global（全项目）",
+      "yamlPath": "ops/gates/thresholds.yaml",
+      "yamlLines": "15-17",
+      "yamlValues": { "lines": 90, "branches": 75 },
+      "authoritativeSource": "vitest.config.ts",
+      "sourceLines": "52-54",
+      "sourceSnippet": "thresholds: { lines: 90, branches: 75 }",
+      "sourceSha256": "e4855ecbbb819c504e9716fd00361e7ea36b5b8dee08e7791075e97a82f5db0f",
+      "identical": true
+    }
+  ],
+  "conclusion": "ops/gates/thresholds.yaml 的取值与既有权威源逐项完全一致（core 90/80 ← coverage-core.mjs:32；global 90/75 ← vitest.config.ts:52-54），valueChange=none。新增该文件仅为收敛口径，未改变任何有效阈值，故不触发 spec/33 §6.1 的 arbiter 变更流程。",
+  "verificationCommand": "node scripts/gates/coverage-core.mjs（logs/11-f02-threshold-restored.log，exit=0）"
+}
