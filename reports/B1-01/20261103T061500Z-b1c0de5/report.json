@@ -157,7 +157,7 @@
   },
   "hashes": {
     "testsLockSha256": "78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334",
-    "bundleSelfSha256": "2173fc8542d04a7c1e7e3e781418a401a9e83a8f0f1063fc4339355d94b28d57"
+    "bundleSelfSha256": "e6fc0c84fcd56003f4866ec27a7dffadd839496003a3f1ab79febab19d7d28c5"
   },
   "artifacts": [
     {"type":"log","path":"cases/g1-vitest.json","sha256":"cba3e799887d89177501f0980c443dd0d2de2530e043c0d6b1b9e879d46403d1","bytes":179},
@@ -185,7 +185,7 @@
     {"type":"log","path":"logs/19-ipc-ledger.log","sha256":"55821d6c07cbaca62b43a2904eb152b1b81c4db4cf6228b049e36d74ab0887cb","bytes":380},
     {"type":"log","path":"logs/20-worktree-selftest.log","sha256":"802142068c196d0eaa036c7f58ea14b6364a94e45e927f3179e1151c4b24c6f0","bytes":524},
     {"type":"log","path":"logs/21-git-ci-facts.txt","sha256":"95bf49dcc5971b7ae37dba00aaadf971953931f168b13481fb7342d6ae466db5","bytes":2593},
-    {"type":"log","path":"report.md","sha256":"da5bf1002b0ed11e5500019674acf3b0133562f7e01383d9cdb3a4288dc33736","bytes":9655},
+    {"type":"log","path":"report.md","sha256":"0cf1b37301e84a291c9fafcc08418723f9c90b603baad581257b248d222d147b","bytes":9655},
     {"type":"log","path":"thresholds-signoff.json","sha256":"635c24a540afdd8c1447ab48ff896945e0251593b67906688f48fe7ab5ac0f6e","bytes":1682}
   ]
 }

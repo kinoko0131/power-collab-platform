@@ -28,7 +28,7 @@
     "logs/19-ipc-ledger.log": "55821d6c07cbaca62b43a2904eb152b1b81c4db4cf6228b049e36d74ab0887cb",
     "logs/20-worktree-selftest.log": "802142068c196d0eaa036c7f58ea14b6364a94e45e927f3179e1151c4b24c6f0",
     "logs/21-git-ci-facts.txt": "95bf49dcc5971b7ae37dba00aaadf971953931f168b13481fb7342d6ae466db5",
-    "report.md": "da5bf1002b0ed11e5500019674acf3b0133562f7e01383d9cdb3a4288dc33736",
+    "report.md": "0cf1b37301e84a291c9fafcc08418723f9c90b603baad581257b248d222d147b",
     "thresholds-signoff.json": "635c24a540afdd8c1447ab48ff896945e0251593b67906688f48fe7ab5ac0f6e"
   }
 }

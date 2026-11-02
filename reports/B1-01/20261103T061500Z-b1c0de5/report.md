@@ -61,7 +61,7 @@
 | `worktree --self-test` | 0 | 150 | `logs/20-worktree-selftest.log` |
 | PR/CI/变更面事实 | 0 | 3407 | `logs/21-git-ci-facts.txt` |
 
-`pnpm g1` 真实测试耗时 471 ms，97 个用例全通过（12 文件）；e2e 2 个用例全通过，无 skip。
+`pnpm g1` 真实测试耗时 471 ms，97 个用例全通过（12 文件）；e2e 1 个用例全通过，无 skip。
 
 ## 5. 覆盖率（真实分子/分母）
 
