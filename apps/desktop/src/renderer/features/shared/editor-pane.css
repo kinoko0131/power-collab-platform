@@ -1,0 +1,98 @@
+/*
+ * 编辑区样式：空态 / 加载态 / 错误态、编辑挂载点、只读与警告条。
+ * 依赖 `.pn-workspace-ui` 上的 token（见 workbench.css）。
+ *
+ * 作者：Sam（@sam）
+ */
+
+.pn-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--pn-color-bg-surface);
+}
+
+.pn-editor__host {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pn-editor__empty,
+.pn-editor__error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-6);
+  text-align: center;
+}
+
+.pn-editor__empty-title {
+  margin: 0;
+  color: var(--pn-color-fg-primary);
+  font-size: var(--pn-text-h2-size);
+  line-height: var(--pn-text-h2-line);
+  font-weight: 600;
+}
+
+.pn-editor__empty-hint {
+  margin: 0;
+  color: var(--pn-color-fg-secondary);
+  font-size: var(--pn-text-body-size);
+  line-height: var(--pn-text-body-line);
+}
+
+.pn-editor__error p {
+  margin: 0;
+  color: var(--pn-color-error);
+  font-size: var(--pn-text-body-size);
+}
+
+.pn-editor__loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-3);
+  padding: var(--pn-space-5);
+}
+
+.pn-editor__skeleton {
+  height: 12px;
+  border-radius: var(--pn-radius-xs);
+  background: var(--pn-color-bg-raised);
+  animation: pn-skeleton-shimmer var(--pn-motion-loop) linear infinite;
+}
+
+/* ---------- 只读 / 警告条 ---------- */
+
+.pn-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pn-space-2);
+  padding: var(--pn-space-3) var(--pn-space-4);
+  border-bottom: var(--pn-border-width) solid var(--pn-color-border-subtle);
+  font-size: var(--pn-text-sm-size);
+  line-height: var(--pn-text-sm-line);
+}
+
+.pn-banner.is-readonly {
+  background: var(--pn-color-brand-subtle);
+  color: var(--pn-color-brand-text);
+}
+
+.pn-banner.is-warning {
+  background: var(--pn-color-warning-subtle);
+  color: var(--pn-color-warning);
+}
+
+.pn-banner__title {
+  font-weight: 600;
+}
+
+.pn-banner__item {
+  color: var(--pn-color-fg-secondary);
+}
