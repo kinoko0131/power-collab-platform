@@ -34,9 +34,24 @@ describe('诊断包', () => {
   it('正常诊断包不含任何明文密钥', () => {
     const bundle = createDiagnosticsBundle({
       generatedAt: 1,
-      endpoints: [{ id: 'dep.deepseek', provider: 'deepseek', model: 'deepseek-chat', host: 'api.deepseek.com', enabled: true }],
+      endpoints: [
+        {
+          id: 'dep.deepseek',
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          host: 'api.deepseek.com',
+          enabled: true,
+        },
+      ],
       usage: [usageOf()],
-      logs: [{ code: 'MODEL-REQUEST-DONE', requestId: 'req-1', endpointId: 'dep.deepseek', message: '模型请求完成' }],
+      logs: [
+        {
+          code: 'MODEL-REQUEST-DONE',
+          requestId: 'req-1',
+          endpointId: 'dep.deepseek',
+          message: '模型请求完成',
+        },
+      ],
       secretStorageMode: 'system-keychain',
     });
     expect(countPlaintextSecrets(bundle, [SECRET])).toBe(0);
@@ -47,7 +62,9 @@ describe('诊断包', () => {
       generatedAt: 1,
       endpoints: [],
       usage: [],
-      logs: [{ code: 'LEAK', requestId: 'req-1', endpointId: 'dep.deepseek', message: `key=${SECRET}` }],
+      logs: [
+        { code: 'LEAK', requestId: 'req-1', endpointId: 'dep.deepseek', message: `key=${SECRET}` },
+      ],
       secretStorageMode: 'encrypted-file',
       notes: ['降级存储'],
     });

@@ -69,7 +69,10 @@ export interface AdapterEvent {
 
 export interface GatewayAdapterPort {
   buildRequest(request: GatewayChatRequest, endpoint: EndpointConfig): ProviderRequestPort;
-  parseStream(chunks: AsyncIterable<Uint8Array>, ctx: ParseContextPort): AsyncIterable<AdapterEvent>;
+  parseStream(
+    chunks: AsyncIterable<Uint8Array>,
+    ctx: ParseContextPort,
+  ): AsyncIterable<AdapterEvent>;
   classifyError(error: unknown, httpStatus?: number, ctx?: ParseContextPort): GatewayErrorPort;
   estimateTokens(messages: unknown[], tools: unknown[]): number;
 }

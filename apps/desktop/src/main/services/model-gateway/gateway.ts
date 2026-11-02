@@ -25,21 +25,30 @@ import type {
   ProviderRequestPort,
 } from './types.js';
 
-function attachSecret(request: ProviderRequestPort, endpoint: EndpointConfig, secret: string): void {
+function attachSecret(
+  request: ProviderRequestPort,
+  endpoint: EndpointConfig,
+  secret: string,
+): void {
   if (endpoint.authStyle === 'none') return;
   const buffer = Buffer.from(secret, 'utf8');
   try {
     if (endpoint.authStyle === 'bearer') {
       request.headers['authorization'] = `Bearer ${buffer.toString('utf8')}`;
     } else {
-      request.headers[(endpoint.authHeaderName ?? 'x-api-key').toLowerCase()] = buffer.toString('utf8');
+      request.headers[(endpoint.authHeaderName ?? 'x-api-key').toLowerCase()] =
+        buffer.toString('utf8');
     }
   } finally {
     buffer.fill(0);
   }
 }
 
-function toGatewayError(error: unknown, adapter: GatewayAdapterPort, ctx: ParseContextPort): GatewayError {
+function toGatewayError(
+  error: unknown,
+  adapter: GatewayAdapterPort,
+  ctx: ParseContextPort,
+): GatewayError {
   if (isGatewayError(error)) {
     return new GatewayError({
       code: error.code,
@@ -83,7 +92,12 @@ export async function* streamChat(
     });
   }
   if (!endpoint.enabled) {
-    throw new GatewayError({ code: 'ASTER-MODEL-ENDPOINT-UNKNOWN', errorClass: 'bad_request', message: '端点已禁用', attempt });
+    throw new GatewayError({
+      code: 'ASTER-MODEL-ENDPOINT-UNKNOWN',
+      errorClass: 'bad_request',
+      message: '端点已禁用',
+      attempt,
+    });
   }
   assertEndpointEgress(endpoint, deps.policy);
 
@@ -142,7 +156,8 @@ export async function* streamChat(
   let firstTokenMs: number | undefined;
   let recorded = false;
 
-  const estimatedInput = (): number => adapter.estimateTokens(request.messages, request.tools ?? []);
+  const estimatedInput = (): number =>
+    adapter.estimateTokens(request.messages, request.tools ?? []);
   const estimatedOutput = (): number =>
     adapter.estimateTokens([{ role: 'assistant', content: [{ type: 'text', text }] }], []);
 

@@ -31,7 +31,12 @@ const usageEvent: AdapterEvent = {
   source: 'provider',
 };
 
-const textEvent: AdapterEvent = { type: 'gateway.text_delta', requestId: 'req-1', delta: '你好', index: 0 };
+const textEvent: AdapterEvent = {
+  type: 'gateway.text_delta',
+  requestId: 'req-1',
+  delta: '你好',
+  index: 0,
+};
 const doneEvent: AdapterEvent = {
   type: 'gateway.done',
   requestId: 'req-1',
@@ -43,7 +48,9 @@ const doneEvent: AdapterEvent = {
 describe('模型网关', () => {
   it('未注册 endpointId 直接拒绝，且不发生任何出网调用', async () => {
     const { deps, transport, usage } = harnessOf({ adapter: { events: [] } });
-    const error = await captureThrow(streamChat(deps, requestOf({ endpointId: 'dep.unknown' }), new AbortController().signal));
+    const error = await captureThrow(
+      streamChat(deps, requestOf({ endpointId: 'dep.unknown' }), new AbortController().signal),
+    );
     expect(error).toBeInstanceOf(GatewayError);
     expect((error as GatewayError).code).toBe('ASTER-MODEL-ENDPOINT-UNKNOWN');
     expect(transport.calls).toHaveLength(0);
@@ -52,16 +59,24 @@ describe('模型网关', () => {
 
   it('端口不在白名单 / 公网 HTTP / endpointId 为 URL 均被拒绝', async () => {
     const outside = harnessOf({ endpoint: endpointOf({ baseUrl: 'https://evil.example/v1' }) });
-    const outsideError = await captureThrow(streamChat(outside.deps, requestOf(), new AbortController().signal));
+    const outsideError = await captureThrow(
+      streamChat(outside.deps, requestOf(), new AbortController().signal),
+    );
     expect((outsideError as GatewayError).code).toBe('ASTER-MODEL-EGRESS-DENIED');
 
     const insecure = harnessOf({ endpoint: endpointOf({ baseUrl: 'http://api.deepseek.com/v1' }) });
-    const insecureError = await captureThrow(streamChat(insecure.deps, requestOf(), new AbortController().signal));
+    const insecureError = await captureThrow(
+      streamChat(insecure.deps, requestOf(), new AbortController().signal),
+    );
     expect((insecureError as GatewayError).code).toBe('ASTER-MODEL-EGRESS-DENIED');
 
     const direct = harnessOf({ endpoint: endpointOf({ id: 'https://api.deepseek.com/v1' }) });
     const directError = await captureThrow(
-      streamChat(direct.deps, requestOf({ endpointId: 'https://api.deepseek.com/v1' }), new AbortController().signal),
+      streamChat(
+        direct.deps,
+        requestOf({ endpointId: 'https://api.deepseek.com/v1' }),
+        new AbortController().signal,
+      ),
     );
     expect((directError as GatewayError).code).toBe('ASTER-MODEL-EGRESS-DENIED');
     expect(direct.transport.calls).toHaveLength(0);
@@ -77,7 +92,9 @@ describe('模型网关', () => {
 
   it('正常流：事件顺序、Provider 用量落库、日志与诊断包 0 明文', async () => {
     const harness = harnessOf({ adapter: { events: [usageEvent, textEvent, doneEvent] } });
-    const events = await collectEvents(streamChat(harness.deps, requestOf(), new AbortController().signal));
+    const events = await collectEvents(
+      streamChat(harness.deps, requestOf(), new AbortController().signal),
+    );
     expect(events.map((event) => event.type)).toEqual([
       'gateway.started',
       'gateway.usage',
@@ -101,7 +118,13 @@ describe('模型网关', () => {
     const bundle = createDiagnosticsBundle({
       generatedAt: 1,
       endpoints: [
-        { id: 'dep.deepseek', provider: 'deepseek', model: 'deepseek-chat', host: 'api.deepseek.com', enabled: true },
+        {
+          id: 'dep.deepseek',
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          host: 'api.deepseek.com',
+          enabled: true,
+        },
       ],
       usage: harness.usage,
       logs: harness.logs.map((log) => ({
@@ -118,7 +141,12 @@ describe('模型网关', () => {
   it('Provider 未返回 usage 时按估算降级落库', async () => {
     const harness = harnessOf({ adapter: { events: [textEvent, doneEvent], tokensPerCall: 10 } });
     await collectEvents(streamChat(harness.deps, requestOf(), new AbortController().signal));
-    expect(harness.usage[0]).toMatchObject({ source: 'estimated', status: 'success', inputTokens: 10, outputTokens: 10 });
+    expect(harness.usage[0]).toMatchObject({
+      source: 'estimated',
+      status: 'success',
+      inputTokens: 10,
+      outputTokens: 10,
+    });
   });
 
   it('流中报错：保留 partial 状态与错误码', async () => {
@@ -135,7 +163,9 @@ describe('模型网关', () => {
         }),
       },
     });
-    const error = await captureThrow(streamChat(harness.deps, requestOf(), new AbortController().signal));
+    const error = await captureThrow(
+      streamChat(harness.deps, requestOf(), new AbortController().signal),
+    );
     expect(error).toBeInstanceOf(GatewayError);
     expect(harness.usage[0]).toMatchObject({ status: 'partial', errorCode: 'ASTER-MODEL-SERVER' });
   });
@@ -154,9 +184,15 @@ describe('模型网关', () => {
       },
       transport: { status: 401, bodyText: '{"error":{"message":"invalid api key"}}' },
     });
-    const error = await captureThrow(streamChat(harness.deps, requestOf(), new AbortController().signal));
+    const error = await captureThrow(
+      streamChat(harness.deps, requestOf(), new AbortController().signal),
+    );
     expect((error as GatewayError).code).toBe('ASTER-MODEL-AUTH');
-    expect(harness.usage[0]).toMatchObject({ status: 'error', httpStatus: 401, errorCode: 'ASTER-MODEL-AUTH' });
+    expect(harness.usage[0]).toMatchObject({
+      status: 'error',
+      httpStatus: 401,
+      errorCode: 'ASTER-MODEL-AUTH',
+    });
   });
 
   it('取消：传输层 AbortError → cancelled 状态且不抛未知错误', async () => {
@@ -165,12 +201,22 @@ describe('模型网关', () => {
     const harness = harnessOf({
       adapter: {
         events: [],
-        classifyWith: () => new GatewayError({ code: 'ASTER-MODEL-CANCELLED', errorClass: 'cancelled', message: '已取消' }),
+        classifyWith: () =>
+          new GatewayError({
+            code: 'ASTER-MODEL-CANCELLED',
+            errorClass: 'cancelled',
+            message: '已取消',
+          }),
       },
       transport: { fail: abort },
     });
-    const error = await captureThrow(streamChat(harness.deps, requestOf(), new AbortController().signal));
+    const error = await captureThrow(
+      streamChat(harness.deps, requestOf(), new AbortController().signal),
+    );
     expect((error as GatewayError).errorClass).toBe('cancelled');
-    expect(harness.usage[0]).toMatchObject({ status: 'cancelled', errorCode: 'ASTER-MODEL-CANCELLED' });
+    expect(harness.usage[0]).toMatchObject({
+      status: 'cancelled',
+      errorCode: 'ASTER-MODEL-CANCELLED',
+    });
   });
 });

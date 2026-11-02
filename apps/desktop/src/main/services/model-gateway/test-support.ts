@@ -69,13 +69,18 @@ export function fakeAdapter(options: FakeAdapterOptions): GatewayAdapterPort {
         }
         yield event;
       }
-      if (options.throwAt === options.events.length && options.thrown !== undefined) throw options.thrown;
+      if (options.throwAt === options.events.length && options.thrown !== undefined)
+        throw options.thrown;
     },
     classifyError(error, httpStatus): GatewayError {
       if (options.classifyWith !== undefined) return options.classifyWith(httpStatus);
       if (options.thrown !== undefined) return options.thrown;
       if (error instanceof GatewayError) return error;
-      return new GatewayError({ code: 'ASTER-MODEL-UNKNOWN', errorClass: 'unknown', message: '未知错误' });
+      return new GatewayError({
+        code: 'ASTER-MODEL-UNKNOWN',
+        errorClass: 'unknown',
+        message: '未知错误',
+      });
     },
     estimateTokens(): number {
       return options.tokensPerCall ?? 10;
@@ -113,7 +118,12 @@ export function fakeTransport(options: FakeTransportOptions = {}): FakeTransport
         const body = (async function* (): AsyncGenerator<Uint8Array> {
           if (status >= 200 && status < 300) yield new TextEncoder().encode(bodyText);
         })();
-        return { status, headers: { 'content-type': 'application/json' }, body, text: async () => bodyText };
+        return {
+          status,
+          headers: { 'content-type': 'application/json' },
+          body,
+          text: async () => bodyText,
+        };
       },
     },
   };
@@ -168,13 +178,15 @@ export function harnessOf(config: {
     },
     logger,
     policy: { allowedHosts: config.allowedHosts ?? ['api.deepseek.com'] },
-    clock: { now: (() => {
-      let tick = 0;
-      return (): number => {
-        tick += 5;
-        return tick;
-      };
-    })() },
+    clock: {
+      now: (() => {
+        let tick = 0;
+        return (): number => {
+          tick += 5;
+          return tick;
+        };
+      })(),
+    },
   };
   return { deps, logs, usage, adapter, transport };
 }

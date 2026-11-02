@@ -31,7 +31,10 @@ function parseUrl(raw: string): URL | null {
 }
 
 /** 校验单个端点是否允许出网；返回 null 表示通过 */
-export function checkEndpointEgress(endpoint: EndpointConfig, policy: EgressPolicy): EgressDenial | null {
+export function checkEndpointEgress(
+  endpoint: EndpointConfig,
+  policy: EgressPolicy,
+): EgressDenial | null {
   if (/^(https?:)?\/\//i.test(endpoint.id) || endpoint.id.includes('://')) {
     return denial('ASTER-MODEL-EGRESS-DENIED', 'endpointId 不得是 URL，禁止端点直连');
   }
@@ -61,11 +64,19 @@ export function assertEndpointEgress(endpoint: EndpointConfig, policy: EgressPol
 export function assertRedirectAllowed(location: string, policy: EgressPolicy): void {
   const url = parseUrl(location);
   if (url === null) {
-    throw new GatewayError({ code: 'ASTER-MODEL-EGRESS-DENIED', errorClass: 'unknown', message: '重定向地址非法' });
+    throw new GatewayError({
+      code: 'ASTER-MODEL-EGRESS-DENIED',
+      errorClass: 'unknown',
+      message: '重定向地址非法',
+    });
   }
   const loopback = LOOPBACK.has(url.hostname);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) {
-    throw new GatewayError({ code: 'ASTER-MODEL-EGRESS-DENIED', errorClass: 'unknown', message: '重定向降低协议安全性' });
+    throw new GatewayError({
+      code: 'ASTER-MODEL-EGRESS-DENIED',
+      errorClass: 'unknown',
+      message: '重定向降低协议安全性',
+    });
   }
   if (!policy.allowedHosts.includes(url.hostname)) {
     throw new GatewayError({

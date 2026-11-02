@@ -54,6 +54,7 @@ export function createDiagnosticsBundle(input: DiagnosticsInput): DiagnosticsBun
 
 /** 返回命中明文的密钥数量；0 才允许外发 */
 export function countPlaintextSecrets(bundle: DiagnosticsBundle, secrets: string[]): number {
-  if (containsAnySecret(bundle, secrets)) return secrets.filter((secret) => JSON.stringify(bundle).includes(secret)).length;
+  if (containsAnySecret(bundle, secrets))
+    return secrets.filter((secret) => JSON.stringify(bundle).includes(secret)).length;
   return 0;
 }

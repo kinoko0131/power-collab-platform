@@ -4,7 +4,11 @@
  * 作者：Sam（@sam）
  */
 import { describe, expect, it } from 'vitest';
-import { assertEndpointEgress, assertRedirectAllowed, checkEndpointEgress } from './endpoint-guard.js';
+import {
+  assertEndpointEgress,
+  assertRedirectAllowed,
+  checkEndpointEgress,
+} from './endpoint-guard.js';
 import { endpointOf } from './test-support.js';
 
 const POLICY = { allowedHosts: ['api.deepseek.com', '127.0.0.1', 'localhost'] };
@@ -12,29 +16,39 @@ const POLICY = { allowedHosts: ['api.deepseek.com', '127.0.0.1', 'localhost'] };
 describe('出网策略', () => {
   it('白名单内的 HTTPS 端点通过', () => {
     expect(checkEndpointEgress(endpointOf(), POLICY)).toBeNull();
-    expect(checkEndpointEgress(endpointOf({ baseUrl: 'http://127.0.0.1:8080/v1' }), POLICY)).toBeNull();
+    expect(
+      checkEndpointEgress(endpointOf({ baseUrl: 'http://127.0.0.1:8080/v1' }), POLICY),
+    ).toBeNull();
   });
 
   it('非白名单主机、公网 HTTP、含凭证 URL 全部拒绝', () => {
     const host = checkEndpointEgress(endpointOf({ baseUrl: 'https://other.example/v1' }), POLICY);
     expect(host?.code).toBe('ASTER-MODEL-EGRESS-DENIED');
-    const insecure = checkEndpointEgress(endpointOf({ baseUrl: 'http://api.deepseek.com/v1' }), POLICY);
+    const insecure = checkEndpointEgress(
+      endpointOf({ baseUrl: 'http://api.deepseek.com/v1' }),
+      POLICY,
+    );
     expect(insecure?.code).toBe('ASTER-MODEL-EGRESS-DENIED');
-    const credential = checkEndpointEgress(endpointOf({ baseUrl: 'https://u:p@api.deepseek.com/v1' }), POLICY);
+    const credential = checkEndpointEgress(
+      endpointOf({ baseUrl: 'https://u:p@api.deepseek.com/v1' }),
+      POLICY,
+    );
     expect(credential?.code).toBe('ASTER-MODEL-EGRESS-DENIED');
   });
 
   it('endpointId 不得是 URL（禁止直连）', () => {
-    expect(checkEndpointEgress(endpointOf({ id: 'https://api.deepseek.com/v1' }), POLICY)?.code).toBe(
-      'ASTER-MODEL-EGRESS-DENIED',
-    );
+    expect(
+      checkEndpointEgress(endpointOf({ id: 'https://api.deepseek.com/v1' }), POLICY)?.code,
+    ).toBe('ASTER-MODEL-EGRESS-DENIED');
     expect(checkEndpointEgress(endpointOf({ id: '//api.deepseek.com/v1' }), POLICY)?.code).toBe(
       'ASTER-MODEL-EGRESS-DENIED',
     );
   });
 
   it('非法 URL 被拒绝', () => {
-    expect(checkEndpointEgress(endpointOf({ baseUrl: 'not-a-url' }), POLICY)?.code).toBe('ASTER-MODEL-EGRESS-DENIED');
+    expect(checkEndpointEgress(endpointOf({ baseUrl: 'not-a-url' }), POLICY)?.code).toBe(
+      'ASTER-MODEL-EGRESS-DENIED',
+    );
   });
 
   it('重定向目标必须仍在白名单且不降级', () => {
