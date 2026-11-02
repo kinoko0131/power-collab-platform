@@ -25,7 +25,10 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
-export function startMockIdentityServer(service: MockIdentityService, port = 0): Promise<RunningMockServer> {
+export function startMockIdentityServer(
+  service: MockIdentityService,
+  port = 0,
+): Promise<RunningMockServer> {
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {
     void (async () => {
       const body = await readBody(request);
@@ -45,11 +48,18 @@ export function startMockIdentityServer(service: MockIdentityService, port = 0):
         return;
       }
       const payload = result.body === null ? '' : JSON.stringify(result.body);
-      response.writeHead(result.status, { ...result.headers, 'content-length': String(Buffer.byteLength(payload)) });
+      response.writeHead(result.status, {
+        ...result.headers,
+        'content-length': String(Buffer.byteLength(payload)),
+      });
       response.end(payload);
     })().catch(() => {
       if (!response.headersSent) response.writeHead(500, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ error: { message: 'mock 内部错误', type: 'server', param: null, code: 'AUTH-2012' } }));
+      response.end(
+        JSON.stringify({
+          error: { message: 'mock 内部错误', type: 'server', param: null, code: 'AUTH-2012' },
+        }),
+      );
     });
   });
 

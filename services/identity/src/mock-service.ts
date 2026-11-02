@@ -13,7 +13,13 @@
 import { createHash } from 'node:crypto';
 import { errorResponse } from './errors.js';
 import { FaultQueue, faultResponse } from './faults.js';
-import type { FaultSpec, IdentityUser, MockHttpRequest, MockHttpResponse, QrStatus } from './types.js';
+import type {
+  FaultSpec,
+  IdentityUser,
+  MockHttpRequest,
+  MockHttpResponse,
+  QrStatus,
+} from './types.js';
 import type { MockProfile } from './profile.js';
 
 interface QrEntry {
@@ -155,7 +161,8 @@ export class MockIdentityService {
     if (method === 'POST' && path === '/auth/refresh') return this.refresh(request);
     if (method === 'POST' && path === '/auth/logout') return this.logout(request);
     if (method === 'GET' && path === '/org/sync/full') return this.syncFull();
-    if (method === 'GET' && path.startsWith('/org/sync/incremental')) return this.syncIncremental(request);
+    if (method === 'GET' && path.startsWith('/org/sync/incremental'))
+      return this.syncIncremental(request);
     const polled = /^\/auth\/dingtalk\/qrcode\/([^/]+)$/u.exec(path);
     if (method === 'GET' && polled !== null) return this.pollQr(polled[1] ?? '');
     return errorResponse(404, 'AUTH-2001', '接口不存在', 'path');
@@ -201,16 +208,26 @@ export class MockIdentityService {
     return {
       status: 200,
       headers: { 'content-type': 'application/json' },
-      body: entry.status === 'confirmed' && entry.authCode !== null ? { status: 'confirmed', authCode: entry.authCode } : { status: entry.status },
+      body:
+        entry.status === 'confirmed' && entry.authCode !== null
+          ? { status: 'confirmed', authCode: entry.authCode }
+          : { status: entry.status },
     };
   }
 
   private exchange(request: MockHttpRequest): MockHttpResponse {
-    const faulted = this.faults.consume('timeout') ?? this.faults.consume('server_error') ?? this.faults.consume('rate_limit') ?? this.faults.consume('auth_fail');
+    const faulted =
+      this.faults.consume('timeout') ??
+      this.faults.consume('server_error') ??
+      this.faults.consume('rate_limit') ??
+      this.faults.consume('auth_fail');
     if (faulted !== null) return faultResponse(faulted);
 
     const clientTime = readHeader(request.headers, 'x-client-time');
-    if (clientTime !== null && Math.abs(Number(clientTime) - this.clock.now()) > this.profile.clockSkewMaxMs) {
+    if (
+      clientTime !== null &&
+      Math.abs(Number(clientTime) - this.clock.now()) > this.profile.clockSkewMaxMs
+    ) {
       return errorResponse(401, 'AUTH-2011', '设备时间不准确，请校准后重试', null);
     }
 
@@ -220,24 +237,48 @@ export class MockIdentityService {
     const state = readString(body, 'state');
     const deviceId = readString(body, 'deviceId');
     const redirectUri = readString(body, 'redirectUri');
-    if (authCode === null || verifier === null || state === null || deviceId === null || redirectUri === null) {
+    if (
+      authCode === null ||
+      verifier === null ||
+      state === null ||
+      deviceId === null ||
+      redirectUri === null
+    ) {
       const missing =
-        authCode === null ? 'authCode' : verifier === null ? 'codeVerifier' : state === null ? 'state' : deviceId === null ? 'deviceId' : 'redirectUri';
+        authCode === null
+          ? 'authCode'
+          : verifier === null
+            ? 'codeVerifier'
+            : state === null
+              ? 'state'
+              : deviceId === null
+                ? 'deviceId'
+                : 'redirectUri';
       return errorResponse(400, 'AUTH-2001', '登录参数缺失', missing);
     }
 
     const locked = this.lockRemainingMs(deviceId);
     if (locked > 0) {
-      return errorResponse(423, 'AUTH-2010', '设备已临时锁定，请稍后重试', 'deviceId', { 'retry-after': String(Math.ceil(locked / 1000)) });
+      return errorResponse(423, 'AUTH-2010', '设备已临时锁定，请稍后重试', 'deviceId', {
+        'retry-after': String(Math.ceil(locked / 1000)),
+      });
     }
 
     const entry = [...this.qrs.values()].find((item) => item.authCode === authCode);
-    if (entry === undefined || entry.status !== 'confirmed' || this.clock.now() >= entry.expiresAt) {
+    if (
+      entry === undefined ||
+      entry.status !== 'confirmed' ||
+      this.clock.now() >= entry.expiresAt
+    ) {
       this.recordFailure(deviceId);
       return errorResponse(401, 'AUTH-2004', '授权码已使用或已过期', 'authCode');
     }
     const expectedChallenge = createHash('sha256').update(verifier).digest('base64url');
-    if (expectedChallenge !== entry.challenge || entry.state !== state || entry.redirectUri !== redirectUri) {
+    if (
+      expectedChallenge !== entry.challenge ||
+      entry.state !== state ||
+      entry.redirectUri !== redirectUri
+    ) {
       // 校验失败即清空二维码流程，要求重新扫码（C-IDP-03）
       entry.status = 'expired';
       entry.authCode = null;
@@ -257,9 +298,12 @@ export class MockIdentityService {
     const body = readObject(request.body);
     const code = readString(body, 'code');
     const deviceId = readString(body, 'deviceId');
-    if (code === null || deviceId === null) return errorResponse(400, 'AUTH-2001', '缺少免登码', 'code');
-    if (!this.ssoCodes.delete(code)) return errorResponse(401, 'AUTH-2004', '免登码已使用或已过期', 'code');
-    if (!this.orgAllowList.includes(this.user.orgId)) return errorResponse(403, 'AUTH-2006', '当前组织未开通本产品', 'orgId');
+    if (code === null || deviceId === null)
+      return errorResponse(400, 'AUTH-2001', '缺少免登码', 'code');
+    if (!this.ssoCodes.delete(code))
+      return errorResponse(401, 'AUTH-2004', '免登码已使用或已过期', 'code');
+    if (!this.orgAllowList.includes(this.user.orgId))
+      return errorResponse(403, 'AUTH-2006', '当前组织未开通本产品', 'orgId');
     return this.issueTokens(deviceId);
   }
 
@@ -287,11 +331,15 @@ export class MockIdentityService {
   private syncIncremental(request: MockHttpRequest): MockHttpResponse {
     const usageMissing = this.faults.consume('usage_missing');
     const cursor = new URL(request.path, 'http://mock.local').searchParams.get('cursor');
-    if (cursor === null || cursor === '') return errorResponse(400, 'AUTH-2001', '缺少 cursor', 'cursor');
+    if (cursor === null || cursor === '')
+      return errorResponse(400, 'AUTH-2001', '缺少 cursor', 'cursor');
     if (usageMissing !== null) {
-      return errorResponse(502, 'ORG-3001', '增量游标缺失，快照标记为 stale', 'nextCursor', { 'x-snapshot-stale': 'true' });
+      return errorResponse(502, 'ORG-3001', '增量游标缺失，快照标记为 stale', 'nextCursor', {
+        'x-snapshot-stale': 'true',
+      });
     }
-    if (!/^c\d+$/u.test(cursor)) return errorResponse(409, 'ORG-3002', '游标失效，需转全量同步', 'cursor');
+    if (!/^c\d+$/u.test(cursor))
+      return errorResponse(409, 'ORG-3002', '游标失效，需转全量同步', 'cursor');
     return {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -303,15 +351,18 @@ export class MockIdentityService {
     const body = readObject(request.body);
     const token = readString(body, 'refreshToken');
     const deviceId = readString(body, 'deviceId');
-    if (token === null || deviceId === null) return errorResponse(400, 'AUTH-2001', '缺少 refreshToken/deviceId', 'refreshToken');
+    if (token === null || deviceId === null)
+      return errorResponse(400, 'AUTH-2001', '缺少 refreshToken/deviceId', 'refreshToken');
     const entry = this.refreshTokens.get(token);
-    if (entry === undefined) return errorResponse(401, 'AUTH-2008', '会话已被撤销，请重新登录', 'refreshToken');
+    if (entry === undefined)
+      return errorResponse(401, 'AUTH-2008', '会话已被撤销，请重新登录', 'refreshToken');
     if (entry.retired) {
       // 重放旧令牌：吊销整个家族（SEC-05）
       this.revokeFamily(entry.familyId);
       return errorResponse(401, 'AUTH-2008', '检测到令牌重放，会话已失效', 'refreshToken');
     }
-    if (entry.deviceId !== deviceId) return errorResponse(401, 'AUTH-2008', '设备绑定不匹配', 'deviceId');
+    if (entry.deviceId !== deviceId)
+      return errorResponse(401, 'AUTH-2008', '设备绑定不匹配', 'deviceId');
     entry.retired = true;
     return this.issueTokens(deviceId, entry.familyId);
   }
@@ -326,7 +377,11 @@ export class MockIdentityService {
       return {
         status: 200,
         headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-        body: { accessToken: `access-${this.seq}`, refreshToken, expiresIn: this.profile.accessTokenTtlSec },
+        body: {
+          accessToken: `access-${this.seq}`,
+          refreshToken,
+          expiresIn: this.profile.accessTokenTtlSec,
+        },
       };
     }
     return {
@@ -365,13 +420,16 @@ export class MockIdentityService {
       record.windowStart = now;
     }
     record.count += 1;
-    if (record.count >= this.profile.rateLimit.maxFailures) record.lockedUntil = now + this.profile.rateLimit.lockMs;
+    if (record.count >= this.profile.rateLimit.maxFailures)
+      record.lockedUntil = now + this.profile.rateLimit.lockMs;
     this.failures.set(deviceId, record);
   }
 }
 
 function readObject(body: unknown): Record<string, unknown> {
-  return body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+  return body !== null && typeof body === 'object' && !Array.isArray(body)
+    ? (body as Record<string, unknown>)
+    : {};
 }
 
 function readString(body: unknown, key: string): string | null {

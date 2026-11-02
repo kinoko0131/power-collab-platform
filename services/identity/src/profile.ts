@@ -34,7 +34,9 @@ export class DepError extends Error {
   }
 }
 
-export const DEFAULT_PROFILE_DIR = fileURLToPath(new URL('../../../fixtures/mock/idp.dingtalk/dingtalk-v1/', import.meta.url));
+export const DEFAULT_PROFILE_DIR = fileURLToPath(
+  new URL('../../../fixtures/mock/idp.dingtalk/dingtalk-v1/', import.meta.url),
+);
 
 function requireNumber(source: Record<string, unknown>, key: string): number {
   const value = source[key];
@@ -45,7 +47,8 @@ function requireNumber(source: Record<string, unknown>, key: string): number {
 }
 
 function readJson(path: string): Record<string, unknown> {
-  if (!existsSync(path)) throw new DepError('ASTER-DEP-PROFILE-NOT-FOUND', `profile 文件不存在：${path}`);
+  if (!existsSync(path))
+    throw new DepError('ASTER-DEP-PROFILE-NOT-FOUND', `profile 文件不存在：${path}`);
   try {
     const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -63,7 +66,10 @@ export function loadProfile(dir = DEFAULT_PROFILE_DIR): MockProfile {
   const timing = readJson(`${dir}/timing.json`);
   const contractVersion = manifest['contractVersion'];
   if (typeof contractVersion !== 'string' || !/^\d{4}-\d{2}-\d{2}\.\d+$/u.test(contractVersion)) {
-    throw new DepError('ASTER-DEP-PROFILE-NOT-FOUND', 'contractVersion 格式非法（应为 YYYY-MM-DD.n）');
+    throw new DepError(
+      'ASTER-DEP-PROFILE-NOT-FOUND',
+      'contractVersion 格式非法（应为 YYYY-MM-DD.n）',
+    );
   }
   const depId = manifest['depId'];
   const profileId = manifest['profileId'];

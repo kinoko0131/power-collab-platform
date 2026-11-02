@@ -16,6 +16,10 @@ export function canonicalJson(value: unknown): string {
 }
 
 export function hashRequest(request: { method: string; path: string; body: unknown }): string {
-  const normalized = canonicalJson({ method: request.method, path: request.path, body: request.body ?? null });
+  const normalized = canonicalJson({
+    method: request.method,
+    path: request.path,
+    body: request.body ?? null,
+  });
   return `sha256:${createHash('sha256').update(normalized).digest('hex')}`;
 }

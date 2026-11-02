@@ -60,7 +60,16 @@ describe('cassette 契约基线', () => {
     const success = cassette.find((item) => item.caseId === 'C-IDP-01');
     expect(success).toBeDefined();
     const body = success?.response.body ?? {};
-    for (const key of ['accessToken', 'refreshToken', 'expiresIn', 'user', 'org', 'dept', 'roles', 'clearance']) {
+    for (const key of [
+      'accessToken',
+      'refreshToken',
+      'expiresIn',
+      'user',
+      'org',
+      'dept',
+      'roles',
+      'clearance',
+    ]) {
       expect(body).toHaveProperty(key);
     }
   });

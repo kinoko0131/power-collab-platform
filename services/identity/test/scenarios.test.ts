@@ -50,7 +50,11 @@ interface Flow {
 }
 
 function createService(clock: Clock, orgAllowList?: string[]): MockIdentityService {
-  return new MockIdentityService({ clock, profile: PROFILE, ...(orgAllowList !== undefined ? { orgAllowList } : {}) });
+  return new MockIdentityService({
+    clock,
+    profile: PROFILE,
+    ...(orgAllowList !== undefined ? { orgAllowList } : {}),
+  });
 }
 
 function beginFlow(service: MockIdentityService, deviceId = 'device-1'): Flow {
@@ -67,7 +71,10 @@ function beginFlow(service: MockIdentityService, deviceId = 'device-1'): Flow {
   return { qrId, state, deviceId, verifier: VERIFIER, authCode };
 }
 
-function exchangeOf(flow: Flow, overrides: Partial<Record<'authCode' | 'state' | 'codeVerifier', string>> = {}): MockHttpRequest {
+function exchangeOf(
+  flow: Flow,
+  overrides: Partial<Record<'authCode' | 'state' | 'codeVerifier', string>> = {},
+): MockHttpRequest {
   return {
     method: 'POST',
     path: '/auth/dingtalk/exchange',
@@ -106,7 +113,11 @@ describe('C-IDP-02 参数缺失', () => {
     const service = createService(clock);
     const response = service.handle({ method: 'GET', path: '/auth/dingtalk/qrcode/qr-404' });
     expect(response.status).toBe(400);
-    expect(errorOf(response)).toMatchObject({ code: 'AUTH-2001', param: 'qrId', type: 'invalid_request' });
+    expect(errorOf(response)).toMatchObject({
+      code: 'AUTH-2001',
+      param: 'qrId',
+      type: 'invalid_request',
+    });
   });
 });
 
@@ -127,7 +138,9 @@ describe('C-IDP-03 PKCE/state 校验失败', () => {
     const clock = new Clock();
     const service = createService(clock);
     const flow = beginFlow(service);
-    const response = service.handle(exchangeOf(flow, { codeVerifier: 'wrong-verifier-0123456789abcdefghijklmnop' }));
+    const response = service.handle(
+      exchangeOf(flow, { codeVerifier: 'wrong-verifier-0123456789abcdefghijklmnop' }),
+    );
     expect(errorOf(response).code).toBe('AUTH-2003');
   });
 });
@@ -140,7 +153,13 @@ describe('C-IDP-04 频率限制与设备锁定', () => {
       const response = service.handle({
         method: 'POST',
         path: '/auth/dingtalk/exchange',
-        body: { authCode: 'code-bad', codeVerifier: VERIFIER, state: 'state-4', deviceId: 'device-4', redirectUri: REDIRECT },
+        body: {
+          authCode: 'code-bad',
+          codeVerifier: VERIFIER,
+          state: 'state-4',
+          deviceId: 'device-4',
+          redirectUri: REDIRECT,
+        },
       });
       expect(response.status).toBe(401);
       expect(errorOf(response).code).toBe('AUTH-2004');
@@ -148,7 +167,13 @@ describe('C-IDP-04 频率限制与设备锁定', () => {
     const locked = service.handle({
       method: 'POST',
       path: '/auth/dingtalk/exchange',
-      body: { authCode: 'code-bad', codeVerifier: VERIFIER, state: 'state-4', deviceId: 'device-4', redirectUri: REDIRECT },
+      body: {
+        authCode: 'code-bad',
+        codeVerifier: VERIFIER,
+        state: 'state-4',
+        deviceId: 'device-4',
+        redirectUri: REDIRECT,
+      },
     });
     expect(locked.status).toBe(423);
     expect(errorOf(locked).code).toBe('AUTH-2010');
@@ -220,16 +245,28 @@ describe('refresh 轮换与重放', () => {
     const tokens = service.handle(exchangeOf(flow)).body as { refreshToken: string };
     const first = tokens.refreshToken;
 
-    const rotated = service.handle({ method: 'POST', path: '/auth/refresh', body: { refreshToken: first, deviceId: flow.deviceId } });
+    const rotated = service.handle({
+      method: 'POST',
+      path: '/auth/refresh',
+      body: { refreshToken: first, deviceId: flow.deviceId },
+    });
     expect(rotated.status).toBe(200);
     const second = (rotated.body as { refreshToken: string }).refreshToken;
     expect(second).not.toBe(first);
 
-    const replay = service.handle({ method: 'POST', path: '/auth/refresh', body: { refreshToken: first, deviceId: flow.deviceId } });
+    const replay = service.handle({
+      method: 'POST',
+      path: '/auth/refresh',
+      body: { refreshToken: first, deviceId: flow.deviceId },
+    });
     expect(replay.status).toBe(401);
     expect(errorOf(replay).code).toBe('AUTH-2008');
 
-    const after = service.handle({ method: 'POST', path: '/auth/refresh', body: { refreshToken: second, deviceId: flow.deviceId } });
+    const after = service.handle({
+      method: 'POST',
+      path: '/auth/refresh',
+      body: { refreshToken: second, deviceId: flow.deviceId },
+    });
     expect(after.status).toBe(401);
     expect(errorOf(after).code).toBe('AUTH-2008');
   });
@@ -240,7 +277,10 @@ describe('时钟偏差与组织白名单', () => {
     const clock = new Clock();
     const service = createService(clock);
     const flow = beginFlow(service);
-    const skewed = service.handle({ ...exchangeOf(flow), headers: { 'x-client-time': String(clock.now() + 10 * 60 * 1000) } });
+    const skewed = service.handle({
+      ...exchangeOf(flow),
+      headers: { 'x-client-time': String(clock.now() + 10 * 60 * 1000) },
+    });
     expect(errorOf(skewed).code).toBe('AUTH-2011');
   });
 

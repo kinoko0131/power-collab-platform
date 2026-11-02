@@ -21,13 +21,19 @@ afterEach(async () => {
 
 describe('mock 身份网关 HTTP 形态', () => {
   it('健康检查与扫码轮询走真实网络栈', async () => {
-    const service = new MockIdentityService({ clock: { now: () => 1_700_000_000_000 }, profile: PROFILE });
+    const service = new MockIdentityService({
+      clock: { now: () => 1_700_000_000_000 },
+      profile: PROFILE,
+    });
     running = await startMockIdentityServer(service);
     const base = `http://127.0.0.1:${running.port}`;
 
     const health = await fetch(`${base}/__mock/health`);
     expect(health.status).toBe(200);
-    expect(await health.json()).toMatchObject({ depId: 'idp.dingtalk', contractVersion: PROFILE.contractVersion });
+    expect(await health.json()).toMatchObject({
+      depId: 'idp.dingtalk',
+      contractVersion: PROFILE.contractVersion,
+    });
 
     const created = await fetch(`${base}/auth/dingtalk/qrcode`, {
       method: 'POST',
@@ -51,7 +57,10 @@ describe('mock 身份网关 HTTP 形态', () => {
   });
 
   it('未知路由返回统一错误体（EQ-02）', async () => {
-    const service = new MockIdentityService({ clock: { now: () => 1_700_000_000_000 }, profile: PROFILE });
+    const service = new MockIdentityService({
+      clock: { now: () => 1_700_000_000_000 },
+      profile: PROFILE,
+    });
     running = await startMockIdentityServer(service);
     const response = await fetch(`http://127.0.0.1:${running.port}/nope`);
     expect(response.status).toBe(404);
