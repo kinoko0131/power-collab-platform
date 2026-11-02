@@ -117,6 +117,57 @@ describe('preload API 请求 traceId', () => {
   });
 });
 
+describe('preload API 防伪造 traceId', () => {
+  /**
+   * 渲染进程可在运行时塞入 traceId（类型校验只在编译期生效），
+   * 组包顺序若不正确会覆盖 preload 生成值，导致链路 ID 被伪造。
+   * 每个带业务入参的通道都必须以 preload 生成值为准。
+   */
+  const POISONED_CALLS: readonly [string, string, (api: PreloadApi) => Promise<unknown>][] = [
+    [
+      'workspace.open',
+      'attacker',
+      (api) => api.workspace.open({ path: '/tmp/ws', traceId: 'attacker' } as never),
+    ],
+    [
+      'fs.save',
+      'attacker',
+      (api) =>
+        api.fs.save({
+          workspaceId: WORKSPACE_ID,
+          path: 'src/a.ts',
+          content: 'x',
+          traceId: 'attacker',
+        } as never),
+    ],
+    [
+      'model.chat',
+      'attacker',
+      (api) => api.model.chat({ request: { traceId: 'inner' }, traceId: 'attacker' } as never),
+    ],
+    [
+      'settings.save',
+      'attacker',
+      (api) => api.settings.save({ input: { endpointId: 'ep-1' }, traceId: 'attacker' } as never),
+    ],
+  ];
+
+  it.each(POISONED_CALLS)(
+    '%s 入参携带伪造 traceId 时不得覆盖生成值',
+    async (_label, forgedId, call) => {
+      const { calls, invoke } = createFakeInvoke(async () => undefined);
+      const api = createPreloadApi(invoke);
+
+      await call(api);
+
+      const request = firstInvocation(calls).request;
+      const actual = readRequestField(request, 'traceId');
+      expect(actual).not.toBe(forgedId);
+      expect(TraceIdSchema.safeParse(actual).success).toBe(true);
+    },
+  );
+});
+
 const NAMESPACES = ['agent', 'app', 'fs', 'model', 'settings', 'workspace'] as const;
 
 describe('preload API 暴露面', () => {

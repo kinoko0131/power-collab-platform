@@ -43,7 +43,11 @@ import type { z } from 'zod';
 /** 由 preload 入口提供的真实 IPC 调用器；只接受已登记通道名 */
 export type PreloadInvoke = (channelName: string, request: unknown) => Promise<unknown>;
 
-/** 通道请求去掉 traceId：traceId 由 preload 生成，渲染进程不得指定 */
+/**
+ * 通道请求去掉 traceId：traceId 由 preload 生成，渲染进程不得指定。
+ * 运行时入参可能含伪造 traceId（类型只在编译期生效），故组包必须写成
+ * `{ ...input, traceId }`，把生成的 traceId 放在最后覆盖任何同名入参。
+ */
 type InputOf<C extends AnyIpcChannel> = Omit<z.infer<C['request']>, 'traceId'>;
 
 /**
@@ -102,7 +106,7 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
           invoke,
           workspaceOpen.name,
           workspaceOpen,
-          { traceId, ...input },
+          { ...input, traceId },
           traceId,
         );
       },
@@ -112,7 +116,7 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
           invoke,
           workspaceCreate.name,
           workspaceCreate,
-          { traceId, ...input },
+          { ...input, traceId },
           traceId,
         );
       },
@@ -122,7 +126,7 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
           invoke,
           workspaceListRecent.name,
           workspaceListRecent,
-          { traceId, ...input },
+          { ...input, traceId },
           traceId,
         );
       },
@@ -132,7 +136,7 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
           invoke,
           workspaceRemoveRecent.name,
           workspaceRemoveRecent,
-          { traceId, ...input },
+          { ...input, traceId },
           traceId,
         );
       },
@@ -142,7 +146,7 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
           invoke,
           workspaceSetTrust.name,
           workspaceSetTrust,
-          { traceId, ...input },
+          { ...input, traceId },
           traceId,
         );
       },
@@ -150,23 +154,23 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
     fs: Object.freeze({
       async readDir(input: InputOf<typeof fsReadDir>) {
         const traceId = createTraceId();
-        return invokeChecked(invoke, fsReadDir.name, fsReadDir, { traceId, ...input }, traceId);
+        return invokeChecked(invoke, fsReadDir.name, fsReadDir, { ...input, traceId }, traceId);
       },
       async readFile(input: InputOf<typeof fsReadFile>) {
         const traceId = createTraceId();
-        return invokeChecked(invoke, fsReadFile.name, fsReadFile, { traceId, ...input }, traceId);
+        return invokeChecked(invoke, fsReadFile.name, fsReadFile, { ...input, traceId }, traceId);
       },
       async save(input: InputOf<typeof fsSave>) {
         const traceId = createTraceId();
-        return invokeChecked(invoke, fsSave.name, fsSave, { traceId, ...input }, traceId);
+        return invokeChecked(invoke, fsSave.name, fsSave, { ...input, traceId }, traceId);
       },
       async watch(input: InputOf<typeof fsWatch>) {
         const traceId = createTraceId();
-        return invokeChecked(invoke, fsWatch.name, fsWatch, { traceId, ...input }, traceId);
+        return invokeChecked(invoke, fsWatch.name, fsWatch, { ...input, traceId }, traceId);
       },
       async unwatch(input: InputOf<typeof fsUnwatch>) {
         const traceId = createTraceId();
-        return invokeChecked(invoke, fsUnwatch.name, fsUnwatch, { traceId, ...input }, traceId);
+        return invokeChecked(invoke, fsUnwatch.name, fsUnwatch, { ...input, traceId }, traceId);
       },
     }),
     settings: Object.freeze({
@@ -180,7 +184,7 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
           invoke,
           settingsSave.name,
           settingsSave,
-          { traceId, ...input },
+          { ...input, traceId },
           traceId,
         );
       },
@@ -188,7 +192,7 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
     model: Object.freeze({
       async chat(input: InputOf<typeof modelChat>) {
         const traceId = createTraceId();
-        return invokeChecked(invoke, modelChat.name, modelChat, { traceId, ...input }, traceId);
+        return invokeChecked(invoke, modelChat.name, modelChat, { ...input, traceId }, traceId);
       },
     }),
   });
