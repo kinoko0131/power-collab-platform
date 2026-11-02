@@ -10,8 +10,45 @@ import type { IpcResult } from '../result.js';
 import { agentPing } from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
 import type { AnyIpcChannel } from './channel.js';
+import {
+  fsReadDir,
+  fsReadFile,
+  fsSave,
+  fsUnwatch,
+  fsWatch,
+  modelChat,
+  settingsGet,
+  settingsSave,
+  workspaceCreate,
+  workspaceListRecent,
+  workspaceOpen,
+  workspaceRemoveRecent,
+  workspaceSetTrust,
+} from './host.js';
 
-export const IPC_CHANNELS = [appGetVersion, appHealth, agentPing] as const;
+/**
+ * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model。
+ * 数组内只允许标识符，注释必须放在数组外：`gate:ipc-ledger` 按顶层逗号切分，
+ * 行内注释会被当作无法解析的通道定义。
+ */
+export const IPC_CHANNELS = [
+  appGetVersion,
+  appHealth,
+  agentPing,
+  workspaceOpen,
+  workspaceCreate,
+  workspaceListRecent,
+  workspaceRemoveRecent,
+  workspaceSetTrust,
+  fsReadDir,
+  fsReadFile,
+  fsSave,
+  fsWatch,
+  fsUnwatch,
+  settingsGet,
+  settingsSave,
+  modelChat,
+] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];
 

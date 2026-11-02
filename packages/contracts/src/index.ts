@@ -4,12 +4,14 @@
  * 作者：Sam（@sam）
  */
 export * from './errors.js';
+export * from './events.js';
 export * from './result.js';
 export * from './ids.js';
 export * from './ipc/channel.js';
 export * from './ipc/app.js';
 export * from './ipc/agent.js';
 export * from './ipc/agent-ping-schema.js';
+export * from './ipc/host.js';
 export * from './ipc/registry.js';
 export * from './ipc/public-api.js';
 export * from './agent-protocol.js';
