@@ -1,0 +1,17 @@
+{
+  "taskId": "M3-MDL",
+  "branch": "feat/m3-gateway-identity",
+  "pathsWrite": [
+    "packages/model-provider/**",
+    "packages/settings/**",
+    "packages/identity-client/**",
+    "services/identity/**",
+    "apps/desktop/src/main/services/model-gateway/**",
+    "apps/desktop/src/main/services/settings/**",
+    "fixtures/mock/**",
+    "reports/M3-MDL/**"
+  ],
+  "pathsRead": ["docs/**", "test/**", "packages/contracts/**", "vitest.config.ts"],
+  "leaseUntil": "2026-11-05T00:00:00Z",
+  "note": "合入 origin/main a81f748 后的回归轮；根配置、契约、preload 取 main，tests.lock.json 未改未签"
+}
