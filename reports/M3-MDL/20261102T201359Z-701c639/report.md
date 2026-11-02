@@ -66,7 +66,7 @@
 
 ## 5. 提交粒度与所有权
 
-- `git log --format=%h origin/main..HEAD`：**38** 个提交；逐提交 `git show --numstat` 统计，**最大 402 行的提交已拆分为 2 个**（`feat(desktop): 网关编排…（1/2）` 343 行 + `feat(desktop): 诊断包…（2/2）` 59 行），其余均 ≤400 行、≤10 文件。
+- `git log --format=%h origin/main..HEAD`：**38 个代码提交 + 1 个证据提交（共 39 个）**；逐提交 `git show --numstat` 统计，**最大 402 行的提交已拆分为 2 个**（`feat(desktop): 网关编排…（1/2）` 343 行 + `feat(desktop): 诊断包…（2/2）` 59 行），其余均 ≤400 行、≤10 文件。
 - 仅写入授权路径：`packages/model-provider/**`、`packages/settings/**`、`packages/identity-client/**`、`services/identity/**`、`apps/desktop/src/main/services/model-gateway/**`、`apps/desktop/src/main/services/settings/**`、`fixtures/mock/idp.dingtalk/dingtalk-v1/**`、`reports/M3-MDL/**`。
 - 未修改：`apps/desktop/src/preload/**`、`packages/contracts/**`、`apps/desktop/src/workers/agent/**`、`packages/agent-runtime/**`、根配置、`test/**`。
 - 未使用 `--no-verify` / force push / `git add -A`；`fixtures/**` 提交由仓库钩子要求 `ALLOW_VERIFIER_WRITE=1` 显式放行（钩子输出已记录在提交时的终端）。
