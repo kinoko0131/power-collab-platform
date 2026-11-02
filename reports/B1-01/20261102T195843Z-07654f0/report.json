@@ -30,7 +30,7 @@
     "id": "impl-b1-gate-hardening",
     "model": "DeepSeek-V4.1-Flash",
     "startedAt": "2026-11-02T19:40:00Z",
-    "at": "2026-11-02T20:05:07.992Z",
+    "at": "2026-11-02T20:10:23.240Z",
     "sig": "8efc3b52450de140396155f2d56658449f1369e73305195b92c99ffc77135f49"
   },
   "amendments": [
@@ -53,7 +53,7 @@
   "git": {
     "branch": "chore/gate-hardening",
     "baseSha": "fd61e12",
-    "headSha": "db2a4b2d5677e00d0f2e1bca50636ab05413a473",
+    "headSha": "f89839199bbfd716883529c47712dcfd16210e13",
     "baseGreenTag": null
   },
   "env": {
@@ -86,7 +86,7 @@
     {
       "path": "docs/spec/16-测试与发布.md",
       "changeType": "modified",
-      "sha256": "1fc266bd2fbc7072ad95d6c6cd4ed9db765bf2b08282ac4abf16dc1d5712b90b",
+      "sha256": "3d82f1b02bc799f10145477e3764935f191d30eb7e6b9cb4bef56d3e601d0e05",
       "additions": 32,
       "deletions": 0,
       "inClaimScope": true
@@ -126,7 +126,7 @@
     {
       "path": "scripts/gates/hook-audit.mjs",
       "changeType": "modified",
-      "sha256": "230e18984b2d33c4314ae9cce657649528e9aedc9a175bdc04b7730f02b949f3",
+      "sha256": "83bb094ab416da0ce04c01aa892cbabf410e5ce7b8aa8b8e168906b1f5f92f64",
       "additions": 214,
       "deletions": 0,
       "inClaimScope": true
@@ -142,7 +142,7 @@
     {
       "path": "scripts/git-hooks/commit-msg",
       "changeType": "modified",
-      "sha256": "4bcaac8676ccf57afca15534b2c7878c45c4f4d9810755d97f0865b13c895e94",
+      "sha256": "069659b7977917d092ed8945919e0e100c4c74aeda10d6d8d13c5bfa324f0500",
       "additions": 18,
       "deletions": 0,
       "inClaimScope": true
@@ -150,7 +150,7 @@
     {
       "path": "scripts/git-hooks/post-commit",
       "changeType": "modified",
-      "sha256": "93e7ec1bc2633acd1bd4e479fc0c78753a61b7e95a1095fb89e371ce38530ea0",
+      "sha256": "253970575031484d6a9444b46fbb6949d7e0c9640a40c12bc440ba67897807ea",
       "additions": 43,
       "deletions": 0,
       "inClaimScope": true
@@ -158,7 +158,7 @@
     {
       "path": "scripts/git-hooks/pre-commit",
       "changeType": "modified",
-      "sha256": "a1b15e4f4a4997bc2ea138c4932224ad73367969edf86d614b2970330f814f41",
+      "sha256": "f3ceeb630a50b5572331a46bcdf22f9abcaf97d1ef620c835cd6a4c30d474574",
       "additions": 22,
       "deletions": 0,
       "inClaimScope": true
@@ -189,12 +189,12 @@
       "command": "pnpm g0",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:02.471Z",
-      "durationMs": 2940,
+      "durationMs": 641913,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/02-g0.log",
-      "logSha256": "f0ed8cf892b22761a990abbf874b28db1290d9180c79cef2ba93bbb4dda9c722",
-      "logBytes": 3662
+      "logSha256": "7e7592451cfc6ed958599820adc8a681e3e5b8bf19e482391aa679c45e0c6dbc",
+      "logBytes": 3372
     },
     {
       "id": "G1",
@@ -204,11 +204,11 @@
       "command": "pnpm g1",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:05.416Z",
-      "durationMs": 712,
+      "durationMs": 639757,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/03-g1.log",
-      "logSha256": "7d5e44e77e5a8e2391047b00d5b568b668e2b98774a4f7c250375db2bb7caa94",
+      "logSha256": "ecaf6b8b2ad45ee1394c14ece503d664e51fd047a31a7f2da8e4caeb58639137",
       "logBytes": 1919
     },
     {
@@ -219,12 +219,12 @@
       "command": "pnpm test:coverage",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:06.139Z",
-      "durationMs": 908,
+      "durationMs": 640421,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/04-coverage.log",
-      "logSha256": "71f645dc5fe22871ef660347f20c0e4c7a55d5c5714f0acaed36d6601673d338",
-      "logBytes": 5416
+      "logSha256": "8fd3f0a6c095bf621d83eee2bf97802fccec89c9f5d556b2b3c64e37ea829564",
+      "logBytes": 5418
     },
     {
       "id": "G-E2E",
@@ -234,11 +234,11 @@
       "command": "pnpm test:e2e",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:07.051Z",
-      "durationMs": 2020,
+      "durationMs": 641744,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/05-e2e.log",
-      "logSha256": "66da82645ee01594e59a90452aeba5f060d85fc6297353769e5afe49e075183f",
+      "logSha256": "a9c97f76e6f136db24ba51894f22d018bd0fc0bfe5f8d7d78e33c2821a5d4f3a",
       "logBytes": 986
     },
     {
@@ -249,7 +249,7 @@
       "command": "node scripts/gates/doctor.mjs",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:09.080Z",
-      "durationMs": 138,
+      "durationMs": 639866,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/06-gate-doctor.log",
@@ -264,7 +264,7 @@
       "command": "node scripts/gates/no-skip.mjs",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:09.699Z",
-      "durationMs": 34,
+      "durationMs": 639770,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/08-gate-no-skip.log",
@@ -279,7 +279,7 @@
       "command": "node scripts/gates/tests-lock.mjs --verify",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:09.735Z",
-      "durationMs": 30,
+      "durationMs": 639766,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/09-gate-tests-lock.log",
@@ -294,7 +294,7 @@
       "command": "node scripts/gates/ipc-ledger.mjs",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:09.854Z",
-      "durationMs": 19,
+      "durationMs": 639760,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/11-gate-ipc-ledger.log",
@@ -309,7 +309,7 @@
       "command": "node scripts/gates/secrets.mjs",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:09.898Z",
-      "durationMs": 33,
+      "durationMs": 639773,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/13-gate-secrets.log",
@@ -324,12 +324,12 @@
       "command": "node scripts/gates/scope.mjs --claim … --diff fd61e12..07654f0",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:09.933Z",
-      "durationMs": 28,
+      "durationMs": 639770,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/14-gate-scope.log",
-      "logSha256": "7a6bc22ca1e8bd2caed500f1b12e233acdbd8be9d3400df98f71025aff2087a4",
-      "logBytes": 1243
+      "logSha256": "b7f55c6d961d5e6a501603a827da4f0aaabb02af69019448d703420954da3fe0",
+      "logBytes": 1859
     },
     {
       "id": "G-HOOK",
@@ -339,12 +339,12 @@
       "command": "node scripts/gates/hook-audit.mjs",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:09.962Z",
-      "durationMs": 34,
+      "durationMs": 639777,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/15-gate-hook-audit.log",
-      "logSha256": "88c3255acf6fb57ced6e3e14fad8073aef43091c4be1ade75e71eae7fa6121cd",
-      "logBytes": 2766
+      "logSha256": "a03e52bec541b073b565cd12966f896d67d2b2e25c2f8e0d9c752c01bd71a763",
+      "logBytes": 2476
     },
     {
       "id": "G-CORE",
@@ -354,7 +354,7 @@
       "command": "node scripts/gates/coverage-core.mjs",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:10.398Z",
-      "durationMs": 18,
+      "durationMs": 639775,
       "timeoutMs": 900000,
       "exitCode": 0,
       "logPath": "logs/17-gate-coverage-core.log",
@@ -364,18 +364,18 @@
   ],
   "proofs": [
     {
-      "name": "F-01 三步伪造链被识别（自测内断言）",
+      "name": "F-01 三步伪造链被判 trace-tree-mismatch（自测内断言）",
       "expectedExitCode": 0,
       "actualExitCode": 0,
       "passed": true,
       "command": "node scripts/gates/hook-audit.mjs --self-test",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:19.958Z",
-      "durationMs": 418,
+      "durationMs": 630640,
       "timeoutMs": 300000,
       "exitCode": 0,
       "logPath": "logs/19-f01-forge-drill.log",
-      "logSha256": "8e262eae7c8737ab2c61b7d3b6112c1cb60c34ce7e12955d23e1007762951e12",
+      "logSha256": "89121ce2ab83324c56b44e3226a1abe6998a53b8a3ea4a14d01aa61eef6280d5",
       "logBytes": 519
     },
     {
@@ -386,7 +386,7 @@
       "command": "node scripts/gates/coverage-core.mjs（配置 10/10）",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:20.382Z",
-      "durationMs": 21,
+      "durationMs": 638150,
       "timeoutMs": 300000,
       "exitCode": 1,
       "logPath": "logs/20-f02-core-threshold-counterexample.log",
@@ -401,7 +401,7 @@
       "command": "node scripts/gates/tests-lock.mjs --verify（lines 50）",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:20.411Z",
-      "durationMs": 30,
+      "durationMs": 638158,
       "timeoutMs": 300000,
       "exitCode": 1,
       "logPath": "logs/21-o5-global-threshold-counterexample.log",
@@ -416,11 +416,11 @@
       "command": "git log -1 + hook-audit.log 末行",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:20.453Z",
-      "durationMs": 8,
+      "durationMs": 656701,
       "timeoutMs": 300000,
       "exitCode": 0,
       "logPath": "logs/22-f01-normal-record-sha.log",
-      "logSha256": "aa16888e9483968668903e62c28f533829e7e008e94f6a771753df26fac1ea16",
+      "logSha256": "c5a0b7a97fa6cf2bc6741c7126e8e716ef20797ba5e62cae02b29ac0750c1661",
       "logBytes": 238
     },
     {
@@ -431,11 +431,11 @@
       "command": "node scripts/gates/hook-audit.mjs --self-test",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:09.999Z",
-      "durationMs": 398,
+      "durationMs": 640155,
       "timeoutMs": 300000,
       "exitCode": 0,
       "logPath": "logs/16-gate-hook-audit-self-test.log",
-      "logSha256": "8e262eae7c8737ab2c61b7d3b6112c1cb60c34ce7e12955d23e1007762951e12",
+      "logSha256": "89121ce2ab83324c56b44e3226a1abe6998a53b8a3ea4a14d01aa61eef6280d5",
       "logBytes": 519
     },
     {
@@ -446,7 +446,7 @@
       "command": "node scripts/gates/coverage-core.mjs --self-test",
       "cwd": "/tmp/m0-gate-hardening",
       "startedAt": "2026-11-02T19:59:10.418Z",
-      "durationMs": 19,
+      "durationMs": 639775,
       "timeoutMs": 300000,
       "exitCode": 0,
       "logPath": "logs/18-gate-coverage-core-self-test.log",
@@ -533,19 +533,19 @@
     {
       "type": "log",
       "path": "logs/02-g0.log",
-      "sha256": "f0ed8cf892b22761a990abbf874b28db1290d9180c79cef2ba93bbb4dda9c722",
-      "bytes": 3662
+      "sha256": "7e7592451cfc6ed958599820adc8a681e3e5b8bf19e482391aa679c45e0c6dbc",
+      "bytes": 3372
     },
     {
       "type": "log",
       "path": "logs/04-coverage.log",
-      "sha256": "71f645dc5fe22871ef660347f20c0e4c7a55d5c5714f0acaed36d6601673d338",
-      "bytes": 5416
+      "sha256": "8fd3f0a6c095bf621d83eee2bf97802fccec89c9f5d556b2b3c64e37ea829564",
+      "bytes": 5418
     },
     {
       "type": "log",
       "path": "logs/05-e2e.log",
-      "sha256": "66da82645ee01594e59a90452aeba5f060d85fc6297353769e5afe49e075183f",
+      "sha256": "a9c97f76e6f136db24ba51894f22d018bd0fc0bfe5f8d7d78e33c2821a5d4f3a",
       "bytes": 986
     }
   ],
@@ -557,13 +557,13 @@
   "signoff": {
     "implementer": {
       "id": "impl-b1-gate-hardening",
-      "at": "2026-11-02T20:05:07.999Z",
+      "at": "2026-11-02T20:10:23.248Z",
       "sig": "134f0d1539d313c62db26ceea4db50e180da6c28fd4c5644d7873d85a70a7166"
     },
     "acceptance": null
   },
   "hashes": {
     "testsLockSha256": "78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334",
-    "bundleSelfSha256": "196ae9619aa6152cc608f8e2601a0ac143e968da1183691f1bd6f46ebe75a914"
+    "bundleSelfSha256": "ad800666c5a64b5e568a4cb123f680209fd10391ad57deb7639838eac42eda46"
   }
 }
