@@ -27,6 +27,7 @@
     "logs/20-f02-core-threshold-counterexample.log": "b14b3c5f199adbd77230896419eaf6f8c36b4b0490a4bb3ef0fa95ed78cfa071",
     "logs/21-o5-global-threshold-counterexample.log": "3fa7cf872111066ee02b7062cb1ff0f094530b48076f02f8ea75e85ae60fe706",
     "logs/22-f01-normal-record-sha.log": "aa16888e9483968668903e62c28f533829e7e008e94f6a771753df26fac1ea16",
-    "logs/23-gate-evidence-verify.log": "5d5c7111ef51879651198c1ca245407e45c3ba80c59140e3245145b8bcb854fb"
+    "logs/23-gate-evidence-verify.log": "5d5c7111ef51879651198c1ca245407e45c3ba80c59140e3245145b8bcb854fb",
+    "logs/24-ci-e2e-verify.log": "7dabbfaa60a8b725d38cf8ce302081a18a51b81b32ea9eb40075a14be9f11285"
   }
 }

@@ -30,7 +30,7 @@
     "id": "impl-b1-gate-hardening",
     "model": "DeepSeek-V4.1-Flash",
     "startedAt": "2026-11-02T19:40:00Z",
-    "at": "2026-11-02T20:01:06.706Z",
+    "at": "2026-11-02T20:05:07.992Z",
     "sig": "8efc3b52450de140396155f2d56658449f1369e73305195b92c99ffc77135f49"
   },
   "amendments": [
@@ -53,7 +53,7 @@
   "git": {
     "branch": "chore/gate-hardening",
     "baseSha": "fd61e12",
-    "headSha": "07654f0c68936b216356240087c421702689ea7c",
+    "headSha": "db2a4b2d5677e00d0f2e1bca50636ab05413a473",
     "baseGreenTag": null
   },
   "env": {
@@ -452,6 +452,21 @@
       "logPath": "logs/18-gate-coverage-core-self-test.log",
       "logSha256": "a3a37e6cc869b8c7e3aa69e9f26cd5cd2224ae5fc6f935934a6079042357725e",
       "logBytes": 108
+    },
+    {
+      "name": "F-03 CI（ubuntu-latest）e2e 通过",
+      "expectedExitCode": 0,
+      "actualExitCode": 0,
+      "passed": true,
+      "command": "gh run view 41515416765（e2e step success）",
+      "cwd": "/tmp/m0-gate-hardening",
+      "startedAt": "2026-11-02T20:04:41.358Z",
+      "durationMs": 26590,
+      "timeoutMs": 300000,
+      "exitCode": 0,
+      "logPath": "logs/24-ci-e2e-verify.log",
+      "logSha256": "7dabbfaa60a8b725d38cf8ce302081a18a51b81b32ea9eb40075a14be9f11285",
+      "logBytes": 1122
     }
   ],
   "cases": [
@@ -542,13 +557,13 @@
   "signoff": {
     "implementer": {
       "id": "impl-b1-gate-hardening",
-      "at": "2026-11-02T20:01:06.713Z",
+      "at": "2026-11-02T20:05:07.999Z",
       "sig": "134f0d1539d313c62db26ceea4db50e180da6c28fd4c5644d7873d85a70a7166"
     },
     "acceptance": null
   },
   "hashes": {
     "testsLockSha256": "78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334",
-    "bundleSelfSha256": "af44a9fc5541852097c20259cbc0490dfdae396a4d50d975f462333c0d9604dd"
+    "bundleSelfSha256": "196ae9619aa6152cc608f8e2601a0ac143e968da1183691f1bd6f46ebe75a914"
   }
 }
