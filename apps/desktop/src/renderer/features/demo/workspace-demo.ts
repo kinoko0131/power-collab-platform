@@ -12,7 +12,7 @@ import {
   type FileTreeNode,
   type FileTreeState,
 } from '../files/file-tree-model.js';
-import { createFileTreeView } from '../files/file-tree-view.js';
+import { FILE_TREE_ROW_HEIGHT, createFileTreeView } from '../files/file-tree-view.js';
 import {
   createBreadcrumbsView,
   createEditorPaneView,
@@ -278,21 +278,19 @@ function mountWorkbench(): void {
       type: 'rootsLoaded',
       roots: largeTree,
     });
-    const measureTree = createFileTreeView(document.createElement('div'), {
-      labels: labels.tree,
-      onToggle: () => undefined,
-      onSelect: () => undefined,
-    });
     const measure = (): number => {
       const started = performance.now();
-      measureTree.update(largeState);
+      treeView.update(largeState);
       return performance.now() - started;
     };
     measure();
     const samples = Array.from({ length: 20 }, measure).sort((a, b) => a - b);
     const median = samples[Math.floor(samples.length / 2)] ?? 0;
-    perfHost.textContent = `10k 节点目录树首帧渲染中位数：${median.toFixed(2)} ms（${samples.length} 次采样；DOM 行数固定为可视窗口，${treeHost.clientHeight}px 视口）`;
-    measureTree.destroy();
+    const renderedRows = treeHost.querySelectorAll('.pn-tree__row').length;
+    const viewport = treeHost.querySelector<HTMLElement>('.pn-tree__scroll')?.clientHeight ?? 0;
+    // 测量结束后恢复 mock 目录，保证截图内容与断言不受影响
+    treeView.update(treeState);
+    perfHost.textContent = `10k 节点目录树一次更新中位数：${median.toFixed(2)} ms（${samples.length} 次采样）；实际 DOM 行数 ${renderedRows}（视口 ${viewport}px / 行高 ${FILE_TREE_ROW_HEIGHT}px + overscan）`;
   }
 }
 
