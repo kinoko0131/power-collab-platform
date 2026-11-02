@@ -1,0 +1,24 @@
+{
+  "algorithm": "sha256",
+  "generatedAt": "2026-11-02T23:02:56Z",
+  "files": {
+    "logs/g1-vitest.log": "f30260c51f56466318509b53f4bd408b6a802761babc25a306aaf7b5a8273de9",
+    "logs/g10-contracts-test.log": "50a8f912a9ba64596c8436331324fe108feabdeceab1e27a1688d14034ba7783",
+    "logs/g2-coverage.log": "b2b1136c6325c0dbb58a9ea9acbcc09aa2b2592728030287a66f78d03b9968f3",
+    "logs/g3-tsc-node.log": "ff3e39389c1def29c23516722e16a08be0455f1005c4a6a5f852b349dfb3a896",
+    "logs/g4-tsc-renderer.log": "74c94b2cffaa4abaa6eabd3519f41a85c13cd85c5fb39a7c4940379bdc271a2a",
+    "logs/g5-eslint.log": "fae51048c39b53d169127c5e2cb1d11703b40e546f99b1fac0b94836414a4829",
+    "logs/g6-ipc-ledger.log": "fc49d5f2ef31eb7ed60fcc9ca604ea79b52f2d954f4dd38910e12aa8a3aa276a",
+    "logs/g7-no-skip.log": "9fe58120beb4e3502c1a9eb1b59eb2a534664064c8fa9732dbfb81f9f20dd237",
+    "logs/g8-secrets.log": "91cd4980624cbc54eaba7bb1032a4ec66aece338578a197b1bfa2dc4a24c928f",
+    "logs/g9-tests-lock.log": "98cf551c01b34f1be898c1329691aa47c44e397f5ced16d30b83595ba3689de5",
+    "coverage/coverage-summary.json": "0672160ee23a094cfecb89080332de05d77e13bf9270e1eea97a1c76aca3c6c2",
+    "report.md": "4a21faf14071d66593de4dfde78124497d500fb88614847f2ff2861e1e6b97de"
+  },
+  "excluded": [
+    "report.json",
+    "hashes.json",
+    "bundle.seal.json"
+  ],
+  "selfHashPolicy": "hashes.json 自身哈希记录在 report.json 的 hashes.bundleSelfSha256（spec/33 §5.1）；为打破自引用环，manifest 不含 report.json 与自身。"
+}

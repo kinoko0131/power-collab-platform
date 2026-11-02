@@ -1,0 +1,5 @@
+# command: ./node_modules/.bin/tsc -p tsconfig.node.json
+# startedAt: 2026-11-02T23:00:31.909Z
+# durationMs: 1553
+# exitCode: 0
+
