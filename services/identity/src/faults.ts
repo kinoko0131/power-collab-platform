@@ -7,6 +7,25 @@
 import { errorResponse } from './errors.js';
 import type { FaultSpec, FaultType, MockHttpResponse } from './types.js';
 
+/** spec/30 §3.6 故障闭集（8 类）；身份服务无 SSE，后两类在其控制面显式拒绝 */
+export const FAULT_TYPES = [
+  'rate_limit',
+  'timeout',
+  'disconnect',
+  'malformed_chunk',
+  'usage_missing',
+  'auth_fail',
+  'server_error',
+  'slow_first_byte',
+] as const satisfies readonly FaultType[];
+
+/** 仅对 SSE 流有意义的故障；身份 API 无流式路由，注入即拒绝，避免静默积压 */
+export const STREAM_ONLY_FAULTS = new Set<FaultType>(['malformed_chunk', 'slow_first_byte']);
+
+export function isFaultType(value: unknown): value is FaultType {
+  return typeof value === 'string' && (FAULT_TYPES as readonly string[]).includes(value);
+}
+
 export class FaultQueue {
   private items: Array<{ spec: FaultSpec; remaining: number }> = [];
 

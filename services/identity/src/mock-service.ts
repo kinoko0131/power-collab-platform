@@ -12,7 +12,7 @@
  */
 import { createHash } from 'node:crypto';
 import { errorResponse } from './errors.js';
-import { FaultQueue, faultResponse } from './faults.js';
+import { FaultQueue, STREAM_ONLY_FAULTS, faultResponse, isFaultType } from './faults.js';
 import type {
   FaultSpec,
   IdentityUser,
@@ -144,9 +144,7 @@ export class MockIdentityService {
       };
     }
     if (method === 'POST' && path === '/__mock/control/fault') {
-      const spec = request.body as FaultSpec;
-      this.injectFault({ type: spec.type, count: spec.count ?? 1, params: spec.params ?? {} });
-      return { status: 200, headers: { 'content-type': 'application/json' }, body: { ok: true } };
+      return this.injectFaultFromControl(request.body);
     }
     if (method === 'POST' && path === '/__mock/control/reset') {
       this.reset();
@@ -166,6 +164,73 @@ export class MockIdentityService {
     const polled = /^\/auth\/dingtalk\/qrcode\/([^/]+)$/u.exec(path);
     if (method === 'GET' && polled !== null) return this.pollQr(polled[1] ?? '');
     return errorResponse(404, 'AUTH-2001', '接口不存在', 'path');
+  }
+
+  /** 控制面校验：target 必须在依赖白名单内，故障类型必须被本服务支持 */
+  private injectFaultFromControl(body: unknown): MockHttpResponse {
+    const payload = readObject(body);
+    const target = readString(payload, 'target');
+    if (target === null || target !== this.profile.depId) {
+      return {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+        body: {
+          ok: false,
+          code: 'MOCK-CONTROL-TARGET',
+          message: `target 必须是 ${this.profile.depId}，拒绝注入到其他依赖`,
+        },
+      };
+    }
+    const type = payload['type'];
+    if (!isFaultType(type)) {
+      return {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+        body: {
+          ok: false,
+          code: 'MOCK-CONTROL-FAULT',
+          message: 'type 不在故障闭集内',
+        },
+      };
+    }
+    if (STREAM_ONLY_FAULTS.has(type)) {
+      // 身份 API 无 SSE 路由；显式拒绝优于静默留在队列（BI-2）
+      return {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+        body: {
+          ok: false,
+          code: 'MOCK-CONTROL-FAULT-NOT-APPLICABLE',
+          message: `身份服务无流式接口，故障 ${type} 不适用`,
+        },
+      };
+    }
+    const count = payload['count'];
+    if (count !== undefined && (!Number.isInteger(count) || (count as number) < 1)) {
+      return {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+        body: { ok: false, code: 'MOCK-CONTROL-PARAMS', message: 'count 必须是正整数' },
+      };
+    }
+    const params = payload['params'];
+    if (params !== undefined && (typeof params !== 'object' || params === null)) {
+      return {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+        body: { ok: false, code: 'MOCK-CONTROL-PARAMS', message: 'params 必须是对象' },
+      };
+    }
+    this.injectFault({
+      type,
+      count: (count as number | undefined) ?? 1,
+      params: (params as Record<string, unknown> | undefined) ?? {},
+    });
+    return {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      body: { ok: true, target, type },
+    };
   }
 
   private createQr(request: MockHttpRequest): MockHttpResponse {

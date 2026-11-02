@@ -106,7 +106,7 @@ describe('SSO 与控制面', () => {
     service.handle({
       method: 'POST',
       path: '/__mock/control/fault',
-      body: { type: 'server_error', count: 1 },
+      body: { target: 'idp.dingtalk', type: 'server_error', count: 1 },
     });
     const state = service.handle({ method: 'GET', path: '/__mock/state' });
     expect((state.body as { faults: unknown[] }).faults).toHaveLength(1);
@@ -170,17 +170,40 @@ describe('故障剧本映射', () => {
     expect(errorCodeOf(maintenance.body)).toBe('AUTH-2012');
   });
 
-  it('身份服务不消费流式故障，仍留在队列且可被状态查询看到', () => {
+  it('控制面拒绝非白名单 target 与流式故障，且不污染后续请求', () => {
     const service = new MockIdentityService({
       clock: { now: () => 1_700_000_000_000 },
       profile: loadProfile(),
     });
-    service.injectFault({ type: 'malformed_chunk' });
+    const wrongTarget = service.handle({
+      method: 'POST',
+      path: '/__mock/control/fault',
+      body: { target: 'model.deepseek', type: 'rate_limit' },
+    });
+    expect(wrongTarget.status).toBe(400);
+    expect((wrongTarget.body as { code: string }).code).toBe('MOCK-CONTROL-TARGET');
+
+    const streamOnly = service.handle({
+      method: 'POST',
+      path: '/__mock/control/fault',
+      body: { target: 'idp.dingtalk', type: 'malformed_chunk' },
+    });
+    // 身份 API 无 SSE：显式 400，而不是静默入队；队列保持为空
+    expect(streamOnly.status).toBe(400);
+    expect((streamOnly.body as { code: string }).code).toBe('MOCK-CONTROL-FAULT-NOT-APPLICABLE');
+    expect((service.state() as { faults: unknown[] }).faults).toHaveLength(0);
+
+    const unknownType = service.handle({
+      method: 'POST',
+      path: '/__mock/control/fault',
+      body: { target: 'idp.dingtalk', type: 'not-a-fault' },
+    });
+    expect(unknownType.status).toBe(400);
+    expect((unknownType.body as { code: string }).code).toBe('MOCK-CONTROL-FAULT');
+
+    // 被拒绝的注入不影响业务请求：仍按缺参返回 AUTH-2001
     const response = service.handle({ method: 'POST', path: '/auth/dingtalk/exchange', body: {} });
-    // 身份服务无流式接口，该故障不适用；请求继续走参数校验（缺 code → AUTH-2001）
     expect(response.status).toBe(400);
     expect(errorCodeOf(response.body)).toBe('AUTH-2001');
-    // 未被静默丢弃：控制面状态查询仍可见该故障
-    expect((service.state() as { faults: unknown[] }).faults).toHaveLength(1);
   });
 });
