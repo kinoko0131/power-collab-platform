@@ -144,8 +144,16 @@ it('M0 冒烟：隔离基线 + 版本/健康 + ping seq + CSP + 导航拦截', a
       timeout: 15_000,
     });
 
-    // 1) preload 暴露面：只允许 app / agent，且不泄露 Node / ipcRenderer 能力
-    expect((await readAsterKeys(page)).sort()).toEqual(['agent', 'app']);
+    // 1) preload 暴露面：白名单必须与契约登记命名空间一致，且不泄露 Node / ipcRenderer 能力
+    //    M1 合入 main 后暴露面扩展为 app / agent / workspace / fs / settings / model
+    expect((await readAsterKeys(page)).sort()).toEqual([
+      'agent',
+      'app',
+      'fs',
+      'model',
+      'settings',
+      'workspace',
+    ]);
     expect(await findLeakedGlobals(page)).toEqual([]);
 
     // 2) 版本
