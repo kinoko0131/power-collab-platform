@@ -4,6 +4,7 @@
  * 作者：Sam（@sam）
  */
 export * from './errors.js';
+export * from './events.js';
 export * from './result.js';
 export * from './ids.js';
 export * from './ipc/channel.js';
