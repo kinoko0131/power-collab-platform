@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>M1 工作区演示</title>
+    <link rel="stylesheet" href="../shared/workbench.css" />
+    <link rel="stylesheet" href="../shared/editor-pane.css" />
+    <link rel="stylesheet" href="../shared/recent-projects.css" />
+    <style>
+      /* 演示页布局：颜色/尺寸一律引用 .pn-workspace-ui 上的 token */
+      body {
+        margin: 0;
+        background: var(--pn-color-bg-canvas);
+      }
+
+      .demo-page {
+        min-height: 100vh;
+        padding: var(--pn-space-6);
+        display: flex;
+        flex-direction: column;
+        gap: var(--pn-space-5);
+      }
+
+      .demo-header {
+        display: flex;
+        align-items: baseline;
+        gap: var(--pn-space-4);
+        padding-bottom: var(--pn-space-3);
+        border-bottom: var(--pn-border-width) solid var(--pn-color-border-subtle);
+      }
+
+      .demo-header h1 {
+        margin: 0;
+        font-size: var(--pn-text-h2-size);
+        line-height: var(--pn-text-h2-line);
+        font-weight: 600;
+        color: var(--pn-color-fg-primary);
+      }
+
+      .demo-header p {
+        margin: 0;
+        color: var(--pn-color-fg-tertiary);
+        font-size: var(--pn-text-sm-size);
+        line-height: var(--pn-text-sm-line);
+      }
+
+      .demo-split {
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr);
+        height: 520px;
+        border: var(--pn-border-width) solid var(--pn-color-border-subtle);
+        border-radius: var(--pn-radius-md);
+        overflow: hidden;
+        box-shadow: var(--pn-shadow-1);
+      }
+
+      .demo-sidebar {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: var(--pn-color-bg-surface);
+      }
+
+      .demo-sidebar__title {
+        padding: var(--pn-space-3) var(--pn-space-3) var(--pn-space-2);
+        color: var(--pn-color-fg-secondary);
+        font-size: var(--pn-text-caption-size);
+        line-height: var(--pn-text-caption-line);
+        letter-spacing: 0;
+      }
+
+      #tree {
+        flex: 1;
+        min-height: 0;
+      }
+
+      .demo-main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .demo-toolbar {
+        display: flex;
+        gap: var(--pn-space-3);
+        padding: var(--pn-space-3) var(--pn-space-4);
+        background: var(--pn-color-bg-surface);
+        border-bottom: var(--pn-border-width) solid var(--pn-color-border-subtle);
+      }
+
+      .demo-button {
+        height: 24px;
+        padding: 0 var(--pn-space-3);
+        border: var(--pn-border-width) solid var(--pn-color-border-default);
+        border-radius: var(--pn-radius-sm);
+        background: transparent;
+        color: var(--pn-color-fg-primary);
+        font-family: var(--pn-font-ui);
+        font-size: var(--pn-text-sm-size);
+        line-height: var(--pn-text-sm-line);
+        cursor: pointer;
+        transition: background-color var(--pn-motion-fast) var(--pn-motion-ease-move);
+      }
+
+      .demo-button:hover {
+        border-color: var(--pn-color-border-strong);
+        background: var(--pn-color-bg-hover);
+      }
+
+      .demo-button:focus-visible {
+        outline: none;
+        box-shadow: var(--pn-focus-ring);
+      }
+
+      .demo-code {
+        margin: 0;
+        padding: var(--pn-space-5);
+        font-family: var(--pn-font-mono);
+        font-size: var(--pn-text-body-size);
+        line-height: var(--pn-text-body-line);
+        color: var(--pn-color-fg-primary);
+        white-space: pre-wrap;
+      }
+
+      #perf {
+        padding: var(--pn-space-3) 0 0;
+        color: var(--pn-color-fg-tertiary);
+        font-size: var(--pn-text-caption-size);
+        line-height: var(--pn-text-caption-line);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="pn-workspace-ui demo-page">
+      <header class="demo-header">
+        <h1>工作区与编辑器</h1>
+        <p>M1 演示（浅色默认 · 白色为主 · 蓝色点缀）</p>
+      </header>
+
+      <section id="recent"></section>
+
+      <section class="demo-split">
+        <aside class="demo-sidebar">
+          <div class="demo-sidebar__title">资源管理器</div>
+          <div id="tree"></div>
+        </aside>
+        <main class="demo-main">
+          <div class="demo-toolbar">
+            <button id="state-empty" class="demo-button" type="button">空态</button>
+            <button id="state-loading" class="demo-button" type="button">加载态</button>
+            <button id="state-error" class="demo-button" type="button">错误态</button>
+            <button id="state-ready" class="demo-button" type="button">就绪态</button>
+          </div>
+          <div id="tabs"></div>
+          <div id="crumbs"></div>
+          <div id="pane"></div>
+        </main>
+      </section>
+
+      <p id="perf">测量中…</p>
+    </div>
+    <script src="./workspace-demo.js"></script>
+  </body>
+</html>
