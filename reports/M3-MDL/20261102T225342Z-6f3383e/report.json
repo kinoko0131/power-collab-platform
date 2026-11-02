@@ -1684,7 +1684,7 @@
     {
       "type": "markdown",
       "path": "report.md",
-      "sha256": "716978774583f3ec712f259c444685c1a5186c4b53d8bfeafe3a1e2a42b97e4e",
+      "sha256": "ac1dbb45374b020fee6c43c97faafab0587ab7b2618072a20b643a0c4a7291e6",
       "bytes": 8450
     },
     {
@@ -1804,7 +1804,7 @@
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "3bd248a669b4a328ff62ddc26f711ec884978f457c2beb01671582cf6fe3c58c"
+    "bundleSelfSha256": "b880ccd7b18cc0f569f778c098a499bf1884652631e261a95963518e7e7e443f"
   },
   "signoff": {
     "implementer": {
@@ -1818,82 +1818,114 @@
     {
       "id": "AMD-01",
       "reason": "BI-1 修复：classifyHttpStatus 5xx 全段（505/520/522/524/599）归 server 可重试",
-      "evidence": "packages/model-provider/src/errors.ts；logs/05-vitest-main.txt"
+      "evidence": "packages/model-provider/src/errors.ts；logs/05-vitest-main.txt",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-02",
       "reason": "BI-2 修复：模型 live mock 消费 malformed_chunk/slow_first_byte；控制面 target 白名单 400",
-      "evidence": "packages/model-provider/test/live-mock.test.ts；services/identity/src/mock-service.ts"
+      "evidence": "packages/model-provider/test/live-mock.test.ts；services/identity/src/mock-service.ts",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-03",
       "reason": "BI-3 修复：补齐 report.json、日志、覆盖率、哈希与 amendments",
-      "evidence": "reports/M3-MDL/20261102T225342Z-6f3383e/report.json"
+      "evidence": "reports/M3-MDL/20261102T225342Z-6f3383e/report.json",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-04",
       "reason": "BI-4 修复：日志写入/诊断包/异常序列化三出口强制脱敏",
-      "evidence": "apps/desktop/src/main/services/model-gateway/redaction.ts；redaction.test.ts"
+      "evidence": "apps/desktop/src/main/services/model-gateway/redaction.ts；redaction.test.ts",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-05",
       "reason": "BI-5 修复：删除 services/identity/vitest.config.ts，改用根配置并纳入覆盖率分母",
-      "evidence": "vitest.config.ts；logs/06-coverage.txt"
+      "evidence": "vitest.config.ts；logs/06-coverage.txt",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-06",
       "reason": "BI-6 修复：新增 model.deepseek-v1/model.private-v1 五件套与 HTTP 层用例",
-      "evidence": "fixtures/mock/model.*；packages/model-provider/test/live-mock.test.ts"
+      "evidence": "fixtures/mock/model.*；packages/model-provider/test/live-mock.test.ts",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-07",
       "reason": "r2 BI-5 回归收尾：services/identity/package.json 的 test 指向根配置并限定 services/identity，实测 exit 0（4 文件 / 28 用例）",
-      "evidence": "services/identity/package.json；logs/15-identity-pkg-test.txt"
+      "evidence": "services/identity/package.json；logs/15-identity-pkg-test.txt",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-08",
       "reason": "r4 重采：gate:scope exit 0（变更 166 / 范围内 166 / 越界 0）；gate:tests-lock exit 1（locked=23 checked=105 drift=85）",
-      "evidence": "logs/13-gate-scope.txt；logs/14-gate-tests-lock.txt"
+      "evidence": "logs/13-gate-scope.txt；logs/14-gate-tests-lock.txt",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-09",
       "reason": "tests.lock.json 未由实现方重签（drift 85 = 82 条 new（8 条 M0 历史 + 56 条 M3 + 18 条 main 其他模块既有）+ 3 条 changed（main 契约 PR #8/#9 修改的测试文件）），待验收方重签；重签前 gate:tests-lock 保持红",
-      "evidence": "logs/14-gate-tests-lock.txt"
+      "evidence": "logs/14-gate-tests-lock.txt",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-10",
       "reason": "r4 合入 origin/main b1c6d42（契约 PR #9）：merge commit 32b3527（父 1d35e55 + b1c6d42），零冲突；vitest.config.ts 直接采用 main 版本，M3 的 services/** 与各包 include/coverage 分母完整保留；contracts/preload/根配置未修改",
-      "evidence": "reports/M3-MDL/20261102T225342Z-6f3383e/report.md §1；git merge 32b3527"
+      "evidence": "reports/M3-MDL/20261102T225342Z-6f3383e/report.md §1；git merge 32b3527",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-11",
       "reason": "契约 PR #9 + ADR-026 已定 ASTER-MODEL-STREAM-MALFORMED 一律不可重试：实现 retryableHint 由 d3a43a8 的 true 回退为 false（不要求契约回退）；对账用例 exit 0（6 用例）",
-      "evidence": "packages/model-provider/src/errors.ts；packages/model-provider/test/contract-alignment.test.ts；logs/05-vitest-main.txt"
+      "evidence": "packages/model-provider/src/errors.ts；packages/model-provider/test/contract-alignment.test.ts；logs/05-vitest-main.txt",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-12",
       "reason": "对账由单向改为双向：Object.keys(MODEL_ERRORS) 与 M3 实际抛出码集合（18 个，源码 grep 导出）完全相等，删码或改 retryableHint 必红；变异实测：删 CASSETTE-MISS → exit 1，改 RATE-LIMIT hint → exit 1，恢复 → exit 0",
-      "evidence": "packages/model-provider/test/contract-alignment.test.ts"
+      "evidence": "packages/model-provider/test/contract-alignment.test.ts",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-13",
       "reason": "运行时固化网关不自动重试：2xx 但响应体为 null → ASTER-MODEL-STREAM-MALFORMED，retryableHint=false、partial=false、transport.calls=1；recoverActions 的 retry 仅用户显式触发（spec/14 §4.4 + ADR-026）",
-      "evidence": "apps/desktop/src/main/services/model-gateway/gateway.test.ts；apps/desktop/src/main/services/model-gateway/test-support.ts"
+      "evidence": "apps/desktop/src/main/services/model-gateway/gateway.test.ts；apps/desktop/src/main/services/model-gateway/test-support.ts",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-14",
       "reason": "r4 全量重采：tsc ×3 / eslint / prettier / vitest（54 文件 467 用例 0 skip）/ 覆盖率（行 93.87%、分支 83.08%）/ 除 tests-lock 外全部 gate exit 0（tests-lock 为真实 drift 85，未自签）",
-      "evidence": "reports/M3-MDL/20261102T225342Z-6f3383e/report.md §4–§5；logs/"
+      "evidence": "reports/M3-MDL/20261102T225342Z-6f3383e/report.md §4–§5；logs/",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-15",
       "reason": "旧证据包 20261102T221516Z-354717b 被本包取代；其 git.headSha=354717b 与 r3 交付 HEAD 1d35e55 相差 7 个 docs 提交（23 文件），代码树差异 0 行（git diff 354717b..1d35e55 -- packages apps services fixtures vitest.config.ts 为空）。该包 §2.2「STREAM-MALFORMED 改为 true」的表述已被 PR #9 + ADR-026 取代：一律不可重试；原始字段未直改，以本包与该包追加 amendments 说明",
-      "evidence": "git diff 354717b..1d35e55 -- packages apps services fixtures vitest.config.ts；spec/14 §4.4；ADR-026"
+      "evidence": "git diff 354717b..1d35e55 -- packages apps services fixtures vitest.config.ts；spec/14 §4.4；ADR-026",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-16",
       "reason": "本包 git.headSha=代码交付 HEAD（6f3383e）；证据包随后以仅含 reports/M3-MDL/** 的 docs 提交入库，该提交不改变任何代码树（packages/apps/services/fixtures/vitest.config.ts），等价性可用 git diff 6f3383e..<分支 HEAD> -- packages apps services fixtures vitest.config.ts 复核为空",
-      "evidence": "reports/M3-MDL/20261102T225342Z-6f3383e/report.md 抬头；git diff --stat 6f3383e..HEAD"
+      "evidence": "reports/M3-MDL/20261102T225342Z-6f3383e/report.md 抬头；git diff --stat 6f3383e..HEAD",
+      "at": "2026-11-02T23:43:30Z",
+      "signedBy": "implementer:sam"
     }
   ]
 }

@@ -85,10 +85,13 @@ partial 与非 partial 两条路径都断言为不可重试，不再存在「可
 | 类别 | 数量 | 说明 |
 | --- | --- | --- |
 | `new`：M0 历史 | 8 | `docs/acceptance/M0-scaffold/**/cases/*.test.ts` |
-| `new`：M3 新增 | 56 | model-provider / model-gateway / settings / identity-client / services/identity / fixtures |
-| `new`：main 其他模块既有 | 18 | `editor-host`、`workspace-fs`、renderer、ipc 等 tests.lock 未登记的基线文件 |
+| `new`：M3 新增 | **57** | model-provider / model-gateway / settings（含 `apps/desktop/src/main/services/settings/settings-service.test.ts`）/ identity-client / services/identity / fixtures |
+| `new`：main 其他模块既有 | **17** | `editor-host`、`workspace-fs`、renderer、ipc 等 tests.lock 未登记的基线文件 |
 | `changed` | 3 | main 侧契约 PR 修改：`apps/desktop/src/main/ipc/handlers.test.ts`、`apps/desktop/src/preload/api.test.ts`、`packages/contracts/test/contracts.test.ts` |
 | 合计 | **85** | `locked=23` / `checked=105` / `testFiles=63` |
+
+> 口径（r5 修正）：8 + 57 + 17 = 82 条 new，加 3 条 changed 得 85；此前写 8+56+18 系把
+> `apps/desktop/src/main/services/settings/settings-service.test.ts` 误归 main 其他。
 
 实现方**未修改、未签署** `tests.lock.json`；本轮不声称该项通过。
 
@@ -110,6 +113,16 @@ partial 与非 partial 两条路径都断言为不可重试，不再存在「可
 
 旧包 `20261102T221516Z-354717b/report.json` 的 `git.headSha=354717b` 与交付 HEAD 相差 7 个 docs 提交
 （代码树 0 行差异，见该包 `amendments` 追加的 `AMD-12/AMD-13`），原始字段未直改。
+
+### 6.1 证据包状态（分支内旧 4 个 + 本轮 r5，共 5 个）
+
+| 包 | head | 状态 | 说明 |
+| --- | --- | --- | --- |
+| `20261102T201359Z-701c639` | — | **作废** | r1 早期包，无 `report.json` / `hashes.json` |
+| `20261103T051500Z-af6fcb0` | `564fb41` | **作废** | r1/r2 包，已加 `SUPERSEDED.md` |
+| `20261102T221516Z-354717b` | `354717b` | **作废** | r3 包，`SUPERSEDED.md` + `AMD-12/13` 说明 head 与表述变更 |
+| `20261102T225342Z-6f3383e` | `6f3383e` | **作废** | 本包（r4）；由 r5 包取代 |
+| `20261102T233524Z-d546e17` | `d546e17` | **有效** | r5 包（源码派生对账 + 合并 PR #7 后重采） |
 
 ## 7. 已知限制（截至本轮）
 
