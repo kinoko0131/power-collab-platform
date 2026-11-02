@@ -9,6 +9,7 @@
     "apps/desktop/src/main/**/*.ts",
     "apps/desktop/src/preload/**/*.ts",
     "apps/desktop/src/workers/**/*.ts",
+    "apps/desktop/src/renderer/**/*.test.ts",
     "packages/*/src/**/*.ts",
     "test/unit/**/*.ts",
     "test/contract/**/*.ts",
