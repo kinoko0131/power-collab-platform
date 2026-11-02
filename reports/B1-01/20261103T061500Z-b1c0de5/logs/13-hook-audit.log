@@ -1,7 +1,7 @@
 # name: 13-hook-audit
 # command: node scripts/gates/hook-audit.mjs
-# startedAt: 2026-11-02T22:38:23.368Z
-# durationMs: 39
+# startedAt: 2026-11-02T23:03:59.825Z
+# durationMs: 42
 # exitCode: 0
 
 {
@@ -11,31 +11,31 @@
   "recorded": 15,
   "warnings": [
     {
-      "sha": "a64bcb380be833cafbef27715d9264c4f5459b6d",
+      "sha": "b1c6d427eec497355a776013de264cc55abdc53a",
       "reason": "no-audit-record"
     },
     {
-      "sha": "f89839199bbfd716883529c47712dcfd16210e13",
+      "sha": "61eefcbc6246de66ff8f932df8d51564f4ace69e",
       "reason": "no-audit-record"
     },
     {
-      "sha": "b892db01c808de285232b877ec49effc2892ef0c",
+      "sha": "5b34744e8139c68241b59711d066d3fa372cfc55",
       "reason": "no-audit-record"
     },
     {
-      "sha": "db2a4b2d5677e00d0f2e1bca50636ab05413a473",
+      "sha": "11798e041835e3a0e2992867476d1e6ba432fd4c",
       "reason": "no-audit-record"
     },
     {
-      "sha": "07654f0c68936b216356240087c421702689ea7c",
+      "sha": "73bcbd8223ec2fcacbac08c6c7740c4ec03c2a2f",
       "reason": "no-audit-record"
     }
   ],
   "strict": false
 }
 [hook-audit] checked=20 recorded=15 warnings=5
-[hook-audit] a64bcb38 -> no-audit-record
-[hook-audit] f8983919 -> no-audit-record
-[hook-audit] b892db01 -> no-audit-record
-[hook-audit] db2a4b2d -> no-audit-record
-[hook-audit] 07654f0c -> no-audit-record
+[hook-audit] b1c6d427 -> no-audit-record
+[hook-audit] 61eefcbc -> no-audit-record
+[hook-audit] 5b34744e -> no-audit-record
+[hook-audit] 11798e04 -> no-audit-record
+[hook-audit] 73bcbd82 -> no-audit-record

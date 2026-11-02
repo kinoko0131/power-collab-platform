@@ -1,7 +1,7 @@
 # name: 15-scope
-# command: node scripts/gates/scope.mjs --claim reports/B1-01/20261103T061500Z-b1c0de5/claim.json --diff fd61e12fa158b3ca0bfef664bd552fde4964a441..8088a73
-# startedAt: 2026-11-02T22:38:23.480Z
-# durationMs: 34
+# command: node scripts/gates/scope.mjs --claim reports/B1-01/20261103T061500Z-b1c0de5/claim.json --diff b1c6d42..1bb7a43
+# startedAt: 2026-11-02T23:03:59.941Z
+# durationMs: 37
 # exitCode: 0
 
 {
@@ -26,7 +26,6 @@
     "reports/B1-01/20261103T061500Z-b1c0de5/cases/g1-vitest.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/claim.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/coverage/coverage-summary.json",
-    "reports/B1-01/20261103T061500Z-b1c0de5/e2e-change-ratification.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/hashes.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/01-install.log",
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/02-g0.log",
@@ -49,9 +48,10 @@
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/19-ipc-ledger.log",
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/20-worktree-selftest.log",
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/21-git-ci-facts.txt",
+    "reports/B1-01/20261103T061500Z-b1c0de5/logs/22-verifier-ticket-selftest.log",
     "reports/B1-01/20261103T061500Z-b1c0de5/report.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/report.md",
-    "reports/B1-01/20261103T061500Z-b1c0de5/thresholds-signoff.json",
+    "reports/B1-01/20261103T061500Z-b1c0de5/thresholds-equivalence.json",
     "scripts/gates/coverage-core.mjs",
     "scripts/gates/hook-audit.mjs",
     "scripts/gates/tests-lock.mjs",
@@ -80,7 +80,6 @@
     "reports/B1-01/20261103T061500Z-b1c0de5/cases/g1-vitest.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/claim.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/coverage/coverage-summary.json",
-    "reports/B1-01/20261103T061500Z-b1c0de5/e2e-change-ratification.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/hashes.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/01-install.log",
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/02-g0.log",
@@ -103,9 +102,10 @@
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/19-ipc-ledger.log",
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/20-worktree-selftest.log",
     "reports/B1-01/20261103T061500Z-b1c0de5/logs/21-git-ci-facts.txt",
+    "reports/B1-01/20261103T061500Z-b1c0de5/logs/22-verifier-ticket-selftest.log",
     "reports/B1-01/20261103T061500Z-b1c0de5/report.json",
     "reports/B1-01/20261103T061500Z-b1c0de5/report.md",
-    "reports/B1-01/20261103T061500Z-b1c0de5/thresholds-signoff.json",
+    "reports/B1-01/20261103T061500Z-b1c0de5/thresholds-equivalence.json",
     "scripts/gates/coverage-core.mjs",
     "scripts/gates/hook-audit.mjs",
     "scripts/gates/tests-lock.mjs",

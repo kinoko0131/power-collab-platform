@@ -1,7 +1,7 @@
 # name: 12-hook-audit-selftest
 # command: node scripts/gates/hook-audit.mjs --self-test
-# startedAt: 2026-11-02T22:38:22.774Z
-# durationMs: 572
+# startedAt: 2026-11-02T23:03:59.213Z
+# durationMs: 587
 # exitCode: 0
 
 {
