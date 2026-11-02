@@ -1,0 +1,31 @@
+{
+  "taskId": "INT-01",
+  "claimPath": "reports/INT-01/20261102T203712Z-fd61e12/claim.json",
+  "owner": "integrator:chore-integration-contracts",
+  "paths": {
+    "write": [
+      "packages/contracts/src/errors.ts",
+      "packages/contracts/src/index.ts",
+      "packages/contracts/src/ipc/channel.ts",
+      "packages/contracts/src/ipc/host.ts",
+      "packages/contracts/src/ipc/public-api.ts",
+      "packages/contracts/src/ipc/registry.ts",
+      "packages/contracts/test/contracts.test.ts",
+      "apps/desktop/src/preload/api.ts",
+      "apps/desktop/src/preload/api.test.ts",
+      "apps/desktop/src/preload/index.ts",
+      "apps/desktop/src/main/ipc/handlers.ts",
+      "apps/desktop/src/main/ipc/handlers.test.ts",
+      "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "vitest.config.ts",
+      "package.json",
+      "apps/desktop/package.json",
+      "pnpm-lock.yaml",
+      "tests.lock.json",
+      "reports/INT-01/**"
+    ],
+    "read": ["docs/**", "reports/M1-WKS/**", "reports/M3-MDL/**"]
+  },
+  "note": "INT-01 集成方契约落地：按 M1-WKS 与 M3-MDL 契约申请定义 workspace/file 与 settings/model 通道，preload 白名单桥 + main 接线（适配器注入，不写业务逻辑），覆盖率分母纳入 M1/M3 新包，锁定 jsdom 26.1.0 与 monaco-editor 0.57.0。不触碰 apps/desktop/src/workers/agent/**、packages/agent-runtime/**（M2 在写）。tests.lock.json 的 8 条 docs/acceptance 漂移为 origin/main 基线既有问题，本次一并修正。",
+  "leaseUntil": "2026-11-04T00:00:00Z"
+}
