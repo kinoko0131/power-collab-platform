@@ -25,7 +25,13 @@ import { assertToolCallable } from '../state/task-machine.js';
 import { assertApprovedPlan, assertStepInApprovedPlan } from '../state/plan.js';
 import type { ApprovalService } from './approval.js';
 import { type ToolRegistry } from './descriptor.js';
-import { DEFAULT_MAX_PARALLEL, groupConcurrency, planBatch, type BatchEntry, type ScheduleGroup } from './scheduler.js';
+import {
+  DEFAULT_MAX_PARALLEL,
+  groupConcurrency,
+  planBatch,
+  type BatchEntry,
+  type ScheduleGroup,
+} from './scheduler.js';
 import { countsOf, statusForError, toToolError } from './pairing.js';
 
 export interface ToolBusDependencies<TContext> {
@@ -57,7 +63,10 @@ export interface BatchOutcome {
 async function withTimeout<T>(task: Promise<T>, timeoutMs: number, label: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new AgentRuntimeError('ASTER-TERM-TIMEOUT', { callId: label })), timeoutMs);
+    timer = setTimeout(
+      () => reject(new AgentRuntimeError('ASTER-TERM-TIMEOUT', { callId: label })),
+      timeoutMs,
+    );
     timer.unref?.();
   });
   try {
@@ -103,14 +112,20 @@ export class ToolBus<TContext> {
 
   async invokeBatch(input: InvokeBatchInput): Promise<BatchOutcome> {
     if (input.calls.length === 0) {
-      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'empty_batch', batchId: input.batchId });
+      throw new AgentRuntimeError('ASTER-INTERNAL', {
+        reason: 'empty_batch',
+        batchId: input.batchId,
+      });
     }
     assertToolCallable(input.task);
     assertApprovedPlan(input.plan, input.task.approvedPlanId);
 
     const callIds = new Set(input.calls.map((call) => call.callId));
     if (callIds.size !== input.calls.length) {
-      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'duplicate_call_id', batchId: input.batchId });
+      throw new AgentRuntimeError('ASTER-INTERNAL', {
+        reason: 'duplicate_call_id',
+        batchId: input.batchId,
+      });
     }
 
     this.deps.journal.append({
@@ -126,11 +141,17 @@ export class ToolBus<TContext> {
     input.calls.forEach((call, index) => {
       const base = { call, index, indexInBatch: call.indexInBatch ?? index };
       if (call.taskId !== input.task.taskId) {
-        settled.set(call.callId, this.synthetic(base, 'denied', 'ASTER-PLAN-STEP-NOT-FOUND', 'task_mismatch'));
+        settled.set(
+          call.callId,
+          this.synthetic(base, 'denied', 'ASTER-PLAN-STEP-NOT-FOUND', 'task_mismatch'),
+        );
         return;
       }
       if (call.batchId !== undefined && call.batchId !== input.batchId) {
-        settled.set(call.callId, this.synthetic(base, 'error', 'ASTER-INTERNAL', 'batch_id_mismatch'));
+        settled.set(
+          call.callId,
+          this.synthetic(base, 'error', 'ASTER-INTERNAL', 'batch_id_mismatch'),
+        );
         return;
       }
       try {
@@ -141,10 +162,7 @@ export class ToolBus<TContext> {
       }
       const executor = this.deps.registry.get(call.tool);
       if (executor === undefined) {
-        settled.set(
-          call.callId,
-          this.synthetic(base, 'error', 'ASTER-INTERNAL', 'unknown_tool'),
-        );
+        settled.set(call.callId, this.synthetic(base, 'error', 'ASTER-INTERNAL', 'unknown_tool'));
         return;
       }
       prepared.push({ call, descriptor: executor.descriptor });
@@ -243,7 +261,12 @@ export class ToolBus<TContext> {
     this.deps.journal.append({
       taskId: call.taskId,
       type: 'tool.started',
-      payload: { batchId: call.batchId ?? '', callId: call.callId, tool: call.tool, stepId: call.stepId },
+      payload: {
+        batchId: call.batchId ?? '',
+        callId: call.callId,
+        tool: call.tool,
+        stepId: call.stepId,
+      },
     });
 
     // 审批：策略型与强制型都必须有与本次调用绑定的令牌
@@ -255,7 +278,12 @@ export class ToolBus<TContext> {
         visibility: 'ui',
       });
       if (this.deps.approvals === undefined) {
-        return this.deny(call, 'ASTER-APPROVAL-REQUIRED', startedAt, 'approval_service_unavailable');
+        return this.deny(
+          call,
+          'ASTER-APPROVAL-REQUIRED',
+          startedAt,
+          'approval_service_unavailable',
+        );
       }
       try {
         this.deps.approvals.verify(call.approvalToken, {
@@ -276,7 +304,10 @@ export class ToolBus<TContext> {
       if (typeof checkpointId !== 'string' || checkpointId.length === 0) {
         return this.deny(call, 'ASTER-CKPT-NOT-FOUND', startedAt, 'checkpoint_required');
       }
-      if (this.deps.verifyCheckpoint !== undefined && !this.deps.verifyCheckpoint(checkpointId, call.taskId)) {
+      if (
+        this.deps.verifyCheckpoint !== undefined &&
+        !this.deps.verifyCheckpoint(checkpointId, call.taskId)
+      ) {
         return this.deny(call, 'ASTER-CKPT-NOT-FOUND', startedAt, 'checkpoint_not_found');
       }
     }
@@ -386,5 +417,3 @@ export class ToolBus<TContext> {
     };
   }
 }
-
-

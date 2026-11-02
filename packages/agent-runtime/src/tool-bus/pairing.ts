@@ -5,7 +5,13 @@
  * 作者：Sam（@sam）
  */
 import { AgentRuntimeError, toRuntimeError } from '../errors.js';
-import { EMPTY_METRICS, type ToolError, type ToolInvocation, type ToolResult, type ToolStatus } from '../types.js';
+import {
+  EMPTY_METRICS,
+  type ToolError,
+  type ToolInvocation,
+  type ToolResult,
+  type ToolStatus,
+} from '../types.js';
 
 const STATUS_PREFIXES: readonly [string, ToolStatus][] = [
   ['ASTER-NOT-EXECUTED', 'not_executed'],
@@ -77,13 +83,18 @@ export function completePairing(
 }
 
 /** 配对闭合断言：多一条、少一条、executed-but-not_executed 都属于违约 */
-export function assertPaired(calls: readonly ToolInvocation[], results: readonly ToolResult[]): void {
+export function assertPaired(
+  calls: readonly ToolInvocation[],
+  results: readonly ToolResult[],
+): void {
   const expected = new Set(calls.map((call) => call.callId));
   const actual = new Set(results.map((result) => result.callId));
   if (expected.size !== actual.size || [...expected].some((id) => !actual.has(id))) {
     throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'pairing_closure_violated' });
   }
-  if (results.some((result) => result.settledBy === 'executed' && result.status === 'not_executed')) {
+  if (
+    results.some((result) => result.settledBy === 'executed' && result.status === 'not_executed')
+  ) {
     throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'executed_but_not_executed' });
   }
 }

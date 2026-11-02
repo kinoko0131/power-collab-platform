@@ -38,7 +38,14 @@ const PLAN: TaskPlan = {
   goal: '测试',
   approved: true,
   steps: [
-    { stepId: 'step_01', intent: 'a', tools: ['fs.read_file'], targets: [], risk: 'R0', acceptance: 'ok' },
+    {
+      stepId: 'step_01',
+      intent: 'a',
+      tools: ['fs.read_file'],
+      targets: [],
+      risk: 'R0',
+      acceptance: 'ok',
+    },
   ],
 };
 
@@ -272,7 +279,11 @@ describe('Tool Bus 批次调度', () => {
 
   it('apply_patch 缺少 checkpointId 必失败（写路径不可绕过）', async () => {
     const { bus } = busWith([
-      { name: 'fs.apply_patch', descriptor: { requiresCheckpoint: true, sideEffects: ['fs.write'] }, run: async () => 'written' },
+      {
+        name: 'fs.apply_patch',
+        descriptor: { requiresCheckpoint: true, sideEffects: ['fs.write'] },
+        run: async () => 'written',
+      },
     ]);
     const outcome = await bus.invokeBatch({
       batchId: 'batch_1',
@@ -302,7 +313,12 @@ describe('Tool Bus 批次调度', () => {
         batchId: 'batch_1',
         task,
         plan: PLAN,
-        calls: [{ ...call(0, 'term.run', { command: 'pnpm test' }), ...(token === undefined ? {} : { approvalToken: token }) }],
+        calls: [
+          {
+            ...call(0, 'term.run', { command: 'pnpm test' }),
+            ...(token === undefined ? {} : { approvalToken: token }),
+          },
+        ],
       });
       return outcome.results[0] as ToolResult;
     };
@@ -322,7 +338,13 @@ describe('Tool Bus 批次调度', () => {
       secret: '0123456789abcdef',
       now: () => 2000,
       ttlMs: 1000,
-    }).issue({ taskId: 'task_1', callId: 'call_0', tool: 'term.run', argsHash: 'hash_0', risk: 'R2' });
+    }).issue({
+      taskId: 'task_1',
+      callId: 'call_0',
+      tool: 'term.run',
+      argsHash: 'hash_0',
+      risk: 'R2',
+    });
     expect(() =>
       approvals.verify(expired.token, {
         taskId: 'task_1',
@@ -336,8 +358,10 @@ describe('Tool Bus 批次调度', () => {
 });
 
 describe('配对闭合与崩溃残留', () => {
-  it('中断/取消/崩溃三种场景都能补出 not_executed', () => {
-    const calls = [call(0, 'fs.read_file', { path: 'a' }), call(1, 'fs.read_file', { path: 'b' })];
+  const calls = [call(0, 'fs.read_file', { path: 'a' }), call(1, 'fs.read_file', { path: 'b' })];
+
+  /** 取消：已开始的调用收敛为 cancelled，未开始的必须补 not_executed */
+  it('取消场景：cancelled 结果保留，缺失调用合成 not_executed', () => {
     const partial: ToolResult[] = [
       {
         callId: 'call_0',
@@ -350,10 +374,39 @@ describe('配对闭合与崩溃残留', () => {
     ];
     const closed = completePairing(calls, partial);
     expect(closed.map((result) => result.callId)).toEqual(['call_0', 'call_1']);
+    expect(closed[0]?.status).toBe('cancelled');
     expect(closed[1]?.status).toBe('not_executed');
     expect(closed[1]?.settledBy).toBe('synthesized');
     expect(() => assertPaired(calls, closed)).not.toThrow();
     expect(() => assertPaired(calls, [closed[0] as ToolResult, closed[0] as ToolResult])).toThrow();
+  });
+
+  /** 崩溃：进程在批中段被杀，事件里只有 tool_call 没有 tool_result */
+  it('崩溃场景：零结果时全部合成 not_executed，绝不当作成功', () => {
+    const closed = completePairing(calls, []);
+    expect(closed).toHaveLength(2);
+    expect(closed.every((result) => result.status === 'not_executed')).toBe(true);
+    expect(closed.every((result) => result.settledBy === 'synthesized')).toBe(true);
+    expect(closed.map((result) => result.indexInBatch)).toEqual([0, 1]);
+    expect(() => assertPaired(calls, closed)).not.toThrow();
+  });
+
+  /** 中断：只完成一半就断开，交替出现 ok / 残留 */
+  it('中断场景：部分成功 + 残留缺失仍保持模型调用顺序', () => {
+    const ok: ToolResult = {
+      callId: 'call_0',
+      status: 'ok',
+      settledBy: 'executed',
+      indexInBatch: 0,
+      output: 'partial',
+      metrics: { durationMs: 2, bytesIn: 0, bytesOut: 0, queueMs: 0 },
+    };
+    const closed = completePairing(calls, [ok]);
+    expect(closed.map((result) => [result.callId, result.status])).toEqual([
+      ['call_0', 'ok'],
+      ['call_1', 'not_executed'],
+    ]);
+    expect(() => assertPaired(calls, closed)).not.toThrow();
   });
 
   it('错误码映射到规范状态', () => {

@@ -90,12 +90,27 @@ export function planBatch(
       flush();
       groups.push({
         mode: 'exclusive',
-        calls: [{ ...entry, barrierKey: barrierKeyOf(entry.call, entry.descriptor, normalizePath, entry.call.sessionId) }],
+        calls: [
+          {
+            ...entry,
+            barrierKey: barrierKeyOf(
+              entry.call,
+              entry.descriptor,
+              normalizePath,
+              entry.call.sessionId,
+            ),
+          },
+        ],
       });
       continue;
     }
     const key = hasFileBarrier(entry.descriptor)
-      ? barrierKeyOf(entry.call, { ...entry.descriptor, concurrency: 'per_file' }, normalizePath, entry.call.sessionId)
+      ? barrierKeyOf(
+          entry.call,
+          { ...entry.descriptor, concurrency: 'per_file' },
+          normalizePath,
+          entry.call.sessionId,
+        )
       : barrierKeyOf(entry.call, entry.descriptor, normalizePath, entry.call.sessionId);
     current.push({ ...entry, barrierKey: key });
   }
