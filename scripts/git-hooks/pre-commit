@@ -8,11 +8,20 @@ set -uo pipefail
 PROTECTED_BRANCH="main"
 status=0
 
-# 1) 禁止在 main 上直接提交
+# 1) 禁止在 main 上直接提交；合并提交（MERGE_HEAD 存在）例外
+#    例外理由：merge commit 必须落在 main 上才能保留分支提交链，属于受控合并而非日常直提。
 current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+merge_in_progress=0
+if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+  merge_in_progress=1
+fi
 if [ "$current_branch" = "$PROTECTED_BRANCH" ]; then
-  echo "[pre-commit] 拒绝在 $PROTECTED_BRANCH 上直接提交，请在新分支（如 feat/xxx）上工作" >&2
-  status=1
+  if [ "$merge_in_progress" -eq 1 ]; then
+    echo "[pre-commit] 检测到合并提交（MERGE_HEAD 存在），放行 $PROTECTED_BRANCH 上的 merge commit" >&2
+  else
+    echo "[pre-commit] 拒绝在 $PROTECTED_BRANCH 上直接提交，请在新分支（如 feat/xxx）上工作" >&2
+    status=1
+  fi
 fi
 
 # 2) 保护验收物料目录，防止开发方自行修改验收标准/用例
