@@ -5,11 +5,12 @@
  * 规范依据：docs/spec/16 §8.1.7 #6 / docs/spec/33 §1.3、§3.1 / docs/spec/35 §6
  * 用途：读取 claim 的 paths.write[]，对指定 diff 的变更文件逐条判定是否在授权写路径内，越界必须为 0。
  * 参数：
- *   --claim <claim.json>   必填，claim 文件路径（兼容 claim.paths.write 与顶层 paths.write 两种形态）
+ *   --claim <claim.json>   可选（覆盖项），claim 文件路径；缺省自动读取
+ *                          `reports/M0-T04/<最新 runId>/claim.json`（B-08：claim 随提交交付，干净克隆可直接复现）
  *   --diff <base..head>    可选，git diff 区间；缺省时取工作区相对 HEAD 的变更 + 未跟踪文件
  *   --help                 打印用法并退出 0
  * 输出：stdout 仅一份 JSON：
- *   { ok, claimPath, changed:[...], outOfScope:[...], inScope:[...] }
+ *   { ok, claimPath, claimSource, changed:[...], outOfScope:[...], inScope:[...] }
  * 退出码：0 无越界；1 存在越界；2 参数/环境错误（claim 缺失、JSON 非法、git 失败等）。
  *
  * glob 口径：支持 `**`、`*`、`?`；`a/b/` 视为目录前缀，无通配符的路径同时按精确文件与目录前缀匹配
@@ -19,32 +20,49 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const USAGE = `用法：node scripts/gates/scope.mjs --claim <claim.json> [--diff <base..head>]
+const CLAIM_DIR = path.join(ROOT, 'reports', 'M0-T04');
+const USAGE = `用法：node scripts/gates/scope.mjs [--claim <claim.json>] [--diff <base..head>]
 
 参数：
-  --claim <path>  必填，claim JSON 文件
+  --claim <path>  可选覆盖项，claim JSON 文件；缺省读取 reports/M0-T04/<最新 runId>/claim.json
   --diff <range>  可选，git diff 区间；缺省用工作区变更 + 未跟踪文件
   --help          打印本用法并退出 0
 
-输出：{ ok, claimPath, changed, outOfScope, inScope }
+输出：{ ok, claimPath, claimSource, changed, outOfScope, inScope }
 退出码：0 无越界；1 有越界；2 参数/环境错误。`;
+
+/**
+ * 缺省 claim 位置：reports/M0-T04 下按 runId 字典序最大的 run 目录。
+ * runId 以 UTC 时间戳开头，字典序最大即最新一次交付，避免依赖未提交的 ops/ 目录。
+ */
+function resolveDefaultClaim() {
+  if (!existsSync(CLAIM_DIR)) return null;
+  const runs = readdirSync(CLAIM_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => existsSync(path.join(CLAIM_DIR, name, 'claim.json')))
+    .sort();
+  if (runs.length === 0) return null;
+  return path.join(CLAIM_DIR, runs[runs.length - 1], 'claim.json');
+}
 
 function emit(payload) {
   process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
 }
 
-function failEnv(message, claimPath = null) {
+function failEnv(message, claimPath = null, claimSource = null) {
   process.stderr.write(`[scope] ${message}\n`);
   emit({
     ok: false,
     error: 'ENV_ERROR',
     message,
     claimPath,
+    claimSource,
     changed: [],
     outOfScope: [],
     inScope: [],
@@ -171,22 +189,35 @@ function main() {
 
   const options = parseArgs(args);
   if (options.error) return failEnv(options.error);
-  if (!options.claim) return failEnv('缺少必填参数 --claim <claim.json>');
 
-  const claimPath = path.resolve(process.cwd(), options.claim);
-  if (!existsSync(claimPath)) return failEnv(`claim 文件不存在：${claimPath}`, options.claim);
+  // --claim 为覆盖项；缺省从受控路径取最新交付的 claim.json（B-08）
+  const claimSource = options.claim ? 'explicit' : 'default';
+  const claimPath = options.claim
+    ? path.resolve(process.cwd(), options.claim)
+    : resolveDefaultClaim();
+  if (!claimPath) {
+    return failEnv(
+      '未提供 --claim，且未找到 reports/M0-T04/<runId>/claim.json（claim 必须随提交交付）',
+      null,
+      claimSource,
+    );
+  }
+  const displayPath = path.relative(ROOT, claimPath) || claimPath;
+  if (!existsSync(claimPath))
+    return failEnv(`claim 文件不存在：${claimPath}`, displayPath, claimSource);
 
   let claim;
   try {
     claim = JSON.parse(readFileSync(claimPath, 'utf8'));
   } catch (error) {
-    return failEnv(`claim 不是合法 JSON：${error.message}`, options.claim);
+    return failEnv(`claim 不是合法 JSON：${error.message}`, displayPath, claimSource);
   }
 
   const writePaths = extractWritePaths(claim);
   if (writePaths === null)
-    return failEnv('claim 缺少 paths.write[]（或顶层 paths.write[]）', options.claim);
-  if (writePaths.length === 0) return failEnv('claim 的 paths.write[] 为空', options.claim);
+    return failEnv('claim 缺少 paths.write[]（或顶层 paths.write[]）', displayPath, claimSource);
+  if (writePaths.length === 0)
+    return failEnv('claim 的 paths.write[] 为空', displayPath, claimSource);
 
   const matchers = writePaths.map(compilePattern).filter((regex) => regex !== null);
   if (matchers.length !== writePaths.length) {
@@ -199,7 +230,8 @@ function main() {
   } catch (error) {
     return failEnv(
       `git 取变更失败：${error?.stderr?.toString?.() ?? error.message}`,
-      options.claim,
+      displayPath,
+      claimSource,
     );
   }
 
@@ -217,7 +249,7 @@ function main() {
   );
   for (const file of outOfScope) process.stderr.write(`[scope] 越界：${file}\n`);
 
-  emit({ ok, claimPath: options.claim, changed: changedPaths, outOfScope, inScope });
+  emit({ ok, claimPath: displayPath, claimSource, changed: changedPaths, outOfScope, inScope });
   return ok ? 0 : 1;
 }
 
@@ -230,6 +262,7 @@ try {
     error: 'INTERNAL_ERROR',
     message: String(error?.message ?? error),
     claimPath: null,
+    claimSource: null,
     changed: [],
     outOfScope: [],
     inScope: [],

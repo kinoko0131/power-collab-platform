@@ -1,11 +1,12 @@
 /**
  * IPC 来源校验（纯函数，便于独立单测）。
  *
- * 判定方式改为「先解析 URL，再比较规范化后的 pathname」，不再用字符串前缀：
+ * 判定方式改为「先解析 URL，再比较规范化后的 host + pathname」，不再用字符串前缀：
  * 前缀比较会把 `index.html.bak`、`index.html/../../evil.html` 这类同前缀
  * 但并非同一文件的地址误放行（R-01）。解析后 pathname 会被 WHATWG URL
  * 按 RFC 3986 规范化掉 `..` 段，因此越权路径自然不相等。
  * 仅允许 file: 协议；query 与 hash 差异视为同一页面，仍然放行。
+ * host 也必须一致：`file://evilhost/...` 与本地文件 `file:///...` 不是同一个来源（O-2）。
  *
  * 作者：Sam（@sam）
  */
@@ -24,7 +25,11 @@ export function isTrustedSourceUrl(url: string, allowedPrefixes: readonly string
       return false;
     }
     const allowed = parseFileUrl(prefix);
-    return allowed !== null && normalizePathname(allowed) === normalizePathname(target);
+    return (
+      allowed !== null &&
+      normalizeHost(allowed) === normalizeHost(target) &&
+      normalizePathname(allowed) === normalizePathname(target)
+    );
   });
 }
 
@@ -36,6 +41,11 @@ function parseFileUrl(raw: string): URL | null {
   } catch {
     return null;
   }
+}
+
+/** host 统一小写比较：本地文件 host 为空串，`file://evilhost/...` 不与之相等 */
+function normalizeHost(parsed: URL): string {
+  return parsed.host.toLowerCase();
 }
 
 /**

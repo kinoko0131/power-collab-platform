@@ -3,18 +3,24 @@
  * gate:tests-lock —— 测试资产哈希锁门禁
  *
  * 规范依据：docs/spec/16 §8.1.7 / docs/spec/33 §3.1
- * 用途：对测试资产（test/**、fixtures/**、perf/** 受控文件，以及 ops/gates/thresholds.yaml 若存在）
- *      计算 sha256 并与仓库根 tests.lock.json 比对，防止"改测试就变绿"。
+ * 用途：锁定「测试资产」的 sha256 并与仓库根 tests.lock.json 比对，防止"改断言/删用例就变绿"。
+ * 锁定集合（B-07 修正）：
+ *   1) 任意目录下的测试文件 `*.test.ts / *.spec.ts(x)`（含 `.tsx/.mts/.cts/.js/.jsx`），
+ *      即 `g1` 收集的 12 个单测文件与 `test:e2e` 收集的 1 个 e2e 文件之和 = 13 个；
+ *   2) `test/ fixtures/ perf/` 下全部受控文件（夹具、占位、性能脚本）；
+ *   3) `ops/gates/thresholds.yaml`（若存在）。
+ *   旧实现只锁 1)、2) 中的目录，导致 13 个真实测试文件一条都没进锁（B-07 阻塞项）。
  * 参数：
  *   --verify（默认）        校验锁定值，输出漂移清单
  *   --update --ticket <id>  写入 tests.lock.json（必须带 verifier 工单号）
- *   --self-test             在系统临时目录构造仓库夹具，跑正例（update 后 verify 通过）
- *                           与反例（篡改文件后 verify 失败），不写真实仓库
+ *   --self-test             在系统临时目录构造仓库夹具，跑正例（update 后 verify 通过）、
+ *                           反例一（改一条断言 → drift 命中）、反例二（篡改夹具文件 → drift 命中）
  *   --help                  打印用法并退出 0
  * 输出：stdout 仅一份 JSON：
- *   verify   { ok, mode:'verify', locked, checked, drift:[{path,reason}] }
- *   update   { ok, mode:'update', ticket, files, lockSha256 }
- *   self-test{ ok, positive:{expected,actual}, negative:{expected,actual} }
+ *   verify   { ok, mode:'verify', locked, checked, testFiles, drift:[{path,reason}] }
+ *   update   { ok, mode:'update', ticket, files, testFiles, lockSha256 }
+ *   self-test{ ok, positive:{expected,actual}, negative:{expected,actual},
+ *              assertionChange:{expectedExit,actualExit,driftPaths} }
  * 退出码：0 通过；1 不通过（有漂移 / 自测不符预期）；2 参数或环境错误。
  *
  * 作者：Sam（@sam）
@@ -29,7 +35,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LOCK_NAME = 'tests.lock.json';
-const COVERAGE_DIRS = ['test/', 'fixtures/', 'perf/'];
+// 夹具/占位/性能目录整体锁定
+const ASSET_DIRS = ['test/', 'fixtures/', 'perf/'];
+// 任意目录下的测试文件（与 g1 / test:e2e 的收集集合一致）
+const TEST_FILE_SUFFIX = /\.(test|spec)\.(ts|tsx|mts|cts|js|jsx)$/;
 const EXTRA_FILE = 'ops/gates/thresholds.yaml';
 
 const USAGE = `用法：node scripts/gates/tests-lock.mjs [--verify | --update --ticket <verifier工单号> | --self-test] [--help]
@@ -60,15 +69,24 @@ function listTracked(root) {
   return buffer.toString('utf8').split('\0').filter(Boolean);
 }
 
+/** 是否为测试资产：任意目录的测试文件，或 test/ fixtures/ perf/ 下的受控文件 */
+function isTestAsset(file) {
+  if (TEST_FILE_SUFFIX.test(file)) return true;
+  return ASSET_DIRS.some((dir) => file.startsWith(dir));
+}
+
 /** 覆盖范围内的全部受控文件（仓库相对 POSIX 路径，字典序） */
 function coveredFiles(root) {
-  const files = listTracked(root).filter((file) =>
-    COVERAGE_DIRS.some((dir) => file.startsWith(dir)),
-  );
+  const files = listTracked(root).filter(isTestAsset);
   if (existsSync(path.join(root, EXTRA_FILE))) {
     files.push(EXTRA_FILE);
   }
   return [...new Set(files)].sort();
+}
+
+/** 测试文件数（不含夹具目录），用于在输出中显式核对 g1 + e2e 的收集集合 */
+function countTestFiles(files) {
+  return files.filter((file) => TEST_FILE_SUFFIX.test(file)).length;
 }
 
 /** 计算当前覆盖文件的哈希表（键按字典序稳定） */
@@ -120,6 +138,7 @@ function verifyLock(root) {
     mode: 'verify',
     locked: Object.keys(lock).length,
     checked: Object.keys(current).length,
+    testFiles: countTestFiles(Object.keys(current)),
     drift,
   };
 }
@@ -127,7 +146,14 @@ function verifyLock(root) {
 function updateLock(root, ticket) {
   const hashes = collectHashes(root);
   const lockSha256 = writeLock(root, hashes);
-  return { ok: true, mode: 'update', ticket, files: Object.keys(hashes).length, lockSha256 };
+  return {
+    ok: true,
+    mode: 'update',
+    ticket,
+    files: Object.keys(hashes).length,
+    testFiles: countTestFiles(Object.keys(hashes)),
+    lockSha256,
+  };
 }
 
 /** 自测：只在系统临时目录内建仓，绝不写真实仓库 */
@@ -146,6 +172,19 @@ function selfTest() {
     writeFileSync(path.join(tmpReal, 'test', 'a.txt'), 'alpha\n', 'utf8');
     writeFileSync(path.join(tmpReal, 'fixtures', 'b.txt'), 'beta\n', 'utf8');
     writeFileSync(path.join(tmpReal, 'perf', 'c.txt'), 'gamma\n', 'utf8');
+
+    // 真实测试文件在 apps/ 下，旧实现不会锁它（B-07 的复现场景）
+    const testDir = path.join(tmpReal, 'apps', 'desktop', 'src', 'main');
+    mkdirSync(testDir, { recursive: true });
+    const testFile = path.join(testDir, 'demo.test.ts');
+    const original = [
+      "import { expect, it } from 'vitest';",
+      "it('demo', () => { expect(guard()).toBe(true); });",
+      '',
+    ].join('\n');
+    // 反例一即「改一条断言」：把 toBe(true) 改成 toBe(false)，等价于放宽/改写既有断言
+    const tampered = original.replace('toBe(true)', 'toBe(false)');
+    writeFileSync(testFile, original, 'utf8');
     git(['add', '-A']);
 
     // 正例：update 后 verify 应通过（退出码等价 0）
@@ -153,21 +192,36 @@ function selfTest() {
     const positive = verifyLock(tmpReal);
     const positiveActual = positive.ok ? 0 : 1;
 
-    // 反例：篡改受控文件后 verify 应失败（退出码等价 1）
+    // 反例一（验收要求）：改一条断言后必须 drift，且命中路径为被改的测试文件
+    writeFileSync(testFile, tampered, 'utf8');
+    const assertion = verifyLock(tmpReal);
+    const assertionActual = assertion.ok ? 0 : 1;
+
+    // 反例二：篡改夹具文件后 verify 应失败（退出码等价 1）
     writeFileSync(path.join(tmpReal, 'test', 'a.txt'), 'alpha-tampered\n', 'utf8');
     const negative = verifyLock(tmpReal);
     const negativeActual = negative.ok ? 0 : 1;
 
-    const ok = positiveActual === 0 && negativeActual === 1;
+    const ok =
+      positiveActual === 0 &&
+      assertionActual === 1 &&
+      negativeActual === 1 &&
+      assertion.drift.some((item) => item.path === 'apps/desktop/src/main/demo.test.ts');
     if (!ok) {
       process.stderr.write(
-        `[tests-lock] 自测失败：positive=${positiveActual} negative=${negativeActual}\n`,
+        `[tests-lock] 自测失败：positive=${positiveActual} assertion=${assertionActual} negative=${negativeActual} drift=${assertion.drift.map((i) => i.path).join(',')}\n`,
       );
     }
     return {
       ok,
       positive: { expected: 0, actual: positiveActual },
       negative: { expected: 1, actual: negativeActual },
+      assertionChange: {
+        expectedExit: 1,
+        actualExit: assertionActual,
+        driftPaths: assertion.drift.map((item) => item.path),
+      },
+      lockedTestFiles: positive.testFiles,
     };
   } finally {
     rmSync(tmpRoot, { recursive: true, force: true });
@@ -201,7 +255,7 @@ function main() {
     }
     const result = selfTest();
     process.stderr.write(
-      `[tests-lock] 自测 positive=${result.positive.actual} negative=${result.negative.actual}\n`,
+      `[tests-lock] 自测 positive=${result.positive.actual} assertion=${result.assertionChange.actualExit} negative=${result.negative.actual} lockedTestFiles=${result.lockedTestFiles}\n`,
     );
     emit(result);
     return result.ok ? 0 : 1;

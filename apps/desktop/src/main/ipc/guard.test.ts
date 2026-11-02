@@ -55,4 +55,25 @@ describe('isTrustedSourceUrl', () => {
     expect(isTrustedSourceUrl(`${RENDERER_URL}?v=1`, ALLOWED_PREFIXES)).toBe(true);
     expect(isTrustedSourceUrl(`${RENDERER_URL}#/settings`, ALLOWED_PREFIXES)).toBe(true);
   });
+
+  // O-1：补齐三条防御分支，避免"未覆盖的短路逻辑被改成放行"无人发现
+  it('空前缀不得短路放行，混合列表仍按有效前缀匹配', () => {
+    expect(isTrustedSourceUrl(RENDERER_URL, [''])).toBe(false);
+    expect(isTrustedSourceUrl(RENDERER_URL, ['', RENDERER_URL])).toBe(true);
+  });
+
+  it('无法解析的地址与非法百分号编码一律拒绝（fail-closed）', () => {
+    expect(isTrustedSourceUrl('not-a-url', ALLOWED_PREFIXES)).toBe(false);
+    // `%E0%A4%A` 的 UTF-8 续字节非法，decodeURIComponent 抛 URIError，必须退回原始 pathname 并拒绝
+    expect(isTrustedSourceUrl('file:///%E0%A4%A', ALLOWED_PREFIXES)).toBe(false);
+  });
+
+  it('O-2：host 不同的 file URL 不可信（file://evilhost/...）', () => {
+    const hostUrl = `file://evilhost${new URL(RENDERER_URL).pathname}`;
+    expect(isTrustedSourceUrl(hostUrl, ALLOWED_PREFIXES)).toBe(false);
+    // 白名单自身带 host 时也必须精确一致：本地 host 为空串
+    expect(
+      isTrustedSourceUrl(RENDERER_URL, [`file://evilhost${new URL(RENDERER_URL).pathname}`]),
+    ).toBe(false);
+  });
 });

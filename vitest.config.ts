@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
  *
  * 覆盖率口径（B-02）：
  * - 全项目真实执行 thresholds：行 ≥90、分支 ≥75，不足即让 `test:coverage` 失败；
- * - 安全核心 4 个文件（router/window/security/handlers）纳入统计，其单文件
+ * - 安全核心 5 个文件（guard/router/window/security/handlers）纳入统计，其单文件
  *   行 ≥90 / 分支 ≥80 的门槛由 `scripts/gates/coverage-core.mjs` 依据
  *   `coverage/coverage-summary.json` 逐文件判定（v8 thresholds 不支持按 glob 分级）。
  *

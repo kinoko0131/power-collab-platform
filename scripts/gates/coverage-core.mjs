@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const CORE_FILES = [
+  'apps/desktop/src/main/ipc/guard.ts',
   'apps/desktop/src/main/ipc/router.ts',
   'apps/desktop/src/main/ipc/handlers.ts',
   'apps/desktop/src/main/window.ts',
