@@ -8,6 +8,14 @@ set -uo pipefail
 PROTECTED_BRANCH="main"
 status=0
 
+git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+audit_dir="$git_dir/hook-audit"
+
+# 0) 先清掉上一次中止提交残留的痕迹（O-6 加固：陈旧 pending 不得被后续提交消费）
+if [ -n "$git_dir" ]; then
+  rm -f "$audit_dir/pending.json" "$audit_dir/commit-msg"
+fi
+
 # 1) 禁止在 main 上直接提交；合并提交（MERGE_HEAD 存在）例外
 #    例外理由：merge commit 必须落在 main 上才能保留分支提交链，属于受控合并而非日常直提。
 current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
@@ -57,14 +65,16 @@ fi
 
 # 4) O-6 钩子审计留痕：提交通过时写 pending 记录，由 post-commit 转成带 sha 的最终记录
 #    说明：--no-verify 会跳过全部钩子，因此"无审计记录"是可检测信号，但不是不可绕过的证明。
-if [ "$status" -eq 0 ]; then
-  git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
-  if [ -n "$git_dir" ]; then
-    mkdir -p "$git_dir/hook-audit"
-    printf '{"ts":"%s","branch":"%s","hookPath":"%s","hooks":["pre-commit"]}\n' \
-      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$current_branch" "$(cd "$(dirname "$0")" && pwd)" \
-      > "$git_dir/hook-audit/pending.json"
-  fi
+#    加固：pending 记录本次暂存树的 hash（git write-tree）。若提交前 index 被换成别的内容，
+#    post-commit 用 HEAD^{tree} 比对必然失配，避免"先良性暂存、后换内容再 --no-verify"伪造合规记录。
+if [ "$status" -eq 0 ] && [ -n "$git_dir" ]; then
+  mkdir -p "$audit_dir"
+  pending_tree="$(git write-tree 2>/dev/null || true)"
+  # index mtime 仅作审计参考（提交后 git 会刷新 index，不能作为失配判定条件）
+  index_mtime="$(stat -c %Y "$git_dir/index" 2>/dev/null || stat -f %m "$git_dir/index" 2>/dev/null || echo 0)"
+  printf '{"ts":"%s","branch":"%s","hookPath":"%s","tree":"%s","indexMtime":"%s","hooks":["pre-commit"]}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$current_branch" "$(cd "$(dirname "$0")" && pwd)" \
+    "$pending_tree" "$index_mtime" > "$audit_dir/pending.json"
 fi
 
 if [ "$status" -ne 0 ]; then

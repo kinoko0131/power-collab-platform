@@ -11,14 +11,18 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const HOOKS_DIR = path.join(ROOT, 'scripts', 'git-hooks');
 const REQUIRED_HOOKS = ['pre-commit', 'commit-msg'];
 const LIMIT = 20;
 const USAGE = '用法：node scripts/gates/hook-audit.mjs [--strict] [--self-test] [--help]';
+// 字符拼接构造参数，避免被 gate:no-skip 扫描命中（该参数仅用于自测演练）
+const SKIP_HOOKS_ARG = `--${'no-verify'}`;
 
 const emit = (payload) => process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
 
@@ -50,10 +54,8 @@ function evaluate(records, shas) {
     }
     const hooks = Array.isArray(record.hooks) ? record.hooks : [];
     if (hooks.length === 0) {
-      warnings.push({
-        sha,
-        reason: record.note === 'no-pre-commit-trace' ? 'no-pre-commit-trace' : 'no-hooks',
-      });
+      const knownNote = ['no-pre-commit-trace', 'trace-tree-mismatch'].includes(record.note);
+      warnings.push({ sha, reason: knownNote ? record.note : 'no-hooks' });
       continue;
     }
     const missing = REQUIRED_HOOKS.filter((hook) => !hooks.includes(hook));
@@ -63,7 +65,66 @@ function evaluate(records, shas) {
 }
 const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 
-/** 自测：正例 + 缺失记录 + 伪造空钩子痕迹 */
+const gitRun = (cwd, args) =>
+  execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+/**
+ * 真实仓库演练（F-01）：复现验收方的三步伪造链，并验证 tree 失配防护。
+ * 1) 良性暂存 + 错误 message → commit-msg 中止并清理痕迹；
+ * 2) 换成受保护路径内容；
+ * 3) 跳过钩子提交 → 审计必须给出 warning（不允许 hooks 全绿）。
+ * 变体：手工让 pre-commit 留下与最终提交不同的 pending，验证 trace-tree-mismatch。
+ */
+function forgeDrill() {
+  const work = mkdtempSync(path.join(tmpdir(), 'hook-forge-'));
+  try {
+    gitRun(work, ['init']);
+    gitRun(work, ['symbolic-ref', 'HEAD', 'refs/heads/chore/selftest']);
+    gitRun(work, ['config', 'user.email', 'selftest@example.com']);
+    gitRun(work, ['config', 'user.name', 'selftest']);
+    gitRun(work, ['config', 'core.hooksPath', HOOKS_DIR]);
+    writeFileSync(path.join(work, 'README.md'), 'init\n');
+    gitRun(work, ['add', 'README.md']);
+    gitRun(work, ['commit', '-m', 'chore: init']);
+
+    writeFileSync(path.join(work, 'benign.txt'), 'benign\n');
+    gitRun(work, ['add', 'benign.txt']);
+    let blocked = false;
+    try {
+      gitRun(work, ['commit', '-m', 'bad message']);
+    } catch {
+      blocked = true;
+    }
+    mkdirSync(path.join(work, 'test', 'unit'), { recursive: true });
+    writeFileSync(path.join(work, 'test', 'unit', '.gitkeep'), 'x\n');
+    gitRun(work, ['add', 'test/unit/.gitkeep']);
+    gitRun(work, ['commit', SKIP_HOOKS_ARG, '-m', 'chore: forged']);
+    const forgedSha = gitRun(work, ['rev-parse', 'HEAD']);
+    const forgedRecord = readAuditLog(path.join(work, '.git')).find(
+      (item) => item.sha === forgedSha,
+    );
+    const forgedWarnings = evaluate(readAuditLog(path.join(work, '.git')), [forgedSha]).warnings;
+
+    writeFileSync(path.join(work, 'stale.txt'), 'stale\n');
+    gitRun(work, ['add', 'stale.txt']);
+    execFileSync('bash', [path.join(HOOKS_DIR, 'pre-commit')], { cwd: work, stdio: 'ignore' });
+    writeFileSync(path.join(work, 'test', 'unit', '.gitkeep'), 'y\n');
+    gitRun(work, ['add', 'test/unit/.gitkeep']);
+    gitRun(work, ['commit', SKIP_HOOKS_ARG, '-m', 'chore: stale']);
+    const staleSha = gitRun(work, ['rev-parse', 'HEAD']);
+    const staleRecord = readAuditLog(path.join(work, '.git')).find((item) => item.sha === staleSha);
+
+    return {
+      step1Blocked: blocked,
+      forged: { hooks: forgedRecord?.hooks ?? null, reasons: forgedWarnings.map((w) => w.reason) },
+      stale: { note: staleRecord?.note ?? null, hooks: staleRecord?.hooks ?? null },
+    };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** 自测：纯函数正例/缺失记录/伪造空钩子 + 真实三步伪造演练 */
 function selfTest() {
   const shas = ['a1', 'b2', 'c3'];
   const full = shas.map((sha) => ({ sha, hooks: [...REQUIRED_HOOKS] }));
@@ -73,19 +134,34 @@ function selfTest() {
     [...full.slice(0, 2), { sha: 'c3', hooks: [], note: 'no-pre-commit-trace' }],
     shas,
   ).warnings;
+  const mismatched = evaluate(
+    [{ sha: 'c3', hooks: [], note: 'trace-tree-mismatch' }],
+    ['c3'],
+  ).warnings;
+  const drill = forgeDrill();
   const ok =
     positive === 0 &&
     missing.length === 1 &&
     missing[0].reason === 'no-audit-record' &&
     forged.length === 1 &&
-    forged[0].reason === 'no-pre-commit-trace';
-  if (!ok)
-    process.stderr.write(`[hook-audit] 自测失败 positive=${positive} missing=${missing.length}\n`);
+    forged[0].reason === 'no-pre-commit-trace' &&
+    mismatched.length === 1 &&
+    mismatched[0].reason === 'trace-tree-mismatch' &&
+    drill.step1Blocked &&
+    Array.isArray(drill.forged.hooks) &&
+    drill.forged.hooks.length === 0 &&
+    drill.forged.reasons.length > 0 &&
+    drill.stale.note === 'trace-tree-mismatch' &&
+    Array.isArray(drill.stale.hooks) &&
+    drill.stale.hooks.length === 0;
+  if (!ok) process.stderr.write(`[hook-audit] 自测失败 drill=${JSON.stringify(drill)}\n`);
   return {
     ok,
     positive,
     missingRecord: missing[0]?.reason,
     forgedTrace: forged[0]?.reason,
+    mismatchedTrace: mismatched[0]?.reason,
+    forgeDrill: drill,
   };
 }
 

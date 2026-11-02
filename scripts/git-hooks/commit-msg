@@ -14,10 +14,18 @@ fi
 
 # O-6：记录 commit-msg 已实际执行，post-commit 据此生成含钩子清单的审计记录
 git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+audit_dir="$git_dir/hook-audit"
 if [ -n "$git_dir" ]; then
-  mkdir -p "$git_dir/hook-audit"
-  : > "$git_dir/hook-audit/commit-msg"
+  mkdir -p "$audit_dir"
+  : > "$audit_dir/commit-msg"
 fi
+
+# 提交被本钩子中止时必须清理痕迹，否则残留的 marker/pending 会被后续 --no-verify 提交消费，
+# 伪造出"钩子全跑"的审计记录（验收 F-01）。
+cleanup_audit() {
+  [ -z "$git_dir" ] && return 0
+  rm -f "$audit_dir/commit-msg" "$audit_dir/pending.json"
+}
 
 CONVENTIONAL_PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'
 
@@ -31,6 +39,7 @@ esac
 
 if [ -z "$subject" ]; then
   echo "[commit-msg] 提交信息为空，拒绝提交" >&2
+  cleanup_audit
   exit 1
 fi
 
@@ -38,11 +47,13 @@ if ! printf '%s' "$subject" | grep -Eq "$CONVENTIONAL_PATTERN"; then
   echo "[commit-msg] 提交信息不符合 Conventional Commits 基本格式：$subject" >&2
   echo "[commit-msg] 期望形如：type(scope): subject" >&2
   echo "[commit-msg] type ∈ feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert" >&2
+  cleanup_audit
   exit 1
 fi
 
 if [ "${#subject}" -gt 100 ]; then
   echo "[commit-msg] 提交信息标题超过 100 字符：${#subject} 字符" >&2
+  cleanup_audit
   exit 1
 fi
 

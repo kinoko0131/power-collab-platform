@@ -1,5 +1,5 @@
 {
-  "apps/desktop/src/e2e/m0-smoke.test.ts": "a05dd90a8c7af4fe4bccbcdac0988f3925a577250a5cd78533fc5b12ebc5f574",
+  "apps/desktop/src/e2e/m0-smoke.test.ts": "59e6c105fc40c48cc08ccfe8ee2dc1091e250918732ae5eab72052634824af4b",
   "apps/desktop/src/main/ipc/channel-contract.test.ts": "fb53c6b1d87760bb9b5910e37bbb7cae5ede69fc801027f786c6bf751075bf74",
   "apps/desktop/src/main/ipc/guard.test.ts": "6fcde7165e23a1a0983f1eeb24ae25b23cd3713a0bf683db778881baade3c2e1",
   "apps/desktop/src/main/ipc/handlers.test.ts": "80f3224e3848204527fc5e4e4a62e1fa01137c0d67049c5b5028345221c060ff",
@@ -20,6 +20,7 @@
   "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts": "21b1bb5dec8b52d69b2ca28792301c67f7d541d3d9d81e984844143dc6dea638",
   "fixtures/agent/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "fixtures/repos/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "ops/gates/thresholds.yaml": "56bb362ce3b040bf983bf6ec51e02500892cbbaf298f555b39b5df3bee909fee",
   "packages/agent-runtime/src/agent-worker.test.ts": "664ecd6d3692c294903efe909fd21571995849555c1373b615aa42f109072489",
   "packages/contracts/test/contracts.test.ts": "d96e71f90dde0ca32815ce7e109de4c0ec1ad198a261ffb4a9390056818498e4",
   "perf/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
