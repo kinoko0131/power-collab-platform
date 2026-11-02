@@ -1,26 +1,51 @@
 # 进度看板（基线）
 
-> 更新时间：2026-11-03 ｜ 基线分支：`feat/m0-scaffold` ｜ 维护人：Sam（@sam）
-> 状态取值：开工 / 实现中 / 待验收 / 验收中 / 通过 / 不通过
+> 更新时间：2026-11-03 ｜ 基线分支：`main` ｜ 维护人：Sam（@sam）
+> 状态取值：开工 / 实现中 / 待验收 / 验收中 / 通过 / 不通过；本批起用 `GREEN` 表示「独立验收通过」
 > 本表只登记**已核实**的事实；未确认的进度一律写入「阻塞项」，不写成已完成。
 
-| 模块 | 分支 | 状态 | 负责人角色 | 最后更新 | 阻塞项 |
-|---|---|---|---|---|---|
-| M0 基座（工程脚手架、工作区与桌面壳） | `feat/m0-scaffold` | 实现中 | 架构/工程负责人 | 2026-11-03 | 脚手架文件（`package.json`、`pnpm-workspace.yaml`、`packages/*`、`apps/desktop`）尚未提交；依赖 `pnpm-lock.yaml` 尚未入库 |
-| 文档线（调研 / PRD / Spec / 合规 / 基准） | `feat/m0-scaffold` | 实现中 | 文档负责人（Sam） | 2026-11-03 | 文档迁移已完成并提交；`docs/readiness/` 与 `docs/spec/` 存在编号 33/34 的重复副本，需定稿唯一位置 |
-| 验收体系（钩子 / 验收记录 / CI 门禁） | `feat/m0-scaffold` | 待验收 | 验收方（只读见证） | 2026-11-03 | 已归档待接入：`scripts/git-hooks` 已启用本地 `core.hooksPath`，但尚未接入远端保护与 CI；`G-REAL` 凭证未到位，相关项按 `DEFERRED` 计 |
+## M0 工程基座（第三轮独立验收结论：`GREEN`）
+
+| 项 | 值 |
+|---|---|
+| 验收结论 | `GREEN`（第三轮，可进入下一批） |
+| 验收覆盖的代码提交 | `5507a51` |
+| green tag | `green/M0-T04/2026-11-03-415087b`（注解 tag，指向 `5507a51`） |
+| 合并提交（M0 入 main） | `32291c0`（PR #1，`--merge` 保留 r3 提交链，未 squash / 未 rebase） |
+| 验收目录 | `docs/acceptance/M0-scaffold/2026-11-03-5507a51/`（verdict + 6 个用例） |
+| 前两轮归档 | `docs/acceptance/M0-scaffold/2026-11-03-857dc07/`（`PENDING-FIX`）、`docs/acceptance/M0-scaffold/2026-11-03-85f8147/`（`PENDING-FIX`） |
+| 证据包 | `reports/M0-T04/20261102T183827Z-415087b/`（26 条 gate 日志 / 35 个 artifact / `tests.lock` / `hashes.json`） |
+
+| 任务 | 状态 | 负责人角色 | 最后更新 | 证据 |
+|---|---|---|---|---|
+| M0-T01 工程脚手架（workspace / TS strict / lint / build） | **GREEN** | 架构、工程负责人 | 2026-11-03 | 合并提交 `32291c0` |
+| M0-T02 Electron 安全基座（主进程 / preload / 窗口生命周期） | **GREEN** | 客户端负责人 | 2026-11-03 | 同上；`coverage-core` 逐文件达标 |
+| M0-T03 类型化 IPC 契约（3 通道 / zod / 错误码 / preload 类型） | **GREEN** | 架构负责人 | 2026-11-03 | 同上；`ipc-ledger` 门禁 |
+| M0-T04 测试与门禁 G0/G1 + 冒烟 E2E | **GREEN** | 验收方 + 工程负责人 | 2026-11-03 | 第三轮 `verdict.md` + 证据包 |
+| 文档线（调研 / PRD / Spec / 合规 / 基准） | 通过（本分支同步入库） | 文档负责人（Sam） | 2026-11-03 | `docs/sync-governance` 提交 |
+| 验收体系（钩子 / 验收记录 / CI 门禁） | 通过 | 验收方（只读见证） | 2026-11-03 | 钩子修复 PR #2 合并提交 `f9bcbfd`；演练见 PR body |
 
 ## 说明
 
-1. **状态与任务书口径的对应**：任务书中的「文档线＝进行中」对应本表「实现中」；「验收体系＝已归档待接入」对应本表「待验收」。
+1. **状态与任务书口径的对应**：任务书中的「文档线＝进行中」对应本表「实现中」；「验收体系＝已归档待接入」对应本表「待验收」。M0 四任务在本批统一以 `GREEN` 标注。
 2. **负责人角色**只写角色，不写具体人名，避免排期歧义。
-3. **更新规则**：任何人修改本行状态，必须在同一 PR 内附带证据（命令输出、验收记录链接或结果文件路径）；无证据的状态变更视为无效。
-4. **M0 出口**：M0 基座从「实现中」流转到「待验收」需同时满足：工作区干净、`pnpm install` + `pnpm build` 可复现、`docs/spec/10`~`11` 的目录与规范一致。
+3. **更新规则**：任何人修改本行状态，必须在同一 PR 内附带证据（命令输出、验收记录链接或结果文件路径）；无证据的状态变更视为无效。本批证据：green tag + `docs/acceptance/M0-scaffold/2026-11-03-5507a51/verdict.md` + 证据包路径。
+4. **M0 出口**：M0 基座已满足「工作区干净、`pnpm install` + `pnpm build` 可复现、`docs/spec/10`~`11` 目录与规范一致」，第三轮独立验收判定 `GREEN`。
+
+## 下一步：B1 待启动项
+
+> B1 范围与任务号尚未下发；下列为**已登记、未开工**的事项，开工时按 `docs/spec/35-并行开发与文件所有权.md` 开 `feat/b1-*` 分支。
+
+| 编号 | 项 | 类型 | 待办内容 |
+|---|---|---|---|
+| B1-01 | **gate 硬化：覆盖率阈值未被门禁锁定（O-5）** | gate | `vitest.config.ts` 的 `coverage.thresholds` 不受任何门禁约束，把阈值改小后全部门禁仍全绿。需新增阈值基线校验（如 `ops/gates/thresholds.yaml` + `gate:coverage-thresholds`），断言配置阈值不得低于基线；并给「改小阈值即红」的反例自测。 |
+| B1-02 | **gate 硬化：`--no-verify` 不可证伪（O-6）** | gate | 提交/推送绕过钩子（`--no-verify`、`ALLOW_*`、改 `core.hooksPath`）在本地无机械留痕，证据包无法自证「未绕过」。需在证据包 `commit.process` 记录钩子执行证据（如 pre-commit 输出哈希）并在 `evidence-verify` 中校验；或下沉到 CI 侧复验，明确「本地钩子不作为唯一证据」。 |
+| B1-03 | B1 批次启动 | 计划 | 待 B1 任务清单与里程碑下发后，按验收流程（`docs/spec/28`）产出证据包，状态先记「待验收」。 |
 
 ## 待办登记（身份变更线，2026-11-03）
 
 > 命名已定稿：显示名「电力协作平台」、英文标识 `powercollab`、仓库 slug `power-collab-platform`、应用 ID `com.powercollab.desktop`、插件扩展名 `.pcplug`。
 > 下列为**尚未落地**的事实，不计入任何模块的「已完成」。
 
-1. **`package.json` 的 `name` 已在工作树改为 `powercollab`，尚未入库**：该文件属 M0-T01 骨架线产物（当前为未跟踪文件），改名线不单独提交，待 M0 线在自身提交中一并纳入。
+1. ~~`package.json` 的 `name` 已在工作树改为 `powercollab`，尚未入库~~ → **已关闭**：`package.json` 的 `name` 已随 M0 合入 `main`（合并提交 `32291c0`），实测 `name = "powercollab"`。
 2. **`productName` / `appId` 与 `.pcplug` 扩展名在仓库中尚不存在**：根 `package.json` 与 `apps/desktop/package.json` 均无这两个字段，仓库亦无 electron-builder 配置与插件清单；需在 electron-builder 配置落地时补齐 `productName` 与 `appId`（`com.powercollab.desktop`），在插件清单/扩展注册落地时补齐 `.pcplug`。
