@@ -1,0 +1,6 @@
+{
+  "firstByteDelayMs": 420,
+  "interChunkMs": 35,
+  "declaredFirstTokenBudgetMs": 520,
+  "declaredInterChunkBudgetMs": 60
+}
