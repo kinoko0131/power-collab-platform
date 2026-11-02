@@ -1,0 +1,44 @@
+{
+  "name": "powercollab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "面向企业内网的 AI IDE（Electron + TypeScript）",
+  "author": "Sam (@sam)",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@9.12.3",
+  "engines": {
+    "node": ">=22.15.0 <23",
+    "pnpm": ">=9.12.0 <9.13"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "build:desktop": "node apps/desktop/scripts/build.mjs",
+    "dev:desktop": "node apps/desktop/scripts/build.mjs && node apps/desktop/node_modules/electron/cli.js apps/desktop/dist/main/index.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json",
+    "test:unit": "vitest run --config vitest.config.ts",
+    "test:contract": "vitest run --config vitest.config.ts test/contract",
+    "test:security": "vitest run --config vitest.config.ts test/security",
+    "test:e2e": "node apps/desktop/scripts/build.mjs && vitest run --config vitest.e2e.config.ts",
+    "test:coverage": "vitest run --config vitest.config.ts --coverage",
+    "g0": "prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json",
+    "g1": "vitest run --config vitest.config.ts && vitest run --config vitest.config.ts test/contract && vitest run --config vitest.config.ts test/security"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.17.0",
+    "@types/node": "22.10.2",
+    "@vitest/coverage-v8": "2.1.9",
+    "eslint": "9.17.0",
+    "eslint-config-prettier": "9.1.0",
+    "globals": "15.14.0",
+    "playwright": "1.48.2",
+    "prettier": "3.3.3",
+    "turbo": "2.3.7",
+    "typescript": "5.7.3",
+    "typescript-eslint": "8.18.0",
+    "vitest": "2.1.9"
+  }
+}
