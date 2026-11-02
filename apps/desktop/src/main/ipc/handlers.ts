@@ -1,8 +1,12 @@
 /**
- * IPC 业务处理器：只实现 M0 已登记的 3 个通道。
+ * IPC 业务处理器：M0 的 3 个通道 + M1 workspace/file 与 M3 settings/model 的接线。
  *
  * 处理器不直接接触 ipcMain，也不做来源校验；参数校验、超时、错误映射
  * 统一由 router 负责，这里只关心业务返回值。
+ *
+ * 宿主通道只做接线，不含业务逻辑：真实实现由各模块分支经 `HostServiceAdapters`
+ * 注入；未注入时返回 `ASTER-IPC-UNIMPLEMENTED`（已登记错误码），
+ * 绝不在契约层偷偷写一份临时实现。
  *
  * 作者：Sam（@sam）
  */
@@ -12,7 +16,19 @@ import {
   appGetVersion,
   appHealth,
   createAppError,
+  fsReadDir,
+  fsReadFile,
+  fsSave,
+  fsWatch,
+  modelChat,
+  settingsGet,
+  settingsSave,
+  workspaceCreate,
+  workspaceListRecent,
+  workspaceOpen,
+  workspaceRemoveRecent,
 } from '@aster/contracts';
+import type { z } from 'zod';
 import type { AgentSupervisor } from '../lifecycle/agent-supervisor.js';
 
 export interface IpcHandlerDeps {
@@ -20,6 +36,8 @@ export interface IpcHandlerDeps {
   readonly buildId: string;
   readonly startedAt: number;
   readonly agent: AgentSupervisor;
+  /** 宿主服务适配器；缺省时所有宿主通道返回 UNIMPLEMENTED */
+  readonly host?: HostServiceAdapters;
   /** 便于测试注入固定时钟；生产默认 Date.now */
   readonly now?: () => number;
 }
@@ -32,8 +50,62 @@ export interface IpcHandlerContext {
 
 export type IpcChannelHandler = (request: unknown, context: IpcHandlerContext) => Promise<unknown>;
 
+/** 适配器只接收已通过通道 schema 校验的请求；返回值再由 router 用 response schema 校验 */
+export type HostCall<Req> = (request: Req, signal: AbortSignal) => Promise<unknown>;
+
+/**
+ * 宿主服务适配器集合。每个方法由对应模块分支实现并注入，
+ * 契约分支不提供默认实现，避免形成第二套业务逻辑。
+ */
+export interface HostServiceAdapters {
+  readonly workspace?: {
+    readonly open?: HostCall<z.infer<typeof workspaceOpen.request>>;
+    readonly create?: HostCall<z.infer<typeof workspaceCreate.request>>;
+    readonly listRecent?: HostCall<z.infer<typeof workspaceListRecent.request>>;
+    readonly removeRecent?: HostCall<z.infer<typeof workspaceRemoveRecent.request>>;
+  };
+  readonly fs?: {
+    readonly readDir?: HostCall<z.infer<typeof fsReadDir.request>>;
+    readonly readFile?: HostCall<z.infer<typeof fsReadFile.request>>;
+    readonly save?: HostCall<z.infer<typeof fsSave.request>>;
+    readonly watch?: HostCall<z.infer<typeof fsWatch.request>>;
+  };
+  readonly settings?: {
+    readonly get?: HostCall<z.infer<typeof settingsGet.request>>;
+    readonly save?: HostCall<z.infer<typeof settingsSave.request>>;
+  };
+  readonly model?: {
+    readonly chat?: HostCall<z.infer<typeof modelChat.request>>;
+  };
+}
+
+/** 已登记但模块尚未装配：抛出已登记错误码，由 router 映射成失败信封 */
+function unbound(channelName: string, traceId: string): never {
+  throw createAppError('ASTER-IPC-UNIMPLEMENTED', traceId, { channel: channelName });
+}
+
+/**
+ * 生成「解析请求 → 取适配器 → 调用」的接线函数。
+ * 适配器缺失时不执行任何业务动作，直接以 UNIMPLEMENTED 失败。
+ */
+function bindHostChannel<C extends { readonly name: string; readonly request: z.ZodTypeAny }>(
+  channel: C,
+  host: HostServiceAdapters,
+  pick: (host: HostServiceAdapters) => HostCall<z.infer<C['request']>> | undefined,
+): IpcChannelHandler {
+  return async (rawRequest, context) => {
+    const request = channel.request.parse(rawRequest);
+    const call = pick(host);
+    if (call === undefined) {
+      return unbound(channel.name, context.traceId);
+    }
+    return call(request, context.signal);
+  };
+}
+
 export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, IpcChannelHandler> {
   const now = deps.now ?? Date.now;
+  const host = deps.host ?? {};
 
   const handleGetVersion: IpcChannelHandler = async () => ({
     version: deps.version,
@@ -70,9 +142,27 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     return parsed.data;
   };
 
+  const bind = bindHostChannel;
+
+  // 顺序与 IPC_CHANNELS 一致：M0 基座 → M1 workspace/file → M3 settings/model。
+  // 注释不得写进 Map 条目之间，否则 gate:ipc-ledger 会把注释并进相邻条目而漏判。
   return new Map<string, IpcChannelHandler>([
     [appGetVersion.name, handleGetVersion],
     [appHealth.name, handleHealth],
     [agentPing.name, handlePing],
+    [workspaceOpen.name, bind(workspaceOpen, host, (h) => h.workspace?.open)],
+    [workspaceCreate.name, bind(workspaceCreate, host, (h) => h.workspace?.create)],
+    [workspaceListRecent.name, bind(workspaceListRecent, host, (h) => h.workspace?.listRecent)],
+    [
+      workspaceRemoveRecent.name,
+      bind(workspaceRemoveRecent, host, (h) => h.workspace?.removeRecent),
+    ],
+    [fsReadDir.name, bind(fsReadDir, host, (h) => h.fs?.readDir)],
+    [fsReadFile.name, bind(fsReadFile, host, (h) => h.fs?.readFile)],
+    [fsSave.name, bind(fsSave, host, (h) => h.fs?.save)],
+    [fsWatch.name, bind(fsWatch, host, (h) => h.fs?.watch)],
+    [settingsGet.name, bind(settingsGet, host, (h) => h.settings?.get)],
+    [settingsSave.name, bind(settingsSave, host, (h) => h.settings?.save)],
+    [modelChat.name, bind(modelChat, host, (h) => h.model?.chat)],
   ]);
 }
