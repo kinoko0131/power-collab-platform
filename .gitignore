@@ -44,6 +44,10 @@ snapshots/
 checkpoints/
 logs/
 *.log
+# 证据包日志必须入库：上两行是全仓排除，这里对 reports 下的 logs 目录与 *.log 单独放行，
+# 避免只能靠 `git add -f` 才能提交验收证据（纪律要求证据可追溯）。
+!reports/**/logs/
+!reports/**/logs/**
 
 # ---- 测试与覆盖率 ----
 coverage/

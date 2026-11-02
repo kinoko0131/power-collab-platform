@@ -13,7 +13,19 @@ export const IPC_CHANNEL_NAME_PATTERN = /^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-
 export const TRACE_ID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 export const TraceIdSchema = z.string().regex(TRACE_ID_PATTERN, 'traceId 必须是 26 位 ULID');
 
-export const IPC_PERMISSIONS = ['app.read', 'agent.read'] as const;
+export const IPC_PERMISSIONS = [
+  'app.read',
+  'agent.read',
+  // M1 工作区与文件系统：读写分离，渲染进程永远拿不到绝对路径句柄
+  'workspace.read',
+  'workspace.write',
+  'fs.read',
+  'fs.write',
+  // M3 设置与模型网关
+  'settings.read',
+  'settings.write',
+  'model.invoke',
+] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 
 export interface IpcChannelDefinition<
