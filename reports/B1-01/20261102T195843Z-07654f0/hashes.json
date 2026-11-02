@@ -2,7 +2,8 @@
   "algorithm": "sha256",
   "testsLockSha256": "78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334",
   "files": {
-    "acceptance/verdict.md": "7e57b8e32dd35922ac9eb4d7a16d4998a236902bb91a32c5df6f212362263bde",
+    "excluded-artifacts.json": "8b6a99de3a1b3a8ec93e1bd689a891ee8d3c12d75ec78766341da9d557fc334d",
+    "reference/prev-2026-11-03-3f2ab2f-acceptance-verdict.md": "7e57b8e32dd35922ac9eb4d7a16d4998a236902bb91a32c5df6f212362263bde",
     "cases/g1-vitest.json": "42a387491d284f2c45ea36c23ee9af7614fd3852565d6c20bb29b5c36d1bf9a3",
     "claim.json": "b150aa074373efd10a09a2199530ce3e0dc1f56d10b4637b2dd2ce9fa766d0ce",
     "coverage/coverage-summary.json": "94d0600249f4ca7159984e3e3f5bebca6c67f6ef8ebfd2ee1ae7998f37b43196",

@@ -48,6 +48,12 @@
       "field": "status",
       "reason": "REWORK：PR #4 验收 PENDING-FIX（F-01/F-02/F-03），本包为返工后待验收，不写 GREEN",
       "evidence": "acceptance/verdict.md"
+    },
+    {
+      "id": "SUPERSEDED-BY-B1R3",
+      "at": "2026-11-02T21:46:03.618Z",
+      "signedBy": "impl-b1-gate-hardening",
+      "reason": "本包 logs/ 未入库、干净树不可复算，已由 reports/B1-01/20261103T061500Z-b1c0de5 取代；旧验收件 acceptance/verdict.md 已改名移入 reference/ 并在 excluded-artifacts.json 说明来源"
     }
   ],
   "git": {
@@ -564,6 +570,7 @@
   },
   "hashes": {
     "testsLockSha256": "78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334",
-    "bundleSelfSha256": "ad800666c5a64b5e568a4cb123f680209fd10391ad57deb7639838eac42eda46"
-  }
+    "bundleSelfSha256": "1f2235a77c9da6cb335ad13f98b7b3847f76acfdb07ee6a3f22bfef3a969c340"
+  },
+  "supersededBy": "reports/B1-01/20261103T061500Z-b1c0de5/"
 }

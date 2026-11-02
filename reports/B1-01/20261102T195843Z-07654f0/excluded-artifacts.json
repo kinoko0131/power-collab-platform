@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "bundleId": "20261102T195843Z-07654f0",
+  "status": "SUPERSEDED",
+  "supersededBy": "reports/B1-01/20261103T061500Z-b1c0de5/",
+  "reason": "本包为上一轮（代码 head a64bcb3 之前）采集的包，logs/ 未入库导致干净树仅 3/27 制品可复算；本轮已在当前 HEAD 重采完整包，本包仅作历史留档，不再作为验收证据来源。",
+  "excluded": [
+    {
+      "originalPath": "acceptance/verdict.md",
+      "originalSha256": "7e57b8e32dd35922ac9eb4d7a16d4998a236902bb91a32c5df6f212362263bde",
+      "sourceCommit": "3f2ab2f",
+      "reason": "上一轮验收记录原件：内容为 PENDING-FIX，且包含旧机器绝对路径；不属于本包证据，不得用于自证自洽",
+      "disposition": "renamed-and-moved",
+      "movedTo": "reference/prev-2026-11-03-3f2ab2f-acceptance-verdict.md",
+      "sha256AfterMove": "7e57b8e32dd35922ac9eb4d7a16d4998a236902bb91a32c5df6f212362263bde"
+    }
+  ]
+}
