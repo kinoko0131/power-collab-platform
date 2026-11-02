@@ -15,11 +15,24 @@ import {
   createAppError,
   createIpcResultSchema,
   createTraceId,
+  fsReadDir,
+  fsReadFile,
+  fsSave,
+  fsWatch,
   isAppError,
+  modelChat,
+  settingsGet,
+  settingsSave,
+  workspaceCreate,
+  workspaceListRecent,
+  workspaceOpen,
+  workspaceRemoveRecent,
   type AnyIpcChannel,
 } from '@aster/contracts';
 
 const VALID_TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+/** M1 createWorkspaceId 的 32 位小写十六进制形态 */
+const VALID_WORKSPACE_ID = '0123456789abcdef0123456789abcdef';
 
 /** 通过原型链确认 schema 继承自 zod 的 ZodType，避免根测试目录直接依赖 zod */
 function isZodType(value: unknown): boolean {
@@ -40,17 +53,67 @@ function isZodType(value: unknown): boolean {
   return false;
 }
 
-/** 每个通道的合法请求；agent.ping 额外要求 taskId */
+/** 每个通道的合法请求；新增通道必须在此给出最小合法样本 */
 function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
-  if (channel.name === agentPing.name) {
-    return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
+  switch (channel.name) {
+    case agentPing.name:
+      return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
+    case workspaceOpen.name:
+      return { traceId: VALID_TRACE_ID, path: '/tmp/ws' };
+    case workspaceCreate.name:
+      return { traceId: VALID_TRACE_ID, parentPath: '/tmp', name: 'ws' };
+    case workspaceListRecent.name:
+      return { traceId: VALID_TRACE_ID, limit: 5 };
+    case workspaceRemoveRecent.name:
+      return { traceId: VALID_TRACE_ID, path: '/tmp/ws' };
+    case fsReadDir.name:
+      return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, path: 'src' };
+    case fsReadFile.name:
+    case fsSave.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        workspaceId: VALID_WORKSPACE_ID,
+        path: 'src/a.ts',
+        content: 'export {};\n',
+      };
+    case fsWatch.name:
+      return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, paths: ['src'] };
+    case settingsGet.name:
+      return { traceId: VALID_TRACE_ID };
+    case settingsSave.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        input: {
+          endpointId: 'ep-1',
+          label: '默认端点',
+          provider: 'deepseek',
+          baseUrl: 'https://api.deepseek.com',
+          model: 'deepseek-chat',
+          contextWindowLimit: 64000,
+          enabled: true,
+        },
+      };
+    case modelChat.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        request: {
+          requestId: 'req-1',
+          endpointId: 'ep-1',
+          model: 'deepseek-chat',
+          messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+          maxOutputTokens: 256,
+          stream: false,
+          metadata: { traceId: VALID_TRACE_ID, sessionId: 's-1', purpose: 'chat' },
+        },
+      };
+    default:
+      return { traceId: VALID_TRACE_ID };
   }
-  return { traceId: VALID_TRACE_ID };
 }
 
 describe('IPC 通道登记', () => {
-  it('恰好登记 3 个通道，名称、版本、超时、权限与错误码全部合法', () => {
-    expect(IPC_CHANNELS).toHaveLength(3);
+  it('登记 14 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    expect(IPC_CHANNELS).toHaveLength(14);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
