@@ -1,0 +1,16 @@
+{
+  "name": "@aster/identity-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "钉钉身份网关（身份类唯一出网点）：契约级仿真实现，按 spec/30 profile 注入，凭证到位后仅改配置",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --config vitest.config.ts"
+  }
+}
