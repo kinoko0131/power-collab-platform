@@ -6,11 +6,12 @@
  *
  * 作者：Sam（@sam）
  */
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  isCaseInsensitivePlatform,
   isGitInternalPath,
   isPathInside,
   resolveInsideRoot,
@@ -38,6 +39,7 @@ beforeAll(async () => {
   for (const dir of [root, rootEvil, outside]) {
     await mkdir(dir, { recursive: true });
   }
+  // 大小写折叠文件系统上，第二次写入落到同一文件（覆盖），目录内最终只有一份
   await writeFile(path.join(root, 'File.txt'), 'inside');
   await writeFile(path.join(root, 'file.txt'), 'lower');
   await writeFile(path.join(outside, 'secret.txt'), 'secret');
@@ -151,7 +153,8 @@ describe('P0-1 .git 写保护', () => {
 });
 
 describe('P0-1 大小写折叠一致性', () => {
-  it('展示根大小写不同仍解析到同一真实路径', async () => {
+  // 仅在大小写折叠文件系统（macOS/Windows）上有意义；大小写敏感平台上两者是不同文件
+  it.skipIf(!isCaseInsensitivePlatform())('展示根大小写不同仍解析到同一真实路径', async () => {
     const altRoot: WorkspaceRoot = {
       rootPath: path.join(base, 'WS'),
       realRootPath: rootObj.realRootPath,
@@ -160,10 +163,18 @@ describe('P0-1 大小写折叠一致性', () => {
     const lower = await resolveInsideRoot(rootObj, 'file.txt');
     expect(upper.ok).toBe(true);
     expect(lower.ok).toBe(true);
-    if (upper.ok && lower.ok) {
-      // 大小写折叠平台上两者指向同一文件，相对路径只应大小写不同
-      expect(upper.value.relativePath.toLowerCase()).toBe(lower.value.relativePath.toLowerCase());
-    }
+    if (!upper.ok || !lower.ok) return;
+    // 真实断言 1：两种大小写写法解析到逐字节相同的绝对路径（按 realpath 比较，而非字符串折叠）
+    expect(upper.value.absolutePath).toBe(lower.value.absolutePath);
+    // 真实断言 2：目录内该文件仅一份 —— 证明大小写变体是同一文件，而非两个独立条目
+    const names = await readdir(root);
+    expect(names.filter((name) => name.toLowerCase() === 'file.txt')).toHaveLength(1);
+    // 真实断言 3：两条路径读到同一内容
+    const [upperText, lowerText] = await Promise.all([
+      readTextFile({ root: altRoot, relativePath: 'File.txt' }),
+      readTextFile({ root: rootObj, relativePath: 'file.txt' }),
+    ]);
+    expect(upperText).toEqual(lowerText);
   });
 
   it('大小写变体不产生工作区外路径', async () => {
