@@ -1,0 +1,152 @@
+$ node scripts/gates/tests-lock.mjs
+{
+  "ok": false,
+  "mode": "verify",
+  "locked": 23,
+  "checked": 48,
+  "testFiles": 38,
+  "drift": [
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/editor/editor-view-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/file-tree-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "packages/editor-host/src/editor-session.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/language.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/monaco-adapter.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/save-flow.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/atomic-save.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/directory.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/file-read.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/ignore.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.acceptance.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/watcher.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/workspace.test.ts",
+      "reason": "new"
+    }
+  ]
+}
+[tests-lock] locked=23 checked=48 drift=28
+[tests-lock] apps/desktop/src/main/ipc/handlers.test.ts -> changed
+[tests-lock] apps/desktop/src/main/ipc/host-channels.test.ts -> new
+[tests-lock] apps/desktop/src/preload/api.test.ts -> changed
+[tests-lock] apps/desktop/src/renderer/features/editor/editor-view-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/file-tree-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/recent-projects.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
+[tests-lock] packages/contracts/test/contracts.test.ts -> changed
+[tests-lock] packages/editor-host/src/editor-session.test.ts -> new
+[tests-lock] packages/editor-host/src/language.test.ts -> new
+[tests-lock] packages/editor-host/src/monaco-adapter.test.ts -> new
+[tests-lock] packages/editor-host/src/save-flow.test.ts -> new
+[tests-lock] packages/workspace-fs/src/atomic-save.test.ts -> new
+[tests-lock] packages/workspace-fs/src/directory.test.ts -> new
+[tests-lock] packages/workspace-fs/src/file-read.test.ts -> new
+[tests-lock] packages/workspace-fs/src/ignore.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.acceptance.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.test.ts -> new
+[tests-lock] packages/workspace-fs/src/recent-projects.test.ts -> new
+[tests-lock] packages/workspace-fs/src/watcher.test.ts -> new
+[tests-lock] packages/workspace-fs/src/workspace.test.ts -> new
+exit=1
