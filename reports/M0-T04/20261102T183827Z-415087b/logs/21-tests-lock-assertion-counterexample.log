@@ -1,0 +1,22 @@
+# COMMAND: node scripts/gates/tests-lock.mjs --verify
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 1
+# DURATION_MS: 29
+# STARTED_AT: 2026-11-02T18:42:53.711Z
+# NODE: v22.15.1
+
+{
+  "ok": false,
+  "mode": "verify",
+  "locked": 23,
+  "checked": 23,
+  "testFiles": 13,
+  "drift": [
+    {
+      "path": "apps/desktop/src/main/ipc/guard.test.ts",
+      "reason": "changed"
+    }
+  ]
+}
+[tests-lock] locked=23 checked=23 drift=1
+[tests-lock] apps/desktop/src/main/ipc/guard.test.ts -> changed

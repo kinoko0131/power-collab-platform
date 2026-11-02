@@ -1,0 +1,30 @@
+# COMMAND: corepack pnpm build
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 1203
+# STARTED_AT: 2026-11-02T18:42:51.063Z
+# NODE: v22.15.1
+
+
+> powercollab@0.1.0 build /private/tmp/m0-r3
+> turbo run build
+
+• Packages in scope: @aster/agent-runtime, @aster/contracts, @aster/desktop
+• Running build in 3 packages
+• Remote caching disabled
+@aster/desktop:build: cache miss, executing daaed57f675d94be
+@aster/desktop:build: 
+@aster/desktop:build: > @aster/desktop@0.1.0 build /private/tmp/m0-r3/apps/desktop
+@aster/desktop:build: > node scripts/build.mjs
+@aster/desktop:build: 
+@aster/desktop:build: dist/main/index.js  157538 bytes
+@aster/desktop:build: dist/preload/index.js  133460 bytes
+@aster/desktop:build: dist/workers/agent/index.js  134884 bytes
+@aster/desktop:build: dist/renderer/renderer.js  1639 bytes
+@aster/desktop:build: dist/renderer/index.html  1546 bytes
+@aster/desktop:build: dist/renderer/styles.css  1505 bytes
+
+ Tasks:    1 successful, 1 total
+Cached:    0 cached, 1 total
+  Time:    225ms 
+

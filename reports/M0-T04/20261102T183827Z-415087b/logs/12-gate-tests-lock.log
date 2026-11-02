@@ -1,0 +1,15 @@
+# COMMAND: node scripts/gates/tests-lock.mjs --verify
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 30
+# STARTED_AT: 2026-11-02T18:42:53.314Z
+# NODE: v22.15.1
+
+{
+  "ok": true,
+  "mode": "verify",
+  "locked": 23,
+  "checked": 23,
+  "testFiles": 13,
+  "drift": []
+}

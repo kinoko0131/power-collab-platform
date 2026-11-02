@@ -1,0 +1,12 @@
+# COMMAND: corepack pnpm license:check
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 154
+# STARTED_AT: 2026-11-02T18:42:52.472Z
+# NODE: v22.15.1
+
+
+> powercollab@0.1.0 license:check /private/tmp/m0-r3
+> node scripts/license-check.mjs
+
+{"ok":true,"packagesScanned":278,"violations":[]}

@@ -1,0 +1,21 @@
+# COMMAND: node scripts/gates/doctor.mjs --self-test
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 480
+# STARTED_AT: 2026-11-02T18:42:52.780Z
+# NODE: v22.15.1
+
+{
+  "ok": true,
+  "positive": {
+    "expected": 0,
+    "actual": 0
+  },
+  "negative": {
+    "expected": 1,
+    "actual": 1,
+    "failedChecks": [
+      "electron"
+    ]
+  }
+}

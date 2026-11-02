@@ -1,0 +1,42 @@
+# COMMAND: corepack pnpm g0
+# CWD: /tmp/m0-r3
+# EXIT_CODE: 0
+# DURATION_MS: 3148
+# STARTED_AT: 2026-11-02T18:42:44.327Z
+# NODE: v22.15.1
+
+
+> powercollab@0.1.0 g0 /private/tmp/m0-r3
+> prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json && node scripts/gates/no-skip.mjs && node scripts/gates/tests-lock.mjs --verify && node scripts/gates/secrets.mjs
+
+Checking formatting...
+All matched files use Prettier code style!
+{
+  "ok": true,
+  "count": 0,
+  "hits": [],
+  "excluded": {
+    "prefixes": [
+      "node_modules/",
+      "docs/",
+      "reports/",
+      ".git/",
+      "scripts/git-hooks/"
+    ],
+    "markdown": true
+  }
+}
+{
+  "ok": true,
+  "mode": "verify",
+  "locked": 23,
+  "checked": 23,
+  "testFiles": 13,
+  "drift": []
+}
+{
+  "ok": true,
+  "scanned": 125,
+  "hits": [],
+  "allowed": 0
+}

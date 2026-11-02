@@ -1,0 +1,22 @@
+{
+  "taskId": "M0-T04",
+  "claimPath": "reports/M0-T04/20261102T183827Z-415087b/claim.json",
+  "owner": "implementer:M0-scaffold-r3",
+  "paths": {
+    "write": [
+      "apps/desktop/src/main/ipc/guard.ts",
+      "apps/desktop/src/main/ipc/guard.test.ts",
+      "scripts/gates/tests-lock.mjs",
+      "scripts/gates/scope.mjs",
+      "scripts/gates/doctor.mjs",
+      "scripts/gates/ipc-ledger.mjs",
+      "scripts/gates/coverage-core.mjs",
+      "tests.lock.json",
+      "vitest.config.ts",
+      "reports/M0-T04/**"
+    ],
+    "read": ["docs/**", "test/**", "fixtures/**", "perf/**"]
+  },
+  "note": "M0-T04 r3：修 B-07（tests-lock 覆盖面）与 B-08（claim 随提交交付），并处理 O-1/O-3；claim 落在受控路径 reports/M0-T04/<runId>/claim.json，scope 缺省即可读取，--claim 保留为覆盖项。不写根 test/**、fixtures/**、perf/**、ops/gates/thresholds.yaml 与验收方用例。",
+  "leaseUntil": "2026-11-04T00:00:00Z"
+}
