@@ -1,15 +1,35 @@
 # name: 21-git-ci-facts
-# command: bash /tmp/b1r3/facts3.sh
-# startedAt: 2026-11-02T22:46:07.836Z
-# durationMs: 3026
+# command: bash /tmp/b1r3/facts4.sh
+# startedAt: 2026-11-02T23:10:48.810Z
+# durationMs: 3100
 # exitCode: 0
 
 ### PR #4
-{"baseRefName":"main","headRefName":"chore/gate-hardening","headRefOid":"8088a7376e0f1ee9124736861f96d7b44e1a5c8f","isDraft":false,"mergeable":"CONFLICTING","number":4,"state":"OPEN","url":"https://github.com/kinoko0131/power-collab-platform/pull/4"}
-### 基线对象存在性
-baseSha fd61e12fa158b3ca0bfef664bd552fde4964a441 cat-file: exists=yes
-old wrong sha fd61e12bb6bfff8b3083a8dc1794a19e52c2d950 cat-file: exists=no
-### 提交序列（fd61e12..HEAD）
+{"baseRefName":"main","headRefName":"chore/gate-hardening","headRefOid":"1bb7a43dc33ae1dc2c95570a246d9dde82ebab29","isDraft":false,"mergeable":"MERGEABLE","number":4,"state":"OPEN","url":"https://github.com/kinoko0131/power-collab-platform/pull/4"}
+### 基线对象存在性（新一轮基线 = origin/main = b1c6d42）
+baseSha b1c6d427eec497355a776013de264cc55abdc53a cat-file: exists=yes
+origin/main: b1c6d427eec497355a776013de264cc55abdc53a
+previous_base fd61e12fa158b3ca0bfef664bd552fde4964a441 cat-file: exists=yes
+note=fd61e12 为上一轮基线，main 已前进两次（5b34744 M1 合入 → b1c6d42 PR#9 契约修订），本轮 baseSha 随之更新
+### 合入方式与冲突
+merge_commit=0c7d5fa7228448d52085eefd1c2401a7720de5a5
+0c7d5fa d555b9e b1c6d42 Merge remote-tracking branch 'origin/main' into b1r3-evidence
+conflicts_during_merge=.gitignore（仅 1 个；两侧均为 reports 日志放行写了不同注释）
+resolution=保留 main 的 logs 例外注释 + 保留本分支 coverage 例外（reports/**/coverage/**）
+other_paths=vitest.config.ts / tests.lock.json / packages/contracts/** / preload/** 自动合并结果与 origin/main 逐字节一致（见下）
+### 与 origin/main 一致性核验（空输出=完全相同）
+### 提交序列（b1c6d42..HEAD）
+1bb7a43 fix(e2e): 冒烟断言同步 M1 后的 preload 暴露面
+0c7d5fa Merge remote-tracking branch 'origin/main' into b1r3-evidence
+d555b9e fix(b1): cases 耗时对齐 vitest 实测值（442ms，logs/03-g1.log）
+1bbe0eb chore(b1): 重算证据包元数据（baseSha 全哈希、27 制品哈希、bundleSelfSha256）
+bd84a7a docs(b1): 重写返工报告（锁回退/等价性证明/e2e 待追认/baseSha 修正）
+8398341 test(b1): 归档 PR/CI/锁事实与票据闸门正反例日志（21-22）
+8c0b431 test(b1): 重采其余门禁与 worktree 自测日志（16-20）
+ad244f1 test(b1): 重采钩子、证据门禁与越界日志（11-15）
+fcf8847 test(b1): 重采锁定集合与阈值反例日志（06-10）
+a376f8b test(b1): 重采安装与基线门禁日志（01-05，锁回退后 g0 如实为红）
+a21654f chore(b1): 删除两份字符串自封签认，改为阈值等价性证明
 8088a73 fix(gates): 票据校验器按钩子目录解析，兼容演练用的绝对 hooksPath
 b9444eb fix(gates): 自测脚手架改用临时空 hooksPath，避免 no-skip 命中
 7dfdede chore(gates): 回退 tests.lock.json 到权威基线，撤销实现方自签
@@ -32,32 +52,48 @@ db2a4b2 docs(b1): 新增 B1-01 返工证据包（PENDING-ACCEPTANCE）
 07654f0 fix(gates): 修正 post-commit 树字段解析并补正常路径自测
 96843c2 fix(gates): 加固钩子审计树比对、下沉覆盖率阈值并修复 CI e2e 环境
 3f2ab2f feat(gates): 锁定覆盖率阈值、增加钩子审计与工作树封装
-### tests.lock.json 状态
+### tests.lock.json 状态（未签）
 lock_entries= 23
 991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292  tests.lock.json
 991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292  -
 lock_equal_origin_main=yes
-### tests-lock 实测 drift
-  "locked": 23,
-  "checked": 33,
-  "drift": [
-      "reason": "changed"
-      "reason": "new"
-locked=23 checked=33 drift=11 exit=1
-### CI（修复后 head 8088a73）
-{"conclusion":"failure","created_at":"2026-11-02T22:42:32Z","event":"workflow_dispatch","head_sha":"8088a7376e0f1ee9124736861f96d7b44e1a5c8f","html_url":"https://github.com/kinoko0131/power-collab-platform/actions/runs/41539523021","id":41539523021,"status":"completed"}
-### CI 失败步骤定位（job=g0）
+### tests-lock 实测 drift（M1 合入后重新计算）
+locked=23 checked=50 drift=31 {"changed":4,"new":27} exit=1
+### 阈值权威源核对（等价性继续成立的前提）
+# =============================================================================
+# 覆盖率阈值单一来源（作者：Sam / @sam）
+#
+# 用途：gate:coverage-core 从这里读取逐文件核心阈值，避免阈值散落在脚本默认值里。
+# 锁定：本文件已在 gate:tests-lock 的锁定集合（scripts/gates/tests-lock.mjs EXTRA_FILES），
+#       任何字节变化都会让 `g0` 的 tests-lock --verify 红。
+# 下限：gate:coverage-core 内置不可下调的基线（core lines 90 / branches 80，见 spec/16 §8）；
+#       把本文件改成低于基线的数值会直接被 coverage-core 判红（THRESHOLD_BELOW_FLOOR）。
+# =============================================================================
+
+core:
+  lines: 90
+  branches: 80
+
+global:
+  lines: 90
+  branches: 75
+vitest_global_thresholds: 71:        lines: 90,
+coverage_core_FLOOR: 32:const FLOOR = { lines: 90, branches: 80 };
+### CI（合并后 head 1bb7a43）
+{"conclusion":"failure","created_at":"2026-11-02T23:02:34Z","event":"workflow_dispatch","head_sha":"1bb7a43dc33ae1dc2c95570a246d9dde82ebab29","html_url":"https://github.com/kinoko0131/power-collab-platform/actions/runs/41542228029","id":41542228029,"status":"completed"}
+### CI 失败步骤定位
 {"conclusion":"failure","name":"quality-and-supply-chain","steps":["g0"]}
-### 变更面 diffstat（fd61e12..8088a73）
- 51 files changed, 3591 insertions(+), 47 deletions(-)
- 51 files changed, 3591 insertions(+), 47 deletions(-)
-### e2e 启动参数改动面
-15	1	apps/desktop/src/e2e/m0-smoke.test.ts
+### 变更面 diffstat（b1c6d42..1bb7a43）
+ 51 files changed, 3685 insertions(+), 49 deletions(-)
+### e2e 断言面（合并后同步 M1 的 6 个 preload 命名空间）
+25	3	apps/desktop/src/e2e/m0-smoke.test.ts
 expect_before=17
 expect_after=17
 skip_count=0
-### tests.lock.json 提交触碰审计
+### tests.lock.json 提交触碰审计（b1c6d42..HEAD）
 7dfdede Sam chore(gates): 回退 tests.lock.json 到权威基线，撤销实现方自签
 96843c2 Sam fix(gates): 加固钩子审计树比对、下沉覆盖率阈值并修复 CI e2e 环境
 3f2ab2f Sam feat(gates): 锁定覆盖率阈值、增加钩子审计与工作树封装
-note=96843c2 为实现方历史自签（23→33）；7dfdede 为本轮回退（恢复 23 条）；最终锁与 origin/main 字节一致（见上）
+note=本轮无实现方触碰锁的提交；锁保持 origin/main 的 23 条（见上 sha256 一致）
+### 安装时 lockfile 自动补写说明
+note=corepack pnpm install 会为 M1 新增的 packages/editor-host、packages/workspace-fs 补写 importer 条目（main 的 pnpm-lock.yaml 缺这两段）；本证据包不纳入该自动补写，已回退，保持干净树
