@@ -1,6 +1,6 @@
 # 33 Agent 自运行开发与自验证规范
 
-> 文档编号：33 ｜ 版本：v0.1 ｜ 状态：草案（待评审）
+> 文档编号：33 ｜ 版本：v0.1.1 ｜ 状态：草案（待评审）
 > 作者：Sam（@sam） ｜ 日期：2026-11-02
 > 上游：`05-实施计划与任务分解.md`、`02-功能需求清单.md`、`03-非功能需求.md`、`spec/11`、`spec/12`、`spec/13`、`spec/16`、`spec/17`、仓库根 `AGENTS.md`
 > 横向接口：`docs/spec/28-交付流程与子代理验收.md`（流程编排与角色调度由 28 定义；本文只定义门禁判据、证据契约与独立性约束，不重复流程）
@@ -16,7 +16,7 @@
 | 2 | 三道防自欺硬闸：验收用例归 verifier、`test/**` 哈希锁、阈值只读 | 第 6 节 |
 | 3 | 存在两道闸：开发门禁（G0–G4）→ 验收门禁（独立子代理三态裁决）；实现方无权把任务标为完成或通过 | 第 4 节 |
 | 4 | 全部门禁分级执行，G0 快速失败（≤10min），只有 G3/G4 才阻断 main 与发布 | 第 3 节 |
-| 5 | 单任务上限：有效 diff ≤400 行、≤12 文件、≤1 迁移、≤4 小时；超限必须拆任务 | 1.5–1.6 |
+| 5 | 单任务上限：有效 diff ≤400 行、≤10 文件、≤1 迁移、≤4 小时；超限必须拆任务 | 1.5–1.6 |
 | 6 | 无证据 = 未完成；"基本完成/应该没问题"不在状态枚举内 | 2.3 |
 
 ---
@@ -63,7 +63,7 @@ pnpm task:claim --id M3-T08 \
 | `milestone` | M0–M4 |
 | `reqs[]` | ≥1，且全部存在于 02 |
 | `implementer.id` | 唯一身份，与 verifier / acceptance-agent 不同 |
-| `branch` | `agent/<taskId>-<slug>` |
+| `branch` | `feat/<模块>-<任务号>`（模块取 28 §2.1 编号小写，任务号取 `M<n>-T<nn>`） |
 | `paths.write[]` / `paths.read[]` | 仓库相对路径，规范化后无重叠歧义 |
 | `startedAt` / `leaseUntil` / `heartbeatAt` | ISO-8601 UTC |
 | `attempt` | 第几次领取（≥1） |
@@ -91,14 +91,14 @@ pnpm task:claim --id M3-T08 \
 
 ### 1.5 分支与提交粒度
 
-1. 分支 `agent/<taskId>-<slug>`；**一个任务 = 一个分支 = 一个 PR**。
+1. 分支 `feat/<模块>-<任务号>`（与 29 §2.2 一致；本规范不再使用 `agent/` 前缀）；**一个任务 = 一个分支 = 一个 PR**。
 2. 提交信息遵循 `AGENTS.md §5`（Conventional Commits），`Refs:` 必须同时写 `F-xx` 与 spec 章节。
 3. 单任务规模上限（任一超限即拆任务）：
 
 | 维度 | 上限 | 超限处置 |
 |---|---|---|
 | 有效 diff（非空非注释行） | 400 行 | 拆为 ≥2 个任务 |
-| 变更文件数 | 12 | 拆任务或说明（需 arbiter 批准） |
+| 变更文件数 | 10 | 拆任务或说明（需 arbiter 批准） |
 | 契约包变更 | 1 个包 | 独立 PR |
 | DB 迁移 | 1 个，且不得修改历史迁移 | 拆任务 |
 | 提交数 | 5 | 合并提交或拆任务 |
@@ -110,6 +110,7 @@ pnpm task:claim --id M3-T08 \
 
 1. 修复轮 ≤3（同一门禁、同一失败原因）；机器重试 ≤2（仅 ENV 类，需附环境差异证明）。
 2. 门禁总预算：G0 ≤10min、G1 ≤8min、G2 ≤20min、G3 ≤40min、G4 ≤90min；超出视为环境问题，按 ENV 处置。
+   > 预算口径已由 `docs/spec/16-测试与发布.md` §8.1（2026-11-03 裁决）替代：G0 分本地快检 ≤8min / 提交前全量 ≤20min；G3 分 PR ≤15min / 每日 ≤45min / 发布前 ≤70min；G4 分 PR ≤25min / 每日 ≤60min / 发布前 ≤90min。本条仅保留 G1/G2 与“超时按 ENV 处置”的原则，**以 16 §8.1 为准**。
 3. 达到任一上限 → 状态 `BLOCKED`，上报 arbiter，**不得**以"再试一次"继续消耗。
 
 ---
@@ -157,6 +158,7 @@ pnpm gate:dor-scan --doc docs/prd/02-功能需求清单.md --task <taskId>
 | `BLOCKED` | 缺环境/缺决策/缺依赖 | 否 |
 | `RED` | 任一适用门禁失败 | 否 |
 | `PENDING-ACCEPTANCE` | 开发门禁已过，等待独立验收子代理 | 否 |
+| `ACCEPTING` | 验收代理已领取任务，正在独立复跑门禁与反例抽查 | 否 |
 | `PENDING-FIX` | 验收结论"有条件通过"，整改未复验 | 否 |
 | `PENDING-REVIEW` | 疑似通过，待人工复核 | 否 |
 | `GREEN` | 开发门禁 + 验收门禁均通过且证据可复算 | 是 |
@@ -204,6 +206,8 @@ pnpm gate:dor-scan --doc docs/prd/02-功能需求清单.md --task <taskId>
 
 G0 总预算 ≤10 分钟。
 
+> 注（2026-11-03）：G0 已拆为“本地快检 ≤8min + 提交前全量 ≤20min”，子项超时与缓存策略见 `docs/spec/16-测试与发布.md` §8.1.2/§8.1.3；本表的 10min 只约束本地快检，**以 16 §8.1 为准**。
+
 ### 3.2 G1 单元
 
 | 项 | 内容 |
@@ -228,6 +232,8 @@ G0 总预算 ≤10 分钟。
 
 ### 3.4 G3 E2E 与故障注入
 
+> 注（2026-11-03）：G3 预算改为分层——PR ≤15min、每日 ≤45min、发布前 ≤70min；各层包含的用例集、分片与超时处理见 `docs/spec/16-测试与发布.md` §8.1.4。本节 40min 的总预算作废，**以 16 §8.1 为准**。
+
 | 项 | 内容 |
 |---|---|
 | 命令 | `pnpm test:e2e`、`pnpm test:resilience`、`pnpm test:agent-replay` |
@@ -245,6 +251,8 @@ G0 总预算 ≤10 分钟。
 | 视觉 | `pnpm test:visual`（选型待定） | 600s | 见第 7 节 | UI 改动 PR、发布 |
 | 可访问性 | `pnpm test:a11y`（axe-core 选型） | 300s | P0 页面 critical/serious 违规 0 + 人工签核 | 发布 |
 | 包体/签名 | `pnpm package:mac` / `package:win` | 1800s | 安装包 ≤180MB（P-11）；签名/公证链完整（G-SUP-01） | 发布 |
+
+> 注（2026-11-03）：G4 预算改为分层——PR ≤25min、每日 ≤60min、发布前 ≤90min；安全九套件不得因分层跳过，视觉采集命令与缓存策略见 `docs/spec/16-测试与发布.md` §8.1.5/§8.1.6。本节 90min 总预算仅约束发布层，**以 16 §8.1 为准**。
 
 ### 3.6 未定工具：选型待定 + 判据
 
@@ -344,7 +352,7 @@ docs/acceptance/<模块>/<日期>-<版本>/           # 证据包（机器可读
 ```markdown
 # <模块> 验收记录 <日期> <版本>（按 28 §10 模板）
 
-- 任务：M3-T08 / 分支 agent/M3-T08-diff-apply / base..head：<sha>..<sha>
+- 任务：M3-T08 / 分支 feat/renderer-M3-T08 / base..head：<sha>..<sha>
 - 需求：F-AGT-05, F-AGT-06
 - 证据包：docs/acceptance/agt/2026-11-10-task-m3-t08/（哈希 <sha256>）
 - 验收子代理：<id>（contextIsolation=true，输入白名单 4 类）
@@ -420,7 +428,7 @@ docs/acceptance/<模块>/<日期>-<版本>/           # 证据包（机器可读
     "runId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7,}$" },
     "milestone": { "enum": ["M0", "M1", "M2", "M3", "M4"] },
     "status": {
-      "enum": ["BLOCKED", "RED", "PENDING-ACCEPTANCE", "PENDING-FIX", "PENDING-REVIEW", "GREEN"],
+      "enum": ["BLOCKED", "RED", "PENDING-ACCEPTANCE", "ACCEPTING", "PENDING-FIX", "PENDING-REVIEW", "GREEN"],
       "description": "GREEN 只能由 acceptance-agent 在验收结论为 approved 后写入"
     },
     "reqs": {
@@ -450,7 +458,7 @@ docs/acceptance/<模块>/<日期>-<版本>/           # 证据包（机器可读
       "type": "object",
       "required": ["branch", "baseSha", "headSha", "baseGreenTag"],
       "properties": {
-        "branch": { "type": "string", "pattern": "^agent/M[0-4]-T[0-9]{2}-" },
+        "branch": { "type": "string", "pattern": "^feat/[a-z0-9]+(?:-[a-z0-9]+)*-M[0-4]-T[0-9]{2}(?:-r[0-9]+)?$" },
         "baseSha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
         "headSha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
         "baseGreenTag": { "type": "string", "pattern": "^green/M[0-4]-T[0-9]{2}/" }
@@ -803,21 +811,20 @@ docs/acceptance/<模块>/<日期>-<版本>/           # 证据包（机器可读
 
 ## 7. 视觉回归策略
 
-### 7.1 有实测基线：像素差
+> 整改注记（2026-11-03，Sam @sam）：删除原"像素差/时长差"基线口径。视觉验收只保留结构断言 + 人工签核，与 `spec/21` §9 一致；**不得以像素级一致作为交付或验收标准**。
+
+### 7.1 结构基线（自有基线，非第三方基线）
 
 | 项 | 取值 |
 |---|---|
+| 采集对象 | **本产品自身**的历史构建产物（`test/visual/baselines/<platform>/<case>.png`），不采集任何第三方界面 |
 | 采集窗口 | 1440×900；DPR 1 与 2 各一套 |
-| 动画 | `animations: "disabled"`；过渡类用例允许 **±40ms** 采样窗 |
+| 动画 | `animations: "disabled"`；过渡类用例允许 ±40ms 采样窗（仅用于稳定截图，不作为通过判据） |
 | 光标/输入法 | 隐藏光标，聚焦态固定 |
 | 字体 | 固定字体族与版本；`-webkit-font-smoothing: antialiased` |
-| 元素盒模型偏差 | **≤2px**（x/y/width/height） |
-| 单像素通道差 | **≤2/255**（抗锯齿噪声） |
-| 差异像素占比 | **≤0.5%** |
-| 连续差异块 | 不得存在 **≥8×8px** 的连通块 |
-| 通过判据 | 以上全部满足；diff 图与数值入证据 `visual/` |
+| 通过判据 | 仅用于**自有版本间的回归**（防止本次改动意外改变已批准结构）；与第三方产品的相似度**不进入判据** |
 
-### 7.2 无基线：降级为结构断言 + 人工签核
+### 7.2 结构断言 + 人工签核（唯一通过与不通过的判定方式）
 
 必须同时完成三类断言：
 
@@ -828,11 +835,13 @@ docs/acceptance/<模块>/<日期>-<版本>/           # 证据包（机器可读
 人工评审签核（缺一不可）：
 - 由设计或 requester 在 `visual.humanSignoff` 中签名，附截图 sha256 与时间；
 - 未签核 → `PENDING-ACCEPTANCE` 不得转 GREEN；
-- 签核记录写入验收记录 §缺口/A 项。
+- 签核记录写入验收记录 §缺口/A 项，并同时核对品牌资产独立性（自有颜色/图标/字体，见 `spec/21` §9.2）。
 
 ### 7.3 禁止表述（出现在 PR/报告/验收记录中即不通过）
 
-- "像素级一致"、"像素级还原"、"1:1 复刻"、"与 Trae 完全一致"、"视觉无差异"。
+> 以下为**禁用表述清单**，仅作为检查项出现；除此之外的任何段落都不得复述这些说法。
+
+- "像素级一致"、"像素级还原"、"1:1 复刻"、"与参考产品完全一致"、"视觉无差异"（这些词只能出现在本"禁止清单"中，作为被检查对象出现，不得用于任何论断）。
 - 无基线时统一表述：**"结构一致（盒模型/可访问性树/token 断言通过），视觉待人工确认"**。
 - 有基线但仅部分页面覆盖时，必须写清覆盖页面清单与未覆盖页面，不得整体声称"视觉一致"。
 
@@ -969,7 +978,7 @@ pnpm typecheck && pnpm test:unit && pnpm test:contract && pnpm test:integration
 | 字段 | 口径 |
 |---|---|
 | 日期 / 覆盖任务 | UTC+8 |
-| claimed / GREEN / RED / BLOCKED / PENDING-ACCEPTANCE / PENDING-FIX / PENDING-REVIEW | 计数 |
+| claimed / ACCEPTING / GREEN / RED / BLOCKED / PENDING-ACCEPTANCE / PENDING-FIX / PENDING-REVIEW | 计数 |
 | 失败分类分布 | IMPL / TEST / ENV / REQ 各占比 |
 | flaky 率 | flaky 用例数 ÷ 执行用例数（阈值 ≤2%） |
 | 覆盖率趋势 | 较昨日 Δ（百分点） |
@@ -986,6 +995,8 @@ pnpm typecheck && pnpm test:unit && pnpm test:contract && pnpm test:integration
 ### 10.4 状态语义
 
 `GREEN` 只代表"本次门禁范围通过"；需求验收以 34 矩阵的 `verified` 为准。二者不可混用。
+
+`ACCEPTING` 是「验收代理已领取、尚未出具三态结论」的过渡状态，与 28 §6 的三态结论（通过 / 有条件通过 / 不通过）严格对齐：领取即 `ACCEPTING`，出具结论后转 `GREEN` / `PENDING-FIX` / `RED`，不得停留在 `ACCEPTING` 超过 12 小时（28 §6.1-2）。
 
 ---
 
@@ -1029,3 +1040,4 @@ pnpm typecheck && pnpm test:unit && pnpm test:contract && pnpm test:integration
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 首版：任务领取、DoR/DoD、G0–G4、两道闸与子代理验收、证据包 schema、防自欺、视觉/性能门禁、失败升级、报告格式 | Sam（@sam） |
+| v0.1.1 | 2026-11-03 | 按 35 §10 裁决修订：分支统一 `feat/<模块>-<任务号>`（废止 `agent/` 前缀）；状态机补 `ACCEPTING`（验收中）；单任务文件数上限 12 → 10 | Sam（@sam） |

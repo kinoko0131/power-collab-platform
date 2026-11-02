@@ -1,9 +1,10 @@
 # 14 模型网关与 Provider
 
-> 文档编号：14 ｜ 版本：v0.1 ｜ 状态：已定（Provider 字段兼容性标注 `待实测`）
-> 作者：Sam（@sam） ｜ 日期：2026-11-02
+> 文档编号：14 ｜ 版本：v0.2 ｜ 状态：已定（Provider 字段兼容性标注 `待实测`）
+> 作者：Sam（@sam） ｜ 日期：2026-11-02（v0.2 修订：2026-11-03）
 > 上游：`04-技术架构方案.md` 第 5.5 节、`02-功能需求清单.md` F-MDL-01–08
 > 下游：`12-Agent运行时协议.md`、`15-数据模型与接口清单.md`、`16-测试与发布.md`
+> v0.2 修订依据：`docs/benchmark/03-机制对比与采纳建议.md`；机制思想吸收后自行重写，未复制第三方代码或文档表达
 
 ---
 
@@ -15,6 +16,8 @@
 4. **归一化失败即失败**：Provider 返回的未知字段/未知工具调用一律拒绝并计数，不做「猜测式解析」。
 5. **降级只降体验，不降权限**：任何降级路径都不得绕过审批、不得放宽路径/命令策略。
 6. **跨数据域不自动回退**：公有云与私有化端点之间的回退必须显式配置，默认禁止。
+7. **网关不负责重试**：网关只做能力探测、请求构建、流式归一化、错误分类与计量。是否重试、重试几次、是否换端点，全部由 Agent 运行时在回合边界决定（ADR-025）。网关**必须**随错误返回 `errorClass` 与 `partial`，否则视为网关违约。
+8. **`partial` 是一等字段**：只要已经向调用方吐出过任何 `gateway.text_delta` / `gateway.tool_call_delta`，`partial=true`；这个标记直接决定运行时「不得重试」。
 
 ---
 
@@ -22,8 +25,10 @@
 
 | 做 | 不做 |
 |---|---|
-| 端点配置、能力探测、请求构建、流式解析、错误归一化 | 不拼装业务上下文（由 Agent 负责） |
-| 重试、熔断、降级链、token 计量 | 不实现 UI 展示与交互 |
+| 端点配置、能力探测、请求构建、流式解析、错误分类与归一化 | 不拼装业务上下文（由 Agent 负责） |
+| 端点回退**候选**与熔断（仅作为端点健康闸门） | **不做重试决策**、不自行等待重试、不重复发请求 |
+| 降级能力标记（L1–L5 判定所需事实） | 不实现降级链的执行编排（由运行时决定） |
+| token 计量与成本上报 | 不实现 UI 展示与交互 |
 | 密钥解析与使用、BYOK 隔离 | 不把密钥下发给任何其他进程 |
 | 请求审计（不含内容） | 不记录提示词、回复正文、文件内容 |
 
@@ -111,6 +116,7 @@ interface ToolCall {
 | `stop` | string[] | 否 | ≤4 项 |
 | `stream` | boolean | 是 | Agent 必须 true |
 | `metadata` | object | 是 | `{traceId, taskId?, sessionId, purpose}` |
+| `attempt` | number | 否 | 第几次尝试（从 1 起）；由运行时填写，仅用于审计与 `requestHash` 计算；网关不得据此自行重试 |
 
 `purpose` ∈ `agent | chat | inline | completion | summarize | probe`，用于计量与策略。
 
@@ -125,7 +131,8 @@ interface ToolCall {
 | `gateway.tool_call_done` | 单个工具调用参数完整 | `requestId, call{id,name,arguments}` |
 | `gateway.usage` | 收到 usage | `requestId, inputTokens, outputTokens, cachedTokens?, source` |
 | `gateway.done` | 流正常结束 | `requestId, finishReason, durationMs, firstTokenMs` |
-| `gateway.error` | 失败 | `requestId, code, message, retryable, httpStatus?, attempt` |
+| `gateway.error` | 失败 | `requestId, code, errorClass, message, retryableHint, partial, retryAfterMs?, httpStatus?, attempt` |
+| `gateway.aborted` | 被取消 | `requestId, phase ∈ connect\|first_byte\|stream, partial, receivedDeltas` |
 
 映射：`gateway.*` 由主进程转发为 `12` 文档的 `model.*` 事件；`gateway.reasoning_delta` 默认 `visibility=internal`，用户可在设置中开启展示。
 
@@ -134,12 +141,29 @@ interface ToolCall {
 ## 3. Provider 接口
 
 ```ts
+type ErrorClass =
+  | 'network' | 'timeout' | 'rate_limit' | 'auth' | 'quota'
+  | 'bad_request' | 'context_overflow' | 'content_filter'
+  | 'server' | 'cancelled' | 'unknown';
+
+interface GatewayError {
+  code: string;              // ASTER-MODEL-*
+  errorClass: ErrorClass;    // 唯一的分类依据；运行时据此决策
+  message: string;           // 已脱敏，可展示
+  httpStatus?: number;
+  retryableHint: boolean;    // 网关的「建议」，不具约束力
+  retryAfterMs?: number;     // 来自 Retry-After，缺失则不填
+  partial: boolean;          // 是否已向调用方吐出过 delta
+  receivedDeltas: number;    // 已归一化输出的事件数（含文本与工具调用）
+  attempt: number;
+}
+
 interface ProviderAdapter {
   readonly provider: ModelEndpoint['provider'];
   probe(endpoint: ModelEndpoint, signal: AbortSignal): Promise<ProbeResult>;
   buildRequest(req: ChatRequest, endpoint: ModelEndpoint): ProviderRequest;
   parseStream(res: AsyncIterable<ProviderChunk>, ctx: ParseContext): AsyncIterable<GatewayEvent>;
-  classifyError(err: unknown, httpStatus?: number): GatewayError;
+  classifyError(err: unknown, httpStatus?: number, parseCtx?: ParseContext): GatewayError;
   estimateTokens?(messages: ChatMessage[], tools: ToolSchema[]): number;
 }
 ```
@@ -150,6 +174,19 @@ interface ProviderAdapter {
 2. Adapter 不得自行读取密钥；密钥由网关在发请求前注入到 `ProviderRequest.headers`，且不进入日志。
 3. 未知 Provider 字段：计数 `unknownFieldCount`，丢弃；计数 >0 时写诊断（不含值）。
 4. 新增 Provider = 新增 Adapter + 兼容性 fixture，不得改动 Agent。
+5. `classifyError` 必须无副作用、可单独单测；对同一输入的 `errorClass` 必须稳定。
+6. 网关**不得**内部重试、不得内部等待、不得缓存成功响应后重发；每次 `model.stream` 调用最多发出 1 个上游请求（端点切换也由运行时发起新调用）。
+
+### 3.1 `classifyError` 契约
+
+| 要求 | 说明 |
+|---|---|
+| 输入 | 原始错误（含 `code`/`errno`/`name`）、HTTP 状态、可选解析上下文 |
+| 输出 | 上表 `GatewayError`；`errorClass` 必须命中枚举，禁止 `undefined` |
+| `partial` 计算 | 由 `parseCtx.receivedDeltas > 0` 推导，不得由调用方猜测 |
+| 脱敏 | `message` 中禁止出现 URL 查询串、请求头、密钥、提示词片段 |
+| 保真 | 不得把 `400` 泛化为 `unknown`；映射不到时用 `unknown` 并保留 `httpStatus` 与原始 `code` |
+| 稳定性 | 相同输入 → 相同输出；分类表变更需在版本记录中说明 |
 
 ---
 
@@ -198,14 +235,22 @@ interface ProviderAdapter {
 
 ### 4.4 错误映射
 
-| HTTP | Provider 语义 | 归一化码 | 可重试 |
-|---|---|---|---|
-| 400 | 请求非法 | `ASTER-MODEL-BAD-REQUEST` | 否 |
-| 401/403 | 鉴权失败 | `ASTER-MODEL-AUTH` | 否 |
-| 402/429 | 余额/限流 | `ASTER-MODEL-RATE-LIMIT` | 429 是（尊重 `Retry-After`） |
-| 422 | 参数/上下文 | `ASTER-MODEL-CONTEXT`（含长度字段时）否则 `BAD-REQUEST` | 否 |
-| 500/502/503/504 | 服务端 | `ASTER-MODEL-SERVER` | 是（≤2 次） |
-| 网络中断 | — | `ASTER-MODEL-NETWORK` | 是（若无已收内容） |
+| HTTP / 现象 | Provider 语义 | 归一化码 | `errorClass` | 运行时可否重试 |
+|---|---|---|---|---|
+| 400 | 请求非法 | `ASTER-MODEL-BAD-REQUEST` | `bad_request` | 否 |
+| 401/403 | 鉴权失败 | `ASTER-MODEL-AUTH` | `auth` | 否 |
+| 402 | 余额不足 | `ASTER-MODEL-QUOTA` | `quota` | 否 |
+| 429 | 限流 | `ASTER-MODEL-RATE-LIMIT` | `rate_limit` | 可，且 `partial=false`；尊重 `Retry-After` |
+| 422（含长度字段） | 上下文超限 | `ASTER-MODEL-CONTEXT` | `context_overflow` | 否（应压缩后重开回合） |
+| 422（其余） | 参数非法 | `ASTER-MODEL-BAD-REQUEST` | `bad_request` | 否 |
+| 500/502/503/504 | 服务端 | `ASTER-MODEL-SERVER` | `server` | 可，且 `partial=false` |
+| 连接失败 / DNS / TLS 握手 | 网络 | `ASTER-MODEL-NETWORK` | `network` | 可（`partial` 必为 false） |
+| 首字节前超时 | 超时 | `ASTER-MODEL-TIMEOUT` | `timeout` | 可（`partial=false`） |
+| 流空闲超时 / 断流 | 超时 | `ASTER-MODEL-STREAM-STALLED` | `timeout` | **仅当 `partial=false`** |
+| 内容审核 | 内容过滤 | `ASTER-MODEL-CONTENT-FILTER` | `content_filter` | 否 |
+| 调用方 abort | 取消 | `ASTER-MODEL-CANCELLED` | `cancelled` | 否 |
+
+**`partial` 判定**：任何已归一化输出的 delta 计入 `receivedDeltas`；`receivedDeltas > 0` 即 `partial=true`，此后的重试一律禁止（避免重复文本与重复工具调用）。工具调用参数分片已到达但未完成时，同样视为 `partial=true`。
 
 ---
 
@@ -307,6 +352,8 @@ unknown ──probe──> probing ──ok──> ok
 | L4 | 当前端点失败 | 切换同 `dataClass` 的下一个端点 | 提示已切换端点 |
 | L5 | 无可用端点 | 失败 | 引导配置/联系管理员 |
 
+> L4/L5 由**运行时**编排：网关只提供「当前端点是否可用、可回退候选列表、熔断状态」，不自行切换。任何切换都必须新建一次 `model.stream` 调用并写 `endpoint_switch` 审计。
+
 **文本工具协议（L3 的可选替代）**：首期**禁用**（ADR-017）。如企业显式开启，仅允许 R0/R1 提案，不允许 R2/R3，且解析失败不得重试超过 2 次。
 
 ### 7.2 端点回退链
@@ -320,20 +367,20 @@ unknown ──probe──> probing ──ok──> ok
 | 上限 | 单请求最多切换 1 次；切换后不再回退原端点 |
 | 记录 | `gateway.error` + `endpoint_switch` 审计事件 |
 
-### 7.3 超时与重试
+### 7.3 超时定义（网关侧）
 
-| 参数 | 值 |
-|---|---|
-| 连接超时 | 10s |
-| 首字节超时 | 30s |
-| 流空闲超时 | 60s |
-| 单请求总时长 | 由任务 `maxWallMs` 约束，默认 30min |
-| 429 重试 | ≤2 次；`Retry-After` ≤30s 时等待，否则切换 |
-| 5xx 重试 | ≤2 次；1s、4s（±20% 抖动） |
-| 网络重试 | ≤1 次；仅当未收到任何 delta |
-| 已收内容后断流 | 不自动重试；标记 `truncated`，由用户决定重试 |
+| 参数 | 值 | 网关行为 |
+|---|---|---|
+| 连接超时 | 10s | 终止上游请求 → `classifyError(errorClass=network\|timeout)` |
+| 首字节超时 | 30s | 同上；`partial=false` |
+| 流空闲超时 | 60s | 同上；按已收 delta 判定 `partial` |
+| 单请求总时长 | 由任务 `maxWallMs` 约束，默认 30min | 超时即 abort，不重发 |
 
-### 7.4 熔断
+网关只负责**判定超时、终止上游请求、返回分类**，不负责等待与重发。
+
+> **替代说明**：v0.1 的 7.3 把「429/5xx/网络重试 ≤2 次」放在网关内，本版**替代**为「网关不重试」。理由：网关无回合语义，无法判断「已收到 delta 不得重试」与「是否还有工具调用未闭合」；在网关重试会造成重复文本与重复工具调用，且审计链断裂。重试上移后，`usage_records` 与 `model.attempt_*` 才能一一对应。
+
+### 7.4 熔断（端点健康闸门）
 
 | 项 | 值 |
 |---|---|
@@ -342,6 +389,36 @@ unknown ──probe──> probing ──ok──> ok
 | 半开 | 放行 1 个探测请求；成功则关闭，失败则再开 60s |
 | 粒度 | `endpointId + model` |
 | 旁路 | 手动「测试连接」不受熔断限制 |
+
+熔断只回答「该端点当前是否可被选中」，不发起重试；运行时看到 `breakerOpen` 后自行决定换端点或失败。
+
+### 7.5 错误分类表（运行时决策的唯一依据）
+
+| `errorClass` | 典型来源 | 可重试 | 可换端点 | `partial=true` 时可重试 | 建议退避 | 备注 |
+|---|---|---|---|---|---|---|
+| `network` | DNS/连接重置/TLS 握手失败 | 是 | 是（同 `dataClass`） | 否 | 1s、4s | 仅未收到任何 delta |
+| `timeout` | 首字节超时、流空闲超时 | 是 | 是 | 否 | 1s、4s | 先按 `partial` 判定 |
+| `rate_limit` | 429 | 是 | 是（`Retry-After >30s` 直接换） | 否 | `max(Retry-After, 1s)` | 缺 `Retry-After` 按 1s |
+| `server` | 5xx | 是 | 是 | 否 | 1s、4s（±20%） | — |
+| `auth` | 401/403 | 否 | 否 | 否 | — | 换端点也大概率无效，需用户修配置 |
+| `quota` | 402、企业配额耗尽 | 否 | 否 | 否 | — | 提示充值或联系管理员 |
+| `bad_request` | 400、422 参数 | 否 | 否 | 否 | — | 修请求；不得自动改写 prompt 后重发 |
+| `context_overflow` | 422 含长度字段 | 否 | 可换更大窗口端点 | 否 | — | 先触发压缩，再开新回合 |
+| `content_filter` | 内容审核拦截 | 否 | 否 | 否 | — | 提示用户改写输入 |
+| `cancelled` | 用户/任务取消 | 否 | 否 | 否 | — | 幂等，不产生新尝试 |
+| `unknown` | 映射不到的错误 | 否 | 否（保守） | 否 | — | 保留 `httpStatus` 与原始 `code` 写诊断 |
+
+规则：`retryableHint` 只是网关建议，最终以本表与运行时策略为准；两者冲突时**取更保守的一侧**（不重试）。
+
+### 7.6 运行时重试契约（本文件只声明，不在网关实现）
+
+1. 最多 2 次重试（总计 ≤3 次尝试）；**仅当 `partial=false`** 才允许重试。
+2. 退避 1s、4s（±20% 抖动）；`rate_limit` 优先采用 `retryAfterMs`。
+3. 换端点：单回合最多 1 次；`dataClass` 相同且能力满足用途；换端点后不再回退原端点。
+4. 每次尝试必须新建 `requestId` 并递增 `attempt`；禁止复用同一 `requestId` 重发。
+5. 运行时写 `model.attempt_started` / `model.attempt_ended` / `model.retry_decided`（见 12 文档 §6.2）。
+6. 已收 delta 后断流：不重试；保留已收内容并标记 `truncated=true`，由用户决定是否重开回合。
+7. 重试不得改变审批状态、不得跳过工具结果闭合；重试只发生在「一次模型回合内部，且无任何工具调用已发起」时。
 
 ---
 
@@ -369,6 +446,10 @@ unknown ──probe──> probing ──ok──> ok
 | `latency_ms`、`first_token_ms` | 性能 |
 | `status` | `ok \| error \| cancelled \| timeout` |
 | `error_code?` | 归一化错误码 |
+| `error_class?` | `ErrorClass`；与日志分类一致，便于统计重试收益 |
+| `partial` | 是否已产生输出（决定能否重试） |
+| `attempt` | 第几次尝试（1 起） |
+| `request_hash` | 请求信封哈希；用于录制回放与去重核对 |
 | `cost_micros?` | 企业配置单价后计算；无单价则不写 |
 
 禁止：记录消息内容、工具参数、响应正文、密钥、完整 URL（仅域名）。
@@ -439,6 +520,9 @@ unknown ──probe──> probing ──ok──> ok
 | 不自动跨 `dataClass` 回退 | 数据不出域 | 私有端点故障时直接不可用，而非降级到公有云 | 高：这是合规底线，不可放宽 |
 | 已收内容后断流不自动重试 | 避免重复输出/重复工具调用 | 用户需手动重试，体验损失 | 低 |
 | 首期禁用文本工具协议 | 缩小攻击面与不确定性 | 无 function calling 的私有模型无法跑 Agent | 中：开启需 ADR 与安全评审 |
+| 网关不重试（重试上移运行时） | 回合语义正确、审计链完整 | runtime 复杂度上升；需网关分类足够准确 | 中：一旦两侧都重试会造成重复输出，必须单向收口 |
+| `partial` 作为一等字段 | 杜绝「已输出后再重试」 | 需要 ParseContext 贯通到错误路径 | 低：字段语义稳定 |
+| 熔断保留在网关 | 端点健康是网关局部知识 | 与重试分离后需要运行时读熔断状态 | 低：可迁移但接口不变 |
 
 ---
 
@@ -453,6 +537,8 @@ unknown ──probe──> probing ──ok──> ok
 | T-14-05 | SSE 断流/半包/多字节字符边界 | 注入 20 种断流模式 | 不产生乱码；不丢合法 delta | 模型网关 |
 | T-14-06 | 熔断与回退在真实 429 下的表现 | 模拟 429/503 序列 | 切换 ≤1 次；无重复工具调用 | 模型网关 |
 | T-14-07 | 密钥在崩溃转储/诊断包中的泄漏 | 触发崩溃并抓取诊断包 | 0 明文命中 | 安全 |
+| T-14-08 | `partial` 判定的准确性 | 注入「第 1 个 delta 后断流」「工具参数半包」各 50 次 | `partial` 误判 0；未重试 100% | 模型网关 |
+| T-14-09 | `classifyError` 分类稳定性 | 对 200 条真实错误做双跑比对 | 分类一致率 100%；`unknown` ≤5% | 模型网关 |
 
 ---
 
@@ -461,3 +547,4 @@ unknown ──probe──> probing ──ok──> ok
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 首版统一 Provider 接口、DeepSeek/OpenAI 兼容适配、探测、降级、计量、密钥与出网规范 | Sam（@sam） |
+| v0.2 | 2026-11-03 | 重试职责移出网关（7.3 替代说明、7.6 运行时契约）；新增 `GatewayError` 与 `classifyError` 契约（§3/§3.1）、错误分类表（§7.5）、`gateway.aborted`、`partial` 一等语义、`usage_records` 四字段 | Sam（@sam） |

@@ -81,3 +81,6 @@ legal-hold/
 /ops/**
 !/ops/gates/
 !/ops/gates/thresholds.yaml
+
+# ---- 生成的 SBOM 产物（可复现，不入库；证据包内另有归档副本） ----
+reports/sbom/
