@@ -4,7 +4,7 @@
 # 【阶段顺序】checkout → setup-node → corepack enable → install(--frozen-lockfile)
 #   → g0（格式/静态/类型）→ g1（单元+契约+安全）→ coverage → e2e → build
 #   → SBOM → license-check → 上传产物。
-#   单一 job 串行执行，任何一步非 0 退出即 job 失败（不使用 `|| true` / continue-on-error）。
+#   单一 job 串行执行，任何一步非 0 退出即 job 失败（不使用忽略错误的兜底写法或 continue-on-error）。
 #
 # 【计划设为 required checks 的 check 名称清单】
 #   - install        每次 PR 必须锁定文件可复现安装
