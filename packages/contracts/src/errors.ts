@@ -23,20 +23,72 @@ export const RECOVER_ACTIONS = [
 export const RecoverActionSchema = z.enum(RECOVER_ACTIONS);
 export type RecoverAction = (typeof RECOVER_ACTIONS)[number];
 
-export const ERROR_CODES = [
+/**
+ * 错误码闭集按域分组登记，禁止把不同模块的码堆成一份平铺清单。
+ * 分组与所有者：
+ * - CORE/IPC/AGENT：M0 契约基线
+ * - TASK/TOOL/SEARCH/TERM/CKPT：M2 契约申请（CR-01，37 项）
+ * - WORKSPACE/FS：M1 契约申请
+ * - MODEL：M3 model-provider 归一化错误表（逐个对齐实现常量名）+ M2 的 TOKEN-DRIFT
+ * - SETTINGS：M3 settings 归一化裁决（见分组注释）
+ */
+const CORE_ERROR_CODES = [
   'ASTER-INTERNAL',
   'ASTER-TIMEOUT',
   'ASTER-CANCELLED',
+  /** spec/12 §6.3：事件未通过契约校验时由主进程丢弃并记此码 */
+  'ASTER-INTERNAL-EVENT-SCHEMA',
+] as const;
+
+const IPC_ERROR_CODES = [
   'ASTER-IPC-INVALID-ARGS',
   'ASTER-IPC-UNKNOWN-CHANNEL',
   'ASTER-IPC-DENIED',
   'ASTER-IPC-UNIMPLEMENTED',
-  'ASTER-AGENT-UNAVAILABLE',
-  'ASTER-AGENT-SEQ-INVALID',
-  // M1 workspace-fs 错误码，与 packages/workspace-fs/src/errors.ts 一一对应
+] as const;
+
+const AGENT_ERROR_CODES = ['ASTER-AGENT-UNAVAILABLE', 'ASTER-AGENT-SEQ-INVALID'] as const;
+
+/** 任务状态机、配额、计划、取消与待办（M2） */
+const TASK_ERROR_CODES = [
+  'ASTER-TASK-STATE-INVALID',
+  'ASTER-TASK-QUOTA-EXCEEDED',
+  'ASTER-PLAN-INVALID',
+  'ASTER-PLAN-STEP-NOT-FOUND',
+  'ASTER-USER-CANCELLED',
+  'ASTER-TODO-LIMIT',
+  'ASTER-TODO-VERSION-CONFLICT',
+] as const;
+
+/** 工具执行、审批与追问（M2） */
+const TOOL_ERROR_CODES = [
+  'ASTER-NOT-EXECUTED',
+  'ASTER-POLICY-DENIED',
+  'ASTER-APPROVAL-REQUIRED',
+  'ASTER-APPROVAL-INVALID',
+  'ASTER-APPROVAL-EXPIRED',
+  'ASTER-APPROVAL-REPLAY',
+  'ASTER-ASK-EXPIRED',
+] as const;
+
+/** 工作区生命周期（M1） */
+const WORKSPACE_ERROR_CODES = [
+  'ASTER-WORKSPACE-UNTRUSTED',
+  'ASTER-WORKSPACE-EXISTS',
+  'ASTER-WORKSPACE-STORE-CORRUPT',
+] as const;
+
+/**
+ * 文件系统（M1 实现 + M2 工具侧）。
+ * 命名分歧：M1 实现用 `ASTER-FS-NOT-DIRECTORY`，M2 工具侧用 `ASTER-FS-NOT-A-DIRECTORY`，
+ * 两者语义相同但字符串不同。契约侧同时登记两条，保证任一侧的错误都能通过 `ErrorCodeSchema`；
+ * 统一命名由后续修复批次收敛，本分支不做跨模块改名。
+ */
+const FS_ERROR_CODES = [
   'ASTER-FS-NOT-FOUND',
   'ASTER-FS-PERMISSION',
   'ASTER-FS-NOT-DIRECTORY',
+  'ASTER-FS-NOT-A-DIRECTORY',
   'ASTER-FS-OUTSIDE-WORKSPACE',
   'ASTER-FS-READ-ONLY',
   'ASTER-FS-TOO-LARGE',
@@ -46,19 +98,78 @@ export const ERROR_CODES = [
   'ASTER-FS-DISK-FULL',
   'ASTER-FS-INVALID-ARGS',
   'ASTER-FS-INTERNAL',
-  'ASTER-WORKSPACE-UNTRUSTED',
-  'ASTER-WORKSPACE-EXISTS',
-  'ASTER-WORKSPACE-STORE-CORRUPT',
-  // M3 settings / secret / model gateway 错误码
+  'ASTER-FS-IS-DIRECTORY',
+  'ASTER-FS-PATCH-CONFLICT',
+] as const;
+
+const SEARCH_ERROR_CODES = ['ASTER-SEARCH-REGEX-INVALID'] as const;
+
+/** 终端与 UI 联动（M2） */
+const TERM_ERROR_CODES = [
+  'ASTER-TERM-BLOCKED',
+  'ASTER-TERM-ENV-NOT-ALLOWED',
+  'ASTER-TERM-SPAWN-FAILED',
+  'ASTER-TERM-TIMEOUT',
+  'ASTER-TERM-OUTPUT-LIMIT',
+  'ASTER-UI-NO-ACTIVE-WINDOW',
+] as const;
+
+const CKPT_ERROR_CODES = [
+  'ASTER-CKPT-NOT-FOUND',
+  'ASTER-CKPT-CONFLICT',
+  'ASTER-CKPT-CORRUPT',
+  'ASTER-CKPT-ROLLBACK-FAILED',
+] as const;
+
+/** 模型网关（M3 model-provider 的归一化错误表，逐个对齐实现常量名） */
+const MODEL_ERROR_CODES = [
+  'ASTER-MODEL-BAD-REQUEST',
+  'ASTER-MODEL-AUTH',
+  'ASTER-MODEL-QUOTA',
+  'ASTER-MODEL-RATE-LIMIT',
+  'ASTER-MODEL-CONTEXT',
+  'ASTER-MODEL-SERVER',
+  'ASTER-MODEL-NETWORK',
+  'ASTER-MODEL-TIMEOUT',
+  'ASTER-MODEL-STREAM-STALLED',
+  'ASTER-MODEL-CONTENT-FILTER',
+  'ASTER-MODEL-CANCELLED',
+  'ASTER-MODEL-TOOL-ARGS-INVALID',
+  'ASTER-MODEL-STREAM-MALFORMED',
+  'ASTER-MODEL-UNKNOWN',
+  'ASTER-MODEL-EGRESS-DENIED',
+  'ASTER-MODEL-ENDPOINT-UNKNOWN',
+  'ASTER-MODEL-CASSETTE-MISS',
+  'ASTER-MODEL-TOKEN-DRIFT',
+  'ASTER-DEP-CREDENTIAL-MISSING',
+] as const;
+
+/**
+ * 设置与密钥（M3 settings）。
+ * M3 实现内抛出的细码是 `SETTINGS-<FIELD>-<REASON>` 形式的表单校验码（无 `ASTER-` 前缀），
+ * 不能进 `ErrorCode` 闭集。契约侧在此给出归一化码，M3 侧需在装配适配层把细码映射到
+ * `details.reason`；细码本身仅用于设置页内联提示。
+ */
+const SETTINGS_ERROR_CODES = [
   'ASTER-SETTINGS-INVALID',
   'ASTER-SETTINGS-STORE',
   'ASTER-SECRET-UNAVAILABLE',
   'ASTER-SECRET-DECRYPT',
-  'ASTER-MODEL-UNAVAILABLE',
-  'ASTER-MODEL-AUTH',
-  'ASTER-MODEL-NETWORK',
-  'ASTER-MODEL-RATE-LIMIT',
-  'ASTER-MODEL-CONTEXT-SMALL',
+] as const;
+
+export const ERROR_CODES = [
+  ...CORE_ERROR_CODES,
+  ...IPC_ERROR_CODES,
+  ...AGENT_ERROR_CODES,
+  ...TASK_ERROR_CODES,
+  ...TOOL_ERROR_CODES,
+  ...WORKSPACE_ERROR_CODES,
+  ...FS_ERROR_CODES,
+  ...SEARCH_ERROR_CODES,
+  ...TERM_ERROR_CODES,
+  ...CKPT_ERROR_CODES,
+  ...MODEL_ERROR_CODES,
+  ...SETTINGS_ERROR_CODES,
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -73,75 +184,67 @@ export interface ErrorDefinition {
   readonly reportTelemetry: boolean;
 }
 
-const BASE_ERROR_REGISTRY = {
-  'ASTER-INTERNAL': {
-    message: '应用内部错误',
-    retryable: false,
-    recoverActions: ['copy_diagnostics', 'contact_admin'],
-    reportTelemetry: true,
-  },
-  'ASTER-TIMEOUT': {
-    message: '操作超时',
-    retryable: true,
-    recoverActions: ['retry'],
-    reportTelemetry: true,
-  },
-  'ASTER-CANCELLED': {
-    message: '操作已取消',
-    retryable: false,
-    recoverActions: ['retry'],
-    reportTelemetry: false,
-  },
-  'ASTER-IPC-INVALID-ARGS': {
-    message: '请求参数不合法',
-    retryable: false,
-    recoverActions: ['manual_takeover'],
-    reportTelemetry: false,
-  },
-  'ASTER-IPC-UNKNOWN-CHANNEL': {
-    message: 'IPC 通道未注册',
-    retryable: false,
-    recoverActions: ['manual_takeover'],
-    reportTelemetry: true,
-  },
-  'ASTER-IPC-DENIED': {
-    message: 'IPC 调用来源不被信任',
-    retryable: false,
-    recoverActions: ['manual_takeover'],
-    reportTelemetry: true,
-  },
-  'ASTER-AGENT-UNAVAILABLE': {
-    message: 'Agent 进程暂不可用',
-    retryable: true,
-    recoverActions: ['retry', 'copy_diagnostics'],
-    reportTelemetry: true,
-  },
-  'ASTER-AGENT-SEQ-INVALID': {
-    message: 'Agent 消息序号非法',
-    retryable: false,
-    recoverActions: ['manual_takeover', 'copy_diagnostics'],
-    reportTelemetry: true,
-  },
-} as const;
+/** 元数据行：`code / 中文原因 / 可重试 / 恢复动作 / 是否上报` */
+type ErrorMetaRow = readonly [ErrorCode, string, boolean, readonly RecoverAction[], boolean];
 
-/**
- * 扩展错误码元数据：`code / 中文原因 / 可重试 / 恢复动作 / 是否上报`。
- * 一码一行，便于逐条核对；禁止在通道或 handler 内临时拼装错误码。
- */
-const EXTENDED_ERROR_META = [
+const CORE_ERROR_META = [
+  ['ASTER-INTERNAL', '应用内部错误', false, ['copy_diagnostics', 'contact_admin'], true],
+  ['ASTER-TIMEOUT', '操作超时', true, ['retry'], true],
+  ['ASTER-CANCELLED', '操作已取消', false, ['retry'], false],
+  [
+    'ASTER-INTERNAL-EVENT-SCHEMA',
+    '事件未通过契约校验，已被丢弃',
+    false,
+    ['copy_diagnostics'],
+    true,
+  ],
+] as const satisfies readonly ErrorMetaRow[];
+
+const IPC_ERROR_META = [
+  ['ASTER-IPC-INVALID-ARGS', '请求参数不合法', false, ['manual_takeover'], false],
+  ['ASTER-IPC-UNKNOWN-CHANNEL', 'IPC 通道未注册', false, ['manual_takeover'], true],
+  ['ASTER-IPC-DENIED', 'IPC 调用来源不被信任', false, ['manual_takeover'], true],
   ['ASTER-IPC-UNIMPLEMENTED', '通道已登记但对应模块尚未装配', false, ['contact_admin'], true],
-  ['ASTER-FS-NOT-FOUND', '文件或目录不存在', false, ['retry_step'], false],
-  ['ASTER-FS-PERMISSION', '没有访问该路径的权限', false, ['open_settings'], true],
-  ['ASTER-FS-NOT-DIRECTORY', '目标路径不是目录', false, ['retry_step'], false],
-  ['ASTER-FS-OUTSIDE-WORKSPACE', '路径超出工作区范围', false, ['manual_takeover'], true],
-  ['ASTER-FS-READ-ONLY', '工作区或文件为只读', false, ['open_settings'], false],
-  ['ASTER-FS-TOO-LARGE', '文件过大，仅可预览', false, ['reduce_scope'], false],
-  ['ASTER-FS-BINARY', '二进制文件不支持文本编辑', false, ['manual_takeover'], false],
-  ['ASTER-FS-ENCODING', '文件编码不受支持', false, ['open_settings'], false],
-  ['ASTER-FS-CHANGED', '文件已被外部修改', true, ['retry_step', 'manual_takeover'], false],
-  ['ASTER-FS-DISK-FULL', '磁盘空间不足', true, ['reduce_scope'], true],
-  ['ASTER-FS-INVALID-ARGS', '文件参数不合法', false, ['manual_takeover'], false],
-  ['ASTER-FS-INTERNAL', '文件操作内部错误', false, ['copy_diagnostics'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
+const AGENT_ERROR_META = [
+  ['ASTER-AGENT-UNAVAILABLE', 'Agent 进程暂不可用', true, ['retry', 'copy_diagnostics'], true],
+  [
+    'ASTER-AGENT-SEQ-INVALID',
+    'Agent 消息序号非法',
+    false,
+    ['manual_takeover', 'copy_diagnostics'],
+    true,
+  ],
+] as const satisfies readonly ErrorMetaRow[];
+
+const TASK_ERROR_META = [
+  [
+    'ASTER-TASK-STATE-INVALID',
+    '任务状态迁移不合法',
+    false,
+    ['manual_takeover', 'copy_diagnostics'],
+    true,
+  ],
+  ['ASTER-TASK-QUOTA-EXCEEDED', '任务超出租户配额', true, ['retry'], true],
+  ['ASTER-PLAN-INVALID', '计划结构不合法', false, ['reduce_scope'], false],
+  ['ASTER-PLAN-STEP-NOT-FOUND', '计划中不存在该步骤', false, ['reduce_scope'], false],
+  ['ASTER-USER-CANCELLED', '用户主动取消任务', false, ['manual_takeover'], false],
+  ['ASTER-TODO-LIMIT', '待办条目超出上限', false, ['reduce_scope'], false],
+  ['ASTER-TODO-VERSION-CONFLICT', '待办版本冲突，需重新读取', true, ['retry_step'], false],
+] as const satisfies readonly ErrorMetaRow[];
+
+const TOOL_ERROR_META = [
+  ['ASTER-NOT-EXECUTED', '工具调用未执行（批次前置失败）', true, ['retry_step'], false],
+  ['ASTER-POLICY-DENIED', '工具调用被策略拒绝', false, ['open_settings'], false],
+  ['ASTER-APPROVAL-REQUIRED', '工具调用需要人工审批', false, ['manual_takeover'], false],
+  ['ASTER-APPROVAL-INVALID', '审批决定不合法', false, ['manual_takeover'], false],
+  ['ASTER-APPROVAL-EXPIRED', '审批已过期', true, ['retry'], false],
+  ['ASTER-APPROVAL-REPLAY', '审批令牌被重放', false, ['manual_takeover'], true],
+  ['ASTER-ASK-EXPIRED', '向用户追问的等待窗口已过', true, ['retry'], false],
+] as const satisfies readonly ErrorMetaRow[];
+
+const WORKSPACE_ERROR_META = [
   ['ASTER-WORKSPACE-UNTRUSTED', '工作区尚未信任，写入被拒绝', false, ['manual_takeover'], false],
   ['ASTER-WORKSPACE-EXISTS', '目标工作区已存在', false, ['retry_step'], false],
   [
@@ -151,45 +254,102 @@ const EXTENDED_ERROR_META = [
     ['copy_diagnostics'],
     true,
   ],
+] as const satisfies readonly ErrorMetaRow[];
+
+const FS_ERROR_META = [
+  ['ASTER-FS-NOT-FOUND', '文件或目录不存在', false, ['reduce_scope'], false],
+  ['ASTER-FS-PERMISSION', '没有访问该路径的权限', false, ['open_settings'], true],
+  ['ASTER-FS-NOT-DIRECTORY', '目标路径不是目录', false, ['reduce_scope'], false],
+  ['ASTER-FS-NOT-A-DIRECTORY', '目标路径不是目录', false, ['reduce_scope'], false],
+  ['ASTER-FS-IS-DIRECTORY', '目标是目录，不能按文件读取', false, ['reduce_scope'], false],
+  ['ASTER-FS-OUTSIDE-WORKSPACE', '路径超出工作区范围', false, ['reduce_scope'], true],
+  ['ASTER-FS-READ-ONLY', '工作区或文件为只读', false, ['open_settings'], false],
+  ['ASTER-FS-TOO-LARGE', '文件过大，仅可预览', false, ['reduce_scope'], false],
+  ['ASTER-FS-BINARY', '二进制文件不支持文本编辑', false, ['reduce_scope'], false],
+  ['ASTER-FS-ENCODING', '文件编码不受支持', false, ['reduce_scope'], false],
+  ['ASTER-FS-CHANGED', '文件已被外部修改', true, ['retry_step', 'manual_takeover'], false],
+  ['ASTER-FS-PATCH-CONFLICT', '补丁应用冲突', true, ['retry_step'], false],
+  ['ASTER-FS-DISK-FULL', '磁盘空间不足', true, ['reduce_scope'], true],
+  ['ASTER-FS-INVALID-ARGS', '文件参数不合法', false, ['manual_takeover'], false],
+  ['ASTER-FS-INTERNAL', '文件操作内部错误', false, ['copy_diagnostics'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
+const SEARCH_ERROR_META = [
+  ['ASTER-SEARCH-REGEX-INVALID', '检索正则表达式不合法', false, ['reduce_scope'], false],
+] as const satisfies readonly ErrorMetaRow[];
+
+const TERM_ERROR_META = [
+  ['ASTER-TERM-BLOCKED', '终端命令被策略拦截', false, ['open_settings'], true],
+  ['ASTER-TERM-ENV-NOT-ALLOWED', '终端环境变量不被允许', false, ['open_settings'], false],
+  ['ASTER-TERM-SPAWN-FAILED', '终端进程启动失败', true, ['retry'], true],
+  ['ASTER-TERM-TIMEOUT', '终端命令执行超时', true, ['retry'], false],
+  ['ASTER-TERM-OUTPUT-LIMIT', '终端输出超出上限', false, ['reduce_scope'], false],
+  ['ASTER-UI-NO-ACTIVE-WINDOW', '没有可用的活动窗口', false, ['manual_takeover'], false],
+] as const satisfies readonly ErrorMetaRow[];
+
+const CKPT_ERROR_META = [
+  ['ASTER-CKPT-NOT-FOUND', 'Checkpoint 不存在', false, ['retry_step'], false],
+  ['ASTER-CKPT-CONFLICT', 'Checkpoint 引用冲突', true, ['retry_step'], false],
+  ['ASTER-CKPT-CORRUPT', 'Checkpoint 内容校验失败', false, ['copy_diagnostics'], true],
+  ['ASTER-CKPT-ROLLBACK-FAILED', 'Checkpoint 恢复失败', false, ['manual_takeover'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
+const MODEL_ERROR_META = [
+  ['ASTER-MODEL-BAD-REQUEST', '模型请求参数不合法', false, ['reduce_scope'], false],
+  ['ASTER-MODEL-AUTH', '模型认证失败', false, ['reconfigure_key'], true],
+  ['ASTER-MODEL-QUOTA', '模型额度已耗尽', false, ['reconfigure_key', 'switch_model'], true],
+  ['ASTER-MODEL-RATE-LIMIT', '模型请求被限流', true, ['retry', 'switch_model'], true],
+  ['ASTER-MODEL-CONTEXT', '超出模型上下文窗口', true, ['reduce_scope', 'switch_model'], false],
+  ['ASTER-MODEL-SERVER', '模型服务端错误', true, ['retry', 'switch_model'], true],
+  ['ASTER-MODEL-NETWORK', '模型网络请求失败', true, ['retry'], true],
+  ['ASTER-MODEL-TIMEOUT', '模型请求超时', true, ['retry'], true],
+  ['ASTER-MODEL-STREAM-STALLED', '模型流式输出停滞', true, ['retry'], true],
+  ['ASTER-MODEL-CONTENT-FILTER', '内容被安全策略拦截', false, ['reduce_scope'], false],
+  ['ASTER-MODEL-CANCELLED', '模型请求已取消', false, ['retry'], false],
+  ['ASTER-MODEL-TOOL-ARGS-INVALID', '模型返回的工具参数不合法', false, ['retry_step'], false],
+  ['ASTER-MODEL-STREAM-MALFORMED', '模型流式响应结构损坏', true, ['retry'], true],
+  ['ASTER-MODEL-UNKNOWN', '模型请求未知错误', true, ['retry', 'copy_diagnostics'], true],
+  ['ASTER-MODEL-EGRESS-DENIED', '出站请求被白名单拦截', false, ['open_settings'], true],
+  ['ASTER-MODEL-ENDPOINT-UNKNOWN', '模型端点未登记', false, ['open_settings'], false],
+  ['ASTER-MODEL-CASSETTE-MISS', '录制回放缺少对应磁带', false, ['copy_diagnostics'], true],
+  ['ASTER-MODEL-TOKEN-DRIFT', 'token 计数与估算漂移超阈', true, ['retry_step'], false],
+  ['ASTER-DEP-CREDENTIAL-MISSING', '缺少依赖所需的凭证', false, ['reconfigure_key'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
+const SETTINGS_ERROR_META = [
   ['ASTER-SETTINGS-INVALID', '设置参数不合法', false, ['open_settings'], false],
   ['ASTER-SETTINGS-STORE', '设置读写失败', true, ['retry', 'open_settings'], true],
   ['ASTER-SECRET-UNAVAILABLE', '系统密钥存储不可用', false, ['open_settings'], true],
   ['ASTER-SECRET-DECRYPT', '密钥解密失败', false, ['reconfigure_key'], true],
-  ['ASTER-MODEL-UNAVAILABLE', '模型端点不可用', true, ['retry', 'switch_model'], true],
-  ['ASTER-MODEL-AUTH', '模型认证失败', false, ['reconfigure_key'], true],
-  ['ASTER-MODEL-NETWORK', '模型网络请求失败', true, ['retry'], true],
-  ['ASTER-MODEL-RATE-LIMIT', '模型请求被限流', true, ['retry', 'switch_model'], true],
-  [
-    'ASTER-MODEL-CONTEXT-SMALL',
-    '模型上下文窗口不足',
-    false,
-    ['reduce_scope', 'switch_model'],
-    false,
-  ],
-] as const satisfies readonly (readonly [
-  ErrorCode,
-  string,
-  boolean,
-  readonly RecoverAction[],
-  boolean,
-])[];
+] as const satisfies readonly ErrorMetaRow[];
+
+/** 与 `ERROR_CODES` 的分组顺序一一对应，便于逐域核对 */
+const ERROR_META = [
+  ...CORE_ERROR_META,
+  ...IPC_ERROR_META,
+  ...AGENT_ERROR_META,
+  ...TASK_ERROR_META,
+  ...TOOL_ERROR_META,
+  ...WORKSPACE_ERROR_META,
+  ...FS_ERROR_META,
+  ...SEARCH_ERROR_META,
+  ...TERM_ERROR_META,
+  ...CKPT_ERROR_META,
+  ...MODEL_ERROR_META,
+  ...SETTINGS_ERROR_META,
+] as const;
 
 /**
- * 扩展码按元数据表构造。
+ * 元数据表构造注册表。
  * `Object.fromEntries` 的索引签名无法被 TS 收敛到具体键联合，故用双断言；
  * 运行时完整性由 `contracts.test.ts` 断言键数等于 `ERROR_CODES.length` 兜底。
  */
-const EXTENDED_ERROR_REGISTRY = Object.fromEntries(
-  EXTENDED_ERROR_META.map(([code, message, retryable, recoverActions, reportTelemetry]) => [
+export const ERROR_REGISTRY: Record<ErrorCode, ErrorDefinition> = Object.fromEntries(
+  ERROR_META.map(([code, message, retryable, recoverActions, reportTelemetry]) => [
     code,
     { message, retryable, recoverActions, reportTelemetry },
   ]),
 ) as unknown as Record<ErrorCode, ErrorDefinition>;
-
-export const ERROR_REGISTRY: Record<ErrorCode, ErrorDefinition> = {
-  ...BASE_ERROR_REGISTRY,
-  ...EXTENDED_ERROR_REGISTRY,
-};
 
 /** 允许出现在 details 的标量值；禁止对象、数组与文件正文 */
 export const ErrorDetailsSchema = z.record(

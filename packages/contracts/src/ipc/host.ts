@@ -241,6 +241,25 @@ export const fsWatch = defineIpcChannel({
   idempotent: false,
 });
 
+export const workspaceSetTrust = defineIpcChannel({
+  name: 'aster.v1.workspace.setTrust',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    workspaceId: WorkspaceIdSchema,
+    // CR 写的是 trusted|untrusted，M1 实现为 trusted|restricted；以实现为准
+    trust: z.enum(['trusted', 'restricted']),
+  }),
+  response: z.object({
+    workspaceId: WorkspaceIdSchema,
+    trustState: z.enum(['trusted', 'restricted']),
+  }),
+  errorCodes: [...IPC_ERRORS, 'ASTER-FS-INVALID-ARGS', 'ASTER-WORKSPACE-UNTRUSTED'],
+  timeoutMs: 3_000,
+  permission: 'workspace.write',
+  idempotent: true,
+});
+
 const ModelSettingsRecordSchema = z.object({
   endpointId: z.string().min(1).max(64),
   label: z.string().min(1).max(64),
@@ -373,18 +392,51 @@ export const modelChat = defineIpcChannel({
       completionTokens: z.number().int().min(0),
     }),
   }),
+  /**
+   * 只列 model-provider 已实现的归一化码（逐个对齐 `packages/model-provider/src/errors.ts`），
+   * 不列不存在的 `ASTER-MODEL-UNAVAILABLE` / `ASTER-MODEL-CONTEXT-SMALL`。
+   */
   errorCodes: [
     ...IPC_ERRORS,
-    'ASTER-MODEL-UNAVAILABLE',
+    'ASTER-MODEL-BAD-REQUEST',
     'ASTER-MODEL-AUTH',
-    'ASTER-MODEL-NETWORK',
+    'ASTER-MODEL-QUOTA',
     'ASTER-MODEL-RATE-LIMIT',
-    'ASTER-MODEL-CONTEXT-SMALL',
+    'ASTER-MODEL-CONTEXT',
+    'ASTER-MODEL-SERVER',
+    'ASTER-MODEL-NETWORK',
+    'ASTER-MODEL-TIMEOUT',
+    'ASTER-MODEL-STREAM-STALLED',
+    'ASTER-MODEL-CONTENT-FILTER',
+    'ASTER-MODEL-CANCELLED',
+    'ASTER-MODEL-TOOL-ARGS-INVALID',
+    'ASTER-MODEL-STREAM-MALFORMED',
+    'ASTER-MODEL-UNKNOWN',
+    'ASTER-MODEL-EGRESS-DENIED',
+    'ASTER-MODEL-ENDPOINT-UNKNOWN',
+    'ASTER-MODEL-CASSETTE-MISS',
+    'ASTER-DEP-CREDENTIAL-MISSING',
   ],
   timeoutMs: 60_000,
   permission: 'model.invoke',
   idempotent: false,
 });
+
+export const fsUnwatch = defineIpcChannel({
+  name: 'aster.v1.fs.unwatch',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    subscriptionId: z.string().min(1).max(128),
+  }),
+  response: z.object({ ok: z.literal(true) }),
+  errorCodes: [...IPC_ERRORS, 'ASTER-FS-INVALID-ARGS'],
+  timeoutMs: 2_000,
+  permission: 'fs.read',
+  idempotent: true,
+});
+
+export type WorkspaceSetTrustResult = z.infer<typeof workspaceSetTrust.response>;
 
 export type WorkspaceOpenResult = z.infer<typeof workspaceOpen.response>;
 export type WorkspaceCreateResult = z.infer<typeof workspaceCreate.response>;
