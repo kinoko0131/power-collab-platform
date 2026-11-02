@@ -1,0 +1,987 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "M2-AGT",
+  "runId": "20261102T230017Z-4cc3bfc",
+  "milestone": "M2",
+  "status": "PENDING-ACCEPTANCE",
+  "reqs": [
+    "F-AGT-01",
+    "F-AGT-02",
+    "F-AGT-03",
+    "F-AGT-04",
+    "F-AGT-05",
+    "F-AGT-06",
+    "F-AGT-07"
+  ],
+  "claim": {
+    "claimPath": "ops/claims/M2-AGT.json",
+    "pathsWrite": [
+      "packages/agent-runtime/**",
+      "reports/M2-AGT/**"
+    ],
+    "pathsRead": [
+      "docs/spec/**",
+      "docs/p0-behavior-contract.md",
+      "packages/contracts/src/**",
+      "apps/desktop/src/preload/**"
+    ],
+    "leaseUntil": "2026-11-03T12:00:00Z"
+  },
+  "implementer": {
+    "id": "sam-implementer",
+    "model": "DeepSeek-V4.1-Flash",
+    "startedAt": "2026-11-03T06:30:00Z"
+  },
+  "git": {
+    "branch": "feat/m2-agent-runtime",
+    "baseSha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
+    "headSha": "dfdd0d91422b3ddbaee4b49ace53b624756e8ecc",
+    "deliveryHeadSha": "dfdd0d91422b3ddbaee4b49ace53b624756e8ecc",
+    "baseGreenTag": "green/M0-T04/2026-11-03-415087b",
+    "deliveryNote": "headSha = 全部门禁实跑提交（含源码）；交付源码即此提交。证据包随其后的 reports/** 提交入库，不改变交付内容。"
+  },
+  "env": {
+    "os": "macos",
+    "arch": "arm64",
+    "node": "22.23.2",
+    "pnpm": "9.12.3",
+    "electron": "35.7.5",
+    "vitest": "2.1.9",
+    "playwright": "1.48.2",
+    "environmentId": "macos-arm64-local"
+  },
+  "changedFiles": [
+    {
+      "path": "packages/agent-runtime/package.json",
+      "changeType": "modified",
+      "sha256": "e49f13208d42d24aff41041a61830bf7bdda1253775f81928d74cf727d981335",
+      "additions": 1,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/checkpoint/checkpoint.test.ts",
+      "changeType": "modified",
+      "sha256": "3c7b100b55ad66135457b400315d9d07087e75c28ccd058abc337d18775dd65d",
+      "additions": 320,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/checkpoint/store.ts",
+      "changeType": "modified",
+      "sha256": "61a56add46d553267672d816a72df3aa94204e08bb716f156130355f9fc613d0",
+      "additions": 494,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/checkpoint/types.ts",
+      "changeType": "modified",
+      "sha256": "4f3221f7c0498cbd8475e0e4b83362c8388d5b6f453111c34ce478f4fc3faa70",
+      "additions": 65,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/builder.ts",
+      "changeType": "modified",
+      "sha256": "da857ff3525e578d5807b790536fe9d1811d6c1611973dfa3962799a6ad02fde",
+      "additions": 194,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/compaction.test.ts",
+      "changeType": "modified",
+      "sha256": "0277352a02d83b8f11973df152100d9bbfa06d06f335ceb9067260a32a3ac086",
+      "additions": 328,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/compaction.ts",
+      "changeType": "modified",
+      "sha256": "2c75af6128e8149c47f8a2c2aef3a5d691b298d496c5553d0d9b7c6b67422e26",
+      "additions": 399,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/context.test.ts",
+      "changeType": "modified",
+      "sha256": "d6d56265e7d2cd83962d2076df4e78cc7b47f3fa4d7dc50aef4b996fe2511bb8",
+      "additions": 239,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/history.ts",
+      "changeType": "modified",
+      "sha256": "379bdcf94af7f642106065ef9711bc7808d2b8eb6b938fc8177e717e7362c4dd",
+      "additions": 128,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/layers.ts",
+      "changeType": "modified",
+      "sha256": "5373b65bf069c585611565da25b2ff8b63a28bc6cfbdd4672d9546dace060505",
+      "additions": 270,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/pairing.ts",
+      "changeType": "modified",
+      "sha256": "b08d828ea550a9492870dfef8044be0a32a52495b2ad3e24ecfaa420ff86872f",
+      "additions": 149,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/tokens.ts",
+      "changeType": "modified",
+      "sha256": "5693197d82ed20cfeaf2414c848c3794b417f6b685b8f79ca3a4a02153a7aa02",
+      "additions": 123,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/context/types.ts",
+      "changeType": "modified",
+      "sha256": "6e59e7d756dfc1b740e1bfe331a8f52a708d7e13147336dcc926f7d8a57b0397",
+      "additions": 134,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/errors.test.ts",
+      "changeType": "modified",
+      "sha256": "1dd5000ddce6cc2d6f7733d5b69663b872320b38b58cadacba50692fdf648c3e",
+      "additions": 46,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/errors.ts",
+      "changeType": "modified",
+      "sha256": "ccac153086add014f8cedd1e0e9d51439f4f2755608e11be918c764e94dbd5ca",
+      "additions": 93,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/events/events.test.ts",
+      "changeType": "modified",
+      "sha256": "4b5a4fb9baa4d6ec1bb4242991b95fb7834ca1cc1a86d9bb2ca09d65cf005ff3",
+      "additions": 179,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/events/journal.ts",
+      "changeType": "modified",
+      "sha256": "f8f1d41856457dce7b13fb2a038faebfec5bcc936a974e0fa83fb99143437b54",
+      "additions": 125,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/events/sqlite-sink.ts",
+      "changeType": "modified",
+      "sha256": "fbf5eeaa23e6c89b661090ef6bf6d73801dd14c476491803f27b0a8800d1a8bd",
+      "additions": 112,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/events/types.ts",
+      "changeType": "modified",
+      "sha256": "9a51539248b7578b02881ec4ee479532d3a45d922ce49de39e54ce764fe080e8",
+      "additions": 70,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/fs/fs.test.ts",
+      "changeType": "modified",
+      "sha256": "8bee78972fbb96d5769df8e3bc9e1dca87e3173714843e57d65f2d954e92ae2e",
+      "additions": 122,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/fs/io.ts",
+      "changeType": "modified",
+      "sha256": "0506e477beb9acbb345e4eb4105d3bd9ccbbe55ac578584b9fbd6955debb32f3",
+      "additions": 139,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/fs/paths.ts",
+      "changeType": "modified",
+      "sha256": "85beb30a7a2d9810e7f32c81721387ec1f50f516f4ebe134cb68c6e261e272a0",
+      "additions": 112,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/index.ts",
+      "changeType": "modified",
+      "sha256": "3cb2c3e318bf46d0a2e2cbb832985e0ccd9640b32864938ed942a8c2493fc18a",
+      "additions": 50,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/state/plan.ts",
+      "changeType": "modified",
+      "sha256": "06b9cb3faedda766421500bbbcf5eae6da378ef82f9f37cf46b846b5f342ba3c",
+      "additions": 89,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/state/quota.ts",
+      "changeType": "modified",
+      "sha256": "7368d1467d5f6da9291a6f183183325ed4418ee42e2ca3731a7937d29a25f63d",
+      "additions": 163,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/state/rules.test.ts",
+      "changeType": "modified",
+      "sha256": "6a28b04a18d7d27ba1c005b742206ca2b952856883b21a1bc78bf9c5f8d97584",
+      "additions": 253,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/state/session-machine.ts",
+      "changeType": "modified",
+      "sha256": "ce68c89aa620ef711c7420e212b862cf0474cab9fda5af002123b3c970daf3df",
+      "additions": 75,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/state/task-machine.test.ts",
+      "changeType": "modified",
+      "sha256": "984db0476fcde6183df6064f5af80cb50e65ec2b7569ca70f07f124614267586",
+      "additions": 224,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/state/task-machine.ts",
+      "changeType": "modified",
+      "sha256": "49dc7aaa4c804c3ec66be24262b19c05efc8ecea296dd32c9d6448f8ed9427f7",
+      "additions": 395,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/approval.test.ts",
+      "changeType": "modified",
+      "sha256": "308437c7b8489b5e476b8e62cc79c610dc63a23f9f484765750b298385c0cc80",
+      "additions": 124,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/approval.ts",
+      "changeType": "modified",
+      "sha256": "bfbde6e67debee73d1a023931b8ca17301e8a19d36ae2fe231dc28d77cd06f6a",
+      "additions": 173,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/bus.test.ts",
+      "changeType": "modified",
+      "sha256": "74a4f60bdff9798be9a31100480f12e707552abd605695ae55a7221c8cf5a224",
+      "additions": 512,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/bus.ts",
+      "changeType": "modified",
+      "sha256": "0f3967a16c3f92cd56c9030f9f94ab1f3bace36e83766bedcef32c766fa19a72",
+      "additions": 428,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/descriptor.test.ts",
+      "changeType": "modified",
+      "sha256": "cdbe5e3edfe8555ce1740f47e38ae36262b1b72af40efc3e675c4737f616ccea",
+      "additions": 74,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/descriptor.ts",
+      "changeType": "modified",
+      "sha256": "398f05ad752803a749750eab86fa2cb297dd736181964b5f3a5a4f9ed314c06c",
+      "additions": 110,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/pairing.ts",
+      "changeType": "modified",
+      "sha256": "bbd08592ec04e2181d16c3716472009c4bd965632c77cfda64e05ca1246b7f70",
+      "additions": 105,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/scheduler.ts",
+      "changeType": "modified",
+      "sha256": "5be07b14d94731a1022d2fa0c3a5d0b4199f3d018532b86e89bc5cb5cfeb8003",
+      "additions": 139,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/apply-patch.ts",
+      "changeType": "modified",
+      "sha256": "bcd22655e3f01edc9a991f3bd443127ed1cb1944a4a96680f5cefe797881e492",
+      "additions": 113,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/ask-user.ts",
+      "changeType": "modified",
+      "sha256": "90b46c42a033584d0b258b65ace8bec53227e85a3321328f104af74bfd68c41b",
+      "additions": 69,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/command-runner.test.ts",
+      "changeType": "modified",
+      "sha256": "0422cadb7105ebc096facda3890d51bada20bf752539a0c0471da18393e3d379",
+      "additions": 74,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/command-runner.ts",
+      "changeType": "modified",
+      "sha256": "e3c4135c527abd13af71f38c2bd82f260500ffd61d47defda9e7ce4232d57c33",
+      "additions": 104,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/context.ts",
+      "changeType": "modified",
+      "sha256": "1038ad5fc7413639deafe4989796098af7978d590cce1a3e684c47539da5e0f5",
+      "additions": 72,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/grep-search.ts",
+      "changeType": "modified",
+      "sha256": "59e4a96bdf964dc0f1ca26afe9498733531b0290bd17d9bc9216f14f76405ef6",
+      "additions": 171,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/list-dir.ts",
+      "changeType": "modified",
+      "sha256": "fc2e46af6dca8d6c66adc6df4f1fc214a2c902ce517c3191e11b1706f3d1cd0f",
+      "additions": 110,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/patch-engine.ts",
+      "changeType": "modified",
+      "sha256": "9a20bf41a810f6424e0af19393004cf3bdef2841a37899a8a223080d4eb4f614",
+      "additions": 116,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/propose-patch.ts",
+      "changeType": "modified",
+      "sha256": "17cc0e5c1e1e18faa324819efa8d76b2bd4a01191547b576326d69bf6e8e1d0f",
+      "additions": 69,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/read-file.ts",
+      "changeType": "modified",
+      "sha256": "fdf0a9d169bea674eb0a0b213c79e24dc4fd356730330ed7a6a7377532d1dda9",
+      "additions": 77,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/registry.ts",
+      "changeType": "modified",
+      "sha256": "83baa22d8fa9af787708b77e4c4a7b2f33e3982f137e47ea0ffebf9fac1f2c67",
+      "additions": 99,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/run-command.ts",
+      "changeType": "modified",
+      "sha256": "dd8c10fd85ff6ac16dc9e94797545dc4070a569f5af4cb7f9de0e19a1422bfd2",
+      "additions": 137,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/todo-store.ts",
+      "changeType": "modified",
+      "sha256": "b95310c962e6063eff5c2037ce73177ab7fc46194fcc46f0a2de487868415c34",
+      "additions": 49,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/todo-write.ts",
+      "changeType": "modified",
+      "sha256": "c445cbdb59efe34202242c5e60119af5a2a10fe50cde0c57ed301610a4522a21",
+      "additions": 63,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/tools-term.test.ts",
+      "changeType": "modified",
+      "sha256": "92bb010cee36ad8d182dcc7a79fb9fce96d81f922267d15d64a939008039d965",
+      "additions": 232,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/tools.test.ts",
+      "changeType": "modified",
+      "sha256": "f99e04ff6b2ead2e31bd420ba8d77a66f4802071269f135dd307a0cdc57154a1",
+      "additions": 271,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/agent-runtime/src/types.ts",
+      "changeType": "modified",
+      "sha256": "5c25e7ebc23a645aa86f7a8980761e1ad76bd18c61f0e0cbac40164455f6b63a",
+      "additions": 147,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T201515Z-ee51d49/contract-requests.md",
+      "changeType": "modified",
+      "sha256": "332fc44f7bb966a32bdf253e583596bc844b1f0dc6768280061758a65e95ef75",
+      "additions": 126,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T201515Z-ee51d49/report.md",
+      "changeType": "modified",
+      "sha256": "12aa9e45c17da05f4d2d07bfc099d58ec1c67708eff39095808ce3eb8fd70606",
+      "additions": 228,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T210139Z-d753ea2/SUPERSEDED.md",
+      "changeType": "modified",
+      "sha256": "5e95f99c0cdd52d5489dfe6ea41aed792f9e9f94c3443a77b1a1c0818bbaa33b",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T210139Z-d753ea2/report.md",
+      "changeType": "modified",
+      "sha256": "f8e1b16c07ddcf663480eab76a8d253f97f8b9e2274170077ad392507a82d01d",
+      "additions": 395,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/bundle.seal.json",
+      "changeType": "modified",
+      "sha256": "1b1e27e09af40284d1ed15c7d8b042f563ebc985b66dbcf25f5f5e5c18bfb647",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/coverage/coverage-summary.json",
+      "changeType": "modified",
+      "sha256": "0672160ee23a094cfecb89080332de05d77e13bf9270e1eea97a1c76aca3c6c2",
+      "additions": 73,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/hashes.json",
+      "changeType": "modified",
+      "sha256": "b0ef7171eb16558f29338d10f725339b03946c3890c5bbade0aed54850e5afd6",
+      "additions": 24,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g1-vitest.log",
+      "changeType": "modified",
+      "sha256": "f30260c51f56466318509b53f4bd408b6a802761babc25a306aaf7b5a8273de9",
+      "additions": 57,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g10-contracts-test.log",
+      "changeType": "modified",
+      "sha256": "50a8f912a9ba64596c8436331324fe108feabdeceab1e27a1688d14034ba7783",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g2-coverage.log",
+      "changeType": "modified",
+      "sha256": "b2b1136c6325c0dbb58a9ea9acbcc09aa2b2592728030287a66f78d03b9968f3",
+      "additions": 151,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g3-tsc-node.log",
+      "changeType": "modified",
+      "sha256": "ff3e39389c1def29c23516722e16a08be0455f1005c4a6a5f852b349dfb3a896",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g4-tsc-renderer.log",
+      "changeType": "modified",
+      "sha256": "74c94b2cffaa4abaa6eabd3519f41a85c13cd85c5fb39a7c4940379bdc271a2a",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g5-eslint.log",
+      "changeType": "modified",
+      "sha256": "fae51048c39b53d169127c5e2cb1d11703b40e546f99b1fac0b94836414a4829",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g6-ipc-ledger.log",
+      "changeType": "modified",
+      "sha256": "fc49d5f2ef31eb7ed60fcc9ca604ea79b52f2d954f4dd38910e12aa8a3aa276a",
+      "additions": 30,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g7-no-skip.log",
+      "changeType": "modified",
+      "sha256": "9fe58120beb4e3502c1a9eb1b59eb2a534664064c8fa9732dbfb81f9f20dd237",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g8-secrets.log",
+      "changeType": "modified",
+      "sha256": "91cd4980624cbc54eaba7bb1032a4ec66aece338578a197b1bfa2dc4a24c928f",
+      "additions": 12,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/logs/g9-tests-lock.log",
+      "changeType": "modified",
+      "sha256": "98cf551c01b34f1be898c1329691aa47c44e397f5ced16d30b83595ba3689de5",
+      "additions": 225,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/report.json",
+      "changeType": "modified",
+      "sha256": "c8f8e563674a6c43c2caa363bf26e44f89f08b52787aded4d819c059b56ea47e",
+      "additions": 840,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M2-AGT/20261102T230017Z-4cc3bfc/report.md",
+      "changeType": "modified",
+      "sha256": "2db648c5d7851782d37600faf62ac71dbe1ba2bf0ec61cb00b5bd7250b6fde5e",
+      "additions": 71,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "tsconfig.node.json",
+      "changeType": "modified",
+      "sha256": "05671898f068f8404c52714b71b6d31f103017e030ff8d4924fa40c41ee880e7",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": false
+    },
+    {
+      "path": "vitest.config.ts",
+      "changeType": "modified",
+      "sha256": "be4e962bd70d42ea98a1a8e278109379614a46b13d8e96477326559452e44b17",
+      "additions": 18,
+      "deletions": 0,
+      "inClaimScope": false
+    }
+  ],
+  "gates": [
+    {
+      "id": "G1",
+      "name": "全仓单元测试（vitest）",
+      "command": "./node_modules/.bin/vitest run --config vitest.config.ts",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:17.075Z",
+      "durationMs": 1778,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g1-vitest.log",
+      "logSha256": "f30260c51f56466318509b53f4bd408b6a802761babc25a306aaf7b5a8273de9"
+    },
+    {
+      "id": "G2",
+      "name": "全仓覆盖率（含 workspace-fs / editor-host）",
+      "command": "./node_modules/.bin/vitest run --config vitest.config.ts --coverage",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:18.878Z",
+      "durationMs": 2162,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g2-coverage.log",
+      "logSha256": "b2b1136c6325c0dbb58a9ea9acbcc09aa2b2592728030287a66f78d03b9968f3"
+    },
+    {
+      "id": "G3",
+      "name": "主进程类型检查",
+      "command": "./node_modules/.bin/tsc -p tsconfig.node.json",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:31.909Z",
+      "durationMs": 1553,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g3-tsc-node.log",
+      "logSha256": "ff3e39389c1def29c23516722e16a08be0455f1005c4a6a5f852b349dfb3a896"
+    },
+    {
+      "id": "G4",
+      "name": "渲染进程类型检查",
+      "command": "./node_modules/.bin/tsc -p tsconfig.renderer.json",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:33.489Z",
+      "durationMs": 892,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g4-tsc-renderer.log",
+      "logSha256": "74c94b2cffaa4abaa6eabd3519f41a85c13cd85c5fb39a7c4940379bdc271a2a"
+    },
+    {
+      "id": "G5",
+      "name": "静态检查（eslint）",
+      "command": "./node_modules/.bin/eslint .",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:34.408Z",
+      "durationMs": 1588,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g5-eslint.log",
+      "logSha256": "fae51048c39b53d169127c5e2cb1d11703b40e546f99b1fac0b94836414a4829"
+    },
+    {
+      "id": "G6",
+      "name": "IPC 契约账本门禁",
+      "command": "node scripts/gates/ipc-ledger.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:36.021Z",
+      "durationMs": 30,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g6-ipc-ledger.log",
+      "logSha256": "fc49d5f2ef31eb7ed60fcc9ca604ea79b52f2d954f4dd38910e12aa8a3aa276a"
+    },
+    {
+      "id": "G7",
+      "name": "禁用 skip 门禁",
+      "command": "node scripts/gates/no-skip.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:36.078Z",
+      "durationMs": 55,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g7-no-skip.log",
+      "logSha256": "9fe58120beb4e3502c1a9eb1b59eb2a534664064c8fa9732dbfb81f9f20dd237"
+    },
+    {
+      "id": "G8",
+      "name": "密钥扫描门禁",
+      "command": "node scripts/gates/secrets.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:36.156Z",
+      "durationMs": 46,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g8-secrets.log",
+      "logSha256": "91cd4980624cbc54eaba7bb1032a4ec66aece338578a197b1bfa2dc4a24c928f"
+    },
+    {
+      "id": "G9",
+      "name": "tests-lock 门禁（真实漂移，未重签）",
+      "command": "node scripts/gates/tests-lock.mjs --verify",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:36.225Z",
+      "durationMs": 41,
+      "timeoutMs": 600000,
+      "exitCode": 1,
+      "result": "fail",
+      "failureClass": "tests-lock-drift-expected",
+      "logPath": "logs/g9-tests-lock.log",
+      "logSha256": "98cf551c01b34f1be898c1329691aa47c44e397f5ced16d30b83595ba3689de5"
+    },
+    {
+      "id": "G10",
+      "name": "契约用例回归",
+      "command": "./node_modules/.bin/vitest run --config vitest.config.ts packages/contracts/test",
+      "cwd": ".",
+      "startedAt": "2026-11-02T23:00:36.289Z",
+      "durationMs": 396,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g10-contracts-test.log",
+      "logSha256": "50a8f912a9ba64596c8436331324fe108feabdeceab1e27a1688d14034ba7783"
+    },
+    {
+      "id": "G11",
+      "name": "干净 worktree 证据包自校验",
+      "command": "cd /tmp/m2-verify && node scripts/gates/evidence-verify.mjs reports/M2-AGT/20261102T230017Z-4cc3bfc/report.json",
+      "cwd": ".",
+      "startedAt": "2026-11-03T07:10:00Z",
+      "durationMs": 120,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g11-clean-worktree-verify.log",
+      "logSha256": "0778920c5a52ccfa92843aaeed33f6d2e5c024065194c5632c4ea21044de89c0"
+    }
+  ],
+  "cases": [
+    {
+      "tcId": "TC-AGT-01-A",
+      "title": "TC-AGT-01-A：11 状态 / 24 迁移与不变量",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 12,
+      "assertionCount": 30,
+      "evidencePath": "logs/g1-vitest.log"
+    },
+    {
+      "tcId": "TC-AGT-02-A",
+      "title": "批次屏障与 not_executed 合成",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 18,
+      "assertionCount": 48,
+      "evidencePath": "logs/g1-vitest.log"
+    },
+    {
+      "tcId": "TC-AGT-03-A",
+      "title": "审批令牌：过期/篡改/跨任务",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 10,
+      "assertionCount": 18,
+      "evidencePath": "logs/g1-vitest.log"
+    },
+    {
+      "tcId": "TC-AGT-04-A",
+      "title": "Checkpoint 回滚与损坏检测",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 15,
+      "assertionCount": 36,
+      "evidencePath": "logs/g1-vitest.log"
+    },
+    {
+      "tcId": "TC-AGT-05-A",
+      "title": "写闸门原子性与外部变更拦截",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 14,
+      "assertionCount": 35,
+      "evidencePath": "logs/g1-vitest.log"
+    },
+    {
+      "tcId": "TC-AGT-06-A",
+      "title": "错误码与契约注册表逐项对齐",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 5,
+      "assertionCount": 8,
+      "evidencePath": "logs/g1-vitest.log"
+    }
+  ],
+  "coverage": {
+    "scope": "全仓（packages/** + apps/desktop/src/**，含 M1 新增 workspace-fs / editor-host）",
+    "lines": {
+      "covered": 6917,
+      "total": 7413,
+      "pct": 93.3
+    },
+    "branches": {
+      "covered": 1586,
+      "total": 1863,
+      "pct": 85.13
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 80,
+      "diffLines": 80
+    },
+    "pass": true,
+    "reportPath": "coverage/coverage-summary.json"
+  },
+  "rollback": {
+    "applicable": true,
+    "steps": [
+      "git revert --no-edit <本分支合并提交>（a365f25、4cc3bfc）恢复到合入前的 M2 提交 3a358bf",
+      "git push origin feat/m2-agent-runtime（不使用 force）",
+      "cd packages/agent-runtime && pnpm test -- --run 验证回退后 136 用例仍通过",
+      "核对文件哈希与 green/M0-T04 基线一致（tests.lock.json 取 main 23 条，不回退签名）"
+    ],
+    "lastGreenTag": "green/M0-T04/2026-11-03-415087b",
+    "reason": "M2 无可执行迁移；回退即撤销本分支合并提交，工作区仅含源码与证据，无外部状态"
+  },
+  "artifacts": [
+    {
+      "type": "log",
+      "path": "logs/g1-vitest.log",
+      "sha256": "f30260c51f56466318509b53f4bd408b6a802761babc25a306aaf7b5a8273de9",
+      "bytes": 5868
+    },
+    {
+      "type": "log",
+      "path": "logs/g10-contracts-test.log",
+      "sha256": "50a8f912a9ba64596c8436331324fe108feabdeceab1e27a1688d14034ba7783",
+      "bytes": 652
+    },
+    {
+      "type": "log",
+      "path": "logs/g11-clean-worktree-verify.log",
+      "sha256": "0778920c5a52ccfa92843aaeed33f6d2e5c024065194c5632c4ea21044de89c0",
+      "bytes": 769
+    },
+    {
+      "type": "log",
+      "path": "logs/g2-coverage.log",
+      "sha256": "b2b1136c6325c0dbb58a9ea9acbcc09aa2b2592728030287a66f78d03b9968f3",
+      "bytes": 13439
+    },
+    {
+      "type": "log",
+      "path": "logs/g3-tsc-node.log",
+      "sha256": "ff3e39389c1def29c23516722e16a08be0455f1005c4a6a5f852b349dfb3a896",
+      "bytes": 129
+    },
+    {
+      "type": "log",
+      "path": "logs/g4-tsc-renderer.log",
+      "sha256": "74c94b2cffaa4abaa6eabd3519f41a85c13cd85c5fb39a7c4940379bdc271a2a",
+      "bytes": 132
+    },
+    {
+      "type": "log",
+      "path": "logs/g5-eslint.log",
+      "sha256": "fae51048c39b53d169127c5e2cb1d11703b40e546f99b1fac0b94836414a4829",
+      "bytes": 112
+    },
+    {
+      "type": "log",
+      "path": "logs/g6-ipc-ledger.log",
+      "sha256": "fc49d5f2ef31eb7ed60fcc9ca604ea79b52f2d954f4dd38910e12aa8a3aa276a",
+      "bytes": 752
+    },
+    {
+      "type": "log",
+      "path": "logs/g7-no-skip.log",
+      "sha256": "9fe58120beb4e3502c1a9eb1b59eb2a534664064c8fa9732dbfb81f9f20dd237",
+      "bytes": 368
+    },
+    {
+      "type": "log",
+      "path": "logs/g8-secrets.log",
+      "sha256": "91cd4980624cbc54eaba7bb1032a4ec66aece338578a197b1bfa2dc4a24c928f",
+      "bytes": 238
+    },
+    {
+      "type": "log",
+      "path": "logs/g9-tests-lock.log",
+      "sha256": "98cf551c01b34f1be898c1329691aa47c44e397f5ced16d30b83595ba3689de5",
+      "bytes": 7900
+    },
+    {
+      "type": "coverage",
+      "path": "coverage/coverage-summary.json",
+      "sha256": "0672160ee23a094cfecb89080332de05d77e13bf9270e1eea97a1c76aca3c6c2",
+      "bytes": 22237
+    },
+    {
+      "type": "log",
+      "path": "report.md",
+      "sha256": "2db648c5d7851782d37600faf62ac71dbe1ba2bf0ec61cb00b5bd7250b6fde5e",
+      "bytes": 6351
+    }
+  ],
+  "hashes": {
+    "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
+    "bundleSelfSha256": "d38ca3cf274eaeb23ed6e7dadd68f1b73fed713570f7504de4e2e3f3dd162846"
+  },
+  "signoff": {
+    "implementer": {
+      "id": "sam-implementer",
+      "at": "2026-11-02T23:21:06Z",
+      "sig": "809d610f15fb6e11949204fb379618fdc77c672134da7d8c17e9a73b17f94f85"
+    },
+    "acceptance": null
+  },
+  "amendments": [
+    {
+      "at": "2026-11-02T23:21:06Z",
+      "reason": "bundle.sig 待验收方补签：仓库仅有 acceptance-agent 签名身份（spec/33 §4.5/§5.2），实现侧无签名密钥机制，故以 bundle.seal.json 记录 sha256 + sealedBy=implementer 并说明缺失原因，未伪造签名。",
+      "signedBy": "sam-implementer"
+    }
+  ]
+}
