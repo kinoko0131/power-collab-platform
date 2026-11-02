@@ -1,7 +1,7 @@
 # name: 14-evidence-verify-selftest
 # command: node scripts/gates/evidence-verify.mjs --self-test
-# startedAt: 2026-11-02T21:41:22.002Z
-# durationMs: 28
+# startedAt: 2026-11-02T22:38:23.429Z
+# durationMs: 27
 # exitCode: 0
 
 {
@@ -19,8 +19,8 @@
     "ok": true,
     "hashMismatch": true,
     "errors": [
-      "artifacts[0].sha256 哈希不一致：期望 b21c5a6efad0d66716144c1075596b38ede683a096571dfe7ea4b92546a51c45，实际 e3d7ff96b1ee1e848e36a8946aec79c6e22333dda494f32ca51e2f5d357986a1（/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/evidence-verify-self-test-KR4Gc9/bundle/logs/g1.log）",
-      "gates[0].logSha256 哈希不一致：期望 b21c5a6efad0d66716144c1075596b38ede683a096571dfe7ea4b92546a51c45，实际 e3d7ff96b1ee1e848e36a8946aec79c6e22333dda494f32ca51e2f5d357986a1（/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/evidence-verify-self-test-KR4Gc9/bundle/logs/g1.log）"
+      "artifacts[0].sha256 哈希不一致：期望 b21c5a6efad0d66716144c1075596b38ede683a096571dfe7ea4b92546a51c45，实际 e3d7ff96b1ee1e848e36a8946aec79c6e22333dda494f32ca51e2f5d357986a1（/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/evidence-verify-self-test-TyJU3x/bundle/logs/g1.log）",
+      "gates[0].logSha256 哈希不一致：期望 b21c5a6efad0d66716144c1075596b38ede683a096571dfe7ea4b92546a51c45，实际 e3d7ff96b1ee1e848e36a8946aec79c6e22333dda494f32ca51e2f5d357986a1（/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/evidence-verify-self-test-TyJU3x/bundle/logs/g1.log）"
     ]
   },
   "checked": {

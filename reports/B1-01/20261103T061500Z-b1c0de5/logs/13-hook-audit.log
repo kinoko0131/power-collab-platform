@@ -1,14 +1,14 @@
 # name: 13-hook-audit
 # command: node scripts/gates/hook-audit.mjs
-# startedAt: 2026-11-02T21:41:21.937Z
-# durationMs: 41
+# startedAt: 2026-11-02T22:38:23.368Z
+# durationMs: 39
 # exitCode: 0
 
 {
   "ok": true,
   "mode": "check",
   "checked": 20,
-  "recorded": 0,
+  "recorded": 15,
   "warnings": [
     {
       "sha": "a64bcb380be833cafbef27715d9264c4f5459b6d",
@@ -29,88 +29,13 @@
     {
       "sha": "07654f0c68936b216356240087c421702689ea7c",
       "reason": "no-audit-record"
-    },
-    {
-      "sha": "96843c26994474a56aacc717ac06fe4b072c0fbc",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "3f2ab2f2ee0c185dce1f9eae70dd6ff155dd9251",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "b79781bd57a89075a4f6d12e37eff3ca821a2e8a",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "f9bcbfd315924119938599be29fc808328a9a32e",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "71d1714eab27a707a8cc0a803d0cdb1824a43a53",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "32291c08c655a5f0fc990445d690c4d69c519f44",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "1e29b9caa02c8b7d3d40b409a2fc5f9dec3288c3",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "5507a5100e15a23079d7b64dc6c819184a9092a2",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "8788fa1276b9ec05ecb7c7846b03fdcc4fb3ba2b",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "e0a0048e17580fc06b624ac0164a0966776208b9",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "415087b30176da78969124eb9de2b655eb571a64",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "85f8147271a9bc725a62e2252e44c7d9b7d71ac8",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "9fa52312fd4c14e5f05d2cdbb6777c74a0f2143b",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "681949948579a7492882585d3f8e0a15f04b852b",
-      "reason": "no-audit-record"
     }
   ],
   "strict": false
 }
-[hook-audit] checked=20 recorded=0 warnings=20
+[hook-audit] checked=20 recorded=15 warnings=5
 [hook-audit] a64bcb38 -> no-audit-record
 [hook-audit] f8983919 -> no-audit-record
 [hook-audit] b892db01 -> no-audit-record
 [hook-audit] db2a4b2d -> no-audit-record
 [hook-audit] 07654f0c -> no-audit-record
-[hook-audit] 96843c26 -> no-audit-record
-[hook-audit] 3f2ab2f2 -> no-audit-record
-[hook-audit] fd61e12f -> no-audit-record
-[hook-audit] b79781bd -> no-audit-record
-[hook-audit] f9bcbfd3 -> no-audit-record
-[hook-audit] 71d1714e -> no-audit-record
-[hook-audit] 32291c08 -> no-audit-record
-[hook-audit] 1e29b9ca -> no-audit-record
-[hook-audit] 5507a510 -> no-audit-record
-[hook-audit] 8788fa12 -> no-audit-record
-[hook-audit] e0a0048e -> no-audit-record
-[hook-audit] 415087b3 -> no-audit-record
-[hook-audit] 85f81472 -> no-audit-record
-[hook-audit] 9fa52312 -> no-audit-record
-[hook-audit] 68194994 -> no-audit-record
