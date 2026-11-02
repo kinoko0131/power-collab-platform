@@ -3,10 +3,10 @@
 | 项目 | 值 |
 | --- | --- |
 | 任务 | M3-MDL（模型网关 / 能力降级 / 设置与密钥 / 钉钉登录骨架 / UI 骨架） |
-| 轮次 | 验收 PENDING-FIX 修复（`docs/acceptance/M3-MDL/2026-11-03-m3/verdict.md`） |
+| 轮次 | 验收 PENDING-FIX 修复（r1：`docs/acceptance/M3-MDL/2026-11-03-m3/verdict.md`；r2：`.../2026-11-03-m3-r2/verdict.md`） |
 | runId | `20261103T051500Z-af6fcb0` |
 | 分支 | `feat/m3-gateway-identity`（worktree `/tmp/m3-gateway`，基于 `origin/main` = `fd61e12`；**未新开分支**） |
-| 修复范围 | BI-1…BI-6（见 §1），外加覆盖率入根门禁分母 |
+| 修复范围 | r1：BI-1…BI-6 + 覆盖率入根门禁分母；r2：BI-5 包脚本回归、证据补报 `gate:scope`/`gate:tests-lock` |
 | 状态 | **待验收（PENDING-ACCEPTANCE）**；实现方不自签 GREEN |
 | 环境 | macOS arm64、Node v22.23.2、pnpm 9.12.3、Electron 35.7.5、Vitest 2.1.9 |
 
@@ -19,9 +19,9 @@
 | --- | --- | --- |
 | BI-1 | **已修**：`classifyHttpStatus` 覆盖 5xx 全段（500–599）→ `ASTER-MODEL-SERVER` / `server` / 可重试；429 仍 `rate_limit` 且读取 `Retry-After`；其余 4xx 不可重试 | [errors.ts:133](../../../packages/model-provider/src/errors.ts#L133)；[deepseek.test.ts:196-233](../../../packages/model-provider/test/deepseek.test.ts#L196-L233)；[live-mock.test.ts:80](../../../packages/model-provider/test/live-mock.test.ts#L80) |
 | BI-2 | **已修**：`malformed_chunk` 由 live mock 消费并产生明确错误事件（不污染后续回合）；`slow_first_byte` 按 `timing.json` 注入；控制面 `target` 非白名单 400 拒绝且不入队 | [live-mock.test.ts:131](../../../packages/model-provider/test/live-mock.test.ts#L131)、[:141](../../../packages/model-provider/test/live-mock.test.ts#L141)、[:156](../../../packages/model-provider/test/live-mock.test.ts#L156)；[extra.test.ts:173](../../../services/identity/test/extra.test.ts#L173)；[mock-service.ts](../../../services/identity/src/mock-service.ts)、[faults.ts](../../../services/identity/src/faults.ts) |
-| BI-3 | **已补**：`report.json`（17 个顶层字段 + gates/cases/coverage/artifacts/hashes/amendments）+ `hashes.json` 自哈希；`evidence-verify` 退出 **0** | 本目录 `report.json`、`hashes.json`；§3 第 13 行 |
+| BI-3 | **已补**：`report.json`（17 个顶层字段 + gates/cases/coverage/artifacts/hashes/amendments）+ `hashes.json` 自哈希；`evidence-verify` 退出 **0**；r2 补报 `gate:scope`（0）与 `gate:tests-lock`（**1，红**，待验收方重签） | 本目录 `report.json`、`hashes.json`；§3 第 16 行与 §3.1 |
 | BI-4 | **已修**：`redactText/redactDeep` 在日志写入、诊断包生成、异常序列化三个出口强制脱敏；覆盖 `sk-`、`Bearer`、`api_key=`、URL query、长随机串启发式 | [redaction.ts:14-74](../../../apps/desktop/src/main/services/model-gateway/redaction.ts#L14-L74)、[gateway.ts:87](../../../apps/desktop/src/main/services/model-gateway/gateway.ts#L87)、[diagnostics.ts:54](../../../apps/desktop/src/main/services/model-gateway/diagnostics.ts#L54)、[errors.ts](../../../apps/desktop/src/main/services/model-gateway/errors.ts)；[redaction.test.ts:71](../../../apps/desktop/src/main/services/model-gateway/redaction.test.ts#L71) |
-| BI-5 | **已修**：删除 `services/identity/vitest.config.ts`，身份服务用例由根配置 `include: 'services/**/*.test.ts'` 收集，阈值只有根一套 | [vitest.config.ts:31](../../../vitest.config.ts#L31)、[:40](../../../vitest.config.ts#L40)；`services/identity/vitest.config.ts` 已不存在 |
+| BI-5 | **已修 + r2 收尾**：删除 `services/identity/vitest.config.ts`，身份服务用例由根配置 `include: 'services/**/*.test.ts'` 收集，阈值只有根一套；包脚本改指根配置并限定 `services/identity` | [vitest.config.ts:31](../../../vitest.config.ts#L31)、[:40](../../../vitest.config.ts#L40)；[package.json](../../../services/identity/package.json#L12-L15)；§2.7 |
 | BI-6 | **已补**：`fixtures/mock/model.deepseek-v1/**`、`fixtures/mock/model.private-v1/**` 五件套（manifest/schema/timing/cassette/faults）；HTTP 层用例 C-MDL-04/05/06 走真实 HTTP/SSE | [model.deepseek-v1](../../../fixtures/mock/model.deepseek-v1)、[model.private-v1](../../../fixtures/mock/model.private-v1)、[live-mock.test.ts](../../../packages/model-provider/test/live-mock.test.ts) |
 
 ## 2. 反例与正例（逐项可复核）
@@ -118,6 +118,8 @@
 | 根配置收集 | `vitest run` 收集到 `services/identity/test/{scenarios,extra,profile,http}.test.ts` |
 | 阈值来源 | 仅 [vitest.config.ts](../../../vitest.config.ts) 的 `lines ≥90 / branches ≥75`，无第二套 |
 | 覆盖率分母 | 根 `coverage.include` 含 `services/**/src/**/*.ts`（实测 lines 90.72 / branches 82.97，计入全项目分母） |
+| 包脚本（r2 回归修复） | [package.json](../../../services/identity/package.json#L12-L15)：`cd ../.. && vitest run --config vitest.config.ts services/identity` |
+| `pnpm -C services/identity test` | **exit 0**，4 文件 / 28 用例（修复前 exit 1：`Could not resolve .../services/identity/vitest.config.ts`） |
 
 ## 3. 全量验证（真实退出码，日志同目录 `logs/`）
 
@@ -135,7 +137,23 @@
 | 10 | `gate:secrets` | `node scripts/gates/secrets.mjs` | **0**（扫描 245 文件，命中 0） |
 | 11 | `gate:ipc-ledger` | `node scripts/gates/ipc-ledger.mjs` | **0**（差集 0） |
 | 12 | `gate:coverage-core` | `node scripts/gates/coverage-core.mjs` | **0**（核心 5 文件全部达标） |
-| 13 | `evidence-verify` | `node scripts/gates/evidence-verify.mjs reports/M3-MDL/20261103T051500Z-af6fcb0/report.json` | **0** |
+| 13 | `gate:scope` | `node scripts/gates/scope.mjs --claim reports/M3-MDL/20261103T051500Z-af6fcb0/claim.json --diff origin/main...HEAD` | **0**（**140/140 在 claim 内，越界 0**） |
+| 14 | `gate:tests-lock` | `node scripts/gates/tests-lock.mjs --verify` | **1（红）**：`locked=23 checked=87 drift=64`；**未自签，待验收方重签**（见 §3.1） |
+| 15 | 身份包脚本 | `pnpm -C services/identity test` | **0**（4 文件 / 28 用例） |
+| 16 | `evidence-verify` | `node scripts/gates/evidence-verify.mjs reports/M3-MDL/20261103T051500Z-af6fcb0/report.json` | **0** |
+
+### 3.1 `gate:tests-lock` 红项（如实披露，不自签）
+
+| 项目 | 实测 |
+| --- | --- |
+| 命令 | `node scripts/gates/tests-lock.mjs --verify` |
+| 退出码 | **1** |
+| 计数 | `locked=23` / `checked=87` / **`drift=64`** |
+| drift 拆分 | **8 条 M0 历史**（`docs/acceptance/M0-scaffold/**/cases/*.test.ts`，M2 遗留基线）+ **56 条 M3**（model-provider 7、model-gateway 5、settings 4、identity-client 4、services/identity 4、fixtures 等 32） |
+| 实现方处置 | **未修改、未重签 `tests.lock.json`**（M2 曾因自签被判 AI-01 复发）；本轮只如实报告 drift，重签由验收方在独立分支执行（M3-MDL/2026-11-03-m3-r2） |
+| 状态 | **待验收方重签**；重签后该门禁转绿，本轮不声称其通过 |
+
+原始日志：[logs/14-gate-tests-lock.txt](./logs/14-gate-tests-lock.txt)、[logs/13-gate-scope.txt](./logs/13-gate-scope.txt)、[logs/15-identity-pkg-test.txt](./logs/15-identity-pkg-test.txt)。
 
 ## 4. 覆盖率（根配置，分母含 M3）
 
