@@ -1,19 +1,30 @@
 # name: 21-git-ci-facts
-# command: gh pr view 4 / gh run view 41516768762 / git diff --stat fd61e12..a64bcb3
-# startedAt: 2026-11-02T21:41:50.948Z
-# durationMs: 3407
+# command: bash /tmp/b1r3/facts3.sh
+# startedAt: 2026-11-02T22:46:07.836Z
+# durationMs: 3026
 # exitCode: 0
 
 ### PR #4
-{"baseRefName":"main","headRefName":"chore/gate-hardening","headRefOid":"a64bcb380be833cafbef27715d9264c4f5459b6d","number":4,"state":"OPEN","url":"https://github.com/kinoko0131/power-collab-platform/pull/4"}
-
-### CI run 41516768762
-{"conclusion":"success","databaseId":41516768762,"headSha":"a64bcb380be833cafbef27715d9264c4f5459b6d","status":"completed","workflowName":"CI"}
-
-### CI 步骤结论
-{"conclusion":"success","name":"quality-and-supply-chain"}
-
-### git log fd61e12..a64bcb3
+{"baseRefName":"main","headRefName":"chore/gate-hardening","headRefOid":"8088a7376e0f1ee9124736861f96d7b44e1a5c8f","isDraft":false,"mergeable":"CONFLICTING","number":4,"state":"OPEN","url":"https://github.com/kinoko0131/power-collab-platform/pull/4"}
+### 基线对象存在性
+baseSha fd61e12fa158b3ca0bfef664bd552fde4964a441 cat-file: exists=yes
+old wrong sha fd61e12bb6bfff8b3083a8dc1794a19e52c2d950 cat-file: exists=no
+### 提交序列（fd61e12..HEAD）
+8088a73 fix(gates): 票据校验器按钩子目录解析，兼容演练用的绝对 hooksPath
+b9444eb fix(gates): 自测脚手架改用临时空 hooksPath，避免 no-skip 命中
+7dfdede chore(gates): 回退 tests.lock.json 到权威基线，撤销实现方自签
+088399f chore(gates): 新增 tests.lock 票据闸门，阻断实现方自签锁
+a2c016d docs(b1): 修正 e2e 用例数表述并同步哈希
+52dfc81 chore(b1): 回填证据包引入提交号
+00335f7 chore(b1): 生成证据包 report.json 与 27 项制品哈希
+bf44d1f test(b1): 归档覆盖率摘要、用例结果与 CI 事实
+d74c707 test(b1): 归档其余门禁与 worktree 自测日志（16-20）
+9903fcf test(b1): 归档钩子与证据门禁日志（11-15）
+fce0cac test(b1): 归档锁定集合与阈值反例日志（06-10）
+2792145 test(b1): 归档安装与基线门禁日志（01-05）
+0e1a08b docs(b1): 新增返工证据包说明与签认记录
+0a2b723 chore(b1): 旧证据包移出旧验收件并标注来源
+70051da chore(b1): 放行 reports 证据日志与覆盖率入库
 a64bcb3 docs(b1): 重新采集返工证据（三步伪造判 trace-tree-mismatch）
 f898391 fix(gates): 钩子中止痕迹转 aborted 并判定 trace-tree-mismatch
 b892db0 docs(b1): 补充 CI e2e 验证记录并更新证据包
@@ -21,28 +32,32 @@ db2a4b2 docs(b1): 新增 B1-01 返工证据包（PENDING-ACCEPTANCE）
 07654f0 fix(gates): 修正 post-commit 树字段解析并补正常路径自测
 96843c2 fix(gates): 加固钩子审计树比对、下沉覆盖率阈值并修复 CI e2e 环境
 3f2ab2f feat(gates): 锁定覆盖率阈值、增加钩子审计与工作树封装
-
-### git diff --stat fd61e12..a64bcb3
- .github/workflows/ci.yml                           |  13 +-
- apps/desktop/src/e2e/m0-smoke.test.ts              |  16 +-
- ...257\225\344\270\216\345\217\221\345\270\203.md" |  32 ++
- ops/gates/thresholds.yaml                          |  17 +
- package.json                                       |   4 +-
- .../20261102T195843Z-07654f0/acceptance/verdict.md | 235 +++++++++
- .../20261102T195843Z-07654f0/cases/g1-vitest.json  |  10 +
- reports/B1-01/20261102T195843Z-07654f0/claim.json  |  26 +
- reports/B1-01/20261102T195843Z-07654f0/hashes.json |  33 ++
- reports/B1-01/20261102T195843Z-07654f0/report.json | 569 +++++++++++++++++++++
- .../20261103T033000Z-gate-hardening/claim.json     |  20 +
- scripts/gates/coverage-core.mjs                    | 179 +++++--
- scripts/gates/hook-audit.mjs                       | 214 ++++++++
- scripts/gates/tests-lock.mjs                       |  34 +-
- scripts/git-hooks/commit-msg                       |  22 +
- scripts/git-hooks/post-commit                      |  55 ++
- scripts/git-hooks/pre-commit                       |  23 +
- scripts/worktree.mjs                               | 153 ++++++
- tests.lock.json                                    |  14 +-
- 19 files changed, 1620 insertions(+), 49 deletions(-)
-
-### tests.lock 数量对比（基线 -> 当前）
-baseline=23 current=33
+### tests.lock.json 状态
+lock_entries= 23
+991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292  tests.lock.json
+991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292  -
+lock_equal_origin_main=yes
+### tests-lock 实测 drift
+  "locked": 23,
+  "checked": 33,
+  "drift": [
+      "reason": "changed"
+      "reason": "new"
+locked=23 checked=33 drift=11 exit=1
+### CI（修复后 head 8088a73）
+{"conclusion":"failure","created_at":"2026-11-02T22:42:32Z","event":"workflow_dispatch","head_sha":"8088a7376e0f1ee9124736861f96d7b44e1a5c8f","html_url":"https://github.com/kinoko0131/power-collab-platform/actions/runs/41539523021","id":41539523021,"status":"completed"}
+### CI 失败步骤定位（job=g0）
+{"conclusion":"failure","name":"quality-and-supply-chain","steps":["g0"]}
+### 变更面 diffstat（fd61e12..8088a73）
+ 51 files changed, 3591 insertions(+), 47 deletions(-)
+ 51 files changed, 3591 insertions(+), 47 deletions(-)
+### e2e 启动参数改动面
+15	1	apps/desktop/src/e2e/m0-smoke.test.ts
+expect_before=17
+expect_after=17
+skip_count=0
+### tests.lock.json 提交触碰审计
+7dfdede Sam chore(gates): 回退 tests.lock.json 到权威基线，撤销实现方自签
+96843c2 Sam fix(gates): 加固钩子审计树比对、下沉覆盖率阈值并修复 CI e2e 环境
+3f2ab2f Sam feat(gates): 锁定覆盖率阈值、增加钩子审计与工作树封装
+note=96843c2 为实现方历史自签（23→33）；7dfdede 为本轮回退（恢复 23 条）；最终锁与 origin/main 字节一致（见上）
