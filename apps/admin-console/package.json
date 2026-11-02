@@ -1,0 +1,28 @@
+{
+  "name": "@powercollab/admin-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "PowerCollab 企业运营后台（P0 最小可用治理面）",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src --max-warnings=0",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5",
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "5.4.21",
+    "vitest": "2.1.9"
+  }
+}

@@ -1,0 +1,96 @@
+/**
+ * 国企办公模板库 mock 数据（6 个）。
+ * 字段对齐 docs/spec/26 §2.3；分类编码来自 §2.1 / §2.2。
+ * 作者：Sam（@sam）
+ */
+import type { TemplateItem } from '../../types';
+
+export const TEMPLATE_CATEGORIES: Array<{ code: string; name: string; format: string }> = [
+  { code: 'TPL-C-01', name: '公文', format: 'docx' },
+  { code: 'TPL-C-02', name: '汇报', format: 'pptx' },
+  { code: 'TPL-C-03', name: '方案', format: 'docx' },
+  { code: 'TPL-C-04', name: '会议纪要', format: 'docx' },
+  { code: 'TPL-C-05', name: '党建', format: 'docx' },
+  { code: 'TPL-C-10', name: '技术文档', format: 'md' },
+];
+
+export const TEMPLATES: TemplateItem[] = [
+  {
+    templateId: 'TPL-GW-001',
+    title: { 'zh-CN': '集团级通知（红头版）' },
+    summary: { 'zh-CN': '适用于集团总部向下属单位印发通知，含发文机关标志、成文日期与版记。' },
+    categoryPath: { primary: 'TPL-C-01', secondary: ['TPL-F-01'] },
+    classification: 'L2',
+    version: '1.3.0',
+    status: 'published',
+    owner: { deptId: 'D-0001', deptName: '集团总部', userId: 'U001', name: '张启明' },
+    deptScope: ['D-0001', 'D-0201', 'D-0301', 'D-0401', 'D-0501', 'D-0601', 'D-0701', 'D-0801', 'D-0901'],
+    updatedAt: '2026-10-24T15:20:00+08:00',
+    previewLines: ['关于开展 2026 年度安全生产大检查的通知', '集团各部门、各所属单位：', '一、检查范围', '二、检查内容与分工', '三、工作要求'],
+  },
+  {
+    templateId: 'TPL-HB-002',
+    title: { 'zh-CN': '季度经营分析汇报' },
+    summary: { 'zh-CN': '面向总经理办公会的季度经营分析框架，覆盖收入、成本、投资与风险四项。' },
+    categoryPath: { primary: 'TPL-C-02', secondary: ['TPL-F-02'] },
+    classification: 'L3',
+    version: '2.0.1',
+    status: 'published',
+    owner: { deptId: 'D-0501', deptName: '财务资产部', userId: 'U005', name: '赵鹏' },
+    deptScope: ['D-0001', 'D-0501'],
+    updatedAt: '2026-10-18T09:40:00+08:00',
+    previewLines: ['2026 年三季度经营分析', '一、主要经营指标完成情况', '二、成本费用分析', '三、重点项目投资进展', '四、风险提示与四季度安排'],
+  },
+  {
+    templateId: 'TPL-FA-003',
+    title: { 'zh-CN': '专项工作实施方案' },
+    summary: { 'zh-CN': '适用于集团专项治理、数字化转型等工作的实施方案编制。' },
+    categoryPath: { primary: 'TPL-C-03', secondary: ['TPL-F-01'] },
+    classification: 'L2',
+    version: '1.5.2',
+    status: 'published',
+    owner: { deptId: 'D-0201', deptName: '战略发展部', userId: 'U002', name: '李慧' },
+    deptScope: ['D-0001', 'D-0201'],
+    updatedAt: '2026-10-06T11:10:00+08:00',
+    previewLines: ['华源能源集团数字化转型专项行动实施方案', '一、总体要求', '二、重点任务', '三、实施步骤', '四、保障措施'],
+  },
+  {
+    templateId: 'TPL-JY-004',
+    title: { 'zh-CN': '党委会会议纪要' },
+    summary: { 'zh-CN': '党委会会议纪要标准格式，含议题、发言要点、决议事项与保密要求。' },
+    categoryPath: { primary: 'TPL-C-04', secondary: ['TPL-F-01'] },
+    classification: 'L3',
+    version: '1.1.0',
+    status: 'pending_review',
+    owner: { deptId: 'D-0801', deptName: '党建工作部', userId: 'U008', name: '孙倩' },
+    deptScope: ['D-0001', 'D-0801'],
+    updatedAt: '2026-10-31T16:05:00+08:00',
+    previewLines: ['中共华源能源集团委员会会议纪要', '会议时间：2026 年 10 月 30 日', '会议地点：集团总部 301 会议室', '一、审议事项', '二、会议决定'],
+  },
+  {
+    templateId: 'TPL-DJ-005',
+    title: { 'zh-CN': '主题党日活动记录' },
+    summary: { 'zh-CN': '支部主题党日活动记录，含活动主题、参与人员、学习内容与心得摘录。' },
+    categoryPath: { primary: 'TPL-C-05', secondary: ['TPL-F-01'] },
+    classification: 'L3',
+    version: '1.0.4',
+    status: 'published',
+    owner: { deptId: 'D-0801', deptName: '党建工作部', userId: 'U008', name: '孙倩' },
+    deptScope: ['D-0001', 'D-0801'],
+    updatedAt: '2026-09-29T10:30:00+08:00',
+    previewLines: ['主题党日活动记录', '活动主题：传承红色基因 汲取奋进力量', '活动时间：2026 年 9 月 26 日', '参加人员：支部全体党员', '活动小结'],
+  },
+  {
+    templateId: 'TPL-JS-006',
+    title: { 'zh-CN': '系统技术方案说明书' },
+    summary: { 'zh-CN': '信息化项目技术方案说明书，覆盖架构、接口、安全与运维章节。' },
+    categoryPath: { primary: 'TPL-C-10', secondary: ['TPL-F-04'] },
+    classification: 'L2',
+    version: '1.2.0',
+    status: 'expired',
+    owner: { deptId: 'D-0701', deptName: '信息化管理部', userId: 'U007', name: '吴志远' },
+    deptScope: ['D-0001', 'D-0701'],
+    updatedAt: '2026-08-15T13:50:00+08:00',
+    previewLines: ['系统技术方案说明书', '1. 建设目标与范围', '2. 总体架构', '3. 接口与数据交换', '4. 安全设计', '5. 运维保障'],
+  },
+];
