@@ -58,6 +58,18 @@ node scripts/gates/scope.mjs --diff 85f8147..HEAD      # 期望 exit 0，claimSo
 node scripts/gates/tests-lock.mjs --verify             # 期望 exit 0，locked=23 testFiles=13
 ```
 
+**已在本轮实测的干净克隆**（`file://` 克隆本地仓库的 `feat/m0-scaffold-r3`，克隆后 `git status --porcelain` 为空）：
+
+| 命令（cwd=/tmp/m0-clone-r3） | 退出码 | 关键输出 | 日志 |
+| --- | --- | --- | --- |
+| `node scripts/gates/scope.mjs --diff 85f8147..HEAD` | 0 | `claimSource=default`，`outOfScope=[]` | `logs/26-clone-scope-default.log` |
+| `node scripts/gates/scope.mjs --diff 415087b..HEAD`（证据提交区间） | 0 | `claimSource=default`，`outOfScope=[]` | `logs/27-clone-scope-evidence-commit.log` |
+| `node scripts/gates/tests-lock.mjs --verify` | 0 | `locked=23 checked=23 testFiles=13 drift=[]` | `logs/28-clone-tests-lock-verify.log` |
+| `node scripts/gates/tests-lock.mjs --self-test` | 0 | 正例 0 / 反例 1 / 改断言 drift 1 | `logs/29-clone-self-tests.log` |
+| `node scripts/gates/ipc-ledger.mjs --self-test` | 0 | 正例 0 / 反例 1（`aster.v1.app.evil`） | `logs/30-clone-ipc-ledger-self-test.log` |
+
+即：**不带 `--claim` 的干净克隆不再 exit 2，claim 已被 `git ls-files` 收录并可缺省读取**。
+
 ## 3. O-1 `guard.ts` 覆盖率与安全核心纳入 —— 已处理
 
 - [coverage-core.mjs](../../../scripts/gates/coverage-core.mjs) 的 `CORE_FILES` 增加 `guard.ts`，核心门槛仍为行 ≥90 / 分支 ≥80（全局为 90/75）。
@@ -132,6 +144,14 @@ console.log('MISMATCH_COUNT',bad)"
 ```
 
 复算结果：`MISMATCH_COUNT 0`。
+
+终检命令（结果日志 `logs/31-final-evidence-verify.log`，**不参与自哈希**，避免报告校验自身而自指）：
+
+```bash
+node scripts/gates/evidence-verify.mjs reports/M0-T04/20261102T183827Z-415087b/report.json --allow-empty-reqs
+```
+
+预期：退出码 0，`errorCount=0`；两条已知 warning（`reqs` 为空需显式 `--allow-empty-reqs`、`signoff.acceptance` 为 null）。
 
 ## 7. 遗留与诚实声明（需验收方裁决，非实现方自行闭合）
 

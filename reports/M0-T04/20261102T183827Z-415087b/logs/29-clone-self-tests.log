@@ -1,0 +1,27 @@
+# COMMAND: node scripts/gates/tests-lock.mjs --self-test
+# CWD: /tmp/m0-clone-r3
+# CLONE_SOURCE: file:///Users/samqiu/Downloads/LocalAgent (branch feat/m0-scaffold-r3)
+# EXIT_CODE: 0
+# DURATION_MS: 74
+# STARTED_AT: 2026-11-02T18:46:24.624Z
+# GIT_STATUS: (clean)
+
+{
+  "ok": true,
+  "positive": {
+    "expected": 0,
+    "actual": 0
+  },
+  "negative": {
+    "expected": 1,
+    "actual": 1
+  },
+  "assertionChange": {
+    "expectedExit": 1,
+    "actualExit": 1,
+    "driftPaths": [
+      "apps/desktop/src/main/demo.test.ts"
+    ]
+  },
+  "lockedTestFiles": 1
+}

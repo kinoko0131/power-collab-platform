@@ -489,6 +489,81 @@
       "logPath": "logs/25-cases-g1-json.log",
       "logSha256": "4dc34a3381a1a1ab81f908102f005fd7f8188c2483879958bfa81602d2d1690a",
       "logBytes": 369
+    },
+    {
+      "id": "G0",
+      "name": "干净克隆复现：26-clone-scope-default",
+      "milestone": "M0",
+      "result": "pass",
+      "command": "node scripts/gates/scope.mjs --diff 85f8147..HEAD",
+      "cwd": "/tmp/m0-clone-r3",
+      "startedAt": "2026-11-02T18:46:24.485Z",
+      "durationMs": 29,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "logPath": "logs/26-clone-scope-default.log",
+      "logSha256": "484e8b1be81b65e21cdb0312781491842f5c8d3124f19b00f228ce88daa87fb2",
+      "logBytes": 5743
+    },
+    {
+      "id": "G0",
+      "name": "干净克隆复现：27-clone-scope-evidence-commit",
+      "milestone": "M0",
+      "result": "pass",
+      "command": "node scripts/gates/scope.mjs --diff 415087b..HEAD",
+      "cwd": "/tmp/m0-clone-r3",
+      "startedAt": "2026-11-02T18:46:24.532Z",
+      "durationMs": 29,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "logPath": "logs/27-clone-scope-evidence-commit.log",
+      "logSha256": "a81e074189aa231bf910c8076112e2c0145884cefc16669b1bf82a9f66aaf3d6",
+      "logBytes": 5123
+    },
+    {
+      "id": "G0",
+      "name": "干净克隆复现：28-clone-tests-lock-verify",
+      "milestone": "M0",
+      "result": "pass",
+      "command": "node scripts/gates/tests-lock.mjs --verify",
+      "cwd": "/tmp/m0-clone-r3",
+      "startedAt": "2026-11-02T18:46:24.577Z",
+      "durationMs": 30,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "logPath": "logs/28-clone-tests-lock-verify.log",
+      "logSha256": "92b29126cefefab1d5d4432ccf5da7a477c1709e1e194ff20bfbb8b87d372c22",
+      "logBytes": 364
+    },
+    {
+      "id": "G0",
+      "name": "干净克隆复现：29-clone-self-tests",
+      "milestone": "M0",
+      "result": "pass",
+      "command": "node scripts/gates/tests-lock.mjs --self-test",
+      "cwd": "/tmp/m0-clone-r3",
+      "startedAt": "2026-11-02T18:46:24.624Z",
+      "durationMs": 74,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "logPath": "logs/29-clone-self-tests.log",
+      "logSha256": "32f3f8dfe17a4baee51504fd18d84b6e518c6a6f271404c24faa23c37b3a0442",
+      "logBytes": 557
+    },
+    {
+      "id": "G0",
+      "name": "干净克隆复现：30-clone-ipc-ledger-self-test",
+      "milestone": "M0",
+      "result": "pass",
+      "command": "node scripts/gates/ipc-ledger.mjs --self-test",
+      "cwd": "/tmp/m0-clone-r3",
+      "startedAt": "2026-11-02T18:46:24.716Z",
+      "durationMs": 22,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "logPath": "logs/30-clone-ipc-ledger-self-test.log",
+      "logSha256": "ebcc9a5280fa14e30bf8935034f018d313ff85dba3ad589d614ca228491bbcac",
+      "logBytes": 446
     }
   ],
   "proofs": [
@@ -878,6 +953,36 @@
       "bytes": 369
     },
     {
+      "type": "log",
+      "path": "logs/26-clone-scope-default.log",
+      "sha256": "484e8b1be81b65e21cdb0312781491842f5c8d3124f19b00f228ce88daa87fb2",
+      "bytes": 5743
+    },
+    {
+      "type": "log",
+      "path": "logs/27-clone-scope-evidence-commit.log",
+      "sha256": "a81e074189aa231bf910c8076112e2c0145884cefc16669b1bf82a9f66aaf3d6",
+      "bytes": 5123
+    },
+    {
+      "type": "log",
+      "path": "logs/28-clone-tests-lock-verify.log",
+      "sha256": "92b29126cefefab1d5d4432ccf5da7a477c1709e1e194ff20bfbb8b87d372c22",
+      "bytes": 364
+    },
+    {
+      "type": "log",
+      "path": "logs/29-clone-self-tests.log",
+      "sha256": "32f3f8dfe17a4baee51504fd18d84b6e518c6a6f271404c24faa23c37b3a0442",
+      "bytes": 557
+    },
+    {
+      "type": "log",
+      "path": "logs/30-clone-ipc-ledger-self-test.log",
+      "sha256": "ebcc9a5280fa14e30bf8935034f018d313ff85dba3ad589d614ca228491bbcac",
+      "bytes": 446
+    },
+    {
       "type": "json",
       "path": "cases/g1-vitest.json",
       "sha256": "245e99e10ce0e292b565de881cabc49c3fd2f778ba0b5a58a19877ee9eddae32",
@@ -904,8 +1009,8 @@
     {
       "type": "document",
       "path": "report.md",
-      "sha256": "ee4dc1ebf2aac61911b33f3b413cbd2a7cf4ace10a38afd93b35007bcf73cba5",
-      "bytes": 12564
+      "sha256": "526a8a89c308fa92400a6c933b69eb3f95777a06bab23b65d824da74531b5504",
+      "bytes": 14050
     }
   ],
   "rollback": {
@@ -916,13 +1021,13 @@
   "signoff": {
     "implementer": {
       "id": "impl-m0-scaffold-r3",
-      "at": "2026-11-02T18:45:56.221Z",
+      "at": "2026-11-02T18:48:34.964Z",
       "sig": "aa56cb3f862d27dfbf05330dbbe27b7e42fc7a58b518b53f7f450c8cf9424204"
     },
     "acceptance": null
   },
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "6d666904702f31405d6740d5aa0a36d03eec0b15264b0617bacbd0cb22cd877e"
+    "bundleSelfSha256": "584c1721b3eb4e8d2cfd635f6f46a15e06f89fdb5f3f98881bc054833d8a9137"
   }
 }

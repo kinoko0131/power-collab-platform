@@ -27,10 +27,15 @@
     "logs/23-threshold-core-counterexample.log": "2747394929390fd1382f94f4fbf2f2d53a59b8f8289e58c2d67bb9f0a17b6903",
     "logs/24-gate-evidence-verify-self-test.log": "ff19bc2548060015c3310f3ca8a69f76570b1cf5a103b2ba201ba7bb3c7a8971",
     "logs/25-cases-g1-json.log": "4dc34a3381a1a1ab81f908102f005fd7f8188c2483879958bfa81602d2d1690a",
+    "logs/26-clone-scope-default.log": "484e8b1be81b65e21cdb0312781491842f5c8d3124f19b00f228ce88daa87fb2",
+    "logs/27-clone-scope-evidence-commit.log": "a81e074189aa231bf910c8076112e2c0145884cefc16669b1bf82a9f66aaf3d6",
+    "logs/28-clone-tests-lock-verify.log": "92b29126cefefab1d5d4432ccf5da7a477c1709e1e194ff20bfbb8b87d372c22",
+    "logs/29-clone-self-tests.log": "32f3f8dfe17a4baee51504fd18d84b6e518c6a6f271404c24faa23c37b3a0442",
+    "logs/30-clone-ipc-ledger-self-test.log": "ebcc9a5280fa14e30bf8935034f018d313ff85dba3ad589d614ca228491bbcac",
     "cases/g1-vitest.json": "245e99e10ce0e292b565de881cabc49c3fd2f778ba0b5a58a19877ee9eddae32",
     "coverage/coverage-summary.json": "5c1a10f8ee7ab6d9acfcf2819816231a6d482a7d860f776f12d726000a1ff165",
     "sbom/sbom.cdx.json": "ac3dc560002012ae847bda2f6dd52e96d8b157844e96871a1cf5af672660fcdf",
     "claim.json": "ca0460c03593f3c17da3385171e354325efdb446d294465ae21457382c75d962",
-    "report.md": "ee4dc1ebf2aac61911b33f3b413cbd2a7cf4ace10a38afd93b35007bcf73cba5"
+    "report.md": "526a8a89c308fa92400a6c933b69eb3f95777a06bab23b65d824da74531b5504"
   }
 }

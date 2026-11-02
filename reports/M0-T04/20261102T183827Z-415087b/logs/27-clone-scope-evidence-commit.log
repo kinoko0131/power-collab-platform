@@ -1,0 +1,82 @@
+# COMMAND: node scripts/gates/scope.mjs --diff 415087b..HEAD
+# CWD: /tmp/m0-clone-r3
+# CLONE_SOURCE: file:///Users/samqiu/Downloads/LocalAgent (branch feat/m0-scaffold-r3)
+# EXIT_CODE: 0
+# DURATION_MS: 29
+# STARTED_AT: 2026-11-02T18:46:24.532Z
+# GIT_STATUS: (clean)
+
+{
+  "ok": true,
+  "claimPath": "reports/M0-T04/20261102T183827Z-415087b/claim.json",
+  "claimSource": "default",
+  "changed": [
+    "reports/M0-T04/20261102T183827Z-415087b/cases/g1-vitest.json",
+    "reports/M0-T04/20261102T183827Z-415087b/claim.json",
+    "reports/M0-T04/20261102T183827Z-415087b/coverage/coverage-summary.json",
+    "reports/M0-T04/20261102T183827Z-415087b/hashes.json",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/01-install.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/02-g0.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/03-g1.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/04-coverage.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/05-e2e.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/06-build.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/07-sbom.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/08-license.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/09-gate-doctor.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/10-gate-doctor-self-test.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/11-gate-no-skip.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/12-gate-tests-lock.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/13-gate-tests-lock-self-test.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/14-gate-ipc-ledger.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/15-gate-ipc-ledger-self-test.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/16-gate-secrets.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/17-gate-scope-default.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/18-gate-scope-explicit.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/19-gate-scope-out-of-scope.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/20-gate-scope-clean-baseline.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/21-tests-lock-assertion-counterexample.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/22-threshold-global-counterexample.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/23-threshold-core-counterexample.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/24-gate-evidence-verify-self-test.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/25-cases-g1-json.log",
+    "reports/M0-T04/20261102T183827Z-415087b/report.json",
+    "reports/M0-T04/20261102T183827Z-415087b/report.md",
+    "reports/M0-T04/20261102T183827Z-415087b/sbom/sbom.cdx.json"
+  ],
+  "outOfScope": [],
+  "inScope": [
+    "reports/M0-T04/20261102T183827Z-415087b/cases/g1-vitest.json",
+    "reports/M0-T04/20261102T183827Z-415087b/claim.json",
+    "reports/M0-T04/20261102T183827Z-415087b/coverage/coverage-summary.json",
+    "reports/M0-T04/20261102T183827Z-415087b/hashes.json",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/01-install.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/02-g0.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/03-g1.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/04-coverage.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/05-e2e.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/06-build.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/07-sbom.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/08-license.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/09-gate-doctor.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/10-gate-doctor-self-test.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/11-gate-no-skip.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/12-gate-tests-lock.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/13-gate-tests-lock-self-test.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/14-gate-ipc-ledger.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/15-gate-ipc-ledger-self-test.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/16-gate-secrets.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/17-gate-scope-default.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/18-gate-scope-explicit.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/19-gate-scope-out-of-scope.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/20-gate-scope-clean-baseline.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/21-tests-lock-assertion-counterexample.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/22-threshold-global-counterexample.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/23-threshold-core-counterexample.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/24-gate-evidence-verify-self-test.log",
+    "reports/M0-T04/20261102T183827Z-415087b/logs/25-cases-g1-json.log",
+    "reports/M0-T04/20261102T183827Z-415087b/report.json",
+    "reports/M0-T04/20261102T183827Z-415087b/report.md",
+    "reports/M0-T04/20261102T183827Z-415087b/sbom/sbom.cdx.json"
+  ]
+}
