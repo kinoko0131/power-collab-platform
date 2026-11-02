@@ -1,6 +1,6 @@
 {
   "files": {
-    "report.md": "65ff313b1df42fbb12beb52bd3b6ae315386f26b747a630601aa7060dad9b336",
+    "report.md": "02f439a12540c40df930ca324b2ee8bcfc675916d0aa48228bdc653ff24885a7",
     "contract-requests.md": "504c2f493b49ff6328618960b3958e0b7cea56999181385da16c344940bd8113",
     "ui-preview.html": "381ee13132f3a66d4c1514f05a40412350808c9fc18750417bb6b2ed3e96f31c",
     "logs/coverage-summary.json": "18c411177d9a4ea148c9d770ff0441dbf4a29f4a458bfe286e734d445587e3fe",
@@ -16,6 +16,9 @@
     "logs/09-gate-no-skip.txt": "6add1af54552f3d9f314ea37ed7fff103d102fbec4630a6141a52cb0c38b1350",
     "logs/10-gate-secrets.txt": "0cd6c077021038d6b1d3ef1fb9b45a2e38a8a70d45cf8ff0ab046f1aea2edda4",
     "logs/11-gate-ipc-ledger.txt": "678a5e1faceb32e0bbc804c361a9bbbc83260a4023bb3c94cae955cb27414d07",
-    "logs/12-gate-coverage-core.txt": "85090ace3c1d137f89704bb813a6cfa3092974503ac50adb5a423e1cea6556c7"
+    "logs/12-gate-coverage-core.txt": "85090ace3c1d137f89704bb813a6cfa3092974503ac50adb5a423e1cea6556c7",
+    "logs/13-gate-scope.txt": "795115400745a972e79af90d9edf5951f2f839f3d443d2ac6e56fe27a6d0b53b",
+    "logs/14-gate-tests-lock.txt": "22e9ce15d19e771b13e8f949fb5836cb8ce4eeb0be5e4f8c556671c3db0108a5",
+    "logs/15-identity-pkg-test.txt": "31603a1e6db3eb2259a79754c043bbb41a3f0269a5c867925ef213bbcfe6ee76"
   }
 }

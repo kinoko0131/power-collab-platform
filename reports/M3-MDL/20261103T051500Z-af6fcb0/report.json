@@ -39,7 +39,7 @@
   "git": {
     "branch": "feat/m3-gateway-identity",
     "baseSha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
-    "headSha": "af6fcb02bcb45aa756f88c5ed53db8998fed016e",
+    "headSha": "564fb410e84a842395539a5e4aaf82539b336b04",
     "baseGreenTag": "green/M0-T04/2026-11-03-415087b"
   },
   "env": {
@@ -890,9 +890,169 @@
       "inClaimScope": true
     },
     {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/claim.json",
+      "changeType": "modified",
+      "sha256": "83abbaaab9fbc5420713b97c1690b8dfa68b4c4f99bd61a874855e0f50efbde1",
+      "additions": 18,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/contract-requests.md",
+      "changeType": "modified",
+      "sha256": "504c2f493b49ff6328618960b3958e0b7cea56999181385da16c344940bd8113",
+      "additions": 22,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/hashes.json",
+      "changeType": "modified",
+      "sha256": "b38e8004aa4538ce3894c31f7dc2ba9cdc1d32e79459b4ef90b9122fcf550397",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/01-tsc-node.txt",
+      "changeType": "modified",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/02-tsc-renderer.txt",
+      "changeType": "modified",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/03-eslint.txt",
+      "changeType": "modified",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/04-prettier-branch.txt",
+      "changeType": "modified",
+      "sha256": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20",
+      "additions": 2,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/05-vitest-main.txt",
+      "changeType": "modified",
+      "sha256": "844eeb4ad554adf284625fc29aba0c87ea608a2a5fe8e5208c6f209e55604e06",
+      "additions": 49,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/06-coverage.txt",
+      "changeType": "modified",
+      "sha256": "3402c53f92ec4f607d0ad8e1f37ed4cb77174a096959f5eeb2f475f9118af7b0",
+      "additions": 132,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/07-tsc-identity.txt",
+      "changeType": "modified",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/08-gate-doctor.txt",
+      "changeType": "modified",
+      "sha256": "4bbdea60af1499e1d41ecd81993d6302d0ef967b55d56458e5154cf8ff8d0844",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/09-gate-no-skip.txt",
+      "changeType": "modified",
+      "sha256": "6add1af54552f3d9f314ea37ed7fff103d102fbec4630a6141a52cb0c38b1350",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/10-gate-secrets.txt",
+      "changeType": "modified",
+      "sha256": "0cd6c077021038d6b1d3ef1fb9b45a2e38a8a70d45cf8ff0ab046f1aea2edda4",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/11-gate-ipc-ledger.txt",
+      "changeType": "modified",
+      "sha256": "678a5e1faceb32e0bbc804c361a9bbbc83260a4023bb3c94cae955cb27414d07",
+      "additions": 12,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/12-gate-coverage-core.txt",
+      "changeType": "modified",
+      "sha256": "85090ace3c1d137f89704bb813a6cfa3092974503ac50adb5a423e1cea6556c7",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/_meta.tsv",
+      "changeType": "modified",
+      "sha256": "e3d6f65d3d5a9bc08038d7f7523ec07dd23b84ca088452fb9da73b53271aa8f5",
+      "additions": 12,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/logs/coverage-summary.json",
+      "changeType": "modified",
+      "sha256": "18c411177d9a4ea148c9d770ff0441dbf4a29f4a458bfe286e734d445587e3fe",
+      "additions": 63,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/report.json",
+      "changeType": "modified",
+      "sha256": "47b0e1a04fdff5edf62130453423287238f56932b1ca96dd816fb218e2cef413",
+      "additions": 1421,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/report.md",
+      "changeType": "modified",
+      "sha256": "02f439a12540c40df930ca324b2ee8bcfc675916d0aa48228bdc653ff24885a7",
+      "additions": 180,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T051500Z-af6fcb0/ui-preview.html",
+      "changeType": "modified",
+      "sha256": "381ee13132f3a66d4c1514f05a40412350808c9fc18750417bb6b2ed3e96f31c",
+      "additions": 247,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
       "path": "services/identity/package.json",
       "changeType": "modified",
-      "sha256": "e59f21b94e448050e36c251b08de5ac0e79363ccf374db2b28675a15d83e66dd",
+      "sha256": "1e39f80dc89f26806a27973c7f31a5f1e166f9c8f362a49865412d53819d1243",
       "additions": 16,
       "deletions": 0,
       "inClaimScope": true
@@ -1178,6 +1338,48 @@
       "failureClass": null,
       "logPath": "logs/12-gate-coverage-core.txt",
       "logSha256": "85090ace3c1d137f89704bb813a6cfa3092974503ac50adb5a423e1cea6556c7"
+    },
+    {
+      "id": "G4",
+      "name": "gate:scope",
+      "command": "node scripts/gates/scope.mjs --claim reports/M3-MDL/20261103T051500Z-af6fcb0/claim.json --diff origin/main...HEAD",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:30:33Z",
+      "durationMs": 59,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "result": "pass",
+      "failureClass": null,
+      "logPath": "logs/13-gate-scope.txt",
+      "logSha256": "795115400745a972e79af90d9edf5951f2f839f3d443d2ac6e56fe27a6d0b53b"
+    },
+    {
+      "id": "G4",
+      "name": "gate:tests-lock",
+      "command": "node scripts/gates/tests-lock.mjs --verify",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:30:33Z",
+      "durationMs": 57,
+      "timeoutMs": 120000,
+      "exitCode": 1,
+      "result": "fail",
+      "failureClass": "tests-lock-drift",
+      "logPath": "logs/14-gate-tests-lock.txt",
+      "logSha256": "22e9ce15d19e771b13e8f949fb5836cb8ce4eeb0be5e4f8c556671c3db0108a5"
+    },
+    {
+      "id": "G1",
+      "name": "身份包脚本",
+      "command": "pnpm -C services/identity test",
+      "cwd": ".",
+      "startedAt": "2026-11-02T21:30:33Z",
+      "durationMs": 530,
+      "timeoutMs": 300000,
+      "exitCode": 0,
+      "result": "pass",
+      "failureClass": null,
+      "logPath": "logs/15-identity-pkg-test.txt",
+      "logSha256": "31603a1e6db3eb2259a79754c043bbb41a3f0269a5c867925ef213bbcfe6ee76"
     }
   ],
   "cases": [
@@ -1274,8 +1476,8 @@
     {
       "type": "markdown",
       "path": "report.md",
-      "sha256": "65ff313b1df42fbb12beb52bd3b6ae315386f26b747a630601aa7060dad9b336",
-      "bytes": 15036
+      "sha256": "02f439a12540c40df930ca324b2ee8bcfc675916d0aa48228bdc653ff24885a7",
+      "bytes": 17093
     },
     {
       "type": "markdown",
@@ -1372,11 +1574,29 @@
       "path": "logs/12-gate-coverage-core.txt",
       "sha256": "85090ace3c1d137f89704bb813a6cfa3092974503ac50adb5a423e1cea6556c7",
       "bytes": 600
+    },
+    {
+      "type": "log",
+      "path": "logs/13-gate-scope.txt",
+      "sha256": "795115400745a972e79af90d9edf5951f2f839f3d443d2ac6e56fe27a6d0b53b",
+      "bytes": 15769
+    },
+    {
+      "type": "log",
+      "path": "logs/14-gate-tests-lock.txt",
+      "sha256": "22e9ce15d19e771b13e8f949fb5836cb8ce4eeb0be5e4f8c556671c3db0108a5",
+      "bytes": 11864
+    },
+    {
+      "type": "log",
+      "path": "logs/15-identity-pkg-test.txt",
+      "sha256": "31603a1e6db3eb2259a79754c043bbb41a3f0269a5c867925ef213bbcfe6ee76",
+      "bytes": 980
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "b38e8004aa4538ce3894c31f7dc2ba9cdc1d32e79459b4ef90b9122fcf550397"
+    "bundleSelfSha256": "7602a8c723260af012a33b0f4b560a9e265216313ef8285053fab41bf893ebac"
   },
   "signoff": {
     "implementer": {
@@ -1416,6 +1636,21 @@
       "id": "AMD-06",
       "reason": "BI-6 修复：新增 model.deepseek-v1/model.private-v1 五件套与 HTTP 层用例",
       "evidence": "fixtures/mock/model.*；packages/model-provider/test/live-mock.test.ts"
+    },
+    {
+      "id": "AMD-07",
+      "reason": "r2 BI-5 回归收尾：services/identity/package.json 的 test 指向根配置并限定 services/identity，实测 exit 0（4 文件 / 28 用例）",
+      "evidence": "services/identity/package.json；logs/15-identity-pkg-test.txt"
+    },
+    {
+      "id": "AMD-08",
+      "reason": "r2 证据补报：gate:scope exit 0（140/140，越界 0）与 gate:tests-lock exit 1（locked=23 checked=87 drift=64），不再仅列绿项",
+      "evidence": "logs/13-gate-scope.txt；logs/14-gate-tests-lock.txt"
+    },
+    {
+      "id": "AMD-09",
+      "reason": "tests.lock.json 未由实现方重签（drift 64 = 8 条 M0 历史 + 56 条 M3），待验收方在独立分支重签；重签后 gate:tests-lock 方可转绿",
+      "evidence": "logs/14-gate-tests-lock.txt"
     }
   ]
 }
