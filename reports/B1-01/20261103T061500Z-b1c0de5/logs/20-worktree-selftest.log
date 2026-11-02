@@ -1,0 +1,23 @@
+# name: 20-worktree-selftest
+# command: node scripts/worktree.mjs --self-test
+# startedAt: 2026-11-02T21:41:22.476Z
+# durationMs: 150
+# exitCode: 0
+
+{
+  "ok": true,
+  "positive": {
+    "expectedListed": true,
+    "actualListed": true
+  },
+  "duplicateCreate": {
+    "expectedError": "WORKTREE_PATH_EXISTS",
+    "actualError": "WORKTREE_PATH_EXISTS"
+  },
+  "remove": {
+    "expectedGone": true,
+    "actualGone": true
+  }
+}
+Preparing worktree (new branch 'work/demo')
+[worktree] 自测 ok=true duplicate=WORKTREE_PATH_EXISTS
