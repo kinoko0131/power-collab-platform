@@ -20,12 +20,12 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json",
     "test:unit": "vitest run --config vitest.config.ts",
-    "test:contract": "vitest run --config vitest.config.ts test/contract",
-    "test:security": "vitest run --config vitest.config.ts test/security",
+    "test:contract": "vitest run --config vitest.config.ts packages/contracts/test",
+    "test:security": "vitest run --config vitest.config.ts apps/desktop/src/security",
     "test:e2e": "node apps/desktop/scripts/build.mjs && vitest run --config vitest.e2e.config.ts",
     "test:coverage": "vitest run --config vitest.config.ts --coverage",
     "g0": "prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json",
-    "g1": "vitest run --config vitest.config.ts && vitest run --config vitest.config.ts test/contract && vitest run --config vitest.config.ts test/security"
+    "g1": "vitest run --config vitest.config.ts && vitest run --config vitest.config.ts packages/contracts/test && vitest run --config vitest.config.ts apps/desktop/src/security"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",

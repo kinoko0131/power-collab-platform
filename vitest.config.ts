@@ -22,6 +22,9 @@ export default defineConfig({
       'packages/**/*.test.ts',
       'apps/desktop/src/**/*.test.ts',
     ],
+    // 显式排除 node_modules：自定义 exclude 会覆盖 Vitest 默认排除项，
+    // 否则依赖包（如 zod）自带的测试文件会被误收集。
+    exclude: ['**/node_modules/**', 'apps/desktop/src/e2e/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
