@@ -1,0 +1,14 @@
+$ npx tsc -p tsconfig.renderer.json --noEmit
+exit=2
+
+node_modules/.pnpm/vite@5.4.21_@types+node@22.10.2/node_modules/vite/dist/node/index.d.ts(3069,11): error TS2430: Interface 'import("/private/tmp/m1-workspace/node_modules/.pnpm/vite@5.4.21_@types+node@22.10.2/node_modules/vite/dist/node/index").Plugin<A>' incorrectly extends interface 'import("/private/tmp/m1-workspace/node_modules/.pnpm/rollup@4.67.4/node_modules/rollup/dist/rollup").Plugin<A>'.
+  Types of property 'load' are incompatible.
+    Type 'ObjectHook<(this: PluginContext, id: string, options?: { ssr?: boolean; } | undefined) => LoadResult | Promise<LoadResult>>' is not assignable to type 'ObjectHook<(this: PluginContext, id: string, options?: { ssr?: boolean | undefined; attributes?: Record<string, string>; } | undefined) => LoadResult | Promise<...>, { ...; }>'.
+      Type '(this: PluginContext, id: string, options?: { ssr?: boolean; } | undefined) => LoadResult | Promise<LoadResult>' is not assignable to type 'ObjectHook<(this: PluginContext, id: string, options?: { ssr?: boolean | undefined; attributes?: Record<string, string>; } | undefined) => LoadResult | Promise<...>, { ...; }>'.
+        Type '(this: PluginContext, id: string, options?: { ssr?: boolean; } | undefined) => LoadResult | Promise<LoadResult>' is not assignable to type '(this: PluginContext, id: string, options?: { ssr?: boolean | undefined; attributes?: Record<string, string>; } | undefined) => LoadResult | Promise<...>'.
+          Types of parameters 'options' and 'options' are incompatible.
+            Type '{ ssr?: boolean | undefined; attributes?: Record<string, string>; } | undefined' is not assignable to type '{ ssr?: boolean; } | undefined'.
+              Type '{ ssr?: boolean | undefined; attributes?: Record<string, string>; }' is not assignable to type '{ ssr?: boolean; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+                Types of property 'ssr' are incompatible.
+                  Type 'boolean | undefined' is not assignable to type 'boolean'.
+                    Type 'undefined' is not assignable to type 'boolean'.

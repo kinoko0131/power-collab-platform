@@ -27,6 +27,8 @@ export default defineConfig({
       'test/security/**/*.test.ts',
       'packages/**/*.test.ts',
       'apps/desktop/src/**/*.test.ts',
+      // 服务端包（M3 identity 等）已删除独立配置、统一走根配置（spec/35 SC-4）
+      'services/**/*.test.ts',
     ],
     // 显式排除 node_modules：自定义 exclude 会覆盖 Vitest 默认排除项，
     // 否则依赖包（如 zod）自带的测试文件会被误收集。
@@ -37,6 +39,12 @@ export default defineConfig({
       include: [
         'packages/contracts/src/**/*.ts',
         'packages/agent-runtime/src/**/*.ts',
+        /*
+         * M2 的三个子模块（tool-bus / checkpoint / context）暂未拆包，但已在上一条
+         * agent-runtime 的 glob 匹配面内，合入后自动计入分母，不因「未拆包」漏算、
+         * 也不得用 exclude 绕过。实测（INT + M2 干净合并树）：checkpoint/store.ts 行 74.06 /
+         * 分支 75.43，全局行 93.27 / 分支 84.55，未触发 90/75 阈值；缺口由 M2 补测而非调阈值。
+         */
         'apps/desktop/src/main/lifecycle/logger.ts',
         'apps/desktop/src/main/lifecycle/agent-supervisor.ts',
         'apps/desktop/src/preload/api.ts',
@@ -46,6 +54,16 @@ export default defineConfig({
         'apps/desktop/src/main/ipc/handlers.ts',
         'apps/desktop/src/main/window.ts',
         'apps/desktop/src/main/security.ts',
+        // M1/M3 模块包与主进程服务：合入 main 后自动进入覆盖率分母，
+        // 任何新包都不得通过 exclude 排除（当前分支尚未合入，匹配 0 文件属预期）
+        'packages/workspace-fs/src/**/*.ts',
+        'packages/editor-host/src/**/*.ts',
+        'packages/model-provider/src/**/*.ts',
+        'packages/settings/src/**/*.ts',
+        'packages/identity-client/src/**/*.ts',
+        'apps/desktop/src/main/services/**/*.ts',
+        // 服务端包（M3 identity 等）源码同样不得漏出分母
+        'services/**/src/**/*.ts',
       ],
       exclude: ['**/*.test.ts', '**/index.ts', '**/public-api.ts'],
       // 真实生效的全局阈值：任一项不足，进程以非 0 退出

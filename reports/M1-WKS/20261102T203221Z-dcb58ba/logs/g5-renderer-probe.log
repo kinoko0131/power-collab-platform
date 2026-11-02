@@ -1,0 +1,9 @@
+# 目的：证明 tsconfig.renderer.json 的 include 未排除 renderer 目录（renderer 源码仍被类型检查）
+# 步骤1：在 apps/desktop/src/renderer/ 注入类型错误 __scope-probe.ts
+$ npx tsc -p tsconfig.renderer.json --noEmit
+apps/desktop/src/renderer/__scope-probe.ts(1,14): error TS2322: Type 'number' is not assignable to type 'string'.
+probe_exit=2
+
+# 步骤2：删除探针后重跑（应 0 错误）
+$ npx tsc -p tsconfig.renderer.json --noEmit
+probe_exit=0

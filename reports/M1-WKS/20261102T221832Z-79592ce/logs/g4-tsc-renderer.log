@@ -1,0 +1,2 @@
+$ npx tsc -p tsconfig.renderer.json --noEmit
+exit=0
