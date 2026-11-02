@@ -6,12 +6,11 @@
  *
  * 作者：Sam（@sam）
  */
-import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  isCaseInsensitivePlatform,
   isGitInternalPath,
   isPathInside,
   resolveInsideRoot,
@@ -152,29 +151,56 @@ describe('P0-1 .git 写保护', () => {
   });
 });
 
+/**
+ * 探测当前文件系统是否真的按大小写折叠。
+ *
+ * 不依赖 process.platform 的假设（用例必须在 darwin/linux/win32 上都真跑且结论正确），
+ * 而是写入一个文件后检查大小写变体是否解析到同一实体。
+ */
+async function filesystemFoldsCase(): Promise<boolean> {
+  const probeDir = await mkdtemp(path.join(base, 'fold-probe-'));
+  await writeFile(path.join(probeDir, 'Probe.txt'), 'probe');
+  try {
+    await stat(path.join(probeDir, 'probe.txt'));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 describe('P0-1 大小写折叠一致性', () => {
-  // 仅在大小写折叠文件系统（macOS/Windows）上有意义；大小写敏感平台上两者是不同文件
-  it.skipIf(!isCaseInsensitivePlatform())('展示根大小写不同仍解析到同一真实路径', async () => {
-    const altRoot: WorkspaceRoot = {
-      rootPath: path.join(base, 'WS'),
-      realRootPath: rootObj.realRootPath,
-    };
+  // 同一用例在三平台都执行、都真断言；按文件系统真实能力选择语义分支，不用 skip
+  it('按文件系统真实折叠能力断言：折叠平台同一实体、非折叠平台不得误折叠', async () => {
+    const folds = await filesystemFoldsCase();
+    // 折叠平台才允许用大小写不一致的展示根（非折叠平台上该目录不存在，不能作为前提）
+    const altRoot: WorkspaceRoot = folds
+      ? { rootPath: path.join(base, 'WS'), realRootPath: rootObj.realRootPath }
+      : rootObj;
     const upper = await resolveInsideRoot(altRoot, 'File.txt');
     const lower = await resolveInsideRoot(rootObj, 'file.txt');
     expect(upper.ok).toBe(true);
     expect(lower.ok).toBe(true);
     if (!upper.ok || !lower.ok) return;
-    // 真实断言 1：两种大小写写法解析到逐字节相同的绝对路径（按 realpath 比较，而非字符串折叠）
-    expect(upper.value.absolutePath).toBe(lower.value.absolutePath);
-    // 真实断言 2：目录内该文件仅一份 —— 证明大小写变体是同一文件，而非两个独立条目
     const names = await readdir(root);
-    expect(names.filter((name) => name.toLowerCase() === 'file.txt')).toHaveLength(1);
-    // 真实断言 3：两条路径读到同一内容
     const [upperText, lowerText] = await Promise.all([
       readTextFile({ root: altRoot, relativePath: 'File.txt' }),
       readTextFile({ root: rootObj, relativePath: 'file.txt' }),
     ]);
-    expect(upperText).toEqual(lowerText);
+    if (folds) {
+      // 折叠分支（APFS/NTFS 等）：大小写变体必须是同一实体
+      expect(upper.value.absolutePath).toBe(lower.value.absolutePath);
+      expect(names.filter((name) => name.toLowerCase() === 'file.txt')).toHaveLength(1);
+      expect(upperText).toEqual(lowerText);
+    } else {
+      // 非折叠分支（ext4 等）：两个条目独立存在，守卫不得把其一折叠成另一份
+      expect(upper.value.absolutePath).not.toBe(lower.value.absolutePath);
+      expect(names.filter((name) => name.toLowerCase() === 'file.txt')).toHaveLength(2);
+      expect(upperText).not.toEqual(lowerText);
+    }
+    // 与折叠能力无关的公共断言：两条路径都在根内，越界路径仍在根外
+    expect(isPathInside(rootObj.realRootPath, upper.value.absolutePath)).toBe(true);
+    expect(isPathInside(rootObj.realRootPath, lower.value.absolutePath)).toBe(true);
+    expect(isPathInside(rootObj.realRootPath, path.join(outside, 'SECRET.TXT'))).toBe(false);
   });
 
   it('大小写变体不产生工作区外路径', async () => {
