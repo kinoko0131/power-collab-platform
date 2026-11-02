@@ -1,4 +1,4 @@
-# 变更记录（CHANGELOG）
+# 电力协作平台 PowerCollab 变更记录（CHANGELOG）
 
 > 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循 [Semantic Versioning 2.0.0](https://semver.org/lang/zh-CN/)。
 > 版本号唯一真源为根 `package.json` 的 `version` 字段；发布与回滚规则见 `docs/spec/29-版本管理与回滚.md`。

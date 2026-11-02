@@ -73,3 +73,6 @@ vendor/*.zip
 vendor/*.tar
 vendor/*.tar.gz
 vendor/*.dmg
+
+# ---- 受限档案（legal-hold）：仅存放第三方受限材料，禁止入库 ----
+legal-hold/
