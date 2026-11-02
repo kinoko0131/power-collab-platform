@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import {
   AgentPingResultSchema,
+  IPC_CHANNELS,
   agentPing,
   appGetVersion,
   appHealth,
@@ -107,12 +108,18 @@ async function captureRejection(promise: Promise<unknown>): Promise<unknown> {
 }
 
 describe('处理器注册集合', () => {
-  it('只暴露 M0 登记的 3 个通道', () => {
+  it('M0 基座通道在前，随后接线 M1/M3 宿主通道，总数与登记表一致', () => {
     const harness = createHarness({
       snapshot: () => READY_SNAPSHOT,
       request: async () => PING_RESULT,
     });
-    expect(harness.channelNames).toEqual([appGetVersion.name, appHealth.name, agentPing.name]);
+    expect(harness.channelNames.slice(0, 3)).toEqual([
+      appGetVersion.name,
+      appHealth.name,
+      agentPing.name,
+    ]);
+    // 新增通道只增不改：总数必须等于 IPC_CHANNELS 登记数
+    expect(harness.channelNames).toHaveLength(IPC_CHANNELS.length);
   });
 });
 

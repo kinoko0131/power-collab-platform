@@ -5,11 +5,12 @@
  * 作者：Sam（@sam）
  */
 import { describe, expect, it } from 'vitest';
-import { createAppError, findIpcChannel, type AnyIpcChannel } from '@aster/contracts';
+import { TraceIdSchema, createAppError, findIpcChannel, type PreloadApi } from '@aster/contracts';
 
 import { createPreloadApi, type PreloadInvoke } from './api.js';
 
 const VALID_TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+const WORKSPACE_ID = '0123456789abcdef0123456789abcdef';
 
 const VERSION_VALUE = { version: '0.1.0', buildId: 'test-build' };
 const HEALTH_VALUE = {
@@ -21,17 +22,18 @@ const HEALTH_VALUE = {
 const PING_VALUE = { pong: true, seq: 1, agentPid: 4321, echo: 't1' };
 
 interface Invocation {
-  readonly channel: AnyIpcChannel;
+  readonly channelName: string;
   readonly request: unknown;
 }
 
-function createFakeInvoke(
-  responder: (channel: AnyIpcChannel, request: unknown) => Promise<unknown>,
-): { readonly calls: Invocation[]; readonly invoke: PreloadInvoke } {
+function createFakeInvoke(responder: (channelName: string, request: unknown) => Promise<unknown>): {
+  readonly calls: Invocation[];
+  readonly invoke: PreloadInvoke;
+} {
   const calls: Invocation[] = [];
-  const invoke: PreloadInvoke = async (channel, request) => {
-    calls.push({ channel, request });
-    return responder(channel, request);
+  const invoke: PreloadInvoke = async (channelName, request) => {
+    calls.push({ channelName, request });
+    return responder(channelName, request);
   };
   return { calls, invoke };
 }
@@ -64,7 +66,7 @@ describe('preload API 通道映射', () => {
     expect(result.ok).toBe(true);
 
     const call = firstInvocation(fake.calls);
-    expect(call.channel.name).toBe('aster.v1.app.getVersion');
+    expect(call.channelName).toBe('aster.v1.app.getVersion');
   });
 
   it('app.health 调用 aster.v1.app.health', async () => {
@@ -74,7 +76,7 @@ describe('preload API 通道映射', () => {
     const result = await api.app.health();
     expect(result.ok).toBe(true);
 
-    expect(firstInvocation(fake.calls).channel.name).toBe('aster.v1.app.health');
+    expect(firstInvocation(fake.calls).channelName).toBe('aster.v1.app.health');
   });
 
   it('agent.ping 透传 taskId，无入参时使用 health-check', async () => {
@@ -83,7 +85,7 @@ describe('preload API 通道映射', () => {
 
     await api.agent.ping({ taskId: 't1' });
     const withTask = firstInvocation(fake.calls);
-    expect(withTask.channel.name).toBe('aster.v1.agent.ping');
+    expect(withTask.channelName).toBe('aster.v1.agent.ping');
     expect(readRequestField(withTask.request, 'taskId')).toBe('t1');
 
     fake.calls.length = 0;
@@ -115,33 +117,162 @@ describe('preload API 请求 traceId', () => {
   });
 });
 
+describe('preload API 防伪造 traceId', () => {
+  /**
+   * 渲染进程可在运行时塞入 traceId（类型校验只在编译期生效），
+   * 组包顺序若不正确会覆盖 preload 生成值，导致链路 ID 被伪造。
+   * 每个带业务入参的通道都必须以 preload 生成值为准。
+   */
+  const POISONED_CALLS: readonly [string, string, (api: PreloadApi) => Promise<unknown>][] = [
+    [
+      'workspace.open',
+      'attacker',
+      (api) => api.workspace.open({ path: '/tmp/ws', traceId: 'attacker' } as never),
+    ],
+    [
+      'fs.save',
+      'attacker',
+      (api) =>
+        api.fs.save({
+          workspaceId: WORKSPACE_ID,
+          path: 'src/a.ts',
+          content: 'x',
+          traceId: 'attacker',
+        } as never),
+    ],
+    [
+      'model.chat',
+      'attacker',
+      (api) => api.model.chat({ request: { traceId: 'inner' }, traceId: 'attacker' } as never),
+    ],
+    [
+      'settings.save',
+      'attacker',
+      (api) => api.settings.save({ input: { endpointId: 'ep-1' }, traceId: 'attacker' } as never),
+    ],
+  ];
+
+  it.each(POISONED_CALLS)(
+    '%s 入参携带伪造 traceId 时不得覆盖生成值',
+    async (_label, forgedId, call) => {
+      const { calls, invoke } = createFakeInvoke(async () => undefined);
+      const api = createPreloadApi(invoke);
+
+      await call(api);
+
+      const request = firstInvocation(calls).request;
+      const actual = readRequestField(request, 'traceId');
+      expect(actual).not.toBe(forgedId);
+      expect(TraceIdSchema.safeParse(actual).success).toBe(true);
+    },
+  );
+});
+
+const NAMESPACES = ['agent', 'app', 'fs', 'model', 'settings', 'workspace'] as const;
+
 describe('preload API 暴露面', () => {
-  it('只有 app / agent 两个命名空间，方法为白名单且对象已冻结', () => {
+  it('只暴露 6 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),
     }));
 
-    expect(Object.keys(api).sort()).toEqual(['agent', 'app']);
+    expect(Object.keys(api).sort()).toEqual([...NAMESPACES].sort());
     expect(Object.keys(api.app).sort()).toEqual(['getVersion', 'health']);
     expect(Object.keys(api.agent)).toEqual(['ping']);
+    expect(Object.keys(api.workspace).sort()).toEqual([
+      'create',
+      'listRecent',
+      'open',
+      'removeRecent',
+      'setTrust',
+    ]);
+    expect(Object.keys(api.fs).sort()).toEqual(['readDir', 'readFile', 'save', 'unwatch', 'watch']);
+    expect(Object.keys(api.settings).sort()).toEqual(['get', 'save']);
+    expect(Object.keys(api.model)).toEqual(['chat']);
 
     expect(Object.isFrozen(api)).toBe(true);
-    expect(Object.isFrozen(api.app)).toBe(true);
-    expect(Object.isFrozen(api.agent)).toBe(true);
+    // 每层命名空间都必须冻结，防止渲染进程替换方法绕过白名单
+    for (const namespace of NAMESPACES) {
+      expect(Object.isFrozen(api[namespace]), namespace).toBe(true);
+    }
   });
 
   it('暴露的方法名都能映射回契约通道', () => {
     const api = createPreloadApi(async () => ({}));
 
-    for (const method of Object.keys(api.app)) {
-      const channelName = `aster.v1.app.${method}`;
-      expect(findIpcChannel(channelName), `${method} 必须对应已登记通道`).toBeDefined();
+    for (const namespace of NAMESPACES) {
+      for (const method of Object.keys(api[namespace])) {
+        const channelName = `aster.v1.${namespace}.${method}`;
+        expect(findIpcChannel(channelName), `${channelName} 必须对应已登记通道`).toBeDefined();
+      }
     }
-    for (const method of Object.keys(api.agent)) {
-      const channelName = `aster.v1.agent.${method}`;
-      expect(findIpcChannel(channelName), `${method} 必须对应已登记通道`).toBeDefined();
-    }
+  });
+});
+
+describe('M1/M3 通道映射', () => {
+  const CHAT_REQUEST = {
+    requestId: 'req-1',
+    endpointId: 'ep-1',
+    model: 'deepseek-chat',
+    messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'hi' }] }],
+    maxOutputTokens: 256,
+    stream: false,
+    metadata: { traceId: VALID_TRACE_ID, sessionId: 's-1', purpose: 'chat' as const },
+  };
+
+  const CALLS: readonly [string, (api: PreloadApi) => Promise<unknown>][] = [
+    ['aster.v1.workspace.open', (api) => api.workspace.open({ path: '/tmp/ws' })],
+    [
+      'aster.v1.workspace.create',
+      (api) => api.workspace.create({ parentPath: '/tmp', name: 'ws' }),
+    ],
+    ['aster.v1.workspace.listRecent', (api) => api.workspace.listRecent()],
+    ['aster.v1.workspace.removeRecent', (api) => api.workspace.removeRecent({ path: '/tmp/ws' })],
+    [
+      'aster.v1.workspace.setTrust',
+      (api) => api.workspace.setTrust({ workspaceId: WORKSPACE_ID, trust: 'trusted' }),
+    ],
+    ['aster.v1.fs.readDir', (api) => api.fs.readDir({ workspaceId: WORKSPACE_ID, path: 'src' })],
+    [
+      'aster.v1.fs.readFile',
+      (api) => api.fs.readFile({ workspaceId: WORKSPACE_ID, path: 'src/a.ts' }),
+    ],
+    [
+      'aster.v1.fs.save',
+      (api) => api.fs.save({ workspaceId: WORKSPACE_ID, path: 'src/a.ts', content: 'x' }),
+    ],
+    ['aster.v1.fs.watch', (api) => api.fs.watch({ workspaceId: WORKSPACE_ID })],
+    ['aster.v1.fs.unwatch', (api) => api.fs.unwatch({ subscriptionId: 'sub-1' })],
+    ['aster.v1.settings.get', (api) => api.settings.get()],
+    [
+      'aster.v1.settings.save',
+      (api) =>
+        api.settings.save({
+          input: {
+            endpointId: 'ep-1',
+            label: '默认端点',
+            provider: 'deepseek',
+            baseUrl: 'https://api.deepseek.com',
+            model: 'deepseek-chat',
+            contextWindowLimit: 64000,
+            enabled: true,
+          },
+        }),
+    ],
+    ['aster.v1.model.chat', (api) => api.model.chat({ request: CHAT_REQUEST })],
+  ];
+
+  it.each(CALLS)('%s 只调用同名通道，且请求携带合法 traceId', async (channelName, call) => {
+    const { calls, invoke } = createFakeInvoke(async () => undefined);
+    const api = createPreloadApi(invoke);
+
+    await call(api);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.channelName).toBe(channelName);
+    const request = calls[0]?.request as { traceId: string };
+    expect(TraceIdSchema.safeParse(request.traceId).success).toBe(true);
   });
 });
 
