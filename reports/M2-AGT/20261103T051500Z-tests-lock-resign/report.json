@@ -1,0 +1,69 @@
+{
+  "taskId": "M2-AGT",
+  "role": "verifier",
+  "verifierTicket": "M2-AGT-RESIGN-20261103T051500Z",
+  "baseCommit": "d16425a",
+  "branch": "test/M2-AGT-acceptance",
+  "lockSha256": "874399c38b96a1f6c09ab7164cff3b9006aed2abaea093e57fbad8802590af8f",
+  "verifiedBefore": {
+    "exitCode": 1,
+    "locked": 44,
+    "checked": 44,
+    "drift": 5
+  },
+  "verifiedAfter": {
+    "exitCode": 0,
+    "locked": 44,
+    "checked": 44,
+    "drift": 0
+  },
+  "audit": {
+    "deliveredFilesChanged": ["tests.lock.json"],
+    "lockedEntriesBefore": 44,
+    "lockedEntriesAfter": 44,
+    "newEntries": 0,
+    "removedEntries": 0,
+    "touchedDirectories": ["test/**", "fixtures/**", "perf/**"],
+    "thresholdsFile": "ops/gates/thresholds.yaml（仓库中不存在，tests-lock 按 existsSync 跳过）",
+    "thresholdsChanged": false,
+    "srcChanged": false,
+    "assertionsRelaxed": false
+  },
+  "testsLockWaivers": [
+    {
+      "path": "packages/agent-runtime/src/checkpoint/checkpoint.test.ts",
+      "reason": "changed",
+      "justification": "测试断言修正，非篡改：新增双文件零写入与 failed/unavailable 对账用例；未删除既有通过断言",
+      "oldSha256": "30a621ba7864a1c54647e9121411011398d75690ab840fa9893703eeb2bc2e13",
+      "newSha256": "708e83aea08b72ca2a141351b579de9b767031a4da49b0cedd39e2bd7982ecfa"
+    },
+    {
+      "path": "packages/agent-runtime/src/context/compaction.test.ts",
+      "reason": "changed",
+      "justification": "测试断言修正，非篡改：收紧区间配对与失败不落盘断言；未删除既有通过断言",
+      "oldSha256": "ac91675503e25de5aef4b21284d7f92305d2dbc5bb478281b96b608e490194f5",
+      "newSha256": "0277352a02d83b8f11973df152100d9bbfa06d06f335ceb9067260a32a3ac086"
+    },
+    {
+      "path": "packages/agent-runtime/src/state/rules.test.ts",
+      "reason": "changed",
+      "justification": "删除行仅旧 quota 用例错误断言 expect(gate.request('t2','s1').status).toBe('queued')，替换为 fail-closed 抛码断言；未放宽阈值",
+      "oldSha256": "504f0c1561b89cd57f78e3964eb8b5b1dd17744d6879dd36e06d1c8860db1c7d",
+      "newSha256": "6a28b04a18d7d27ba1c005b742206ca2b952856883b21a1bc78bf9c5f8d97584"
+    },
+    {
+      "path": "packages/agent-runtime/src/state/task-machine.test.ts",
+      "reason": "changed",
+      "justification": "T02 改为真跑 validatePlan、T15 拒绝 reviewing_diff；守卫收紧而非放宽",
+      "oldSha256": "2fd210f29cb6a595e5f9df08ca7af6fff8536b5ba45ace8336ca2eb3b1460a87",
+      "newSha256": "c66da63ee06d3d738a906987aee2deecf795d9a331bf72c5c57730576d8d96c4"
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/bus.test.ts",
+      "reason": "changed",
+      "justification": "新增 async verify 假值/异常与三文件并行测量用例；不同文件并行断言更强，非同文件放宽",
+      "oldSha256": "dfc0a5c3c21c25e250c47d60c622ee235580ede2c161af4862011273f7dcaa02",
+      "newSha256": "5240f67cb7be48f57062883ebc2ac10fc8dd12e558ec8ff9c74192a23c52b6ae"
+    }
+  ]
+}
