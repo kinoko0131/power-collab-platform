@@ -1,0 +1,117 @@
+/*
+ * 最近项目卡片样式。依赖 `.pn-workspace-ui` 上的 token（见 workbench.css）。
+ *
+ * 作者：Sam（@sam）
+ */
+
+.pn-recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-4);
+  padding: var(--pn-space-6);
+}
+
+.pn-recent__title {
+  margin: 0;
+  font-size: var(--pn-text-h2-size);
+  line-height: var(--pn-text-h2-line);
+  font-weight: 600;
+  color: var(--pn-color-fg-primary);
+}
+
+.pn-recent__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--pn-space-4);
+}
+
+.pn-recent__empty {
+  margin: 0;
+  color: var(--pn-color-fg-tertiary);
+  font-size: var(--pn-text-body-size);
+}
+
+.pn-recent__item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border: var(--pn-border-width) solid var(--pn-color-border-subtle);
+  border-radius: var(--pn-radius-md);
+  background: var(--pn-color-bg-surface);
+  box-shadow: var(--pn-shadow-1);
+  transition: border-color var(--pn-motion-fast) var(--pn-motion-ease-move);
+}
+
+.pn-recent__item:hover {
+  border-color: var(--pn-color-border-strong);
+}
+
+.pn-recent__item.is-missing {
+  background: var(--pn-color-bg-disabled);
+}
+
+.pn-recent__open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-space-1);
+  flex: 1;
+  min-width: 0;
+  padding: var(--pn-space-4);
+  border: 0;
+  border-radius: var(--pn-radius-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pn-recent__open:disabled {
+  color: var(--pn-color-fg-disabled);
+  cursor: not-allowed;
+}
+
+.pn-recent__open:focus-visible {
+  box-shadow: var(--pn-focus-ring);
+}
+
+.pn-recent__name {
+  font-size: var(--pn-text-body-size);
+  font-weight: 500;
+}
+
+.pn-recent__path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pn-color-fg-tertiary);
+  font-size: var(--pn-text-sm-size);
+}
+
+.pn-recent__meta {
+  color: var(--pn-color-fg-secondary);
+  font-size: var(--pn-text-caption-size);
+  line-height: var(--pn-text-caption-line);
+}
+
+.pn-recent__time {
+  color: var(--pn-color-fg-tertiary);
+}
+
+.pn-recent__remove {
+  flex: none;
+  align-self: flex-start;
+  width: 20px;
+  height: 20px;
+  margin: var(--pn-space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--pn-radius-sm);
+  background: transparent;
+  color: var(--pn-color-fg-tertiary);
+  cursor: pointer;
+}
+
+.pn-recent__remove:hover {
+  color: var(--pn-color-error);
+  background: var(--pn-color-bg-active);
+}

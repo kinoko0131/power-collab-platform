@@ -1,0 +1,7 @@
+$ npx eslint .
+eslint_exit=0
+
+$ npx prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+prettier_exit=0

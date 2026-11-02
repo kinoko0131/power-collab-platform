@@ -1,0 +1,15 @@
+$ node scripts/gates/evidence-verify.mjs reports/M1-WKS/20261102T213227Z-8e71036/report.json
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [
+    "signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名"
+  ],
+  "checked": {
+    "artifacts": 16,
+    "gates": 9,
+    "cases": 12
+  }
+}
+[evidence-verify] 警告：signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名
+exit=0
