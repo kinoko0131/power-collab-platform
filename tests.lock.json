@@ -3,6 +3,7 @@
   "apps/desktop/src/main/ipc/channel-contract.test.ts": "fb53c6b1d87760bb9b5910e37bbb7cae5ede69fc801027f786c6bf751075bf74",
   "apps/desktop/src/main/ipc/guard.test.ts": "6fcde7165e23a1a0983f1eeb24ae25b23cd3713a0bf683db778881baade3c2e1",
   "apps/desktop/src/main/ipc/handlers.test.ts": "7a7b41293f8cbc1c7caf9c9ba17b96ad255c65831e4b98955cedac8ce0d8e247",
+  "apps/desktop/src/main/ipc/host-channels.test.ts": "1d1a7143dc17fd6bb5eb8b6d2c06243f585423bcc57a9394be45c69445077b5f",
   "apps/desktop/src/main/ipc/router.test.ts": "d3185b693b4897bc9219d6c152c4fa22fd7dbff86e0d6924ebddd27404510051",
   "apps/desktop/src/main/lifecycle/agent-supervisor.test.ts": "b40b9a7a53e6544d0421c6eab7322212ebd240d6dcb4cb9a4e17c7cde3ca34d1",
   "apps/desktop/src/main/lifecycle/logger.test.ts": "0da2f30c19b0e1397a31b366b21801f152ca6ffb61ef7be52ce97eb80de08629",
