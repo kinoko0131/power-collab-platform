@@ -10,7 +10,7 @@
 export const WORKSPACE_FS_ERROR_CODES = [
   'ASTER-FS-NOT-FOUND',
   'ASTER-FS-PERMISSION',
-  'ASTER-FS-NOT-DIRECTORY',
+  'ASTER-FS-NOT-A-DIRECTORY',
   'ASTER-FS-OUTSIDE-WORKSPACE',
   'ASTER-FS-READ-ONLY',
   'ASTER-FS-TOO-LARGE',
@@ -46,7 +46,7 @@ interface ErrorSpec {
 const ERROR_SPECS: Readonly<Record<WorkspaceFsErrorCode, ErrorSpec>> = {
   'ASTER-FS-NOT-FOUND': { message: '路径不存在', retryable: false },
   'ASTER-FS-PERMISSION': { message: '没有访问该路径的权限', retryable: false },
-  'ASTER-FS-NOT-DIRECTORY': { message: '目标不是文件夹', retryable: false },
+  'ASTER-FS-NOT-A-DIRECTORY': { message: '目标不是文件夹', retryable: false },
   'ASTER-FS-OUTSIDE-WORKSPACE': { message: '路径超出工作区范围', retryable: false },
   'ASTER-FS-READ-ONLY': { message: '当前工作区为只读模式', retryable: false },
   'ASTER-FS-TOO-LARGE': { message: '文件超过可编辑大小上限', retryable: false },
@@ -97,7 +97,8 @@ export function mapNodeError(error: unknown): WorkspaceFsErrorCode {
     case 'EPERM':
       return 'ASTER-FS-PERMISSION';
     case 'ENOTDIR':
-      return 'ASTER-FS-NOT-DIRECTORY';
+      // 保留码（spec/13 §fs.list_dir）：旧的 NOT_DIRECTORY 命名已弃用，仅保留在契约弃用映射
+      return 'ASTER-FS-NOT-A-DIRECTORY';
     case 'EISDIR':
       return 'ASTER-FS-INVALID-ARGS';
     case 'ENOSPC':

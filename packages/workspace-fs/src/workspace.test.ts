@@ -47,7 +47,7 @@ describe('openWorkspace', () => {
     }
   });
 
-  it('路径不存在返回 NOT-FOUND，文件路径返回 NOT-DIRECTORY', async () => {
+  it('路径不存在返回 NOT-FOUND，文件路径返回 NOT-A-DIRECTORY', async () => {
     const missing = await openWorkspace({ path: path.join(base, 'nope') });
     expect(missing.ok).toBe(false);
     if (!missing.ok) {
@@ -56,7 +56,7 @@ describe('openWorkspace', () => {
     const file = await openWorkspace({ path: path.join(base, 'project', 'readme.md') });
     expect(file.ok).toBe(false);
     if (!file.ok) {
-      expect(file.error.code).toBe('ASTER-FS-NOT-DIRECTORY');
+      expect(file.error.code).toBe('ASTER-FS-NOT-A-DIRECTORY');
     }
   });
 

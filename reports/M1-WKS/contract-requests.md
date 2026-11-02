@@ -38,7 +38,7 @@
   roots: Array<{ workspaceId: string; rootPath: string; readOnly: boolean }>; // 多根最小支持
 }
 ```
-- 错误码：`ASTER-FS-NOT-FOUND`、`ASTER-FS-PERMISSION`、`ASTER-FS-NOT-DIRECTORY`、`ASTER-FS-INVALID-ARGS`、`ASTER-FS-INTERNAL`
+- 错误码：`ASTER-FS-NOT-FOUND`、`ASTER-FS-PERMISSION`、`ASTER-FS-NOT-A-DIRECTORY`、`ASTER-FS-INVALID-ARGS`、`ASTER-FS-INTERNAL`
 - 权限：仅接受绝对路径；`realpath` 后必须是目录；不跟随符号链接逃逸；只读目录允许打开但 `readOnly=true`
 - 备注：`trustState='untrusted'` 时打开成功、写入一律拒绝（fail-closed，`PBC-WKS-03`）
 
@@ -116,7 +116,7 @@
   truncated: boolean;     // 达到扫描上限
 }
 ```
-- 错误码：`ASTER-FS-NOT-FOUND`、`ASTER-FS-PERMISSION`、`ASTER-FS-NOT-DIRECTORY`、`ASTER-FS-OUTSIDE-WORKSPACE`、`ASTER-FS-INTERNAL`
+- 错误码：`ASTER-FS-NOT-FOUND`、`ASTER-FS-PERMISSION`、`ASTER-FS-NOT-A-DIRECTORY`、`ASTER-FS-OUTSIDE-WORKSPACE`、`ASTER-FS-INTERNAL`
 - 权限：路径必须经 `resolveInsideRoot`；`.git/` 目录不列出；符号链接只作叶子返回，不递归
 
 ## 7. 通道：`aster.v1.fs.readFile`
@@ -194,7 +194,7 @@
 `packages/workspace-fs/src/errors.ts` 一一对应）：
 
 ```
-ASTER-FS-NOT-FOUND        ASTER-FS-PERMISSION      ASTER-FS-NOT-DIRECTORY
+ASTER-FS-NOT-FOUND        ASTER-FS-PERMISSION      ASTER-FS-NOT-A-DIRECTORY
 ASTER-FS-OUTSIDE-WORKSPACE ASTER-FS-READ-ONLY      ASTER-FS-TOO-LARGE
 ASTER-FS-BINARY           ASTER-FS-ENCODING        ASTER-FS-CHANGED
 ASTER-FS-DISK-FULL        ASTER-FS-INVALID-ARGS    ASTER-FS-INTERNAL

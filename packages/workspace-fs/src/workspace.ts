@@ -79,7 +79,7 @@ async function toWorkspaceRoot(inputPath: string): Promise<FsResult<WorkspaceRoo
     return err(mapNodeError(error));
   }
   if (!info.isDirectory()) {
-    return err('ASTER-FS-NOT-DIRECTORY');
+    return err('ASTER-FS-NOT-A-DIRECTORY');
   }
   try {
     const realRoot = normalizeRealPath(await realpath(absolute));
