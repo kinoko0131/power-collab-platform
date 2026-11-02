@@ -1,0 +1,15 @@
+{
+  "name": "@aster/identity-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "钉钉 OAuth PKCE 客户端：登录状态机、刷新轮换、72h 离线宽限与强制下线",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
