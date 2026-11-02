@@ -1,6 +1,6 @@
 {
   "algorithm": "sha256",
-  "generatedAt": "2026-11-02T21:34:34.765Z",
+  "generatedAt": "2026-11-02T21:48:37.747Z",
   "files": {
     "logs/g1-unit.log": "2f1ea2c2aa9ba83fceff4611bf31e9cb45490fceb21c0fe44ad1860316e6645d",
     "logs/g2-coverage.log": "e0833eac713daab515537bacfe9764f8682a7e8cc6bf203a1a51993e9923b769",
@@ -16,7 +16,7 @@
     "03-error.png": "7261f9a672a004a7dde29d210305bccbd60ce58226e109dd59a12f5ce229bbcd",
     "04-empty.png": "25072f3668f15dda64919a52ac578afba60bafc7d35f21e6ce9ee0fb157a98e6",
     "05-readonly.png": "ba0458ad2af764d036a51efa396233d50a3a3a2c1ce40f875513c14acc5ab2cf",
-    "report.md": "a45e992cddd8e72f58980f9fb915b127fb85613b6f230114379958127c8accb9",
+    "report.md": "a494e4a9be881c3dd49a5cef18be628eb7c38f47fce53853e0c9d216db2ab812",
     "claim.json": "171d1aa26148eb82b19ba180e6ac9c1c02fe0a698a05a96a6d9150dd2671bb95"
   }
 }

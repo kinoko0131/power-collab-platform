@@ -35,7 +35,8 @@
     "branch": "feat/m1-workspace",
     "baseSha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
     "headSha": "8e71036c9690570de703f8dc26394c52fd532df7",
-    "baseGreenTag": "green/M0-T04/2026-11-03-415087b"
+    "baseGreenTag": "green/M0-T04/2026-11-03-415087b",
+    "deliveryHeadSha": "421b52ef6d857024ff397224e1cf5f1ef0861a79"
   },
   "env": {
     "os": "macos",
@@ -824,8 +825,8 @@
       "name": "证据包自校验",
       "command": "node scripts/gates/evidence-verify.mjs reports/M1-WKS/20261102T213227Z-8e71036/report.json",
       "cwd": ".",
-      "startedAt": "2026-11-02T21:34:34.547Z",
-      "durationMs": 37,
+      "startedAt": "2026-11-02T21:48:37.567Z",
+      "durationMs": 35,
       "timeoutMs": 120000,
       "exitCode": 0,
       "result": "pass",
@@ -1055,8 +1056,8 @@
     {
       "type": "log",
       "path": "report.md",
-      "sha256": "a45e992cddd8e72f58980f9fb915b127fb85613b6f230114379958127c8accb9",
-      "bytes": 6733
+      "sha256": "a494e4a9be881c3dd49a5cef18be628eb7c38f47fce53853e0c9d216db2ab812",
+      "bytes": 9007
     },
     {
       "type": "log",
@@ -1067,7 +1068,7 @@
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "9a3b1210cc9abbc588adb26c3ecbe1303b0d9b205b8b8c133eb7e8492c210f33"
+    "bundleSelfSha256": "753568d07a203396b0620af3a316403254e0ad74a860e92589e0f1e2af55bcf4"
   },
   "signoff": {
     "implementer": {
@@ -1076,5 +1077,30 @@
       "sig": "7637f453f53688b916df7cfbe99681d962ae32a2d9759af13a8e65224ab47c61"
     },
     "acceptance": null
-  }
+  },
+  "platformWaivers": [
+    {
+      "caseId": "TC-WKS-PG-CASE-FOLD",
+      "file": "packages/workspace-fs/src/path-guard.acceptance.test.ts",
+      "testTitle": "P0-1 大小写折叠一致性 > 展示根大小写不同仍解析到同一真实路径",
+      "gateId": "G1",
+      "reason": "该断言的前提是「大小写折叠文件系统上 File.txt 与 file.txt 是同一文件」，在大小写敏感的 Linux 文件系统上前提不成立，强行执行会得到与语义相反的结论（两个独立文件）。因此按平台条件执行：darwin/win32 运行折叠断言，linux 不运行。",
+      "skippedOn": [
+        "linux"
+      ],
+      "executedOn": [
+        "darwin",
+        "win32"
+      ],
+      "expectedSkipCountPerPlatform": {
+        "darwin": 0,
+        "win32": 0,
+        "linux": 1
+      },
+      "mitigation": "Linux 上由同文件内「大小写变体不产生工作区外路径」用例与 resolveInsideRoot 的 realpath 归一化断言覆盖路径规范化，不覆盖「同文件折叠」这一平台特性本身。",
+      "approvedBy": "acceptance-agent:M1-WKS-r3（整改项 R4(b) 明确允许按平台条件执行并落 platformWaivers）",
+      "approvedAt": "2026-11-03",
+      "specRef": "spec/33 §6.3-2（环境/平台导致的跳过必须记录，不得无记录跳过）"
+    }
+  ]
 }
