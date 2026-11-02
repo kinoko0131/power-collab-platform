@@ -36,9 +36,7 @@ export const MODEL_ERRORS = {
   'ASTER-MODEL-ENDPOINT-UNKNOWN': { errorClass: 'bad_request', retryableHint: false },
   'ASTER-MODEL-CASSETTE-MISS': { errorClass: 'unknown', retryableHint: false },
   'ASTER-DEP-CREDENTIAL-MISSING': { errorClass: 'auth', retryableHint: false },
-} as const satisfies Partial<
-  Record<ErrorCode, { errorClass: ErrorClass; retryableHint: boolean }>
->;
+} as const satisfies Partial<Record<ErrorCode, { errorClass: ErrorClass; retryableHint: boolean }>>;
 
 export type ModelErrorCode = keyof typeof MODEL_ERRORS;
 
