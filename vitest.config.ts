@@ -46,6 +46,14 @@ export default defineConfig({
         'apps/desktop/src/main/ipc/handlers.ts',
         'apps/desktop/src/main/window.ts',
         'apps/desktop/src/main/security.ts',
+        // M1/M3 模块包与主进程服务：合入 main 后自动进入覆盖率分母，
+        // 任何新包都不得通过 exclude 排除（当前分支尚未合入，匹配 0 文件属预期）
+        'packages/workspace-fs/src/**/*.ts',
+        'packages/editor-host/src/**/*.ts',
+        'packages/model-provider/src/**/*.ts',
+        'packages/settings/src/**/*.ts',
+        'packages/identity-client/src/**/*.ts',
+        'apps/desktop/src/main/services/**/*.ts',
       ],
       exclude: ['**/*.test.ts', '**/index.ts', '**/public-api.ts'],
       // 真实生效的全局阈值：任一项不足，进程以非 0 退出
