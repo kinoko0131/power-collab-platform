@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "B1-01",
+  "runId": "20261103T061500Z-b1c0de5",
+  "milestone": "B1",
+  "status": "PENDING-ACCEPTANCE",
+  "reqs": [],
+  "claim": {
+    "claimPath": "reports/B1-01/20261103T061500Z-b1c0de5/claim.json",
+    "pathsWrite": [
+      ".gitignore",
+      ".github/**",
+      "apps/desktop/src/e2e/**",
+      "docs/spec/16-测试与发布.md",
+      "ops/gates/**",
+      "package.json",
+      "scripts/**",
+      "tests.lock.json",
+      "reports/B1-01/**"
+    ],
+    "pathsRead": [
+      "docs/**",
+      "scripts/**",
+      "reports/**",
+      "apps/**",
+      "ops/**"
+    ],
+    "leaseUntil": "2026-11-05T00:00:00Z"
+  },
+  "implementer": {
+    "id": "impl-b1-gate-hardening",
+    "model": "DeepSeek-V4.1-Flash",
+    "startedAt": "2026-11-02T21:40:17.748Z",
+    "at": "2026-11-02T21:50:16.922Z",
+    "sig": "4acb2a9480e63f97fe8abc398ee3fd09ad0b4e7f25556f3b54ec117ad307b88c"
+  },
+  "git": {
+    "branch": "chore/gate-hardening",
+    "baseSha": "fd61e12bb6bfff8b3083a8dc1794a19e52c2d950",
+    "baseGreenTag": null,
+    "codeHead": "a64bcb380be833cafbef27715d9264c4f5459b6d",
+    "diffRange": "fd61e12..a64bcb3",
+    "evidenceCommit": "PENDING-BUNDLE-COMMIT",
+    "note": "codeHead 为本轮代码交付；evidenceCommit 为本证据包引入提交；PR #4 未合并"
+  },
+  "env": {
+    "environmentId": "macos-14-arm64-worktree-b1r3",
+    "os": "macos",
+    "node": "v22.23.2",
+    "packageManager": "pnpm@9.12.3",
+    "contextIsolation": true
+  },
+  "changedFiles": [
+    {"path":".github/workflows/ci.yml","changeType":"modified","sha256":"fa4cc1bf2b8640d2c638b4d83ea179e59cd93b94e04a40252ccc63e275ffe99f","additions":11,"deletions":2,"inClaimScope":true},
+    {"path":"apps/desktop/src/e2e/m0-smoke.test.ts","changeType":"modified","sha256":"59e6c105fc40c48cc08ccfe8ee2dc1091e250918732ae5eab72052634824af4b","additions":15,"deletions":1,"inClaimScope":true},
+    {"path":"docs/spec/16-测试与发布.md","changeType":"modified","sha256":"3d82f1b02bc799f10145477e3764935f191d30eb7e6b9cb4bef56d3e601d0e05","additions":32,"deletions":0,"inClaimScope":true},
+    {"path":"ops/gates/thresholds.yaml","changeType":"modified","sha256":"56bb362ce3b040bf983bf6ec51e02500892cbbaf298f555b39b5df3bee909fee","additions":17,"deletions":0,"inClaimScope":true},
+    {"path":"package.json","changeType":"modified","sha256":"0dce942c0f9513e7f6d7aa46e81318d0271a4a395a55d939844c890c4cc702f7","additions":3,"deletions":1,"inClaimScope":true},
+    {"path":"reports/B1-01/20261102T195843Z-07654f0/acceptance/verdict.md","changeType":"modified","sha256":"7e57b8e32dd35922ac9eb4d7a16d4998a236902bb91a32c5df6f212362263bde","additions":235,"deletions":0,"inClaimScope":true},
+    {"path":"reports/B1-01/20261102T195843Z-07654f0/cases/g1-vitest.json","changeType":"modified","sha256":"42a387491d284f2c45ea36c23ee9af7614fd3852565d6c20bb29b5c36d1bf9a3","additions":10,"deletions":0,"inClaimScope":true},
+    {"path":"reports/B1-01/20261102T195843Z-07654f0/claim.json","changeType":"modified","sha256":"b150aa074373efd10a09a2199530ce3e0dc1f56d10b4637b2dd2ce9fa766d0ce","additions":26,"deletions":0,"inClaimScope":true},
+    {"path":"reports/B1-01/20261102T195843Z-07654f0/hashes.json","changeType":"modified","sha256":"ad800666c5a64b5e568a4cb123f680209fd10391ad57deb7639838eac42eda46","additions":33,"deletions":0,"inClaimScope":true},
+    {"path":"reports/B1-01/20261102T195843Z-07654f0/report.json","changeType":"modified","sha256":"d46ce31cfb95b36c5b4eddd7651cfde5226fd820762a024670b8f0b458542145","additions":569,"deletions":0,"inClaimScope":true},
+    {"path":"reports/B1-01/20261103T033000Z-gate-hardening/claim.json","changeType":"modified","sha256":"d7fada227b2590eb9b93bbc6fe52b72a308a7880db5339621fc2f0f9d05efff6","additions":20,"deletions":0,"inClaimScope":true},
+    {"path":"scripts/gates/coverage-core.mjs","changeType":"modified","sha256":"5940f463ed741f8b6f3764027a103844465b0e796de19a9d05f972c66ef9147f","additions":143,"deletions":36,"inClaimScope":true},
+    {"path":"scripts/gates/hook-audit.mjs","changeType":"modified","sha256":"83bb094ab416da0ce04c01aa892cbabf410e5ce7b8aa8b8e168906b1f5f92f64","additions":214,"deletions":0,"inClaimScope":true},
+    {"path":"scripts/gates/tests-lock.mjs","changeType":"modified","sha256":"a863ed37371441dc1a5eb747ce2869ba87bda3f5ff32d3fd2f6e10da4e92aaba","additions":27,"deletions":7,"inClaimScope":true},
+    {"path":"scripts/git-hooks/commit-msg","changeType":"modified","sha256":"069659b7977917d092ed8945919e0e100c4c74aeda10d6d8d13c5bfa324f0500","additions":22,"deletions":0,"inClaimScope":true},
+    {"path":"scripts/git-hooks/post-commit","changeType":"modified","sha256":"253970575031484d6a9444b46fbb6949d7e0c9640a40c12bc440ba67897807ea","additions":55,"deletions":0,"inClaimScope":true},
+    {"path":"scripts/git-hooks/pre-commit","changeType":"modified","sha256":"f3ceeb630a50b5572331a46bcdf22f9abcaf97d1ef620c835cd6a4c30d474574","additions":23,"deletions":0,"inClaimScope":true},
+    {"path":"scripts/worktree.mjs","changeType":"modified","sha256":"0689875d0083d03f706de614328a5e0e22b81250fc831376d8c37eb89445fdb3","additions":153,"deletions":0,"inClaimScope":true},
+    {"path":"tests.lock.json","changeType":"modified","sha256":"78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334","additions":12,"deletions":2,"inClaimScope":true},
+    {"path":".gitignore","changeType":"modified","sha256":"0ed46af5caa2a1e7327e6c8af64ddad0ef53c48eff3d850201795638a238530a","additions":7,"deletions":0,"inClaimScope":true,"note":"BI-2#5 授权的根配置例外：仅放行 reports/**/logs/** 与 reports/**/coverage/**"}
+  ],
+  "gates": [
+    {"id":"GATE-INSTALL","command":"pnpm install --frozen-lockfile","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:40:17.748Z","durationMs":409,"timeoutMs":600000,"exitCode":0,"result":"pass","logPath":"logs/01-install.log","logSha256":"0c97616aa1f32900c48fd71b7d27db5cd6fc01dc4e274f3a13d98d9548f42289"},
+    {"id":"GATE-G0","command":"pnpm g0","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:40:23.250Z","durationMs":3048,"timeoutMs":600000,"exitCode":0,"result":"pass","logPath":"logs/02-g0.log","logSha256":"13723e167a52c1d3dc24fc3f1f45831b52170833d169ba351ab989778c5352aa"},
+    {"id":"GATE-G1","command":"pnpm g1","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:40:26.322Z","durationMs":1415,"timeoutMs":600000,"exitCode":0,"result":"pass","logPath":"logs/03-g1.log","logSha256":"0455ea4f79cbf6abf386415092d1d47a1eb893da5d29be30116e7218ece980bc"},
+    {"id":"GATE-COVERAGE","command":"pnpm test:coverage","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:40:27.761Z","durationMs":934,"timeoutMs":600000,"exitCode":0,"result":"pass","logPath":"logs/04-coverage.log","logSha256":"ecc5f71777f5ff88d642d486906788f9809ae81e0cfae39074bd813f32f7cb81"},
+    {"id":"GATE-E2E","command":"pnpm test:e2e","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:40:32.716Z","durationMs":4140,"timeoutMs":600000,"exitCode":0,"result":"pass","logPath":"logs/05-e2e.log","logSha256":"8dcd8acd8a05da6dd769882f895ad9cac18f9a38a8f8ff43367b86ffa2e038e7"},
+    {"id":"GATE-TESTS-LOCK","command":"gate:tests-lock --verify（四类篡改）+ --self-test","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:01.822Z","durationMs":395,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/06-tests-lock.log","logSha256":"976b0df44b23fbf24d8311731eb62af481c6ad7b611a93caab2e3ad313ed055a"},
+    {"id":"GATE-COVERAGE-CORE","command":"node scripts/gates/coverage-core.mjs","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:02.240Z","durationMs":23,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/07-coverage-core.log","logSha256":"f1668fc6f3a56e6a95bcc5e4bfeea1bfda6f9873dfae174aeccccf6845b2f078"},
+    {"id":"GATE-COVERAGE-CORE-SELFTEST","command":"node scripts/gates/coverage-core.mjs --self-test","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:02.287Z","durationMs":23,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/08-coverage-core-selftest.log","logSha256":"ea6a7cc70c2e78116d3195076d03a8c57cef5394b885748a1a5a3c68f0cbb6eb"},
+    {"id":"GATE-COVERAGE-CORE-RESTORED","command":"恢复 90/80 后 node scripts/gates/coverage-core.mjs","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:02.472Z","durationMs":23,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/11-f02-threshold-restored.log","logSha256":"bf3c52195e66cdb27783dabb2dcbb1ede622f2774bf72fb3f2b1ae523df8d6b5"},
+    {"id":"GATE-HOOK-AUDIT-SELFTEST","command":"node scripts/gates/hook-audit.mjs --self-test","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:20.662Z","durationMs":1252,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/12-hook-audit-selftest.log","logSha256":"8632fa5c4542838079ba6f03e456e631116e77e527edb2059a1c5a8b63afde2d"},
+    {"id":"GATE-HOOK-AUDIT","command":"node scripts/gates/hook-audit.mjs","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:21.937Z","durationMs":41,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/13-hook-audit.log","logSha256":"a614e60dcf4fc94142ce5d57b03053464751cfc829657c7548c5e832b9d396ea"},
+    {"id":"GATE-EVIDENCE-VERIFY-SELFTEST","command":"node scripts/gates/evidence-verify.mjs --self-test","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:22.002Z","durationMs":28,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/14-evidence-verify-selftest.log","logSha256":"edef15c2bd7998daa997ce2ccc4a76c1d9c5bc038fb1de7680f6504b76a435af"},
+    {"id":"GATE-SCOPE","command":"node scripts/gates/scope.mjs --claim reports/B1-01/20261103T061500Z-b1c0de5/claim.json --diff fd61e12..a64bcb3","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:22.055Z","durationMs":38,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/15-scope.log","logSha256":"4b91d310f30c90fbe4a50e5ff4cb27cc0e085c03f9e167314a848b3d5c792ef4"},
+    {"id":"GATE-DOCTOR","command":"node scripts/gates/doctor.mjs","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:22.117Z","durationMs":154,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/16-doctor.log","logSha256":"02ee50154ddbdea9b1891b0878338a86e4916678d6727f521031a640db12ee1e"},
+    {"id":"GATE-NO-SKIP","command":"node scripts/gates/no-skip.mjs","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:22.296Z","durationMs":46,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/17-no-skip.log","logSha256":"4ceb2ced4892beb36b09cd547dcf2bd5227c6ecc831bf60c583f40a77aeb46d0"},
+    {"id":"GATE-SECRETS","command":"node scripts/gates/secrets.mjs","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:22.365Z","durationMs":40,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/18-secrets.log","logSha256":"138384e9ae1c08b5151b4e975a321e4eac103241747189186c00ddee6880afcf"},
+    {"id":"GATE-IPC-LEDGER","command":"node scripts/gates/ipc-ledger.mjs","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:22.428Z","durationMs":25,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/19-ipc-ledger.log","logSha256":"55821d6c07cbaca62b43a2904eb152b1b81c4db4cf6228b049e36d74ab0887cb"},
+    {"id":"GATE-WORKTREE-SELFTEST","command":"node scripts/worktree.mjs --self-test","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:22.476Z","durationMs":150,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/20-worktree-selftest.log","logSha256":"802142068c196d0eaa036c7f58ea14b6364a94e45e927f3179e1151c4b24c6f0"},
+    {"id":"FACTS-PR-CI","command":"gh pr view 4 / gh run view 41516768762 / git diff --stat fd61e12..a64bcb3","cwd":"<WORKTREE>","startedAt":"2026-11-02T21:41:50.948Z","durationMs":3407,"timeoutMs":300000,"exitCode":0,"result":"pass","logPath":"logs/21-git-ci-facts.txt","logSha256":"95bf49dcc5971b7ae37dba00aaadf971953931f168b13481fb7342d6ae466db5"}
+  ],
+  "proofs": [
+    {"id":"PRF-F02-1010","command":"临时把 core 阈值改为 10/10 后运行 coverage-core（结束即还原）","startedAt":"2026-11-02T21:41:02.332Z","durationMs":47,"expectedExitCode":1,"actualExitCode":1,"result":"expected-fail","failureClass":"THRESHOLD-COUNTEREXAMPLE","logPath":"logs/09-f02-threshold-1010.log","logSha256":"238ea7e5794944d7435ab3326d83a0e54aad47fcb5e63132a88ae623a3315437"},
+    {"id":"PRF-F02-9599","command":"临时把 core 阈值改为 95/99 后运行 coverage-core（结束即还原）","startedAt":"2026-11-02T21:41:02.402Z","durationMs":47,"expectedExitCode":1,"actualExitCode":1,"result":"expected-fail","failureClass":"THRESHOLD-COUNTEREXAMPLE","logPath":"logs/10-f02-threshold-9599.log","logSha256":"ea04e207b63de13518bce7c4c460d85f71dbab7f0e7968cf22dd8babdae19d0b"}
+  ],
+  "cases": [
+    {"tcId":"TC-GATE-01-A","name":"单元/契约/安全测试全通过","gate":"G1","status":"pass","durationMs":471,"assertionCount":97,"evidencePath":"logs/03-g1.log"}
+  ],
+  "coverage": {
+    "scope": "全局（apps/desktop/src/**）",
+    "lines": {
+      "covered": 1058,
+      "total": 1138,
+      "pct": 92.97
+    },
+    "branches": {
+      "covered": 206,
+      "total": 249,
+      "pct": 82.73
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 75,
+      "diffLines": 0
+    },
+    "coreThresholds": {
+      "lines": 90,
+      "branches": 80
+    },
+    "core": [
+      {"file":"apps/desktop/src/main/ipc/guard.ts","lines":{"covered":37,"total":37,"pct":100},"branches":{"covered":17,"total":17,"pct":100}},
+      {"file":"apps/desktop/src/main/ipc/router.ts","lines":{"covered":139,"total":139,"pct":100},"branches":{"covered":43,"total":44,"pct":97.72}},
+      {"file":"apps/desktop/src/main/ipc/handlers.ts","lines":{"covered":39,"total":39,"pct":100},"branches":{"covered":9,"total":9,"pct":100}},
+      {"file":"apps/desktop/src/main/window.ts","lines":{"covered":50,"total":50,"pct":100},"branches":{"covered":9,"total":9,"pct":100}},
+      {"file":"apps/desktop/src/main/security.ts","lines":{"covered":11,"total":11,"pct":100},"branches":{"covered":4,"total":4,"pct":100}}
+    ],
+    "pass": true,
+    "evidencePath": "coverage/coverage-summary.json"
+  },
+  "visual": [],
+  "perf": null,
+  "rollback": {
+    "applicable": true,
+    "steps": [
+      "git revert <本证据提交>",
+      "代码交付保持 a64bcb3，无需回滚业务代码"
+    ],
+    "lastGreenTag": null
+  },
+  "amendments": [
+    {"id":"REQ-EXEMPT","at":"2026-11-02T21:50:16.922Z","signedBy":"impl-b1-gate-hardening","reason":"REQ-EXEMPT：B1 返工任务无 F 编号需求条目，reqs 为空并显式 --allow-empty-reqs"},
+    {"id":"ACCEPTANCE-NULL","at":"2026-11-02T21:50:16.922Z","signedBy":"impl-b1-gate-hardening","reason":"ACCEPTANCE-NULL：实现方不得自签验收，signoff.acceptance 保持 null，等待验收方签署"},
+    {"id":"OLD-PACK-SUPERSEDED","at":"2026-11-02T21:50:16.922Z","signedBy":"impl-b1-gate-hardening","reason":"OLD-PACK-SUPERSEDED：20261102T195843Z-07654f0 的旧验收件已改名移入 reference/，并在 excluded-artifacts.json 说明来源；本包不引用旧结论"},
+    {"id":"CONFIG-EXCEPTION","at":"2026-11-02T21:50:16.922Z","signedBy":"impl-b1-gate-hardening","reason":"CONFIG-EXCEPTION：.gitignore 为 BI-2#5 授权的根配置例外，仅放行 reports/**/logs/** 与 reports/**/coverage/**"}
+  ],
+  "signoff": {
+    "implementer": {
+      "id": "impl-b1-gate-hardening",
+      "at": "2026-11-02T21:50:16.922Z",
+      "sig": "00766f6b3b74c7f12d57b27c4ba97bbad6284363c0c7bc975b3813f866951f66"
+    },
+    "acceptance": null
+  },
+  "hashes": {
+    "testsLockSha256": "78570db22671cbe3c6005e392a096e96114ed2351ecd020f764be6280975e334",
+    "bundleSelfSha256": "2173fc8542d04a7c1e7e3e781418a401a9e83a8f0f1063fc4339355d94b28d57"
+  },
+  "artifacts": [
+    {"type":"log","path":"cases/g1-vitest.json","sha256":"cba3e799887d89177501f0980c443dd0d2de2530e043c0d6b1b9e879d46403d1","bytes":179},
+    {"type":"log","path":"claim.json","sha256":"b475aa159a24a516e8da8b402f88c15753ddfeee536d57f4a75938080cd2d71a","bytes":770},
+    {"type":"coverage","path":"coverage/coverage-summary.json","sha256":"316e69e70aa24a05e3eb24bd9028eb828518de7e1a67e8a65eaa36fcf43e546d","bytes":5551},
+    {"type":"log","path":"e2e-change-ratification.json","sha256":"c8627568de97c54b5186ade4d25496b416def901da945efcf32ea29c970ddb54","bytes":1712},
+    {"type":"log","path":"logs/01-install.log","sha256":"0c97616aa1f32900c48fd71b7d27db5cd6fc01dc4e274f3a13d98d9548f42289","bytes":265},
+    {"type":"log","path":"logs/02-g0.log","sha256":"13723e167a52c1d3dc24fc3f1f45831b52170833d169ba351ab989778c5352aa","bytes":4053},
+    {"type":"log","path":"logs/03-g1.log","sha256":"0455ea4f79cbf6abf386415092d1d47a1eb893da5d29be30116e7218ece980bc","bytes":1178},
+    {"type":"log","path":"logs/04-coverage.log","sha256":"ecc5f71777f5ff88d642d486906788f9809ae81e0cfae39074bd813f32f7cb81","bytes":4642},
+    {"type":"log","path":"logs/05-e2e.log","sha256":"8dcd8acd8a05da6dd769882f895ad9cac18f9a38a8f8ff43367b86ffa2e038e7","bytes":829},
+    {"type":"log","path":"logs/06-tests-lock.log","sha256":"976b0df44b23fbf24d8311731eb62af481c6ad7b611a93caab2e3ad313ed055a","bytes":2583},
+    {"type":"log","path":"logs/07-coverage-core.log","sha256":"f1668fc6f3a56e6a95bcc5e4bfeea1bfda6f9873dfae174aeccccf6845b2f078","bytes":1043},
+    {"type":"log","path":"logs/08-coverage-core-selftest.log","sha256":"ea6a7cc70c2e78116d3195076d03a8c57cef5394b885748a1a5a3c68f0cbb6eb","bytes":272},
+    {"type":"log","path":"logs/09-f02-threshold-1010.log","sha256":"238ea7e5794944d7435ab3326d83a0e54aad47fcb5e63132a88ae623a3315437","bytes":583},
+    {"type":"log","path":"logs/10-f02-threshold-9599.log","sha256":"ea04e207b63de13518bce7c4c460d85f71dbab7f0e7968cf22dd8babdae19d0b","bytes":1351},
+    {"type":"log","path":"logs/11-f02-threshold-restored.log","sha256":"bf3c52195e66cdb27783dabb2dcbb1ede622f2774bf72fb3f2b1ae523df8d6b5","bytes":1052},
+    {"type":"log","path":"logs/12-hook-audit-selftest.log","sha256":"8632fa5c4542838079ba6f03e456e631116e77e527edb2059a1c5a8b63afde2d","bytes":679},
+    {"type":"log","path":"logs/13-hook-audit.log","sha256":"a614e60dcf4fc94142ce5d57b03053464751cfc829657c7548c5e832b9d396ea","bytes":3193},
+    {"type":"log","path":"logs/14-evidence-verify-selftest.log","sha256":"edef15c2bd7998daa997ce2ccc4a76c1d9c5bc038fb1de7680f6504b76a435af","bytes":1118},
+    {"type":"log","path":"logs/15-scope.log","sha256":"4b91d310f30c90fbe4a50e5ff4cb27cc0e085c03f9e167314a848b3d5c792ef4","bytes":2061},
+    {"type":"log","path":"logs/16-doctor.log","sha256":"02ee50154ddbdea9b1891b0878338a86e4916678d6727f521031a640db12ee1e","bytes":999},
+    {"type":"log","path":"logs/17-no-skip.log","sha256":"4ceb2ced4892beb36b09cd547dcf2bd5227c6ecc831bf60c583f40a77aeb46d0","bytes":387},
+    {"type":"log","path":"logs/18-secrets.log","sha256":"138384e9ae1c08b5151b4e975a321e4eac103241747189186c00ddee6880afcf","bytes":257},
+    {"type":"log","path":"logs/19-ipc-ledger.log","sha256":"55821d6c07cbaca62b43a2904eb152b1b81c4db4cf6228b049e36d74ab0887cb","bytes":380},
+    {"type":"log","path":"logs/20-worktree-selftest.log","sha256":"802142068c196d0eaa036c7f58ea14b6364a94e45e927f3179e1151c4b24c6f0","bytes":524},
+    {"type":"log","path":"logs/21-git-ci-facts.txt","sha256":"95bf49dcc5971b7ae37dba00aaadf971953931f168b13481fb7342d6ae466db5","bytes":2593},
+    {"type":"log","path":"report.md","sha256":"da5bf1002b0ed11e5500019674acf3b0133562f7e01383d9cdb3a4288dc33736","bytes":9655},
+    {"type":"log","path":"thresholds-signoff.json","sha256":"635c24a540afdd8c1447ab48ff896945e0251593b67906688f48fe7ab5ac0f6e","bytes":1682}
+  ]
+}
