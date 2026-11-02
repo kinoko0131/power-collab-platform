@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AGENT_EVENT_NAMES,
+  DEPRECATED_ERROR_CODES,
   ERROR_CODES,
   ERROR_REGISTRY,
   IPC_CHANNELS,
@@ -232,6 +233,54 @@ describe('错误码注册表', () => {
     expect(isAppError(null)).toBe(false);
     expect(isAppError('ASTER-INTERNAL')).toBe(false);
     expect(isAppError({ code: 'ASTER-INTERNAL' })).toBe(false);
+  });
+
+  it('模型错误重试语义与 spec/14 §4.4、§7.5 对齐', () => {
+    // 冲突时取更保守一侧：context_overflow 与 unknown 均不可自动重试
+    expect(ERROR_REGISTRY['ASTER-MODEL-CONTEXT'].retryable).toBe(false);
+    expect(ERROR_REGISTRY['ASTER-MODEL-UNKNOWN'].retryable).toBe(false);
+    // 表格中明确可重试的类别仍保持可重试
+    for (const code of [
+      'ASTER-MODEL-RATE-LIMIT',
+      'ASTER-MODEL-SERVER',
+      'ASTER-MODEL-NETWORK',
+      'ASTER-MODEL-TIMEOUT',
+    ] as const) {
+      expect(ERROR_REGISTRY[code].retryable, code).toBe(true);
+    }
+    for (const code of [
+      'ASTER-MODEL-BAD-REQUEST',
+      'ASTER-MODEL-AUTH',
+      'ASTER-MODEL-QUOTA',
+      'ASTER-MODEL-CONTENT-FILTER',
+      'ASTER-MODEL-CANCELLED',
+    ] as const) {
+      expect(ERROR_REGISTRY[code].retryable, code).toBe(false);
+    }
+  });
+
+  it('工具侧通用失败码重试语义与 spec/13 §1.4 对齐', () => {
+    expect(ERROR_REGISTRY['ASTER-FS-CHANGED'].retryable).toBe(false);
+    expect(ERROR_REGISTRY['ASTER-APPROVAL-EXPIRED'].retryable).toBe(false);
+    expect(ERROR_REGISTRY['ASTER-APPROVAL-REPLAY'].retryable).toBe(false);
+    expect(ERROR_REGISTRY['ASTER-CANCELLED'].retryable).toBe(false);
+  });
+
+  it('弃用错误码指向已登记的保留码，且只有既有通道引用旧码', () => {
+    for (const [legacy, replacement] of Object.entries(DEPRECATED_ERROR_CODES)) {
+      expect(ERROR_CODES, legacy).toContain(legacy);
+      expect(ERROR_CODES, replacement).toContain(replacement);
+      expect(ERROR_REGISTRY[replacement].message).toBe(ERROR_REGISTRY[legacy as never].message);
+
+      // 新增引用即扩散：旧的双码只允许出现在迁移计划登记的既有通道上
+      const referencing = IPC_CHANNELS.filter((channel) =>
+        channel.errorCodes.includes(legacy as never),
+      );
+      expect(
+        referencing.map((channel) => channel.name),
+        legacy,
+      ).toEqual(['aster.v1.workspace.open']);
+    }
   });
 });
 

@@ -80,9 +80,9 @@ const WORKSPACE_ERROR_CODES = [
 
 /**
  * 文件系统（M1 实现 + M2 工具侧）。
- * 命名分歧：M1 实现用 `ASTER-FS-NOT-DIRECTORY`，M2 工具侧用 `ASTER-FS-NOT-A-DIRECTORY`，
- * 两者语义相同但字符串不同。契约侧同时登记两条，保证任一侧的错误都能通过 `ErrorCodeSchema`；
- * 统一命名由后续修复批次收敛，本分支不做跨模块改名。
+ * 命名分歧：M1 实现用 `ASTER-FS-NOT-DIRECTORY`，M2 工具侧用 `ASTER-FS-NOT-A-DIRECTORY`。
+ * 保留码为 `ASTER-FS-NOT-A-DIRECTORY`（与 spec/13 §fs.list_dir 的 `NOT-A-DIRECTORY` 一致），
+ * 旧码 `ASTER-FS-NOT-DIRECTORY` 仅在过渡期登记，弃用计划见 `DEPRECATED_ERROR_CODES`。
  */
 const FS_ERROR_CODES = [
   'ASTER-FS-NOT-FOUND',
@@ -175,6 +175,24 @@ export const ERROR_CODES = [
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
+/**
+ * 弃用错误码登记表（key=旧码，value=保留码）。
+ *
+ * 弃用计划（`ASTER-FS-NOT-DIRECTORY` → `ASTER-FS-NOT-A-DIRECTORY`）：
+ * 1. 保留 `ASTER-FS-NOT-A-DIRECTORY`：与 spec/13 §fs.list_dir 的 `NOT-A-DIRECTORY` 命名一致；
+ * 2. 过渡期（本 PR 至 M4 契约批次）：旧码继续登记，仅为保证已交付分支（M1 workspace-fs
+ *    当前抛旧码）合入时错误能通过 `ErrorCodeSchema`，不得新增引用；
+ * 3. 迁移责任：M1 在其适配层把旧码映射为保留码后，本 PR 的通道 `aster.v1.workspace.open`
+ *    的 `errorCodes` 同步改为保留码（由集成方在 M1 合入后的契约批次执行）；
+ * 4. 删除条件：全仓（含 M1/M2/M3 与 fixtures）无旧码引用，且通道声明全部改用保留码，
+ *    在 M4 契约批次移除旧码与 `FS_ERROR_META` 对应行；
+ * 5. 静态约束：`contracts.test.ts` 锁定「引用旧码的通道清单」为当前唯一一处
+ *    （`aster.v1.workspace.open`），任何新增引用即失败，防止旧码扩散。
+ */
+export const DEPRECATED_ERROR_CODES = {
+  'ASTER-FS-NOT-DIRECTORY': 'ASTER-FS-NOT-A-DIRECTORY',
+} as const satisfies Partial<Record<ErrorCode, ErrorCode>>;
+
 export interface ErrorDefinition {
   /** 面向用户的中文原因，不含路径、堆栈、令牌 */
   readonly message: string;
@@ -239,7 +257,8 @@ const TOOL_ERROR_META = [
   ['ASTER-POLICY-DENIED', '工具调用被策略拒绝', false, ['open_settings'], false],
   ['ASTER-APPROVAL-REQUIRED', '工具调用需要人工审批', false, ['manual_takeover'], false],
   ['ASTER-APPROVAL-INVALID', '审批决定不合法', false, ['manual_takeover'], false],
-  ['ASTER-APPROVAL-EXPIRED', '审批已过期', true, ['retry'], false],
+  // spec/13 §1.4：审批过期不可自动重试，必须重新提交审批
+  ['ASTER-APPROVAL-EXPIRED', '审批已过期', false, ['manual_takeover'], false],
   ['ASTER-APPROVAL-REPLAY', '审批令牌被重放', false, ['manual_takeover'], true],
   ['ASTER-ASK-EXPIRED', '向用户追问的等待窗口已过', true, ['retry'], false],
 ] as const satisfies readonly ErrorMetaRow[];
@@ -267,7 +286,8 @@ const FS_ERROR_META = [
   ['ASTER-FS-TOO-LARGE', '文件过大，仅可预览', false, ['reduce_scope'], false],
   ['ASTER-FS-BINARY', '二进制文件不支持文本编辑', false, ['reduce_scope'], false],
   ['ASTER-FS-ENCODING', '文件编码不受支持', false, ['reduce_scope'], false],
-  ['ASTER-FS-CHANGED', '文件已被外部修改', true, ['retry_step', 'manual_takeover'], false],
+  // spec/13 §1.4：基线哈希不符不可自动重试，需用户重新读取后再决定
+  ['ASTER-FS-CHANGED', '文件已被外部修改', false, ['retry_step', 'manual_takeover'], false],
   ['ASTER-FS-PATCH-CONFLICT', '补丁应用冲突', true, ['retry_step'], false],
   ['ASTER-FS-DISK-FULL', '磁盘空间不足', true, ['reduce_scope'], true],
   ['ASTER-FS-INVALID-ARGS', '文件参数不合法', false, ['manual_takeover'], false],
@@ -299,7 +319,8 @@ const MODEL_ERROR_META = [
   ['ASTER-MODEL-AUTH', '模型认证失败', false, ['reconfigure_key'], true],
   ['ASTER-MODEL-QUOTA', '模型额度已耗尽', false, ['reconfigure_key', 'switch_model'], true],
   ['ASTER-MODEL-RATE-LIMIT', '模型请求被限流', true, ['retry', 'switch_model'], true],
-  ['ASTER-MODEL-CONTEXT', '超出模型上下文窗口', true, ['reduce_scope', 'switch_model'], false],
+  // spec/14 §4.4 / §7.5：context_overflow 不可自动重试，先压缩再开新回合
+  ['ASTER-MODEL-CONTEXT', '超出模型上下文窗口', false, ['reduce_scope', 'switch_model'], false],
   ['ASTER-MODEL-SERVER', '模型服务端错误', true, ['retry', 'switch_model'], true],
   ['ASTER-MODEL-NETWORK', '模型网络请求失败', true, ['retry'], true],
   ['ASTER-MODEL-TIMEOUT', '模型请求超时', true, ['retry'], true],
@@ -308,7 +329,8 @@ const MODEL_ERROR_META = [
   ['ASTER-MODEL-CANCELLED', '模型请求已取消', false, ['retry'], false],
   ['ASTER-MODEL-TOOL-ARGS-INVALID', '模型返回的工具参数不合法', false, ['retry_step'], false],
   ['ASTER-MODEL-STREAM-MALFORMED', '模型流式响应结构损坏', true, ['retry'], true],
-  ['ASTER-MODEL-UNKNOWN', '模型请求未知错误', true, ['retry', 'copy_diagnostics'], true],
+  // spec/14 §7.5：unknown 为「否（保守）」，不可自动重试，只保留诊断
+  ['ASTER-MODEL-UNKNOWN', '模型请求未知错误', false, ['copy_diagnostics', 'manual_takeover'], true],
   ['ASTER-MODEL-EGRESS-DENIED', '出站请求被白名单拦截', false, ['open_settings'], true],
   ['ASTER-MODEL-ENDPOINT-UNKNOWN', '模型端点未登记', false, ['open_settings'], false],
   ['ASTER-MODEL-CASSETTE-MISS', '录制回放缺少对应磁带', false, ['copy_diagnostics'], true],
