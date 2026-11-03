@@ -158,6 +158,65 @@ export class AuthService {
     }
   }
 
+  /**
+   * 进程重启后的会话恢复：内存不持有任何旧 accessToken，
+   * 只用加密库中的 refreshToken 换取新令牌；组织快照优先复用已落库版本。
+   */
+  async restore(): Promise<LoginResult> {
+    this.options.sessions.assertNotLocked();
+    try {
+      const tokens = await this.options.sessions.restoreRefresh({
+        adapter: this.dependency.adapter,
+        appKey: this.dependency.credentials.appKey,
+        appSecret: this.dependency.credentials.appSecret,
+      });
+      const me = await this.dependency.adapter.fetchCurrentUser(tokens.accessToken);
+      const corpAccessToken = await this.dependency.adapter.fetchCorpToken(
+        this.dependency.credentials.appKey,
+        this.dependency.credentials.appSecret,
+      );
+      const user = await this.dependency.adapter.resolveDirectoryUser(corpAccessToken, me.unionId);
+      if (user.status !== 'active') throw new DomainError('AUTH-2006');
+
+      const orgId =
+        this.dependency.org.orgId ?? tokens.corpId ?? this.dependency.credentials.appKey;
+      const orgName = this.dependency.org.orgName ?? tokens.corpId ?? '钉钉组织';
+      const orgSnapshot =
+        (await this.options.orgSync.snapshot()) ??
+        (await this.options.orgSync.fullSync({
+          adapter: this.dependency.adapter,
+          corpAccessToken,
+          orgId,
+          orgName,
+          rootDeptId: this.dependency.org.rootDeptId,
+          maxDepth: this.dependency.org.maxDepth,
+          now: this.options.clock.now(),
+        }));
+      const deptPath = this.resolveDeptPath(orgSnapshot, user, orgName);
+
+      const session = await this.options.sessions.establish({ user, orgId, deptPath, tokens });
+      this.options.sessions.recordSuccess();
+      this.options.logger.log({
+        level: 'info',
+        event: 'auth.session.restored',
+        message: '会话已恢复',
+        fields: { userId: user.userId, orgId, mode: this.dependency.mode },
+      });
+      return { session, user, tokens, orgSnapshot };
+    } catch (error) {
+      this.options.logger.log({
+        level: 'error',
+        event: 'auth.session.restore.failed',
+        message: '会话恢复失败',
+        fields: {
+          code: isDomainError(error) ? error.code : 'UNKNOWN',
+          mode: this.dependency.mode,
+        },
+      });
+      throw error;
+    }
+  }
+
   private resolveDeptPath(snapshot: OrgSnapshot, user: DirectoryUser, fallback: string): string {
     for (const deptId of user.deptIds) {
       const department = snapshot.departments.find((item) => item.deptId === deptId);

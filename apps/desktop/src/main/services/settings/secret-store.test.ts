@@ -17,7 +17,7 @@ import {
   SettingsStoreError,
   createSettingsHostAdapter,
   createSettingsService,
-} from './settings-service.js';
+} from './api-key-settings.js';
 
 interface BackendState {
   available: boolean;

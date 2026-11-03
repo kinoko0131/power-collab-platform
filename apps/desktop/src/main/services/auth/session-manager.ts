@@ -120,6 +120,25 @@ export class SessionManager {
     }
   }
 
+  /**
+   * 重启恢复：内存中无会话，仅凭加密库中的 refreshToken 换取新令牌。
+   * 与 refresh 的区别是不要求 current 存在；并发保护与吊销语义保持一致。
+   */
+  async restoreRefresh(input: {
+    readonly adapter: DingTalkAdapter;
+    readonly appKey: string;
+    readonly appSecret: string;
+  }): Promise<TokenSet> {
+    if (this.refreshing !== null) throw new DomainError('AUTH-2007');
+    const operation = this.performRefresh(input);
+    this.refreshing = operation;
+    try {
+      return await operation;
+    } finally {
+      this.refreshing = null;
+    }
+  }
+
   private async performRefresh(input: {
     readonly adapter: DingTalkAdapter;
     readonly appKey: string;
