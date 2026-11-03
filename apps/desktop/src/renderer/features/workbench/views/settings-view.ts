@@ -36,6 +36,8 @@ export interface SettingsSaveValue {
 export interface SettingsViewHandlers {
   readonly onSave: (form: SettingsForm) => Promise<GatewayResult<SettingsSaveValue>>;
   readonly onPreferences: (preferences: UiPreferences) => void;
+  /** 「检查更新」入口：更新能力缺失时不渲染该卡片 */
+  readonly onCheckUpdate?: () => void;
 }
 
 export interface SettingsView {
@@ -110,7 +112,12 @@ export function createSettingsView(
     'deepseek',
   );
   const label = textField('label', '名称', state.form.label, 'DeepSeek Chat');
-  const baseUrl = textField('baseUrl', t('settings.baseurl'), state.form.baseUrl, 'https://api.deepseek.com');
+  const baseUrl = textField(
+    'baseUrl',
+    t('settings.baseurl'),
+    state.form.baseUrl,
+    'https://api.deepseek.com',
+  );
   // M1：baseUrl 不允许自由填写（防止数据外流），只读展示部署注入值或开发态云端默认值
   baseUrl.input.readOnly = true;
   baseUrl.input.setAttribute('aria-describedby', 'pc-baseurl-hint');
@@ -193,7 +200,25 @@ export function createSettingsView(
   const localNote = el('p', { className: 'pc-settings__local', text: t('settings.pref.local') });
   appearanceCard.element.appendChild(localNote);
 
-  form.append(modelCard.element, capabilityCard.element, appearanceCard.element, status);
+  /** 更新入口始终在设置页可用；点击后由浮层/静默标记呈现宿主状态 */
+  const updateCard = card(t('update.settings.title'), t('update.settings.note'));
+  const updateStatus = el('p', { className: 'pc-settings__local' });
+  const checkUpdate = button(t('update.settings.check'), { variant: 'secondary' });
+  checkUpdate.addEventListener('click', () => {
+    handlers.onCheckUpdate?.();
+    updateStatus.textContent = t('update.settings.checking');
+    updateStatus.classList.add('pc-settings__local--saved');
+    // 检查结果由浮层/静默标记呈现；这里只做短时反馈，避免文案常驻
+    window.setTimeout(() => {
+      updateStatus.textContent = '';
+      updateStatus.classList.remove('pc-settings__local--saved');
+    }, 10_000);
+  });
+  updateCard.body.append(checkUpdate, updateStatus);
+
+  form.append(modelCard.element, capabilityCard.element, appearanceCard.element);
+  if (handlers.onCheckUpdate !== undefined) form.appendChild(updateCard.element);
+  form.appendChild(status);
   element.append(header, form);
   keyRef.hidden = state.form.keyRef === null;
 

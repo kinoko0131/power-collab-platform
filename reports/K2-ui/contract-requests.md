@@ -157,82 +157,160 @@ type StepOutcome =
 2. 通过 `diff` / `approval` / `settled` 事件或 `loadTask` 把最终状态回传；
 3. 若宿主已先行超时，也应保留同一条已决行，避免双写冲突（建议以 `approvalRequestId` 幂等）。
 
-## 6. K1 → K2：钉钉设备码登录契约结论（2026-11-03）
+## 5. K8 更新浮层：事件与取消通道（本轮只登记，不改契约）
 
-> 来源：`feat/auth-identity` @ `f393d5c` 的设备码登录实现；契约侧核实记录见 `docs/spec/15 §7.2.1`。
+### 5.1 已复用、无需新增的通道
 
-### 6.1 `window.aster.v1` 暴露面：三个方法 + 一个取消子方法 + 一个只读查询
+`window.aster.v1.update` 现有四个通道已足够驱动六态：
 
-- auth 面为 `auth.login`（可调用，并挂 `.cancel()`）、`auth.logout`、`auth.me`、`auth.startupState`；
-  `Object.keys(api.auth)` 由 3 条变为 4 条（`cancel` 是 `login` 的子方法，不计入顶层键）；
-- `auth.login.cancel()` 对应通道 `aster.v1.auth.login.cancel`；
-  `auth.startupState()` 对应通道 `aster.v1.auth.startupState`；
-- **不存在** `login.start` / `login.poll`（`gateway-login.test.ts` 仍显式断言这些名字不出现）；
-- 设备码的 begin / poll 收在主进程 `AuthService` / `DeviceFlow` 内部，渲染层只调用一次 `auth.login`。
+| 用途 | 通道 | 当前调用 |
+| --- | --- | --- |
+| 启动/轮询状态 | `aster.v1.update.status` | 每 1s 轮询一次（页面隐藏时跳过） |
+| 手动检查 | `aster.v1.update.check` | `{ manual: true }`，成功后本次会话忽略 skippedVersion |
+| 下载 | `aster.v1.update.download` | forced/available 状态下点击「更新」 |
+| 重启安装 | `aster.v1.update.install` | `{ confirmQuit: true }`，ready 状态点击「更新」 |
 
-因此 `gate:bridge-shape` 的 `PreloadApi` ↔ `IPC_CHANNELS` 双向差集仍为 0；K2 现有
-`window.aster.v1` 网关类型需要补两处签名：
+事件（`UpdateEventSchema` 的五个名字）当前由主进程 `webContents.send` 直接发出，但 **preload 没有 `onEvent` 转发**，所以渲染层只能轮询 `status`。这不影响六态正确性，只影响进度刷新粒度。
+
+### 5.2 建议新增：`update.onEvent`
+
+契约里已有 `UpdateEventBridge`，建议 preload 按现有白名单订阅并暴露：
 
 ```ts
-login: {
-  (): Promise<IpcResult<AuthLoginResult>>;
-  cancel(): Promise<IpcResult<{ ok: true }>>;
-};
-startupState(): Promise<IpcResult<{ state: 'idle' | 'restoring' | 'ready' | 'unauthenticated' | 'offline' }>>;
+// apps/desktop/src/preload/api.ts（建议形状）
+update: {
+  // ...现有 check/status/download/install
+  onEvent(listener: (event: UpdateEvent) => void): () => void;
+}
 ```
 
-### 6.2 语义变化：`auth.login` 变为最长 330s 的阻塞调用，可中途取消
+约束：
 
-- 生产模式下 `auth.login` 内部执行：申请设备码 → 打开系统浏览器到 `verificationUri` →
-  按 interval 轮询，直到 `authorized` / `denied` / `expired` / `used` / `unknown`；
-- 服务端设备码事务有效期 **300s**；契约超时已从 `180_000` 调整为 `330_000`（300s + 30s 会话落地余量）；
-- K2 要求：
-  1. 不得在 UI 层设置短于 330s 的客户端超时，也不要把 3 分钟内未完成当成失败；
-  2. 点击登录后展示“等待浏览器授权”，不要重复触发 `auth.login`（`idempotent:false`）；
-  3. 失败码沿用既有 `AUTH-2001…2013`，其中 `AUTH-2005` 为用户取消、`AUTH-2004` 为设备码过期、
-     `AUTH-2013` 为启动期回调端点不可用（装配期即失败，不会等到 `login` 才出现）。
+1. 只订阅 `UPDATE_EVENT_NAMES` 五个 channel，不开放任意 channel 名；
+2. `unsubscribe` 必须幂等；
+3. 渲染层使用后可以把轮询从 1s 降到 10s，仅作为事件丢失的兜底；
+4. `update.progress` 已带 `receivedBytes/totalBytes/percent`，界面不需要自己算速度。
 
-### 6.3 `auth.login.cancel` 已可用（K2 可直接接取消按钮）
+### 5.3 建议新增：`update.cancel`（下载取消/暂停）
 
-**契约已登记**：`aster.v1.auth.login.cancel`（`packages/contracts/src/ipc/auth.ts`），
-preload 暴露为 `window.aster.v1.auth.login.cancel()`。
+`update.download` 当前 `idempotent:false`，且没有取消通道，所以界面上的「取消」只能**显式禁用**（`title` 写明“宿主未提供取消通道”），不能伪造取消成功。若产品确认需要“可暂停或取消”，建议补：
 
-- 请求：仅 `traceId`；响应 `{ ok: true }`；超时 5s；`idempotent: true`；
-- 语义：中断进行中的设备码轮询并立即返回；仍在途的 `auth.login` 以
-  `{ ok: false, error: { code: 'AUTH-2005' } }` 收尾，不是抛异常；
-- 取消后：不再发起 token 轮询、不建立会话、不留 refresh 凭证或待吊销标记；
-  若取消恰好发生在会话落盘期间，主进程会 `discard()` 丢弃刚建立的会话；
-  客户端不持有 deviceCode / 事务任何状态（服务端事务自行过期）；
-- 回环监听：生产设备码路径不启动本机回环；开发回环路径在 `login` 的 `finally` 中
-  `receiver.close()`，取消同样会关闭监听端口；
-- 无进行中登录时调用同样返回 `{ ok: true }`，不改变任何状态。
+```ts
+// 建议通道
+{
+  name: 'aster.v1.update.cancel',
+  version: 1,
+  request: {},                 // 无参数：取消当前下载
+  response: UpdateStatusSchema, // 返回取消后的宿主状态
+  permission: 'update.write',
+  timeoutMs: 5_000,
+  idempotent: true,
+}
+```
 
-K2 接界面建议：用户点击“取消” → `await window.aster.v1.auth.login.cancel()`，
-再把原 `login` Promise 的 `AUTH-2005` 视为“用户主动取消”（不要弹错误、不要自动重试）。
+渲染层已按 `bridge.cancel?` 可选方法接入：一旦 preload 暴露，按钮自动从禁用变为可用，无需再改组件。
 
-`userCode` 仍不外露：核对码已包含在系统浏览器打开的 `verificationUri` 中。
-当前**没有** `auth.login.state` 通道；等待态由 UI 在发起 `login` 后本地展示即可。
+### 5.4 界面判定边界
 
-### 6.4 `auth.startupState` 已就绪（K2 用它区分“离线”与“网关拒绝”）
+渲染层**不做**版本比较、灰度判断或静默安装决策：
 
-**契约已登记**：`aster.v1.auth.startupState`，preload 暴露为
-`window.aster.v1.auth.startupState()`。
+- `available` 且非强制 → 不弹常驻浮层（避免仅“可更新”就打扰）；
+- `required=true` → forced，无 `×`；
+- `downloaded` / `restart-required` → ready（下次启动直接进入，不重新下载）；
+- `installing` → 无 `×`、主按钮禁用；
+- `failed` → 展示宿主 `lastError.message`。
 
-- 请求：仅 `traceId`；响应：仅 `{ state }` 一个字段，无凭证、无内部错误细节；
-- `state` 字面量（5 个）：`idle` / `restoring` / `ready` / `unauthenticated` / `offline`；
-- 只读内存状态，不触发网络探测，超时 5s，`idempotent: true`，权限 `auth.read`；
-- 语义与界面动作：
+全部来自 `UpdateStatus` 字段，未在渲染层出现 `version < x.y.z` 一类判断。
 
-| `state` | 含义 | K2 界面动作 |
-|---|---|---|
-| `idle` | 尚未触发恢复（测试装配/启动极早期） | 按“加载中”处理，不要重扫 |
-| `restoring` | 恢复进行中 | 展示“正在恢复登录”，禁用需要身份的操作 |
-| `ready` | 恢复成功，会话可用 | 正常进入工作台 |
-| `unauthenticated` | 无本地凭证或网关明确判定无效 | 静默回登录页，要求重新登录 |
-| `offline` | 网关不可达，本地凭证保留 | 提示“网络不可用，稍后重试”，**绝不要求重扫** |
+## 6. K11 登录页：恢复态与取消通道
 
-关键点：`offline` 与 `unauthenticated` 必须分开处理。之前用 `AUTH-2002` 近似判断会把
-“离线但凭证保留”的用户误判为需要重扫；现在以 `startupState` 为准。登录页展示前先查一次
-`startupState`，`restoring` 期间不要并发发起 `auth.me` 之外的登录动作。
+> 状态更新（2026-11-03，40 通道版本）：§6.2 `auth.startupState` 与 §6.3 `auth.login.cancel` **已就绪并已在渲染层接入**；§6.5 `AUTH-2013` 已补进 `IDENTITY_ERRORS`。以下保留原始申请记录，最终形状以契约实现为准。
 
-作者：Sam（@sam）
+### 6.1 现状核对（已更新）
+
+| 用途 | 通道 | 状态 | 渲染层接入 |
+| --- | --- | --- | --- |
+| 读取当前会话 | `aster.v1.auth.me` | 可用 | 启动兜底；`startupState` 缺失时使用 |
+| 发起登录 | `aster.v1.auth.login` | 可用 | 登录主流程；方法与 `.cancel()` 挂载在同一对象上 |
+| 退出 | `aster.v1.auth.logout` | 可用 | 本轮登录页未使用 |
+| 取消登录 | `aster.v1.auth.login.cancel` | **已就绪已接入** | 点击「取消」→ 回未登录，可再次发起 |
+| 启动恢复结论 | `aster.v1.auth.startupState` | **已就绪已接入** | 启动优先读取，五态各自映射 |
+| 登录回调错误码 | `AUTH-2013` | 已登记并补进 `IDENTITY_ERRORS` | 按码渲染 |
+
+### 6.2 `auth.startupState`（已就绪已接入）
+
+最终形状（已按实现核对）：
+
+```ts
+{
+  name: 'aster.v1.auth.startupState',
+  request: { traceId: TraceIdSchema },
+  response: { state: 'idle' | 'restoring' | 'ready' | 'unauthenticated' | 'offline' },
+  timeoutMs: 5_000,
+  permission: 'auth.read',
+  idempotent: true,
+}
+```
+
+- 纯内存读取，不触发网络，响应**只有 `state`**（不含 session、不含错误码）。
+- 渲染层映射：`idle`/`unauthenticated` → 未登录；`restoring` → 恢复中；`ready` → 交接工作台；`offline` → 离线（只给 `retry`）。
+- `offline` 与 `unauthenticated` 严格区分：前者文案「当前离线，稍后重试（无需重新扫码）」，不出现「重新登录」或扫码引导；后者才是「钉钉扫码登录」。
+- 原始申请理由（保留）：`auth.me` 只回答“当前有没有会话”，回答不了“凭证还在、只是网关暂时不可达”。若渲染层用 `me()` 推断，会把离线用户显示成未登录页并诱导重新扫码。
+
+**降级策略（旧版主进程 / 通道缺失）**：退回 `auth.me()`；`AUTH-2002` 按错误态渲染，**不再近似为 `offline`**；`ASTER-IPC-UNIMPLEMENTED` 降级为未登录页并注明“登录服务尚未接通”。
+
+### 6.3 `auth.login.cancel`（已就绪已接入）
+
+最终形状（已按实现核对）：
+
+```ts
+{
+  name: 'aster.v1.auth.login.cancel',
+  request: { traceId: TraceIdSchema },
+  response: { ok: true },                // 幂等；重复取消同样成功
+  timeoutMs: 5_000,
+  permission: 'auth.write',
+  idempotent: true,
+}
+```
+
+- 暴露方式：挂在 `auth.login` 上（`auth.login.cancel()`），**没有顶层 `auth.cancel`**。
+- `auth.login` 本身是阻塞调用：服务端设备码事务有效 **300s**，契约超时已从 `180_000` 调整为 **`330_000`**（300s + 30s 会话落地余量）；UI 不得设置短于 330s 的客户端超时，也不要把 3 分钟内未完成当成失败。
+- 主进程保证：取消后不再轮询 token、不建会话，并清理 refresh 密文与待吊销标记；渲染层**不做任何清理**。
+- 若取消恰好落在会话落盘期间，主进程会 `sessions.discard()` 丢弃刚建立的半成品会话，不留凭证残留。
+- 回环监听：生产设备码路径不启动本机回环；开发回环路径在 `login` 的 `finally` 中 `receiver.close()`，取消同样会关闭监听端口。
+- 渲染层行为：点击「取消」→ 置本地取消标记 `cancelRequested` + 递增 `generation` → 调通道 → 回 `unauthenticated`，可立即再次发起登录。
+- `auth.login` 被取消时以 `AUTH-2005` 收尾；渲染层按本地取消标记把它归因为「用户自己取消」，**不渲染「授权被拒绝」**。取消后迟到的成功结果由 `generation` 丢弃，不会二次交接工作台。
+
+### 6.4 可选：`auth.login.state`（仍未接入，非本轮阻塞项）
+
+```ts
+{
+  name: 'aster.v1.auth.login.state',
+  version: 1,
+  request: { traceId: TraceIdSchema },
+  response: {
+    state: 'idle' | 'pending' | 'denied' | 'expired',
+    userCode: string | null,        // 设备码流程才需要
+    verificationUri: string | null, // 仅用于“打开浏览器”按钮的宿主下发，不在渲染层拼 URL
+    expiresAt: number | null,
+  },
+  permission: 'auth.read',
+  idempotent: true,
+}
+```
+
+当前登录页只显示「请在浏览器完成钉钉授权」，不展示设备码，因此该通道**不是本轮阻塞项**；若后续要展示 `user_code`，请同时明确 `verificationUri` 由宿主下发，渲染层不得直连任何 URL。
+
+### 6.5 `AUTH-2013` 的通道声明缺口（已补齐）
+
+`AUTH-2013`（登录回调配置不可用，仅开发态）已在 `errors.ts` 登记，且在 40 通道版本中已补进 `packages/contracts/src/ipc/auth.ts` 的 `IDENTITY_ERRORS`，`auth.login` / `auth.me` 的 `errorCodes` 声明已包含该码。渲染层已按码渲染，无需再补。
+
+### 6.6 界面判定边界
+
+- 不判断“要不要重新扫码”：`AUTH-2002` 一律“稍后重试、无需重新扫码”；`AUTH-2003/2004/2008` 一律给「重新登录」出口。
+- `AUTH-2008`（凭证撤销）与 `AUTH-2004`（会话过期）文案必须区分；前者提示可能是安全事件并建议联系管理员。
+- `AUTH-2013` 只给通用不可用文案，不展示回调地址、端口、堆栈。
+- 取消按钮仅在 `auth.login.cancel` 存在时可用；缺失时禁用并在 `title` 写明“宿主尚未提供取消通道”。
+- 离线态不出现「重新登录」或扫码引导：`offline` 的唯一出口是 `retry`。
+- 用户自己取消（本地取消标记）与真正的授权拒绝严格区分，两者都不会混用「授权被拒绝」文案。

@@ -28,6 +28,8 @@ export interface AppShellOptions {
     readonly onPreferences: (preferences: UiPreferences) => void;
   };
   readonly initialSettingsError: string | null;
+  /** 设置页「检查更新」入口；不提供时不渲染该卡片 */
+  readonly onCheckUpdate?: () => void;
 }
 
 export interface AppShell {
@@ -129,7 +131,11 @@ export function createAppShell(options: AppShellOptions): AppShell {
   });
   const terminal = createTerminalView({ onCancel: handlers.onCancelTerminal });
   const settingsView = createSettingsView(
-    { onSave: options.settings.save, onPreferences: options.settings.onPreferences },
+    {
+      onSave: options.settings.save,
+      onPreferences: options.settings.onPreferences,
+      ...(options.onCheckUpdate === undefined ? {} : { onCheckUpdate: options.onCheckUpdate }),
+    },
     options.settings.form,
     options.settings.preferences,
   );

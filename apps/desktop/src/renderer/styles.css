@@ -10,13 +10,14 @@
 @import '../../../../packages/ui-kit/src/tokens/motion.css';
 @import '../../src/renderer/features/workbench/styles/app.css';
 @import '../../src/renderer/features/workbench/styles/brand.css';
-@import '../../src/renderer/features/workbench/styles/login.css';
 @import '../../src/renderer/features/workbench/styles/workbench.css';
 @import '../../src/renderer/features/workbench/styles/plan-approval.css';
 @import '../../src/renderer/features/workbench/styles/diff.css';
 @import '../../src/renderer/features/workbench/styles/terminal.css';
 @import '../../src/renderer/features/workbench/styles/settings.css';
 @import '../../src/renderer/features/workbench/styles/responsive.css';
+@import '../../src/renderer/features/updates/styles/update.css';
+@import '../../src/renderer/features/auth/styles/auth.css';
 
 html {
   scrollbar-color: var(--pn-primitive-neutral-6) transparent;
