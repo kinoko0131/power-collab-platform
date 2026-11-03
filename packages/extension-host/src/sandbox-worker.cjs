@@ -270,10 +270,8 @@ if (typeof Module.registerHooks === 'function') {
         throw violation('dynamic-import', specifier);
       }
       if (specifier.startsWith('data:')) throw violation('url-import', 'data:');
-      if (specifier.startsWith('file:')) {
-        // P0 仅允许 lib 内的已安装模块；lib 边界由 permission model 的读放行兜底
-        return nextResolve(specifier, context);
-      }
+      // 47 §3.4.3.1 第 10 行：显式 file:/data: URL 一律拒绝；相对路径 import 不受影响
+      if (specifier.startsWith('file:')) throw violation('url-import', 'file:');
       return nextResolve(specifier, context);
     },
     load(url, context, nextLoad) {
