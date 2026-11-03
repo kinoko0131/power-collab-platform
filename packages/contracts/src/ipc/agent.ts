@@ -48,7 +48,6 @@ export const agentSend = defineIpcChannel({
   errorCodes: [
     'ASTER-IPC-INVALID-ARGS',
     'ASTER-TIMEOUT',
-    'ASTER-SESSION-NOT-FOUND',
     'ASTER-AGENT-UNAVAILABLE',
     'ASTER-INTERNAL',
   ],
@@ -70,7 +69,6 @@ export const agentCancel = defineIpcChannel({
   errorCodes: [
     'ASTER-IPC-INVALID-ARGS',
     'ASTER-TIMEOUT',
-    'ASTER-SESSION-NOT-FOUND',
     'ASTER-AGENT-UNAVAILABLE',
     'ASTER-INTERNAL',
   ],
