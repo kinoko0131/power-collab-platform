@@ -545,6 +545,8 @@ export class ExtensionHost {
         ELECTRON_RUN_AS_NODE: '1',
         PATH: process.env['PATH'] ?? '',
         ASTER_PLUGIN_SANDBOX: '1',
+        // 47 §3.4.3.1 第 10 行：file: 动态导入仅允许落在已安装 lib/** 内（@sam）
+        ASTER_PLUGIN_LIB_ROOT: libRoot,
       },
       execArgv: [
         '--permission',

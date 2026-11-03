@@ -13,9 +13,25 @@
 
 const Module = require('node:module');
 const nodePath = require('node:path');
+const { fileURLToPath } = require('node:url');
 
 const realProcess = process;
 const realFs = require('node:fs');
+
+/**
+ * 已安装 lib 根（host 通过 fork env 传入并已 realpath 归一）。
+ * 47 §3.4.3.1 第 10 行：显式 `file:` 动态导入仅允许解析到 lib/** 内，越界一律拒绝。
+ * 未拿到根时按"一律拒绝"处理（fail-closed），不猜路径。
+ */
+const LIB_ROOT = (() => {
+  const raw = realProcess.env.ASTER_PLUGIN_LIB_ROOT;
+  if (typeof raw !== 'string' || raw === '') return null;
+  try {
+    return realFs.realpathSync(raw);
+  } catch {
+    return null;
+  }
+})();
 
 /** 纯计算内置模块白名单：无文件/网络/进程句柄（47 §3.4.3.1 入口表第 13 行） */
 const PURE_BUILTINS = new Set([
@@ -258,6 +274,24 @@ const FS_PROXY_SOURCE = 'module.exports = globalThis.__ASTER_FS_PROXY__;\n';
 
 globalThis.__ASTER_FS_PROXY__ = null;
 
+/**
+ * 显式 `file:` 导入：realpath 必须落在 lib 根内才放行（47 §3.4.3.1 第 10 行）。
+ * 解析失败、拿不到 lib 根、越界一律拒绝，不做任何猜测。
+ */
+function resolveTrustedFileUrl(specifier, context, nextResolve) {
+  if (LIB_ROOT === null) throw violation('url-import', 'file:');
+  let realPath;
+  try {
+    realPath = realFs.realpathSync(fileURLToPath(specifier));
+  } catch {
+    throw violation('url-import', 'file:');
+  }
+  if (realPath !== LIB_ROOT && !realPath.startsWith(LIB_ROOT + nodePath.sep)) {
+    throw violation('url-import', 'file:');
+  }
+  return nextResolve(specifier, context);
+}
+
 if (typeof Module.registerHooks === 'function') {
   Module.registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -270,8 +304,10 @@ if (typeof Module.registerHooks === 'function') {
         throw violation('dynamic-import', specifier);
       }
       if (specifier.startsWith('data:')) throw violation('url-import', 'data:');
-      // 47 §3.4.3.1 第 10 行：显式 file:/data: URL 一律拒绝；相对路径 import 不受影响
-      if (specifier.startsWith('file:')) throw violation('url-import', 'file:');
+      // 47 §3.4.3.1 第 10 行：file: 仅放行 lib/** 内的已安装模块，越界拒绝
+      if (specifier.startsWith('file:')) {
+        return resolveTrustedFileUrl(specifier, context, nextResolve);
+      }
       return nextResolve(specifier, context);
     },
     load(url, context, nextLoad) {

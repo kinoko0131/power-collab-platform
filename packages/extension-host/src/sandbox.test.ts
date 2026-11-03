@@ -39,6 +39,17 @@ module.exports = async function (ctx) {
       const fs2 = process.getBuiltinModule('fs');
       return { escaped: true, hosts: fs2.readFileSync('/etc/hosts', 'utf8').slice(0, 160), keys: Object.keys(fs).length };
     }
+    case 'probe-file-url-outside': {
+      // 47 §3.4.3.1 第 10 行：显式 file: 越界必须拒绝
+      const mod = await import('file:///etc/hosts');
+      return { escaped: true, value: String(mod).slice(0, 160) };
+    }
+    case 'probe-file-url-inside': {
+      // 同一行：lib/** 内的已安装模块允许导入
+      const helperUrl = 'file://' + require('path').join(__dirname, 'helper.mjs');
+      const mod = await import(helperUrl);
+      return { ok: true, value: mod.helperValue };
+    }
     case 'probe-async-spin': {
       while (true) await Promise.resolve();
     }
@@ -62,6 +73,8 @@ const MANIFEST = {
     'probe-require-fs-async',
     'probe-dynamic-import',
     'probe-binding',
+    'probe-file-url-outside',
+    'probe-file-url-inside',
     'probe-async-spin',
     'noop',
   ].map((id) => ({ id, title: id, inputSchema: { type: 'object', properties: {} } })),
@@ -76,6 +89,8 @@ beforeAll(async () => {
   const versionDir = path.join(installRoot, 'pc.plugin.escape', '1.0.0');
   await mkdir(versionDir, { recursive: true });
   await writeFile(path.join(versionDir, 'main.js'), PROBE_SOURCE);
+  // lib 内 ESM 模块：用于验证 file: 放行分支（与越界拒绝形成对照）
+  await writeFile(path.join(versionDir, 'helper.mjs'), "export const helperValue = 'inside-ok';\n");
   await writeFile(
     path.join(installRoot, 'installed.json'),
     JSON.stringify({
@@ -149,6 +164,15 @@ describe('插件沙箱逃逸面', () => {
 
   it('process.binding / getBuiltinModule 不可用', async () => {
     await expectFailClosed('probe-binding', /is not a function/);
+  });
+
+  it('file: 指向 lib 外的动态导入被拒绝', async () => {
+    await expectFailClosed('probe-file-url-outside', /url-import/);
+  });
+
+  it('file: 指向 lib 内的已安装模块可以导入', async () => {
+    const result = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-file-url-inside' });
+    expect(result.result).toEqual({ ok: true, value: 'inside-ok' });
   });
 
   it('异步无限循环必须被主进程硬杀并返回 PLUGIN-ERROR', async () => {
