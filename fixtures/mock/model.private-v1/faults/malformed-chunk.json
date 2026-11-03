@@ -1,0 +1,10 @@
+{
+  "type": "malformed_chunk",
+  "count": 1,
+  "params": { "afterFrames": 1 },
+  "expected": {
+    "code": "ASTER-MODEL-STREAM-MALFORMED",
+    "payload": "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"坏\"}}],不是合法 JSON",
+    "nextRequestUnaffected": true
+  }
+}

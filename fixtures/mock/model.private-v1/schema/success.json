@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OpenAI 兼容私有端点成功分片",
+  "type": "object",
+  "required": ["choices"],
+  "properties": {
+    "id": { "type": "string" },
+    "choices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "delta"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "delta": {
+            "type": "object",
+            "properties": {
+              "content": { "type": "string" },
+              "tool_calls": { "type": "array" }
+            },
+            "additionalProperties": true
+          },
+          "finish_reason": { "type": ["string", "null"], "enum": ["stop", "length", "tool_calls", "content_filter", null] }
+        }
+      }
+    },
+    "usage": { "type": ["object", "null"] }
+  },
+  "additionalProperties": true
+}

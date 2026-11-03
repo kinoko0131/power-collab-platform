@@ -1,0 +1,252 @@
+/**
+ * `/admin/*` 契约单测：锁定 8 个接口、错误码映射与关键响应形状。
+ * 作者：Sam（@sam）
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  ADMIN_ENDPOINTS,
+  ADMIN_ERROR_CODE_VALUES,
+  ADMIN_ERROR_STATUS,
+  AdminErrorSchema,
+  AuditEventWriteSchema,
+  AuditPageSchema,
+  DingTalkSnapshotSchema,
+  EntitlementDecisionRequestSchema,
+  EntitlementDecisionResponseSchema,
+  EntitlementGrantSchema,
+  SessionSchema,
+} from '../src/index.js';
+
+const at = '2026-11-03T00:00:00.000Z';
+
+/** 删除一个字段用于构造非法样本（避免 eslint 报未使用变量） */
+function omitKey<T extends Record<string, unknown>, K extends keyof T>(
+  value: T,
+  key: K,
+): Omit<T, K> {
+  const copy = { ...value };
+  delete copy[key];
+  return copy;
+}
+
+describe('/admin/* 接口清单', () => {
+  it('恰好 8 个接口，method+path 唯一', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(8);
+    const keys = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
+    expect(new Set(keys).size).toBe(8);
+  });
+
+  it('每个接口都声明请求/响应 schema 与至少一个已登记错误码', () => {
+    for (const endpoint of ADMIN_ENDPOINTS) {
+      expect(endpoint.request).toBeDefined();
+      expect(endpoint.response).toBeDefined();
+      expect(endpoint.errorCodes.length).toBeGreaterThan(0);
+      for (const code of endpoint.errorCodes) {
+        expect(ADMIN_ERROR_CODE_VALUES).toContain(code);
+      }
+    }
+  });
+
+  it('包含 grants 与 audit/events 两个新增接口', () => {
+    const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
+    expect(paths).toContain('GET /admin/entitlements/grants');
+    expect(paths).toContain('POST /admin/audit/events');
+  });
+});
+
+describe('错误码与 HTTP 状态', () => {
+  it('REASON_REQUIRED=400、SERVICE_BUSY=503、自审/越权=403、未认证=401', () => {
+    expect(ADMIN_ERROR_STATUS.REASON_REQUIRED).toBe(400);
+    expect(ADMIN_ERROR_STATUS.SERVICE_BUSY).toBe(503);
+    expect(ADMIN_ERROR_STATUS.APPROVAL_SELF_DENIED).toBe(403);
+    expect(ADMIN_ERROR_STATUS.ROLE_ESCALATION_DENIED).toBe(403);
+    expect(ADMIN_ERROR_STATUS.SCOPE_DENIED).toBe(403);
+    expect(ADMIN_ERROR_STATUS.UNAUTHENTICATED).toBe(401);
+  });
+
+  it('未登记的错误码被拒绝', () => {
+    expect(AdminErrorSchema.safeParse({ code: 'SOMETHING_ELSE', message: 'x' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('关键响应形状', () => {
+  it('会话按 Cookie/OIDC 形状解析', () => {
+    const session = {
+      user: {
+        userId: 'u-1',
+        personId: 'p-1',
+        name: '张三',
+        title: '管理员',
+        primaryDeptId: 'd-1',
+        primaryDeptName: '总部',
+        deptIds: ['d-1'],
+        roles: ['ADM-ORG'],
+      },
+      org: {
+        orgId: 'org-1',
+        name: '示例组织',
+        status: 'active',
+        includeChildren: true,
+        syncedAt: at,
+        syncDelaySeconds: 30,
+      },
+      licenses: [
+        {
+          resourceType: 'plugin',
+          resourceId: 'r-1',
+          label: '审计插件',
+          effect: 'allow',
+          reason: null,
+        },
+      ],
+      loginAt: at,
+    };
+    expect(SessionSchema.safeParse(session).success).toBe(true);
+    expect(SessionSchema.safeParse({ ...session, loginAt: 'not-a-date' }).success).toBe(false);
+  });
+
+  it('生效对象只允许 effect=allow 且必须带 scope/expiresAt', () => {
+    const grant = {
+      grantId: 'g-1',
+      requestId: 'req-1',
+      userId: 'u-1',
+      userName: '张三',
+      resourceType: 'plugin',
+      resourceId: 'r-1',
+      resourceLabel: '审计插件',
+      effect: 'allow',
+      scope: { orgId: 'org-1', deptIds: ['d-1'] },
+      grantedAt: at,
+      expiresAt: at,
+      grantedBy: 'u-2',
+    };
+    expect(EntitlementGrantSchema.safeParse(grant).success).toBe(true);
+    expect(EntitlementGrantSchema.safeParse({ ...grant, effect: 'deny' }).success).toBe(false);
+    const withoutExpiry = omitKey(grant, 'expiresAt');
+    expect(EntitlementGrantSchema.safeParse(withoutExpiry).success).toBe(false);
+  });
+
+  it('decision 请求理由 <5 字被契约层拦截（对应 400 REASON_REQUIRED）', () => {
+    const input = {
+      requestId: 'req-1',
+      decision: 'allow',
+      reason: '同意',
+      actorId: 'u-1',
+      actorName: '张三',
+    };
+    expect(EntitlementDecisionRequestSchema.safeParse(input).success).toBe(false);
+    expect(
+      EntitlementDecisionRequestSchema.safeParse({ ...input, reason: '同意授予权限' }).success,
+    ).toBe(true);
+  });
+
+  it('decision 允许时返回 grant，拒绝时为 null', () => {
+    const base = {
+      requestId: 'req-1',
+      status: 'approved',
+      effectiveAt: at,
+      auditEventId: 'evt-1',
+    };
+    expect(EntitlementDecisionResponseSchema.safeParse({ ...base, grant: null }).success).toBe(
+      true,
+    );
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'denied', grant: null })
+        .success,
+    ).toBe(true);
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({
+        ...base,
+        grant: {
+          grantId: 'g-1',
+          requestId: 'req-1',
+          userId: 'u-1',
+          userName: '张三',
+          resourceType: 'plugin',
+          resourceId: 'r-1',
+          resourceLabel: '审计插件',
+          effect: 'allow',
+          scope: { orgId: 'org-1', deptIds: [] },
+          grantedAt: at,
+          expiresAt: at,
+          grantedBy: 'u-2',
+        },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('审计分页要求链校验字段，chainBrokenAt 可空', () => {
+    const page = {
+      items: [],
+      nextCursor: null,
+      chainValid: false,
+      chainBrokenAt: 'evt-9',
+      snapshotAt: at,
+    };
+    expect(AuditPageSchema.safeParse(page).success).toBe(true);
+    expect(AuditPageSchema.safeParse({ ...page, chainBrokenAt: null }).success).toBe(true);
+    const withoutChain = omitKey(page, 'chainValid');
+    expect(AuditPageSchema.safeParse(withoutChain).success).toBe(false);
+  });
+
+  it('未认证留痕固定 action=auth.guard / result=deny 且必须带 route', () => {
+    expect(
+      AuditEventWriteSchema.safeParse({
+        action: 'auth.guard',
+        result: 'deny',
+        route: '/admin/audit',
+      }).success,
+    ).toBe(true);
+    expect(
+      AuditEventWriteSchema.safeParse({
+        action: 'auth.guard',
+        result: 'allow',
+        route: '/admin/audit',
+      }).success,
+    ).toBe(false);
+    expect(AuditEventWriteSchema.safeParse({ action: 'auth.guard', result: 'deny' }).success).toBe(
+      false,
+    );
+  });
+
+  it('钉钉快照支持递归部门树', () => {
+    const snapshot = {
+      org: {
+        orgId: 'org-1',
+        name: '示例组织',
+        status: 'active',
+        includeChildren: true,
+        syncedAt: at,
+        syncDelaySeconds: 10,
+      },
+      departments: [
+        {
+          deptId: 'd-1',
+          name: '总部',
+          parentId: null,
+          path: ['总部'],
+          order: 0,
+          memberCount: 2,
+          children: [
+            {
+              deptId: 'd-2',
+              name: '研发',
+              parentId: 'd-1',
+              path: ['总部', '研发'],
+              order: 0,
+              memberCount: 1,
+              children: [],
+            },
+          ],
+        },
+      ],
+      members: [],
+      syncedAt: at,
+    };
+    expect(DingTalkSnapshotSchema.safeParse(snapshot).success).toBe(true);
+    const broken = { ...snapshot, departments: [{ ...snapshot.departments[0], children: 'oops' }] };
+    expect(DingTalkSnapshotSchema.safeParse(broken).success).toBe(false);
+  });
+});

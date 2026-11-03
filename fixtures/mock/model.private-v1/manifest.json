@@ -1,0 +1,39 @@
+{
+  "depId": "model.private",
+  "profileId": "private-v1",
+  "contractVersion": "2026-11-03.1",
+  "mode": "mock",
+  "provider": "openai-compatible",
+  "endpointPath": "/v1/chat/completions",
+  "model": "qwen-32b",
+  "stream": true,
+  "authScheme": "bearer",
+  "credentialKeys": ["model.private.api_key"],
+  "missingCredentialPolicy": "fail-closed",
+  "usageInStream": false,
+  "supportedFaults": [
+    "rate_limit",
+    "timeout",
+    "disconnect",
+    "malformed_chunk",
+    "usage_missing",
+    "auth_fail",
+    "server_error",
+    "slow_first_byte"
+  ],
+  "mockOnlyExtensions": [
+    "GET /__mock/health",
+    "GET /__mock/state",
+    "POST /__mock/control/fault",
+    "POST /__mock/control/reset"
+  ],
+  "eqCriteria": {
+    "EQ-01": "同一请求帧序列与 finish_reason 归一化结果一致",
+    "EQ-02": "错误体四字段（code/message/requestId/details）",
+    "EQ-03": "私有端点无流式 usage 时不计 provider 用量",
+    "EQ-05": "首包延迟与分片间隔服从 timing.json",
+    "EQ-06": "断流后 partial 与已收增量数一致",
+    "EQ-07": "首字节超时触发 ASTER-MODEL-TIMEOUT",
+    "EQ-08": "控制面 target 白名单与故障闭集校验"
+  }
+}

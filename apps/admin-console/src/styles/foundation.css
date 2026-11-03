@@ -1,0 +1,112 @@
+/**
+ * 基础 token 补齐层。
+ * ui-kit 目前只提供颜色与动效 CSS；字号/间距/圆角/阴影/层级仍只存在于 tokens.md。
+ * 这里按 docs/spec/21 的原值只补齐缺失项，不改写 ui-kit 已发布 token。
+ * 作者：Sam（@sam）
+ */
+:root {
+  /* 2. 字体与排版 */
+  --pn-font-ui: -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --pn-font-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --pn-font-number: var(--pn-font-mono);
+
+  --pn-text-display: 24px;
+  --pn-text-display-lh: 32px;
+  --pn-text-h1: 20px;
+  --pn-text-h1-lh: 28px;
+  --pn-text-h2: 16px;
+  --pn-text-h2-lh: 24px;
+  --pn-text-h3: 14px;
+  --pn-text-h3-lh: 22px;
+  --pn-text-body: 13px;
+  --pn-text-body-lh: 20px;
+  --pn-text-sm: 12px;
+  --pn-text-sm-lh: 18px;
+  --pn-text-caption: 11px;
+  --pn-text-caption-lh: 16px;
+  --pn-text-button: 13px;
+  --pn-text-button-lh: 20px;
+
+  /* 3. 间距 / 圆角 / 描边 */
+  --pn-space-1: 2px;
+  --pn-space-2: 4px;
+  --pn-space-3: 8px;
+  --pn-space-4: 12px;
+  --pn-space-5: 16px;
+  --pn-space-6: 24px;
+  --pn-space-7: 32px;
+  --pn-space-8: 48px;
+
+  --pn-radius-xs: 2px;
+  --pn-radius-sm: 4px;
+  --pn-radius-md: 6px;
+  --pn-radius-lg: 8px;
+  --pn-radius-xl: 12px;
+  --pn-radius-pill: 999px;
+
+  --pn-border-width: 1px;
+  --pn-border-width-strong: 2px;
+  --pn-focus-offset: 2px;
+  --pn-focus-ring: 0 0 0 2px var(--pn-color-bg-canvas), 0 0 0 4px var(--pn-color-border-focus);
+
+  /* 4. 阴影与层级 */
+  --pn-shadow-1: 0 1px 2px #1f232814;
+  --pn-shadow-2: 0 4px 12px #1f23281f;
+  --pn-shadow-3: 0 8px 24px #1f232826;
+  --pn-shadow-4: 0 16px 48px #1f232833;
+
+  --pn-z-base: 0;
+  --pn-z-sticky: 10;
+  --pn-z-dropdown: 100;
+  --pn-z-popover: 200;
+  --pn-z-backdrop: 300;
+  --pn-z-modal: 310;
+  --pn-z-toast: 400;
+  --pn-z-tooltip: 500;
+  --pn-z-blocking: 600;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--pn-color-bg-canvas);
+  color: var(--pn-color-fg-primary);
+  font-family: var(--pn-font-ui);
+  font-size: var(--pn-text-body);
+  line-height: var(--pn-text-body-lh);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+a {
+  color: var(--pn-color-fg-link);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--pn-focus-ring);
+}
+
+::selection {
+  background: var(--pn-color-brand-subtle);
+}

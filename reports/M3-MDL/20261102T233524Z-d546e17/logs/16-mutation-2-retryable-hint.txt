@@ -1,0 +1,35 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m3-gateway[39m
+
+ [31m❯[39m packages/model-provider/test/contract-alignment.test.ts [2m([22m[2m9 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 8[2mms[22m[39m
+[31m   [31m×[31m M3 错误码与 contracts 注册表对齐[2m > [22m本地分类表每个码都在契约闭集内，且 retryableHint 与注册表逐项一致[90m 3[2mms[22m[31m[39m
+[31m     → 重试性漂移清单: expected [ Array(1) ] to deeply equal [][39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m8 passed[39m[22m[90m (9)[39m
+[2m   Start at [22m 07:33:41
+[2m   Duration [22m 240ms[2m (transform 58ms, setup 0ms, collect 82ms, tests 8ms, environment 0ms, prepare 30ms)[22m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m packages/model-provider/test/contract-alignment.test.ts[2m > [22mM3 错误码与 contracts 注册表对齐[2m > [22m本地分类表每个码都在契约闭集内，且 retryableHint 与注册表逐项一致
+[31m[1mAssertionError[22m: 重试性漂移清单: expected [ Array(1) ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Array [][39m
+[31m+ Array [[39m
+[31m+   "ASTER-MODEL-RATE-LIMIT：实现 false，契约 true",[39m
+[31m+ ][39m
+
+[36m [2m❯[22m packages/model-provider/test/contract-alignment.test.ts:[2m182:32[22m[39m
+    [90m180| [39m      }
+    [90m181| [39m    }
+    [90m182| [39m    [34mexpect[39m(drifted[33m,[39m [32m'重试性漂移清单'[39m)[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m   | [39m                               [31m^[39m
+    [90m183| [39m  })[33m;[39m
+    [90m184| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+

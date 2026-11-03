@@ -1,0 +1,10 @@
+{
+  "type": "timeout",
+  "count": 1,
+  "params": { "phase": "first-byte" },
+  "expected": {
+    "code": "ASTER-MODEL-TIMEOUT",
+    "retryableHint": true,
+    "noResponse": true
+  }
+}

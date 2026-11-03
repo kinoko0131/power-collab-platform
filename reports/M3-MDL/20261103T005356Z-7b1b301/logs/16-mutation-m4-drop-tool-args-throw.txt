@@ -1,0 +1,47 @@
+$ corepack pnpm exec vitest run packages/model-provider/test/contract-alignment.test.ts
+[mutation] m4-drop-tool-args-throw
+[files] packages/model-provider/src/tool-calls.ts
+EXIT=1
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m3-gateway[39m
+
+ [31m❯[39m packages/model-provider/test/contract-alignment.test.ts [2m([22m[2m10 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 9[2mms[22m[39m
+[31m   [31m×[31m M3 错误码与 contracts 注册表对齐[2m > [22m源码抛出点计数快照：任一抛出点增删都必须复核[90m 5[2mms[22m[31m[39m
+[31m     → Snapshot `M3 错误码与 contracts 注册表对齐 > 源码抛出点计数快照：任一抛出点增删都必须复核 1` mismatched[39m
+
+[2m  Snapshots [22m [1m[31m1 failed[39m[22m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m9 passed[39m[22m[90m (10)[39m
+[2m   Start at [22m 08:55:12
+[2m   Duration [22m 270ms[2m (transform 64ms, setup 0ms, collect 90ms, tests 9ms, environment 0ms, prepare 30ms)[22m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m packages/model-provider/test/contract-alignment.test.ts[2m > [22mM3 错误码与 contracts 注册表对齐[2m > [22m源码抛出点计数快照：任一抛出点增删都必须复核
+[31m[1mError[22m: Snapshot `M3 错误码与 contracts 注册表对齐 > 源码抛出点计数快照：任一抛出点增删都必须复核 1` mismatched[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[33m@@ -13,8 +13,8 @@[39m
+[2m    "ASTER-MODEL-RATE-LIMIT": 1,[22m
+[2m    "ASTER-MODEL-SERVER": 2,[22m
+[2m    "ASTER-MODEL-STREAM-MALFORMED": 4,[22m
+[2m    "ASTER-MODEL-STREAM-STALLED": 2,[22m
+[2m    "ASTER-MODEL-TIMEOUT": 4,[22m
+[32m-   "ASTER-MODEL-TOOL-ARGS-INVALID": [7m3[27m,[39m
+[31m+   "ASTER-MODEL-TOOL-ARGS-INVALID": [7m2[27m,[39m
+[2m    "ASTER-MODEL-UNKNOWN": 2,[22m
+[2m  }[22m
+
+[36m [2m❯[22m packages/model-provider/test/contract-alignment.test.ts:[2m213:20[22m[39m
+    [90m211| [39m    [90m// 仅集合相等无法发现「同码多处抛出点，删掉其中一处」的退化，故用[39m…
+    [90m212| [39m    [35mconst[39m counts [33m=[39m [33mObject[39m[33m.[39m[34mfromEntries[39m([[33m...[39m[34mcountCodes[39m([33mMODEL_SRC_ROOTS[39m)]…
+    [90m213| [39m    [34mexpect[39m(counts)[33m.[39m[34mtoMatchSnapshot[39m()[33m;[39m
+    [90m   | [39m                   [31m^[39m
+    [90m214| [39m  })[33m;[39m
+    [90m215| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+

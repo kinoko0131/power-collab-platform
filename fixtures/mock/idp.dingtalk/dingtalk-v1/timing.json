@@ -1,0 +1,21 @@
+{
+  "qrTtlSec": 180,
+  "pollIntervalMs": 2000,
+  "pollBackoffMs": 3000,
+  "qrPollMaxMs": 180000,
+  "exchangeTimeoutMs": 1500,
+  "ssoTimeoutMs": 1000,
+  "accessTokenTtlSec": 7200,
+  "refreshTokenTtlSec": 604800,
+  "rateLimit": {
+    "maxFailures": 5,
+    "windowMs": 600000,
+    "lockMs": 600000
+  },
+  "clockSkewMaxMs": 300000,
+  "retryBackoffMs": [1000, 2000, 4000, 8000, 16000],
+  "notes": [
+    "qrTtlSec 取 spec/27 §3.2 与 spec/31 D-EXT-03 的 180s；PBC-ACC-01 写 60s，冲突已登记到 reports/M3-MDL 的已知限制。",
+    "所有时序值只从本文件读取，仿真代码不得硬编码（spec/30 §3.4 规则 2）。"
+  ]
+}
