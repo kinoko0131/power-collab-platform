@@ -165,7 +165,10 @@ const CASES: readonly {
   {
     channel: settingsGet,
     request: { traceId: TRACE_ID },
-    value: { records: [RECORD] },
+    value: {
+      preferences: { modelId: null, permissionTier: 'ask', theme: 'light' },
+      records: [RECORD],
+    },
   },
   {
     channel: settingsSet,
@@ -181,7 +184,12 @@ const CASES: readonly {
         enabled: true,
       },
     },
-    value: { record: RECORD, changedFields: ['label'], auditId: 'audit-1' },
+    value: {
+      preferences: { modelId: 'ep-1', permissionTier: 'ask', theme: 'dark' },
+      record: RECORD,
+      changedFields: ['label'],
+      auditId: 'audit-1',
+    },
   },
   {
     channel: modelChat,

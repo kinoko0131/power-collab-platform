@@ -312,6 +312,21 @@ const ModelSettingsRecordSchema = z.object({
   updatedAt: z.number().int().min(0),
 });
 
+/**
+ * 应用级偏好（K2 设置面板读取/写入）：
+ * - `modelId`：当前选择的模型端点（null 表示未选择）；
+ * - `permissionTier`：权限档位，具体闭集由 K2 与合作方约定，K1 只做透传与长度约束；
+ * - `theme`：与 spec/21 §1.9 的 `data-theme` 取值一致（light/dark/auto）。
+ */
+const AppThemeSchema = z.enum(['light', 'dark', 'auto']);
+export const AppPreferencesSchema = z.object({
+  modelId: z.string().min(1).max(128).nullable(),
+  permissionTier: z.string().min(1).max(32),
+  theme: AppThemeSchema,
+});
+export const AppPreferencesPatchSchema = AppPreferencesSchema.partial();
+export type AppPreferences = z.infer<typeof AppPreferencesSchema>;
+
 const SETTINGS_ERRORS = [
   ...IPC_ERRORS,
   'ASTER-SETTINGS-INVALID',
@@ -325,7 +340,10 @@ export const settingsGet = defineIpcChannel({
   name: 'aster.v1.settings.get',
   version: 1,
   request: z.object({ traceId: TraceIdSchema }),
-  response: z.object({ records: z.array(ModelSettingsRecordSchema) }),
+  response: z.object({
+    preferences: AppPreferencesSchema,
+    records: z.array(ModelSettingsRecordSchema),
+  }),
   errorCodes: [...SETTINGS_ERRORS, ...SECRET_ERRORS],
   timeoutMs: 10_000,
   permission: 'settings.read',
@@ -337,21 +355,41 @@ export const settingsSet = defineIpcChannel({
   version: 1,
   request: z.object({
     traceId: TraceIdSchema,
-    input: z.object({
-      endpointId: z.string().min(1).max(64),
-      label: z.string().min(1).max(64),
-      provider: z.enum(['deepseek', 'openai-compatible']),
-      baseUrl: z.string().url().max(2048),
-      model: z.string().min(1).max(128),
-      /** 仅写入时使用，主进程直接进钥匙串，不落库、不入审计 */
-      apiKey: z.string().min(1).max(4096).optional(),
-      contextWindowLimit: z.number().int().positive(),
-      maxOutputTokens: z.number().int().positive().optional(),
-      enabled: z.boolean(),
-    }),
+    /**
+     * 支持两类写入：应用偏好（模型选择/权限档位/主题）与模型端点配置。
+     * 端点字段保持扁平，避免 K2 现有调用形状改动；两者至少提供一类。
+     */
+    input: z
+      .object({
+        preferences: AppPreferencesPatchSchema.optional(),
+        endpointId: z.string().min(1).max(64).optional(),
+        label: z.string().min(1).max(64).optional(),
+        provider: z.enum(['deepseek', 'openai-compatible']).optional(),
+        baseUrl: z.string().url().max(2048).optional(),
+        model: z.string().min(1).max(128).optional(),
+        /** 仅写入时使用，主进程直接进钥匙串，不落库、不入审计 */
+        apiKey: z.string().min(1).max(4096).optional(),
+        contextWindowLimit: z.number().int().positive().optional(),
+        maxOutputTokens: z.number().int().positive().optional(),
+        enabled: z.boolean().optional(),
+      })
+      .refine(
+        (value) =>
+          value.preferences !== undefined ||
+          (value.endpointId !== undefined &&
+            value.label !== undefined &&
+            value.provider !== undefined &&
+            value.baseUrl !== undefined &&
+            value.model !== undefined &&
+            value.contextWindowLimit !== undefined &&
+            value.enabled !== undefined),
+        '必须提供 preferences 或完整的模型端点字段',
+      ),
   }),
   response: z.object({
-    record: ModelSettingsRecordSchema,
+    preferences: AppPreferencesSchema,
+    /** 只写偏好时没有端点记录，返回 null 而不是伪记录 */
+    record: ModelSettingsRecordSchema.nullable(),
     changedFields: z.array(z.string().min(1).max(128)),
     auditId: z.string().min(1).max(128),
   }),

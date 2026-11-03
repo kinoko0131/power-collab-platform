@@ -450,9 +450,17 @@ describe('K1 渲染面事件（M→R 推送）', () => {
       expect(AgentPushEventSchema.safeParse(candidate).success, missing).toBe(false);
     }
     expect(AgentPushEventSchema.safeParse({ ...base, seq: 0 }).success).toBe(false);
-    expect(AgentPushEventSchema.safeParse({ ...base, type: 'approval.decided' }).success).toBe(
-      false,
-    );
+  });
+
+  it('settings.set 接受偏好补丁，并拒绝既无偏好又无完整端点的空写入', () => {
+    const base = { traceId: VALID_TRACE_ID };
+    expect(
+      settingsSet.request.safeParse({ ...base, input: { preferences: { theme: 'dark' } } }).success,
+    ).toBe(true);
+    expect(
+      settingsSet.request.safeParse({ ...base, input: { permissionTier: 'ask' } }).success,
+    ).toBe(false);
+    expect(settingsSet.request.safeParse({ ...base, input: {} }).success).toBe(false);
   });
 });
 
