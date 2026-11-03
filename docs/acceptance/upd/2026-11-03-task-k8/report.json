@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "taskId": "K8",
-  "runId": "20261103T031500Z-4b0894c",
+  "runId": "20261103T031500Z-a7ded9d",
   "milestone": "M4",
   "status": "PENDING-ACCEPTANCE",
   "reqs": [
@@ -39,7 +39,7 @@
   "git": {
     "branch": "feat/updater-M4-T14",
     "baseSha": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e",
-    "headSha": "4b0894cdb4452884c045aea05a8989343bacf235",
+    "headSha": "a7ded9d4b8e41401eadc6121d4843c9194c5f0ad",
     "baseGreenTag": null
   },
   "env": {
@@ -247,6 +247,46 @@
       "changeType": "added",
       "sha256": "bf33442d8dc680fc5010ccb82dbc889291bf629967b8bf6e74cb2ea55758d025",
       "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "docs/acceptance/upd/2026-11-03-task-k8/artifacts/coverage-summary.json",
+      "changeType": "added",
+      "sha256": "397874ee721c0a517310b399188355f4bae4ae9c11f9ad6632c08d6fd385396e",
+      "additions": 167,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "docs/acceptance/upd/2026-11-03-task-k8/artifacts/updater-fixture-hashes.json",
+      "changeType": "added",
+      "sha256": "b1f68962b8197f638ff4b864e87816d3f32074900814a4925b2435c90b1c1e32",
+      "additions": 100,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "docs/acceptance/upd/2026-11-03-task-k8/hashes.json",
+      "changeType": "added",
+      "sha256": "2405bd813d7d8f0bfb57eae54568dcc58d7fe19de3bf64b091dbc4204b0b65d2",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "docs/acceptance/upd/2026-11-03-task-k8/report.json",
+      "changeType": "added",
+      "sha256": "b80d9e6c84cd562897aafd0c527a188fae4397de6665645cf789d701772813a1",
+      "additions": 1377,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "docs/acceptance/upd/2026-11-03-task-k8/report.md",
+      "changeType": "added",
+      "sha256": "8153071ac8913e9a50e0876db495f1b37db45af611e6d611ac5eb6e17e48cb15",
+      "additions": 185,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -1064,8 +1104,8 @@
       "id": "g0-prettier",
       "command": "prettier --check .",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:12:57.627Z",
-      "durationMs": 1718,
+      "startedAt": "2026-11-03T03:15:33.248Z",
+      "durationMs": 1707,
       "timeoutMs": 120000,
       "exitCode": 0,
       "result": "pass",
@@ -1076,8 +1116,8 @@
       "id": "g0-eslint",
       "command": "eslint .",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:12:59.346Z",
-      "durationMs": 1613,
+      "startedAt": "2026-11-03T03:15:34.955Z",
+      "durationMs": 1701,
       "timeoutMs": 180000,
       "exitCode": 0,
       "result": "pass",
@@ -1088,8 +1128,8 @@
       "id": "g0-tsc-node",
       "command": "tsc -p tsconfig.node.json",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:00.960Z",
-      "durationMs": 1351,
+      "startedAt": "2026-11-03T03:15:36.656Z",
+      "durationMs": 1468,
       "timeoutMs": 180000,
       "exitCode": 0,
       "result": "pass",
@@ -1100,8 +1140,8 @@
       "id": "g0-tsc-renderer",
       "command": "tsc -p tsconfig.renderer.json",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:02.313Z",
-      "durationMs": 651,
+      "startedAt": "2026-11-03T03:15:38.125Z",
+      "durationMs": 655,
       "timeoutMs": 180000,
       "exitCode": 0,
       "result": "pass",
@@ -1112,8 +1152,8 @@
       "id": "g0-no-skip",
       "command": "node scripts/gates/no-skip.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:02.964Z",
-      "durationMs": 56,
+      "startedAt": "2026-11-03T03:15:38.780Z",
+      "durationMs": 74,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
@@ -1124,8 +1164,8 @@
       "id": "g0-secrets",
       "command": "node scripts/gates/secrets.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:03.020Z",
-      "durationMs": 50,
+      "startedAt": "2026-11-03T03:15:38.855Z",
+      "durationMs": 56,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
@@ -1136,43 +1176,43 @@
       "id": "g0-hook-audit",
       "command": "node scripts/gates/hook-audit.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:03.070Z",
-      "durationMs": 44,
+      "startedAt": "2026-11-03T03:15:38.911Z",
+      "durationMs": 42,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g0-hook-audit.log",
-      "logSha256": "8b46738ce89f999aac047b04f63af6e68fb2869ea0bae7b1bbad6988f335d50c"
+      "logSha256": "e95cac5fdb7259706b5bf58905f4aacdbb09a3d17851d310f2ac809158860576"
     },
     {
       "id": "g1",
       "command": "vitest run --config vitest.config.ts",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:03.114Z",
-      "durationMs": 3641,
+      "startedAt": "2026-11-03T03:15:38.953Z",
+      "durationMs": 3628,
       "timeoutMs": 600000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g1.log",
-      "logSha256": "2755bd2904dfd338894616dc6b3f973dcf1caf2dd1b16837b9aedd49e6935162"
+      "logSha256": "04a19140deb4c2c9e876a3284621e7cef57833504b121bd5b4ad36d874044fd2"
     },
     {
       "id": "test-coverage",
       "command": "vitest run --config vitest.config.ts --coverage && node scripts/gates/coverage-core.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:06.755Z",
-      "durationMs": 5565,
+      "startedAt": "2026-11-03T03:15:42.582Z",
+      "durationMs": 4500,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/test-coverage.log",
-      "logSha256": "ad8e4a6ce7e058a0b73413b63fa494e962fd8d19ed8c1883d310315bdfe2ceb5"
+      "logSha256": "d66f8bba00e55c284838522777abae838205063e8369b8bb0d5aa385e1fed580"
     },
     {
       "id": "gate-ipc-ledger",
       "command": "node scripts/gates/ipc-ledger.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:12.321Z",
+      "startedAt": "2026-11-03T03:15:47.082Z",
       "durationMs": 25,
       "timeoutMs": 60000,
       "exitCode": 0,
@@ -1184,19 +1224,19 @@
       "id": "gate-scope",
       "command": "node scripts/gates/scope.mjs --claim reports/K8/20261103T031500Z-k8upd/claim.json --diff origin/main..HEAD",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:12.346Z",
-      "durationMs": 38,
+      "startedAt": "2026-11-03T03:15:47.108Z",
+      "durationMs": 41,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/gate-scope.log",
-      "logSha256": "d7f0b05d377f50e973e8c868b4a30ad9c6f437f66169493b15b19f55364c5922"
+      "logSha256": "244ef3d6d4cb4a50f1d56de36d628a25f84bf5836fd57350772fb3a9845a26d5"
     },
     {
       "id": "gate-tests-lock",
       "command": "node scripts/gates/tests-lock.mjs --verify",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T03:13:12.385Z",
+      "startedAt": "2026-11-03T03:15:47.149Z",
       "durationMs": 41,
       "timeoutMs": 60000,
       "exitCode": 1,
@@ -1351,13 +1391,13 @@
     {
       "type": "doc",
       "path": "report.md",
-      "sha256": "d742d2c3cd47ba9b05f8d3f25ced188625e33bcbff98a65d28bd0109d257d30d",
-      "bytes": 12484
+      "sha256": "8153071ac8913e9a50e0876db495f1b37db45af611e6d611ac5eb6e17e48cb15",
+      "bytes": 12810
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "2405bd813d7d8f0bfb57eae54568dcc58d7fe19de3bf64b091dbc4204b0b65d2",
+    "bundleSelfSha256": "7b64d30f985faeb26ade2a65b6671df61e29a7faa35d9325382e42093ade4d40",
     "note": "tests.lock.json 未重签；drift 见 gate-tests-lock 日志与 report.md"
   },
   "signoff": {

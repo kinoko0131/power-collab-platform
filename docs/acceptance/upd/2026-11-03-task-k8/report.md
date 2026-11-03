@@ -121,6 +121,9 @@ A–I 补充约束对应：`A：两种安装模式`（3 例）、`B：MDM/manage
 `G：磁盘预检/互斥/续传`（4 例）、`H：发布台账四状态与双人复核`（单元）、
 `I：退避与隐私请求头`（2 例）。
 
+用例文件：`updater-unit.test.ts`（27）、`updater-service.test.ts`（24，真 HTTP + 真计时器）、
+`download.test.ts`（6，真 HTTP + 真文件系统），合计 57 例。
+
 ## 3. mock 更新源用法
 
 ```bash
@@ -168,12 +171,13 @@ curl -si -H 'Range: bytes=128-' http://127.0.0.1:4319/stable/PowerCollab-0.2.0-a
 
 - 覆盖率：全局行 93.27%（16281/17496）、分支 83.28%（3498/4207），阈值 90/75，`coverage-core` 通过。
 - IPC 台账：契约 20 条、preload 20 条、主进程 20 条，三面差集 0。
-- `gate:scope`：变更 126 个，范围内 126，越界 0。
+- `gate:scope`：变更 131 个（含本证据包），范围内 131，越界 0。
 - `no-skip` / `secrets` / `hook-audit` / `tsc node|renderer` / `prettier` / `eslint` 全绿。
-- **tests-lock：未签、未改。** `origin/main` 基线已有 drift=113；本分支 drift=204，
-  增量 91 = `fixtures/mock/updater/**`（88） + 新增 `updater-unit.test.ts` / `updater-service.test.ts` /
+- **tests-lock：未签、未改。** `origin/main` 基线已有 drift=113；本分支 drift=205，
+  增量 92 = `fixtures/mock/updater/**`（88） + 新增 `updater-unit.test.ts` / `updater-service.test.ts` /
   `download.test.ts` + 变更 `channel-contract.test.ts`。按纪律保持红并如实上报，
   由验收方在 `test/K8-acceptance` 分支重签。
+- 全仓 `g1`：81 个测试文件、755 例全通过；其中 updater 57 例（单元 27 + 集成 24 + 下载 6）。
 
 ## 6. 用户装上这一版之后的更新路径
 
