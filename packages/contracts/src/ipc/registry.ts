@@ -8,15 +8,18 @@ import { z, type ZodTypeAny } from 'zod';
 import { AppErrorSchema } from '../errors.js';
 import type { IpcResult } from '../result.js';
 import {
+  agentApplyDiff,
   agentApprove,
   agentCancel,
   agentPing,
+  agentRevertDiff,
+  agentRunStep,
   agentSend,
   agentSubscribeEvents,
   agentUnsubscribeEvents,
 } from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
-import { projectList, sessionCreate, sessionList, sessionRename } from './product.js';
+import { projectList, sessionCreate, sessionList, sessionLoad, sessionRename } from './product.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
   fsReadDir,
@@ -49,6 +52,7 @@ export const IPC_CHANNELS = [
   sessionList,
   sessionCreate,
   sessionRename,
+  sessionLoad,
   workspaceOpen,
   workspaceCreate,
   workspaceListRecent,
@@ -69,6 +73,9 @@ export const IPC_CHANNELS = [
   agentApprove,
   agentSubscribeEvents,
   agentUnsubscribeEvents,
+  agentRunStep,
+  agentApplyDiff,
+  agentRevertDiff,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

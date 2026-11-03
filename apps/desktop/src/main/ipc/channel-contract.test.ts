@@ -43,7 +43,10 @@ describe('preload 静态暴露面', () => {
     expect(indexSource).not.toMatch(/\bProxy\b/);
 
     expect(indexSource.match(/exposeInMainWorld\(/g) ?? []).toHaveLength(1);
-    expect(indexSource).toMatch(/contextBridge\.exposeInMainWorld\('aster',\s*api\)/);
+    expect(indexSource).toMatch(/contextBridge\.exposeInMainWorld\('aster',\s*bridge\)/);
+    // M4：桥必须是 `{ v1: api }` 且显式标注 AsterBridge；禁止用 as unknown as 掩盖缺口
+    expect(indexSource).toMatch(/const bridge: AsterBridge = \{ v1: api \}/);
+    expect(indexSource).not.toMatch(/as unknown as/);
     expect(indexSource).not.toMatch(/exposeInMainWorld\(\s*'ipcRenderer'/);
     expect(indexSource).not.toMatch(/exposeInMainWorld\('aster',\s*ipcRenderer/);
   });

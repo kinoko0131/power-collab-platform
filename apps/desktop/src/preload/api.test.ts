@@ -5,7 +5,13 @@
  * 作者：Sam（@sam）
  */
 import { describe, expect, it } from 'vitest';
-import { TraceIdSchema, createAppError, findIpcChannel, type PreloadApi } from '@aster/contracts';
+import {
+  IPC_CHANNEL_NAMES,
+  TraceIdSchema,
+  createAppError,
+  findIpcChannel,
+  type PreloadApi,
+} from '@aster/contracts';
 
 import { createPreloadApi, type PreloadInvoke } from './api.js';
 
@@ -218,9 +224,19 @@ describe('preload API 暴露面', () => {
 
     expect(Object.keys(api).sort()).toEqual([...NAMESPACES].sort());
     expect(Object.keys(api.app).sort()).toEqual(['getVersion', 'health']);
-    expect(Object.keys(api.agent).sort()).toEqual(['approve', 'cancel', 'onEvent', 'ping', 'send']);
+    expect(Object.keys(api.agent).sort()).toEqual([
+      'applyDiff',
+      'approve',
+      'cancel',
+      'ping',
+      'revertDiff',
+      'runStep',
+      'send',
+      'subscribeEvents',
+      'unsubscribeEvents',
+    ]);
     expect(Object.keys(api.project)).toEqual(['list']);
-    expect(Object.keys(api.session).sort()).toEqual(['create', 'list', 'rename']);
+    expect(Object.keys(api.session).sort()).toEqual(['create', 'list', 'load', 'rename']);
     expect(Object.keys(api.workspace).sort()).toEqual([
       'create',
       'listRecent',
@@ -245,12 +261,26 @@ describe('preload API 暴露面', () => {
 
     for (const namespace of NAMESPACES) {
       for (const method of Object.keys(api[namespace])) {
-        // onEvent 是 M→R 订阅的本地包装（对应 agent.subscribeEvents），不是同名 invoke
-        if (namespace === 'agent' && method === 'onEvent') continue;
         const channelName = `aster.v1.${namespace}.${method}`;
         expect(findIpcChannel(channelName), `${channelName} 必须对应已登记通道`).toBeDefined();
       }
     }
+  });
+
+  it('v1 暴露面与契约通道集合双向差集为 0', () => {
+    const api = createPreloadApi(async () => ({}));
+    const exposed = new Set<string>();
+    for (const [namespace, methods] of Object.entries(api)) {
+      for (const method of Object.keys(methods as Record<string, unknown>)) {
+        exposed.add(`${namespace}.${method}`);
+      }
+    }
+    const contract = new Set(IPC_CHANNEL_NAMES.map((name) => name.replace(/^aster\.v1\./, '')));
+
+    expect({
+      missing: [...contract].filter((path) => !exposed.has(path)),
+      extra: [...exposed].filter((path) => !contract.has(path)),
+    }).toEqual({ missing: [], extra: [] });
   });
 });
 
@@ -305,6 +335,7 @@ describe('M1/M3 通道映射', () => {
     ['aster.v1.model.list', (api) => api.model.list()],
     ['aster.v1.project.list', (api) => api.project.list()],
     ['aster.v1.session.list', (api) => api.session.list()],
+    ['aster.v1.session.load', (api) => api.session.load({ taskId: 'task-1' })],
     ['aster.v1.session.create', (api) => api.session.create({ name: '新会话' })],
     ['aster.v1.session.rename', (api) => api.session.rename({ sessionId: 's-1', name: '重命名' })],
     ['aster.v1.agent.send', (api) => api.agent.send({ sessionId: 's-1', content: '你好' })],
@@ -313,9 +344,22 @@ describe('M1/M3 通道映射', () => {
       'aster.v1.agent.approve',
       (api) => api.agent.approve({ approvalId: 'a-1', decision: 'approved', scope: 'once' }),
     ],
+    [
+      'aster.v1.agent.unsubscribeEvents',
+      (api) => api.agent.unsubscribeEvents({ subscriptionId: 'sub-1' }),
+    ],
+    ['aster.v1.agent.runStep', (api) => api.agent.runStep({ taskId: 'task-1', stepId: 'step-1' })],
+    [
+      'aster.v1.agent.applyDiff',
+      (api) => api.agent.applyDiff({ taskId: 'task-1', diffId: 'diff-1', checkpointId: 'ckpt-1' }),
+    ],
+    [
+      'aster.v1.agent.revertDiff',
+      (api) => api.agent.revertDiff({ taskId: 'task-1', diffId: 'diff-1', checkpointId: 'ckpt-1' }),
+    ],
   ];
 
-  it('agent.onEvent 订阅、校验、取消后不再收到事件', async () => {
+  it('agent.subscribeEvents 订阅、校验、取消后不再收到事件', async () => {
     const calls: Array<{ channelName: string; request: unknown }> = [];
     const holder: { listener: ((payload: unknown) => void) | null } = { listener: null };
     let detached = 0;
@@ -337,7 +381,7 @@ describe('M1/M3 通道映射', () => {
     };
     const api = createPreloadApi(invoke, events);
     const received: string[] = [];
-    const off = api.agent.onEvent((event) => {
+    const off = api.agent.subscribeEvents((event) => {
       received.push(event.type);
     });
 

@@ -4,11 +4,11 @@
  *
  * 作者：Sam（@sam）
  */
-import type { PreloadApi } from '@aster/contracts';
+import type { AsterBridge } from '@aster/contracts';
 
 declare global {
   interface Window {
-    readonly aster: PreloadApi;
+    readonly aster: AsterBridge;
   }
 }
 

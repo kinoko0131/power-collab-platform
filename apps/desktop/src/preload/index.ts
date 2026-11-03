@@ -6,7 +6,12 @@
  *
  * 作者：Sam（@sam）
  */
-import { IPC_CHANNEL_NAMES, createAppError, createTraceId } from '@aster/contracts';
+import {
+  IPC_CHANNEL_NAMES,
+  createAppError,
+  createTraceId,
+  type AsterBridge,
+} from '@aster/contracts';
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import { createPreloadApi, type PreloadEventSource, type PreloadInvoke } from './api.js';
 
@@ -31,4 +36,11 @@ const events: PreloadEventSource = {
 
 const api = createPreloadApi(invoke, events);
 
-contextBridge.exposeInMainWorld('aster', api);
+/**
+ * 桥形状按契约通道名对齐：`aster.v1.<domain>.<method>`。
+ * 这里显式标注 AsterBridge 而不是 `as unknown as`，让 preload 少暴露一个通道
+ * 在编译期就失败，而不是合体后静默落到 createUnavailableGateway()。
+ */
+const bridge: AsterBridge = { v1: api };
+
+contextBridge.exposeInMainWorld('aster', bridge);

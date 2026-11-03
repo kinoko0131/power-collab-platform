@@ -2,20 +2,28 @@
 /**
  * 错误码「源码派生 + 引用点计数 + 反向扫描」核对（只读；--self-test 会临时写夹具）。
  *
- * 方向说明（第二轮验收 M1 修正）：
+ * 方向说明（第三轮验收 B1/B2 修正）：
  *   A. 正向：从 packages/contracts/src/errors.ts 源码派生 ERROR_CODES/ERROR_META 闭集，
- *      逐码统计 apps/desktop 生产源码引用（refSites，不是“抛出点”，命名按真实语义）；
- *   B. 反向：剥离注释后扫描 apps/** 与 packages/** 的所有 ASTER-* 字面量，
+ *      统计**全仓**（apps/packages/services，含测试）字面量引用；refSites 语义即“引用点”，
+ *      与反向扫描口径一致（两边都全仓含测试）。
+ *   B. 反向：剥离注释后扫描同一批 roots 的所有 ASTER-* 字面量，
  *      凡不在闭集内一律报红并给出 文件:行；errors.ts 自身排除，避免自证。
+ *
+ * 前缀放行（B1 收紧）：只允许两种情况——
+ *   ① 字面量本身带尾 '-'（例如 'ASTER-MODEL-'，用于显式拼接；
+ *      注意 'ASTER-MODEL-RATE' 这种“截断码”不满足此条，必须报红）；
+ *   ② 命中 tools/prefix-allowlist.json 中显式登记的前缀（每条必须写 source 与 purpose，
+ *      禁止从已登记码自动推导）。
  *
  * 判定（退出码 0 = 通过）：
  *   1. ERROR_CODES 与 ERROR_META 逐码一致（无缺登记、无多登记）；
  *   2. 无「errors.ts 外零引用」的僵尸声明；
  *   3. 无未登记 ASTER-* 字面量（反向扫描）；
- *   4. 弃用码在 apps/desktop 生产源码零引用（R2 回归护栏）。
+ *   4. 弃用码在 apps/desktop 生产源码零引用（R2 回归护栏，口径单独标注）。
  *
  * 自测：node .../error-code-sites.mjs --self-test
- *   写入未登记夹具 → 必须报红；删除夹具 → 必须转绿；两次原始输出全部打印。
+ *   夹具 1：未登记码 → 必须 RED；夹具 2：截断码 ASTER-MODEL-RATE → 必须 RED；
+ *   删除夹具 → 必须 GREEN；三次原始输出全部打印，退出码 0 仅当三者都成立。
  *
  * 用法：node docs/acceptance/desktop-shell/2026-11-03-task-k1/tools/error-code-sites.mjs
  * 作者：Sam（@sam）
@@ -27,13 +35,33 @@ import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../');
 const ERRORS_TS = path.join(REPO, 'packages/contracts/src/errors.ts');
 const ERRORS_REL = 'packages/contracts/src/errors.ts';
-const SCAN_DIRS = ['apps', 'packages'];
+// B2：正向与反向都扫描同一批 roots（全仓含测试）；services 也纳入，避免口径缺角
+const SCAN_DIRS = ['apps', 'packages', 'services'];
 const SKIP_DIRS = ['node_modules', 'dist', 'coverage', 'build', '.turbo'];
-// ASTER- 后至少一段；兼容 ASTER-INTERNAL 这类单段码，避免漏扫
-const CODE_SHAPE = /ASTER-[A-Z0-9]+(?:-[A-Z0-9]+)*/g;
+// ASTER- 后至少一段；末尾可带一个 '-'（表示显式拼接前缀，如 'ASTER-MODEL-'）
+const CODE_SHAPE = /ASTER-[A-Z0-9]+(?:-[A-Z0-9]+)*(-(?![A-Z0-9]))?/g;
 const FIXTURE = path.join(REPO, 'apps/desktop/src/__error-code-orphan.fixture.ts');
 const FIXTURE_REL = 'apps/desktop/src/__error-code-orphan.fixture.ts';
 const FIXTURE_CODE = 'ASTER-NOT-IN-REGISTRY';
+// 第二条固定夹具：真实存在的前缀截断（它是 ASTER-MODEL-RATE-LIMIT 的前缀但本身未登记）
+const TRUNCATED_FIXTURE_CODE = 'ASTER-MODEL-RATE';
+const PREFIX_ALLOWLIST = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  'prefix-allowlist.json',
+);
+
+/** 读取显式前缀白名单（缺文件视为空清单，不静默推导） */
+function loadPrefixAllowlist() {
+  if (!existsSync(PREFIX_ALLOWLIST)) return [];
+  const parsed = JSON.parse(readFileSync(PREFIX_ALLOWLIST, 'utf8'));
+  const entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+  return entries.filter(
+    (entry) =>
+      typeof entry.prefix === 'string' &&
+      typeof entry.source === 'string' &&
+      typeof entry.purpose === 'string',
+  );
+}
 
 /** 从源码块中抽取 `'CODE'` 字面量 */
 function codesInBlock(source, name) {
@@ -136,6 +164,8 @@ function runAudit() {
     if (existsSync(full)) walk(full, files);
   }
 
+  const allowlist = loadPrefixAllowlist();
+  const allowlistedPrefixes = new Set(allowlist.map((entry) => entry.prefix));
   const forward = new Map(declared.map((code) => [code, []]));
   const unknown = [];
   const prefixes = [];
@@ -148,11 +178,17 @@ function runAudit() {
       if (relative !== ERRORS_REL) {
         for (const match of literals) {
           if (!declaredSet.has(match[0])) {
-            // 允许「已登记码的前缀」字面量（用于 startsWith 判定或拼接 `${prefix}-X`），
-            // 例如 'ASTER-DEP'、'ASTER-APPROVAL-'；其余形态一律视为未登记码。
-            const isPrefix = declared.some((code) => code.startsWith(`${match[0]}-`));
             const entry = { code: match[0], file: relative, line: index + 1 };
-            (isPrefix ? prefixes : unknown).push(entry);
+            if (match[0].endsWith('-')) {
+              // ① 字面量本身带尾 '-'：显式拼接前缀，允许
+              prefixes.push({ ...entry, reason: 'trailing-dash' });
+            } else if (allowlistedPrefixes.has(match[0])) {
+              // ② 命中显式白名单（每条带 source/purpose），允许
+              prefixes.push({ ...entry, reason: 'allowlisted' });
+            } else {
+              // 其余一律报红：包括 ASTER-MODEL-RATE 这类“截断但未登记”的码
+              unknown.push(entry);
+            }
           }
         }
       }
@@ -198,9 +234,8 @@ function runAudit() {
     const sites = forward.get(code) ?? [];
     return {
       code,
-      refSites: sites
-        .filter((site) => site.file.startsWith('apps/desktop/') && !isTest(site.file))
-        .map((site) => `${site.file}:${site.line}`),
+      // B2：refSites 与反向扫描同口径——全仓（apps/packages/services，含测试）字面量引用
+      refSites: sites.map((site) => `${site.file}:${site.line}`),
       contract: sites.filter((site) => site.file.startsWith('packages/contracts/')).length,
       tests: sites.filter((site) => isTest(site.file)).length,
     };
@@ -212,7 +247,12 @@ function runAudit() {
   lines.push(
     `[source] ERROR_CODES=${declared.length} ERROR_META=${metaCodes.length} DEPRECATED=${deprecated.join(',')}`,
   );
-  lines.push('[legend] refSites=apps/desktop 生产源码（非测试）字面量引用；contract=契约声明；tests=测试引用');
+  lines.push(
+    '[legend] refSites=全仓（apps/packages/services，含测试）字面量引用（与反向扫描同口径）；contract=契约声明；tests=测试引用（refSites 子集）',
+  );
+  lines.push(
+    '[legend] deprecated 单列规则：仅统计 apps/desktop 生产源码（非测试）引用，用于旧码泄漏回归',
+  );
   for (const item of summary) {
     lines.push(`[code] ${item.code} refSites=${item.refSites.length} contract=${item.contract} tests=${item.tests}`);
     if (item.refSites.length > 0 && item.refSites.length <= 6) {
@@ -220,23 +260,34 @@ function runAudit() {
     }
   }
   lines.push('');
-  lines.push('# 无 apps/desktop 引用的码（须写明归属）');
+  lines.push('# 全仓零引用的码（须写明归属）');
   for (const item of summary.filter((entry) => entry.refSites.length === 0)) {
-    lines.push(`[no-app-ref] ${item.code}`);
-    for (const site of forward.get(item.code) ?? []) lines.push(`  - ref@ ${site.file}:${site.line}`);
+    lines.push(`[no-ref] ${item.code}`);
   }
   lines.push('');
-  lines.push('# 弃用码在 apps/desktop 生产源码的引用（要求为 0）');
+  lines.push('# 弃用码在 apps/desktop 生产源码的引用（要求为 0；独立口径：非测试）');
   for (const code of deprecated) {
-    const sites = summary.find((item) => item.code === code)?.refSites ?? [];
-    lines.push(`[deprecated] ${code} refSites=${sites.length}${sites.map((site) => ` @ ${site}`).join('')}`);
+    const sites = (forward.get(code) ?? []).filter(
+      (site) => site.file.startsWith('apps/desktop/') && !isTest(site.file),
+    );
+    lines.push(
+      `[deprecated] ${code} prodRefs=${sites.length}${sites.map((site) => ` @ ${site.file}:${site.line}`).join('')}`,
+    );
   }
   lines.push('');
   lines.push(`# 反向扫描：源码中出现但未登记的 ASTER-* 字面量（要求为 0）`);
   lines.push(`[unknown] count=${unknown.length}`);
   for (const entry of unknown) lines.push(`  - unregistered ${entry.code} @ ${entry.file}:${entry.line}`);
-  lines.push(`[prefix-allowlisted] count=${prefixes.length}（已登记码的前缀，用于 startsWith/拼接）`);
-  for (const entry of new Set(prefixes.map((entry) => entry.code))) lines.push(`  - prefix ${entry}`);
+  lines.push(
+    `[prefix-allowlisted] count=${prefixes.length}（仅两类：字面量带尾 '-'，或命中 prefix-allowlist.json）`,
+  );
+  for (const entry of prefixes) {
+    lines.push(`  - prefix ${entry.code} (${entry.reason}) @ ${entry.file}:${entry.line}`);
+  }
+  lines.push(`[prefix-allowlist-file] entries=${allowlist.length}`);
+  for (const entry of allowlist) {
+    lines.push(`  - allow ${entry.prefix} source=${entry.source} purpose=${entry.purpose}`);
+  }
   lines.push('');
   lines.push(`[result] problems=${problems.length} ${problems.length === 0 ? 'PASS' : 'FAIL'}`);
   for (const problem of problems) lines.push(`[problem] ${problem}`);
@@ -249,18 +300,27 @@ if (!selfTest) {
   process.stdout.write(result.output);
   process.exitCode = result.problems.length === 0 ? 0 : 1;
 } else {
-  const header = `# self-test：写入夹具 ${FIXTURE_REL}（内容 '${FIXTURE_CODE}'）→ 必须 RED；删除夹具 → 必须 GREEN\n`;
+  const header = `# self-test：夹具 ${FIXTURE_REL}\n# RUN 1 = 未登记码 '${FIXTURE_CODE}'（期望 RED）；RUN 2 = 截断码 '${TRUNCATED_FIXTURE_CODE}'（期望 RED）；RUN 3 = 删除夹具（期望 GREEN）\n`;
   writeFileSync(FIXTURE, `// 临时夹具（自测结束即删除）\nexport const ORPHAN_ERROR_CODE = '${FIXTURE_CODE}';\n`);
-  const red = runAudit();
+  const unregisteredRed = runAudit();
+  writeFileSync(
+    FIXTURE,
+    `// 临时夹具（自测结束即删除）\n// '${TRUNCATED_FIXTURE_CODE}' 是 ASTER-MODEL-RATE-LIMIT 的前缀，但本身未登记\nexport const TRUNCATED_ERROR_CODE = '${TRUNCATED_FIXTURE_CODE}';\n`,
+  );
+  const truncatedRed = runAudit();
   if (existsSync(FIXTURE)) unlinkSync(FIXTURE);
   const green = runAudit();
-  const redOk = red.problems.some((problem) => problem.includes(FIXTURE_CODE));
+  const unregisteredOk = unregisteredRed.problems.some((problem) => problem.includes(FIXTURE_CODE));
+  const truncatedOk = truncatedRed.problems.some((problem) =>
+    problem.includes(TRUNCATED_FIXTURE_CODE),
+  );
   const greenOk = green.problems.length === 0;
   process.stdout.write(header);
-  process.stdout.write(`\n===== RUN 1（夹具存在，期望 RED）=====\n${red.output}`);
-  process.stdout.write(`\n===== RUN 2（夹具已删除，期望 GREEN）=====\n${green.output}`);
+  process.stdout.write(`\n===== RUN 1（未登记夹具存在，期望 RED）=====\n${unregisteredRed.output}`);
+  process.stdout.write(`\n===== RUN 2（截断码夹具存在，期望 RED）=====\n${truncatedRed.output}`);
+  process.stdout.write(`\n===== RUN 3（夹具已删除，期望 GREEN）=====\n${green.output}`);
   process.stdout.write(
-    `\n[self-test] run1_red=${redOk} run2_green=${greenOk} ${redOk && greenOk ? 'PASS' : 'FAIL'}\n`,
+    `\n[self-test] run1_unregistered_red=${unregisteredOk} run2_truncated_red=${truncatedOk} run3_green=${greenOk} ${unregisteredOk && truncatedOk && greenOk ? 'PASS' : 'FAIL'}\n`,
   );
-  process.exitCode = redOk && greenOk ? 0 : 1;
+  process.exitCode = unregisteredOk && truncatedOk && greenOk ? 0 : 1;
 }

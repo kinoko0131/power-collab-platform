@@ -56,8 +56,12 @@ export type AnyIpcChannel = IpcChannelDefinition;
  * 定义通道并做静态不变量检查。
  * 名称或超时非法属于程序缺陷（不是业务失败），因此直接抛异常以尽早暴露。
  */
-export function defineIpcChannel<Req extends ZodTypeAny, Res extends ZodTypeAny>(definition: {
-  name: string;
+export function defineIpcChannel<
+  Name extends string,
+  Req extends ZodTypeAny,
+  Res extends ZodTypeAny,
+>(definition: {
+  name: Name;
   version: 1;
   request: Req;
   response: Res;
@@ -65,7 +69,7 @@ export function defineIpcChannel<Req extends ZodTypeAny, Res extends ZodTypeAny>
   timeoutMs: number;
   permission: IpcPermission;
   idempotent: boolean;
-}): IpcChannelDefinition<Req, Res> {
+}): IpcChannelDefinition<Req, Res> & { readonly name: Name } {
   if (!IPC_CHANNEL_NAME_PATTERN.test(definition.name)) {
     throw new Error(`IPC 通道名不符合 aster.v1.<namespace>.<method>：${definition.name}`);
   }

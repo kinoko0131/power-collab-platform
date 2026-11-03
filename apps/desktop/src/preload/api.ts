@@ -12,9 +12,12 @@
 import {
   AGENT_EVENTS_CHANNEL,
   AgentPushEventSchema,
+  agentApplyDiff,
   agentApprove,
   agentCancel,
   agentPing,
+  agentRevertDiff,
+  agentRunStep,
   agentSend,
   agentSubscribeEvents,
   agentUnsubscribeEvents,
@@ -34,6 +37,7 @@ import {
   projectList,
   sessionCreate,
   sessionList,
+  sessionLoad,
   sessionRename,
   settingsGet,
   settingsSet,
@@ -51,6 +55,8 @@ import {
   type AppVersion,
   type IpcResult,
   type PreloadApi,
+  type StepOutcome,
+  type TaskView,
 } from '@aster/contracts';
 import type { z } from 'zod';
 
@@ -185,6 +191,16 @@ export function createPreloadApi(
           traceId,
         );
       },
+      async load(input: InputOf<typeof sessionLoad>): Promise<IpcResult<TaskView>> {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          sessionLoad.name,
+          sessionLoad,
+          buildRequest(sessionLoad, input, traceId),
+          traceId,
+        );
+      },
       async create(input?: InputOf<typeof sessionCreate>) {
         const traceId = createTraceId();
         return invokeChecked(
@@ -249,10 +265,11 @@ export function createPreloadApi(
         );
       },
       /**
-       * 订阅 M→R 事件投影。先建立本地监听再向 main 注册订阅 ID；
-       * 取消时先摘本地监听，再向 main 注销，确保断开后 main 侧不再推送。
+       * 订阅 M→R 事件投影（对应通道 aster.v1.agent.subscribeEvents）。
+       * 先建立本地监听再向 main 注册订阅 ID；取消时先摘本地监听，再向 main 注销，
+       * 确保断开后 main 侧不再推送。返回取消函数。
        */
-      onEvent(listener: (event: AgentPushEvent) => void): () => void {
+      subscribeEvents(listener: (event: AgentPushEvent) => void): () => void {
         let disposed = false;
         const detach = events.subscribe(AGENT_EVENTS_CHANNEL, (payload: unknown) => {
           const parsed = AgentPushEventSchema.safeParse(payload);
@@ -289,6 +306,46 @@ export function createPreloadApi(
             );
           });
         };
+      },
+      async unsubscribeEvents(input: InputOf<typeof agentUnsubscribeEvents>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          agentUnsubscribeEvents.name,
+          agentUnsubscribeEvents,
+          buildRequest(agentUnsubscribeEvents, input, traceId),
+          traceId,
+        );
+      },
+      async runStep(input: InputOf<typeof agentRunStep>): Promise<IpcResult<StepOutcome>> {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          agentRunStep.name,
+          agentRunStep,
+          buildRequest(agentRunStep, input, traceId),
+          traceId,
+        );
+      },
+      async applyDiff(input: InputOf<typeof agentApplyDiff>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          agentApplyDiff.name,
+          agentApplyDiff,
+          buildRequest(agentApplyDiff, input, traceId),
+          traceId,
+        );
+      },
+      async revertDiff(input: InputOf<typeof agentRevertDiff>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          agentRevertDiff.name,
+          agentRevertDiff,
+          buildRequest(agentRevertDiff, input, traceId),
+          traceId,
+        );
       },
     }),
     workspace: Object.freeze({

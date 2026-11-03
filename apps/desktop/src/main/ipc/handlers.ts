@@ -12,9 +12,12 @@
  */
 import {
   AgentPingResultSchema,
+  agentApplyDiff,
   agentApprove,
   agentCancel,
   agentPing,
+  agentRevertDiff,
+  agentRunStep,
   agentSend,
   agentSubscribeEvents,
   agentUnsubscribeEvents,
@@ -31,6 +34,7 @@ import {
   projectList,
   sessionCreate,
   sessionList,
+  sessionLoad,
   sessionRename,
   settingsGet,
   settingsSet,
@@ -215,6 +219,14 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     return requireSessions(context.traceId).list(context.signal);
   };
 
+  const handleSessionLoad: IpcChannelHandler = async (rawRequest, context) => {
+    const request = sessionLoad.request.parse(rawRequest);
+    return requireSessions(context.traceId).load(
+      { taskId: request.taskId, traceId: request.traceId },
+      context.signal,
+    );
+  };
+
   const handleSessionCreate: IpcChannelHandler = async (rawRequest, context) => {
     const request = sessionCreate.request.parse(rawRequest);
     return requireSessions(context.traceId).create(
@@ -253,6 +265,41 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     const request = agentCancel.request.parse(rawRequest);
     return requireTurns(context.traceId).cancel(
       { sessionId: request.sessionId, turnId: request.turnId, traceId: request.traceId },
+      context.signal,
+    );
+  };
+
+  /** 推进一步直到下一个停点；停点语义由端口返回的 StepOutcome 表达（spec/12 §3.2）。 */
+  const handleAgentRunStep: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentRunStep.request.parse(rawRequest);
+    return requireTurns(context.traceId).runStep(
+      { taskId: request.taskId, stepId: request.stepId, traceId: request.traceId },
+      context.signal,
+    );
+  };
+
+  const handleAgentApplyDiff: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentApplyDiff.request.parse(rawRequest);
+    return requireTurns(context.traceId).applyDiff(
+      {
+        taskId: request.taskId,
+        diffId: request.diffId,
+        checkpointId: request.checkpointId,
+        traceId: request.traceId,
+      },
+      context.signal,
+    );
+  };
+
+  const handleAgentRevertDiff: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentRevertDiff.request.parse(rawRequest);
+    return requireTurns(context.traceId).revertDiff(
+      {
+        taskId: request.taskId,
+        diffId: request.diffId,
+        checkpointId: request.checkpointId,
+        traceId: request.traceId,
+      },
       context.signal,
     );
   };
@@ -304,6 +351,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [sessionList.name, handleSessionList],
     [sessionCreate.name, handleSessionCreate],
     [sessionRename.name, handleSessionRename],
+    [sessionLoad.name, handleSessionLoad],
     [workspaceOpen.name, bind(workspaceOpen, host, (h) => h.workspace?.open)],
     [workspaceCreate.name, bind(workspaceCreate, host, (h) => h.workspace?.create)],
     [workspaceListRecent.name, bind(workspaceListRecent, host, (h) => h.workspace?.listRecent)],
@@ -327,5 +375,8 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [agentApprove.name, handleApprove],
     [agentSubscribeEvents.name, handleSubscribeEvents],
     [agentUnsubscribeEvents.name, handleUnsubscribeEvents],
+    [agentRunStep.name, handleAgentRunStep],
+    [agentApplyDiff.name, handleAgentApplyDiff],
+    [agentRevertDiff.name, handleAgentRevertDiff],
   ]);
 }

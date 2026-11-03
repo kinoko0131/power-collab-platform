@@ -13,7 +13,13 @@ import { mkdir, mkdtemp, readFile as readDiskFile, rm, writeFile } from 'node:fs
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTraceId, isAppError, TraceIdSchema, type IpcResult } from '@aster/contracts';
+import {
+  createTraceId,
+  isAppError,
+  TraceIdSchema,
+  type IpcResult,
+  type TaskView,
+} from '@aster/contracts';
 import { createHostAdapters, type HostAdapters } from '../main/host/index.js';
 import type { AgentTurnPort } from '../main/host/agent-turn-host.js';
 import type { SessionPort } from '../main/host/session-host.js';
@@ -24,6 +30,29 @@ import { createIpcHandlers, type IpcHandlerDeps } from '../main/ipc/handlers.js'
 import { createPreloadApi, type PreloadEventSource } from './api.js';
 
 const FIXED_NOW = 1_700_000_000_000;
+
+/** session.load 的最小合法 TaskView：字段齐全但无计划/审批/diff */
+function sampleTaskView(taskId: string): TaskView {
+  return {
+    taskId,
+    title: '会话一',
+    goal: '演示',
+    createdAt: FIXED_NOW,
+    updatedAt: FIXED_NOW,
+    runtimeStatus: 'created',
+    plan: null,
+    messages: [],
+    activities: [],
+    approvals: [],
+    preauth: null,
+    diff: null,
+    diffAppliedAt: null,
+    diffRevertedAt: null,
+    terminal: null,
+    summary: null,
+    pendingApproval: null,
+  };
+}
 
 const agentStub = {
   snapshot: () => ({ state: 'stopped', restarts: 0, lastHeartbeatAt: null }),
@@ -413,7 +442,7 @@ describe('K1 事件订阅链路（main hub → preload → renderer）', () => {
 
   it('订阅后收到事件；取消订阅后 main 侧不再推送（renderer 断开）', async () => {
     const received: string[] = [];
-    const off = harness.api.agent.onEvent((event) => {
+    const off = harness.api.agent.subscribeEvents((event) => {
       received.push(event.type);
     });
     await tick();
@@ -464,10 +493,14 @@ describe('K1 端口注入后 handler 真实委托（不写第二套实现）', (
       state: { status: 'idle', lastTurnId: null },
     }),
     rename: async (input) => ({ sessionId: input.sessionId, name: input.name }),
+    load: async (input) => sampleTaskView(input.taskId),
   };
   const turns: AgentTurnPort = {
     send: async () => ({ turnId: 'turn-1' }),
     cancel: async () => ({ cancelled: true }),
+    runStep: async () => ({ kind: 'done', summary: '步骤完成' }),
+    applyDiff: async () => ({ ok: true }),
+    revertDiff: async () => ({ ok: true }),
   };
   const approvals: ApprovalGateway = {
     decide: () => ({ ok: true, expiresAt: FIXED_NOW + 300_000 }),

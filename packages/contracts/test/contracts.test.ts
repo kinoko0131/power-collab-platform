@@ -15,8 +15,11 @@ import {
   IPC_CHANNELS,
   IPC_PERMISSIONS,
   agentApprove,
+  agentApplyDiff,
   agentCancel,
   agentPing,
+  agentRevertDiff,
+  agentRunStep,
   agentSend,
   agentSubscribeEvents,
   agentUnsubscribeEvents,
@@ -36,6 +39,7 @@ import {
   projectList,
   sessionCreate,
   sessionList,
+  sessionLoad,
   sessionRename,
   settingsGet,
   settingsSet,
@@ -105,6 +109,8 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
     case projectList.name:
     case sessionList.name:
       return { traceId: VALID_TRACE_ID };
+    case sessionLoad.name:
+      return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
     case sessionCreate.name:
       return { traceId: VALID_TRACE_ID, name: '新会话' };
     case sessionRename.name:
@@ -124,6 +130,16 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       return { traceId: VALID_TRACE_ID };
     case agentUnsubscribeEvents.name:
       return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
+    case agentRunStep.name:
+      return { traceId: VALID_TRACE_ID, taskId: 'task-1', stepId: 'step-1' };
+    case agentApplyDiff.name:
+    case agentRevertDiff.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        taskId: 'task-1',
+        diffId: 'diff-1',
+        checkpointId: 'ckpt-1',
+      };
     case modelList.name:
       return { traceId: VALID_TRACE_ID };
     case settingsGet.name:
@@ -155,8 +171,8 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 27 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    expect(IPC_CHANNELS).toHaveLength(27);
+  it('登记 31 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    expect(IPC_CHANNELS).toHaveLength(31);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);

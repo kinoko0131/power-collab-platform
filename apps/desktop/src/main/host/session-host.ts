@@ -10,7 +10,7 @@
  *
  * 作者：Sam（@sam）
  */
-import type { SessionInitialState, SessionSummary } from '@aster/contracts';
+import type { SessionInitialState, SessionSummary, TaskView } from '@aster/contracts';
 
 export interface SessionListResult {
   readonly sessions: readonly SessionSummary[];
@@ -37,8 +37,15 @@ export interface SessionRenameResult {
   readonly name: string;
 }
 
+/** 恢复会话：taskId 是会话内任务的唯一标识，视图结构由契约 TaskViewSchema 固定。 */
+export interface SessionLoadInput {
+  readonly taskId: string;
+  readonly traceId: string;
+}
+
 export interface SessionPort {
   list(signal: AbortSignal): Promise<SessionListResult>;
   create(input: SessionCreateInput, signal: AbortSignal): Promise<SessionCreateResult>;
   rename(input: SessionRenameInput, signal: AbortSignal): Promise<SessionRenameResult>;
+  load(input: SessionLoadInput, signal: AbortSignal): Promise<TaskView>;
 }

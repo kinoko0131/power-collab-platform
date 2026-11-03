@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { defineIpcChannel, TraceIdSchema } from './channel.js';
+import { TaskViewSchema } from './task-view.js';
 
 const IPC_BASE_ERRORS = ['ASTER-IPC-INVALID-ARGS', 'ASTER-TIMEOUT', 'ASTER-INTERNAL'] as const;
 
@@ -54,6 +55,24 @@ export const sessionList = defineIpcChannel({
   response: z.object({ sessions: z.array(SessionSummarySchema).max(200) }),
   errorCodes: [...IPC_BASE_ERRORS, 'ASTER-SESSION-UNAVAILABLE'],
   timeoutMs: 3_000,
+  permission: 'session.read',
+  idempotent: true,
+});
+
+/**
+ * 恢复会话的完整任务视图。宿主未注入会话存储时返回 ASTER-SESSION-UNAVAILABLE，
+ * 任务不存在时返回 ASTER-SESSION-NOT-FOUND；不允许用空视图伪造成功。
+ */
+export const sessionLoad = defineIpcChannel({
+  name: 'aster.v1.session.load',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    taskId: z.string().min(1).max(128),
+  }),
+  response: TaskViewSchema,
+  errorCodes: [...IPC_BASE_ERRORS, 'ASTER-SESSION-UNAVAILABLE', 'ASTER-SESSION-NOT-FOUND'],
+  timeoutMs: 5_000,
   permission: 'session.read',
   idempotent: true,
 });
