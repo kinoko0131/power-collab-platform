@@ -155,6 +155,7 @@ export class ExtensionHost {
   private readonly sandboxWorkerPath: string | undefined;
   private readonly dataDirRoot: string;
   private readonly workers = new Map<string, SandboxWorker>();
+  private disposePromise: Promise<void> | undefined;
 
   constructor(options: ExtensionHostOptions) {
     this.installRoot = path.resolve(options.installRoot);
@@ -168,6 +169,15 @@ export class ExtensionHost {
     this.dataDirRoot = path.resolve(
       options.dataDirRoot ?? path.join(this.installRoot, '..', 'plugin-data'),
     );
+  }
+
+  /**
+   * 回收宿主持有的全部沙箱 worker：kill 后等待 exit，令在途 invoke 以失败收敛。
+   * 幂等：重复/并发调用复用同一个 Promise；回收后不再允许启动新 worker。
+   */
+  dispose(): Promise<void> {
+    this.disposePromise ??= this.stopAllWorkers();
+    return this.disposePromise;
   }
 
   async list(): Promise<readonly InstalledPlugin[]> {
@@ -514,6 +524,13 @@ export class ExtensionHost {
 
   /** 每个 packageId@version 一个常驻进程；崩溃或超时后下次 invoke 重建 */
   private async ensureWorker(target: InstalledPlugin): Promise<SandboxWorker> {
+    // 已回收的宿主不得再拉起子进程，否则 dispose 后又会泄漏
+    if (this.disposePromise !== undefined) {
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.HOST_START_REJECTED,
+        '插件宿主已回收，拒绝再启动沙箱进程',
+      );
+    }
     const key = `${target.packageId}@${target.version}`;
     const existing = this.workers.get(key);
     if (existing !== undefined) {
@@ -777,6 +794,27 @@ export class ExtensionHost {
     if (worker.child.exitCode === null && worker.child.signalCode === null) {
       worker.child.kill('SIGKILL');
     }
+  }
+
+  private async stopAllWorkers(): Promise<void> {
+    await Promise.all([...this.workers.values()].map((worker) => this.stopWorker(worker)));
+  }
+
+  /** SIGKILL 后等到 exit 事件再返回，确保子进程句柄真正释放（否则宿主进程退不掉） */
+  private stopWorker(worker: SandboxWorker): Promise<void> {
+    this.workers.delete(worker.key);
+    const { child } = worker;
+    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const onExit = (): void => resolve();
+      child.once('exit', onExit);
+      child.kill('SIGKILL');
+      // 极小概率：kill 前进程已退出但回调尚未触发，这里兜底避免永久等待
+      if (child.exitCode !== null || child.signalCode !== null) {
+        child.off('exit', onExit);
+        resolve();
+      }
+    });
   }
 
   private async audit(input: Omit<AuditEvent, 'eventId' | 'at'>): Promise<AuditEvent> {

@@ -178,25 +178,29 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     };
   };
 
-  const marketHost: MarketHost | undefined =
+  const marketExtensionHost =
     options.market === undefined
+      ? undefined
+      : new ExtensionHost({
+          installRoot: options.market.installRoot,
+          allowedFileRoots: options.market.allowedFileRoots,
+          trustedKeys: options.market.trustedKeys,
+          // 沙箱子进程入口与 main bundle 同目录（构建时复制，见 scripts/build.mjs）
+          sandboxWorkerPath: join(__dirname, 'sandbox-worker.cjs'),
+          auditSink: createMarketAuditSink({
+            auditFile: options.market.auditFile,
+            adminBaseUrl: options.market.adminBaseUrl,
+            tokenProvider: options.market.tokenProvider,
+          }),
+        });
+  const marketHost: MarketHost | undefined =
+    options.market === undefined || marketExtensionHost === undefined
       ? undefined
       : createMarketHost({
           gatewayBaseUrl: options.market.gatewayBaseUrl,
           tokenProvider: options.market.tokenProvider,
           catalogSourceDir: options.market.catalogSourceDir,
-          extensionHost: new ExtensionHost({
-            installRoot: options.market.installRoot,
-            allowedFileRoots: options.market.allowedFileRoots,
-            trustedKeys: options.market.trustedKeys,
-            // 沙箱子进程入口与 main bundle 同目录（构建时复制，见 scripts/build.mjs）
-            sandboxWorkerPath: join(__dirname, 'sandbox-worker.cjs'),
-            auditSink: createMarketAuditSink({
-              auditFile: options.market.auditFile,
-              adminBaseUrl: options.market.adminBaseUrl,
-              tokenProvider: options.market.tokenProvider,
-            }),
-          }),
+          extensionHost: marketExtensionHost,
         });
 
   const adapters = {
@@ -208,7 +212,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     sessions,
     turns,
     async dispose() {
-      await workspaceHost.dispose();
+      // 同时回收工作区 watcher 与插件沙箱 worker 池，避免宿主进程退不掉
+      await Promise.all([workspaceHost.dispose(), marketExtensionHost?.dispose()]);
     },
   };
   // exactOptionalPropertyTypes 下不能把 market: undefined 塞进可选字段，分两支返回
