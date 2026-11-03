@@ -126,7 +126,7 @@
 
 - **`inputs`/`outputs` 的 `type` 是闭集**：`string | markdown | json | file`。新增取值必须走契约变更并在本节登记，实现不得自行接受其他值。
 - **`classification` 统一为 `L1–L4`**：旧词仅作兼容映射——`public→L1`、`internal→L2`、`secret→L3`、`confidential→L4`；新写一律用 `L1–L4`，映射表不参与新数据写入。
-- **签名字段名唯一为 `digest`**：`contentHash`（spec/23 旧名）与 `payloadHash`（spec/47 旧名）是同一字段的历史别名，本版起**全部废弃**。**字段名、覆盖范围与算序以本规范为准，不以实现现状为准**：`packages/extension-host/src/signature.ts` 目前只算 `manifest.json + entry`，与本规范 §2.5.2 及 spec/23 §6.2.1 的整包算序不一致，已登记为代码差距（spec/47 §2.5“代码缺口”）。**差距未消除前，Skill 内容不具备完整性保护**，不得用“实现如此”解释规范。
+- **签名字段名唯一为 `digest`**：`contentHash`（spec/23 旧名）与 `payloadHash`（spec/47 旧名）是同一字段的历史别名，本版起**全部废弃**。**字段名、覆盖范围与算序以本规范为准**：`packages/extension-host/src/signature.ts` 已按整包算序实现——`digest` 覆盖除 `signature.json` 外全部文件（终值 `sha256:<hex>`）；`integrity.hash` 同算序但排除 `manifest.json` 与 `signature.json`（裸 64 位 hex）；`manifestHash` 按 `manifest.json` 原始字节计算（`sha256:<hex>`）。三者均按相对路径 UTF-8 字节序升序、文件按字节原文入哈希、不做 JSON 规范化，与本规范 §2.5.2 及 spec/23 §6.2.1 一致，不存在“只算 `manifest.json + entry`”的代码差距。
 
 ### 2.1 `whenToUse` 书写规则（可判定）
 

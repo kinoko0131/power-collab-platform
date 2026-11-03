@@ -335,7 +335,7 @@
 2. **进入 `digest` / `integrity` 的文件**（含 `manifest.json`）一律用 **zip 内原始字节**，**不做任何 JSON 规范化**。`digest` 必须是“交付物字节”的纯函数：验签只看 zip 内容，不依赖解析器；若对 manifest 先规范化，安装器解析出的对象与签名时构造的对象一旦在重复键、数字格式、Unicode 转义上有差异，就会出现“哈希相同、语义不同”。
 3. `manifestHash` = `"sha256:" + hex(sha256(manifest 原始字节))`，同样不规范化。
 
-> **字段名与覆盖范围以规范为准（v0.13 修正）**：本表统一用 `digest`；`contentHash` / `payloadHash` 为废弃别名，不得再用。规范要求整包覆盖，而 `signature.ts` 目前只算 `manifest.json + entry`——**实现差距已登记，不以“实现如此”作为规范解释**；差距消除前，Skill 内容不具备完整性保护（spec/47 §2.5“代码缺口”）。
+> **字段名与覆盖范围以规范为准（v0.13 修正）**：本表统一用 `digest`；`contentHash` / `payloadHash` 为废弃别名，不得再用。`packages/extension-host/src/signature.ts` 已按整包算序实现：`digest` 仅排除 `signature.json`（`sha256:<hex>`），`integrity.hash` 排除 `manifest.json` 与 `signature.json`（裸 64 位 hex），`manifestHash` 按 `manifest.json` 原始字节计算；文件按字节原文入哈希、不做 JSON 规范化，spec/47 §2.5 的“代码缺口”登记已消除。
 
 #### 6.2.1 `digest` 算序规则与免签清单（v0.13 裁定：整包覆盖）
 
