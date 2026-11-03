@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -170,8 +171,68 @@ async function login(fakeUserId) {
     pollStatus: polled.status,
     accessToken: String(polled.json['tokens']?.['accessToken'] ?? ''),
     userId: String(polled.json['user']?.['userId'] ?? ''),
+    orgId: String(polled.json['orgId'] ?? ''),
     userCode,
   };
+}
+
+/** 审计链创世前驱：与 admin-server domain/audit-chain.ts 保持逐字一致 */
+const GENESIS_HASH = '0'.repeat(64);
+
+/**
+ * 重算审计链哈希（只读校验，不写入）。
+ * 字段顺序即算法：任何顺序调整都必须同步 admin-server 的 canonical()。
+ */
+function computeAuditHash(prevHash, row) {
+  const canonical = JSON.stringify([
+    row.eventId,
+    row.at,
+    row.actorId,
+    row.actorName,
+    row.actorRole,
+    row.orgId,
+    row.action,
+    row.actionLabel,
+    row.targetType,
+    row.targetId,
+    row.targetLabel,
+    row.result,
+    row.detail,
+    row.traceId,
+  ]);
+  return createHash('sha256').update(prevHash).update('\u001e').update(canonical).digest('hex');
+}
+
+/** 按 seq 升序校验整条链：prevHash 连续且每条 hash 可重算 */
+function verifyAuditChain(rows) {
+  let previous = GENESIS_HASH;
+  for (const row of rows) {
+    if (row.prevHash !== previous) return false;
+    if (computeAuditHash(previous, row) !== row.hash) return false;
+    previous = row.hash;
+  }
+  return true;
+}
+
+/** 直接读 DB 断言产品路径落库；不经过后台补记接口 */
+async function readAuditRows() {
+  const requireFromAdmin = createRequire(import.meta.url);
+  const pgPath = requireFromAdmin.resolve('pg', {
+    paths: [path.join(ROOT, 'apps/admin-server')],
+  });
+  const pg = requireFromAdmin(pgPath);
+  const pool = new pg.Pool({ connectionString: PG_URL });
+  try {
+    const result = await pool.query(`SELECT seq, event_id AS "eventId", at,
+      actor_id AS "actorId", actor_name AS "actorName", actor_role AS "actorRole",
+      org_id AS "orgId", action, action_label AS "actionLabel", target_type AS "targetType",
+      target_id AS "targetId", target_label AS "targetLabel", result, detail,
+      trace_id AS "traceId", prev_hash AS "prevHash", hash
+      FROM audit_event ORDER BY seq ASC`);
+    return result.rows;
+  } finally {
+    await pool.end();
+  }
 }
 
 async function main() {
@@ -261,6 +322,8 @@ async function main() {
     ADMIN_SERVER_PORT: String(PORTS.admin),
     ADMIN_DEV_LOGIN: '1',
     ADMIN_DEV_LOGIN_USERS: 'u-super,u-aud,u-user',
+    // 市场审计上报端点向网关复核桌面端 access token
+    IDP_GATEWAY_BASE_URL: BASE.gateway,
   });
   const fakeReady = await waitPort(PORTS.fake);
   const gatewayReady = await waitPort(PORTS.gateway);
@@ -309,8 +372,17 @@ async function main() {
     `license.pro 差异: u-1001=${idsHigh.includes('pc.plugin.pro')} / u-1002=${idsLow.includes('pc.plugin.pro')}`,
   ]);
 
-  // 6) 安装 + 调用 + broker 快照 + 审计（使用桌面端同一扩展宿主模块）
+  // 6) 安装 + 调用 + broker 快照 + 审计（走桌面端产品装配路径，而非直接裸用扩展宿主）
   const bundle = await run(path.join(ROOT, 'apps/desktop/node_modules/.bin/esbuild'), [
+    'apps/desktop/src/main/host/index.ts',
+    '--bundle',
+    '--platform=node',
+    '--format=esm',
+    `--outfile=${path.join(WORK, 'desktop-host.mjs')}`,
+    '--log-level=error',
+  ]);
+  // 6b 沙箱探针需要直接构造扩展宿主，单独 bundle 同一份源码（装配路径仍用 desktop-host）
+  const extensionHostBundle = await run(path.join(ROOT, 'apps/desktop/node_modules/.bin/esbuild'), [
     'packages/extension-host/src/index.ts',
     '--bundle',
     '--platform=node',
@@ -318,15 +390,18 @@ async function main() {
     `--outfile=${path.join(WORK, 'extension-host.mjs')}`,
     '--log-level=error',
   ]);
-  const hostPath = path.join(WORK, 'extension-host.mjs');
+  const hostPath = path.join(WORK, 'desktop-host.mjs');
+  const extensionHostPath = path.join(WORK, 'extension-host.mjs');
   const sandboxWorkerPath = path.join(WORK, 'sandbox-worker.cjs');
   copyFileSync(
     path.join(ROOT, 'packages/extension-host/src/sandbox-worker.cjs'),
     sandboxWorkerPath,
   );
   const hostBuilt = bundle.code === 0 && existsSync(hostPath);
-  const { ExtensionHost, createJsonlAuditSink } = hostBuilt
-    ? await import(`${hostPath}?t=${Date.now()}`)
+  const extensionHostBuilt = extensionHostBundle.code === 0 && existsSync(extensionHostPath);
+  const { createHostAdapters } = hostBuilt ? await import(`${hostPath}?t=${Date.now()}`) : {};
+  const { ExtensionHost } = extensionHostBuilt
+    ? await import(`${extensionHostPath}?t=${Date.now()}`)
     : {};
   const inputFile = path.join(ROOT, 'examples/m1-market/input-sample.txt');
   const auditFile = path.join(WORK, 'audit/market.jsonl');
@@ -335,22 +410,46 @@ async function main() {
     path.join(ROOT, 'examples/m1-market/keys/m1-test-key.pub'),
     'utf8',
   );
+  const TRACE_INSTALL = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+  const TRACE_INVOKE = '01JABCDEFGHJKMNPQRSTVWXYZ2';
+  // 只认本轮产生的审计行，避免历史运行的同 actor 记录混入断言
+  const runStartedAt = new Date().toISOString();
   let installResult;
   let invokeResult;
   if (hostBuilt) {
-    const host = new ExtensionHost({
-      installRoot: path.join(WORK, 'plugins'),
-      allowedFileRoots: [path.join(ROOT, 'examples/m1-market')],
-      trustedKeys: { 'm1-test-key': publicKey },
-      sandboxWorkerPath,
-      auditSink: createJsonlAuditSink(auditFile),
+    const adapters = createHostAdapters({
+      recentStorePath: path.join(WORK, 'recent-projects.json'),
+      agentStateRoot: path.join(WORK, 'agent-state'),
+      checkpointRoot: path.join(WORK, 'checkpoints'),
+      market: {
+        gatewayBaseUrl: BASE.gateway,
+        adminBaseUrl: BASE.admin,
+        tokenProvider: () => loginResult.accessToken,
+        installRoot: path.join(WORK, 'plugins'),
+        catalogSourceDir: pluginDir,
+        auditFile,
+        // 与桌面端一致：只放行 M1 样例根
+        allowedFileRoots: [path.join(ROOT, 'examples/m1-market')],
+        trustedKeys: { 'm1-test-key': publicKey },
+      },
     });
-    installResult = await host.install(pluginDir);
-    invokeResult = await host.invoke({
-      packageId: 'pc.plugin.hello',
-      commandId: 'greet',
-      files: { file: inputFile },
-    });
+    try {
+      installResult = await adapters.market.install(
+        { traceId: TRACE_INSTALL, packageId: 'pc.plugin.hello' },
+        new AbortController().signal,
+      );
+      invokeResult = await adapters.market.invoke(
+        {
+          traceId: TRACE_INVOKE,
+          packageId: 'pc.plugin.hello',
+          commandId: 'greet',
+          files: { file: inputFile },
+        },
+        new AbortController().signal,
+      );
+    } finally {
+      await adapters.dispose();
+    }
   }
   const expectedHash = createHash('sha256').update(readFileSync(inputFile)).digest('hex');
   const auditLines = existsSync(auditFile)
@@ -376,7 +475,8 @@ async function main() {
     auditActions.has('market.file.snapshot') &&
     auditActions.has('market.invoke');
   record('6. 插件安装 / 调用 / broker 快照 / 审计', installOk && invokeOk && auditOk, [
-    `$ esbuild packages/extension-host/src/index.ts -> exit ${bundle.code}`,
+    `$ esbuild apps/desktop/src/main/host/index.ts -> exit ${bundle.code}`,
+    `产品装配: createHostAdapters -> market.install / market.invoke（非裸用扩展宿主）`,
     `install: packageId=${installResult?.packageId ?? '(失败)'} digest=${installResult?.digest ?? '-'} alreadyInstalled=${installResult?.alreadyInstalled ?? '-'}`,
     `invoke: invokeId=${invokeResult?.invokeId ?? '-'} snapshot.sha256=${invokeResult?.snapshot?.sha256?.slice(0, 16) ?? '-'}…`,
     `期望 sha256=${expectedHash.slice(0, 16)}…`,
@@ -449,7 +549,7 @@ async function main() {
     }),
   );
   const escapeHost =
-    hostBuilt &&
+    extensionHostBuilt &&
     new ExtensionHost({
       installRoot: escapeRoot,
       allowedFileRoots: [escapeRoot],
@@ -489,70 +589,62 @@ async function main() {
     ...escapeResults.map(([id, detail]) => `${id} -> ${detail}`),
   ]);
 
-  // 7) 管理后台可见：用户 / 登录态 / 审计事件（含市场事件上报）
+  // 7) 管理后台可见 + DB 证据：三条市场审计必须由产品路径产生，actor 为真实登录用户
   const adminLogin = await call(BASE.admin, 'GET', '/api/v1/auth/dev/session?as=u-super');
   const cookie = (adminLogin.setCookie ?? '').split(';')[0];
   const members = await call(BASE.admin, 'GET', '/api/v1/admin/members?page=1&pageSize=10', {
     cookie,
   });
-  const auditBefore = await call(BASE.admin, 'GET', '/api/v1/admin/audit?page=1&pageSize=10', {
+  const auditPage = await call(BASE.admin, 'GET', '/api/v1/admin/audit?page=1&pageSize=20', {
     cookie,
   });
-  const writeResults =
-    invokeResult === undefined
-      ? []
-      : await Promise.all([
-          call(BASE.admin, 'POST', '/api/v1/admin/audit/events', {
-            cookie,
-            json: {
-              action: 'market.install',
-              result: 'allow',
-              packageId: installResult.packageId,
-              version: installResult.version,
-              digest: installResult.digest,
-              keyId: installResult.keyId,
-            },
-          }),
-          call(BASE.admin, 'POST', '/api/v1/admin/audit/events', {
-            cookie,
-            json: {
-              action: 'market.file.snapshot',
-              result: 'allow',
-              packageId: 'pc.plugin.hello',
-              invokeId: invokeResult.invokeId,
-              bytes: invokeResult.snapshot?.bytes ?? 0,
-              sha256: invokeResult.snapshot?.sha256 ?? '',
-            },
-          }),
-          call(BASE.admin, 'POST', '/api/v1/admin/audit/events', {
-            cookie,
-            json: {
-              action: 'market.invoke',
-              result: 'allow',
-              packageId: 'pc.plugin.hello',
-              invokeId: invokeResult.invokeId,
-              commandId: 'greet',
-              durationMs: invokeResult.durationMs,
-            },
-          }),
-        ]);
-  const auditAfter = await call(BASE.admin, 'GET', '/api/v1/admin/audit?page=1&pageSize=10', {
-    cookie,
-  });
-  const auditItems = auditAfter.json['items'] ?? [];
-  const marketAuditVisible = auditItems.some((item) => item.action === 'market.install');
+  const auditItems = auditPage.json['items'] ?? [];
+  const marketActions = ['market.install', 'market.file.snapshot', 'market.invoke'];
+  const marketVisible = marketActions.every((action) =>
+    auditItems.some((item) => item.action === action && item.actor?.id === loginResult.userId),
+  );
+
+  let rows = [];
+  let dbError = null;
+  try {
+    rows = await readAuditRows();
+  } catch (error) {
+    dbError = error instanceof Error ? error.message : String(error);
+  }
+  // 仅看本轮：at 为 ISO 文本，可直接比较
+  const runRows = rows.filter((row) => typeof row.at === 'string' && row.at >= runStartedAt);
+  const marketRows = runRows.filter(
+    (row) => row.actorId === loginResult.userId && marketActions.includes(row.action),
+  );
+  const perAction = marketActions.map(
+    (action) => marketRows.filter((row) => row.action === action).length,
+  );
+  const seqConsecutive =
+    marketRows.length === 3 &&
+    marketRows.every((row, index) => index === 0 || row.seq === marketRows[index - 1].seq + 1);
+  const actorOk = perAction.every((count) => count === 1);
+  const orgOk = marketRows.every((row) => row.orgId === loginResult.orgId);
+  const chainOk = rows.length > 0 && verifyAuditChain(rows);
+  // 脚本不得替产品记账：本轮不应出现管理员身份的 market.* 行
+  const noAdminRows = !runRows.some(
+    (row) => row.actorId === 'u-super' && String(row.action).startsWith('market.'),
+  );
+  const dbOk = dbError === null && actorOk && seqConsecutive && orgOk && chainOk && noAdminRows;
   const adminOk =
     adminLogin.status === 302 &&
     cookie !== '' &&
     members.status === 200 &&
-    auditBefore.status === 200 &&
-    writeResults.every((result) => result.status === 200) &&
-    marketAuditVisible;
-  record('7. 管理后台可见（用户 / 登录态 / 审计事件）', adminOk, [
+    auditPage.status === 200 &&
+    marketVisible &&
+    dbOk;
+  record('7. 管理后台可见 + 审计证据链（真实用户落库）', adminOk, [
     `dev 登录 as=u-super -> ${adminLogin.status}，cookie=${cookie === '' ? '缺失' : '已签发'}`,
     `GET /admin/members -> ${members.status}，total=${members.json['total'] ?? members.json['items']?.length ?? '?'}`,
-    `GET /admin/audit -> ${auditBefore.status}，market 写入 ${writeResults.map((r) => r.status).join('/')}`,
-    `审计列表含 market.install: ${marketAuditVisible}，action 集合: ${[...new Set(auditItems.map((item) => item.action))].join(',')}`,
+    `GET /admin/audit -> ${auditPage.status}，列表含三条 u-1001 市场事件: ${marketVisible}`,
+    `DB 三条 actor=${loginResult.userId}：install/snapshot/invoke = ${perAction.join('/')}`,
+    `seq 连续: ${seqConsecutive}（${marketRows.map((row) => row.seq).join(' → ') || '无'}），org=${loginResult.orgId || '(空)'}`,
+    `整链可重算: ${chainOk}（${rows.length} 行），无管理员补记行: ${noAdminRows}`,
+    ...(dbError === null ? [] : [`DB 读取失败: ${dbError}`]),
   ]);
 
   // 8) 桌面端 Electron 三层启动（真实网关配置下）
@@ -563,6 +655,7 @@ async function main() {
     {
       ASTER_ENV: 'development',
       ASTER_IDP_GATEWAY_BASE_URL: BASE.gateway,
+      ASTER_ADMIN_BASE_URL: BASE.admin,
     },
   );
   await new Promise((resolve) => setTimeout(resolve, 8_000));

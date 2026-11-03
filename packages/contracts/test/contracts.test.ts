@@ -34,6 +34,8 @@ import {
   fsWatch,
   isAgentEventName,
   isAppError,
+  marketInstall,
+  marketInvoke,
   modelChat,
   modelList,
   projectList,
@@ -139,6 +141,14 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
         taskId: 'task-1',
         diffId: 'diff-1',
         checkpointId: 'ckpt-1',
+      };
+    case marketInstall.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello' };
+    case marketInvoke.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        packageId: 'pc.plugin.hello',
+        commandId: 'greet',
       };
     case modelList.name:
       return { traceId: VALID_TRACE_ID };

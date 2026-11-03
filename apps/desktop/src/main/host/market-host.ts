@@ -89,6 +89,25 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
     return body.items ?? [];
   }
 
+  /**
+   * install 与 invoke 的唯一许可判定入口。
+   * 网关 `/market/plugins` 已按组织许可过滤，条目不可见即视为无许可；
+   * 两条路径共用此处，避免出现“安装被拒但调用仍可执行”的绕过。
+   */
+  async function requireEntitled(
+    traceId: string,
+    packageId: string,
+    signal: AbortSignal,
+  ): Promise<RemoteMarketItem> {
+    const remote = await fetchItems(traceId, signal);
+    const target = remote.find((item) => item.id === packageId);
+    if (target === undefined) {
+      // 不可见 = 当前组织无许可或条目不存在，不区分以免泄露目录
+      throw createAppError('ASTER-MKT-NOT-ENTITLED', traceId);
+    }
+    return target;
+  }
+
   function installedFor(
     installed: readonly InstalledPlugin[],
     packageId: string,
@@ -118,12 +137,7 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
     },
 
     async install(input, signal) {
-      const remote = await fetchItems(input.traceId, signal);
-      const target = remote.find((item) => item.id === input.packageId);
-      if (target === undefined) {
-        // 网关过滤后不可见 = 当前组织无许可或条目不存在，不区分以免泄露目录
-        throw createAppError('ASTER-MKT-NOT-ENTITLED', input.traceId);
-      }
+      await requireEntitled(input.traceId, input.packageId, signal);
       try {
         const result = await options.extensionHost.install(options.catalogSourceDir);
         if (result.packageId !== input.packageId) {
@@ -146,6 +160,8 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
       if (signal.aborted) {
         throw createAppError('ASTER-TIMEOUT', input.traceId);
       }
+      // P0b-AC-14：无许可用户直接调用必须回 ASTER-MKT-NOT-ENTITLED，且不得进入插件宿主
+      await requireEntitled(input.traceId, input.packageId, signal);
       try {
         const result: InvokeResult = await options.extensionHost.invoke({
           packageId: input.packageId,
