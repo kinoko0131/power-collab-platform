@@ -24,8 +24,10 @@ import {
   appGetVersion,
   appHealth,
   authLogin,
+  authLoginCancel,
   authLogout,
   authMe,
+  authStartupState,
   createAppError,
   createTraceId,
   fsReadDir,
@@ -356,10 +358,27 @@ export function createPreloadApi(
       },
     }),
     auth: Object.freeze({
-      async login() {
-        const traceId = createTraceId();
-        return invokeChecked(invoke, authLogin.name, authLogin, { traceId }, traceId);
-      },
+      // login 保持可调用，并挂载 cancel 子方法：window.aster.v1.auth.login.cancel()
+      login: Object.freeze(
+        Object.assign(
+          async () => {
+            const traceId = createTraceId();
+            return invokeChecked(invoke, authLogin.name, authLogin, { traceId }, traceId);
+          },
+          {
+            async cancel() {
+              const traceId = createTraceId();
+              return invokeChecked(
+                invoke,
+                authLoginCancel.name,
+                authLoginCancel,
+                { traceId },
+                traceId,
+              );
+            },
+          },
+        ),
+      ),
       async logout() {
         const traceId = createTraceId();
         return invokeChecked(invoke, authLogout.name, authLogout, { traceId }, traceId);
@@ -367,6 +386,10 @@ export function createPreloadApi(
       async me() {
         const traceId = createTraceId();
         return invokeChecked(invoke, authMe.name, authMe, { traceId }, traceId);
+      },
+      async startupState() {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, authStartupState.name, authStartupState, { traceId }, traceId);
       },
     }),
     workspace: Object.freeze({

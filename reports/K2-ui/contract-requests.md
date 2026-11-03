@@ -156,3 +156,83 @@ type StepOutcome =
 1. 接受这类超时拒绝，停止本轮并结束 `executing`；
 2. 通过 `diff` / `approval` / `settled` 事件或 `loadTask` 把最终状态回传；
 3. 若宿主已先行超时，也应保留同一条已决行，避免双写冲突（建议以 `approvalRequestId` 幂等）。
+
+## 6. K1 → K2：钉钉设备码登录契约结论（2026-11-03）
+
+> 来源：`feat/auth-identity` @ `f393d5c` 的设备码登录实现；契约侧核实记录见 `docs/spec/15 §7.2.1`。
+
+### 6.1 `window.aster.v1` 暴露面：三个方法 + 一个取消子方法 + 一个只读查询
+
+- auth 面为 `auth.login`（可调用，并挂 `.cancel()`）、`auth.logout`、`auth.me`、`auth.startupState`；
+  `Object.keys(api.auth)` 由 3 条变为 4 条（`cancel` 是 `login` 的子方法，不计入顶层键）；
+- `auth.login.cancel()` 对应通道 `aster.v1.auth.login.cancel`；
+  `auth.startupState()` 对应通道 `aster.v1.auth.startupState`；
+- **不存在** `login.start` / `login.poll`（`gateway-login.test.ts` 仍显式断言这些名字不出现）；
+- 设备码的 begin / poll 收在主进程 `AuthService` / `DeviceFlow` 内部，渲染层只调用一次 `auth.login`。
+
+因此 `gate:bridge-shape` 的 `PreloadApi` ↔ `IPC_CHANNELS` 双向差集仍为 0；K2 现有
+`window.aster.v1` 网关类型需要补两处签名：
+
+```ts
+login: {
+  (): Promise<IpcResult<AuthLoginResult>>;
+  cancel(): Promise<IpcResult<{ ok: true }>>;
+};
+startupState(): Promise<IpcResult<{ state: 'idle' | 'restoring' | 'ready' | 'unauthenticated' | 'offline' }>>;
+```
+
+### 6.2 语义变化：`auth.login` 变为最长 330s 的阻塞调用，可中途取消
+
+- 生产模式下 `auth.login` 内部执行：申请设备码 → 打开系统浏览器到 `verificationUri` →
+  按 interval 轮询，直到 `authorized` / `denied` / `expired` / `used` / `unknown`；
+- 服务端设备码事务有效期 **300s**；契约超时已从 `180_000` 调整为 `330_000`（300s + 30s 会话落地余量）；
+- K2 要求：
+  1. 不得在 UI 层设置短于 330s 的客户端超时，也不要把 3 分钟内未完成当成失败；
+  2. 点击登录后展示“等待浏览器授权”，不要重复触发 `auth.login`（`idempotent:false`）；
+  3. 失败码沿用既有 `AUTH-2001…2013`，其中 `AUTH-2005` 为用户取消、`AUTH-2004` 为设备码过期、
+     `AUTH-2013` 为启动期回调端点不可用（装配期即失败，不会等到 `login` 才出现）。
+
+### 6.3 `auth.login.cancel` 已可用（K2 可直接接取消按钮）
+
+**契约已登记**：`aster.v1.auth.login.cancel`（`packages/contracts/src/ipc/auth.ts`），
+preload 暴露为 `window.aster.v1.auth.login.cancel()`。
+
+- 请求：仅 `traceId`；响应 `{ ok: true }`；超时 5s；`idempotent: true`；
+- 语义：中断进行中的设备码轮询并立即返回；仍在途的 `auth.login` 以
+  `{ ok: false, error: { code: 'AUTH-2005' } }` 收尾，不是抛异常；
+- 取消后：不再发起 token 轮询、不建立会话、不留 refresh 凭证或待吊销标记；
+  若取消恰好发生在会话落盘期间，主进程会 `discard()` 丢弃刚建立的会话；
+  客户端不持有 deviceCode / 事务任何状态（服务端事务自行过期）；
+- 回环监听：生产设备码路径不启动本机回环；开发回环路径在 `login` 的 `finally` 中
+  `receiver.close()`，取消同样会关闭监听端口；
+- 无进行中登录时调用同样返回 `{ ok: true }`，不改变任何状态。
+
+K2 接界面建议：用户点击“取消” → `await window.aster.v1.auth.login.cancel()`，
+再把原 `login` Promise 的 `AUTH-2005` 视为“用户主动取消”（不要弹错误、不要自动重试）。
+
+`userCode` 仍不外露：核对码已包含在系统浏览器打开的 `verificationUri` 中。
+当前**没有** `auth.login.state` 通道；等待态由 UI 在发起 `login` 后本地展示即可。
+
+### 6.4 `auth.startupState` 已就绪（K2 用它区分“离线”与“网关拒绝”）
+
+**契约已登记**：`aster.v1.auth.startupState`，preload 暴露为
+`window.aster.v1.auth.startupState()`。
+
+- 请求：仅 `traceId`；响应：仅 `{ state }` 一个字段，无凭证、无内部错误细节；
+- `state` 字面量（5 个）：`idle` / `restoring` / `ready` / `unauthenticated` / `offline`；
+- 只读内存状态，不触发网络探测，超时 5s，`idempotent: true`，权限 `auth.read`；
+- 语义与界面动作：
+
+| `state` | 含义 | K2 界面动作 |
+|---|---|---|
+| `idle` | 尚未触发恢复（测试装配/启动极早期） | 按“加载中”处理，不要重扫 |
+| `restoring` | 恢复进行中 | 展示“正在恢复登录”，禁用需要身份的操作 |
+| `ready` | 恢复成功，会话可用 | 正常进入工作台 |
+| `unauthenticated` | 无本地凭证或网关明确判定无效 | 静默回登录页，要求重新登录 |
+| `offline` | 网关不可达，本地凭证保留 | 提示“网络不可用，稍后重试”，**绝不要求重扫** |
+
+关键点：`offline` 与 `unauthenticated` 必须分开处理。之前用 `AUTH-2002` 近似判断会把
+“离线但凭证保留”的用户误判为需要重扫；现在以 `startupState` 为准。登录页展示前先查一次
+`startupState`，`restoring` 期间不要并发发起 `auth.me` 之外的登录动作。
+
+作者：Sam（@sam）

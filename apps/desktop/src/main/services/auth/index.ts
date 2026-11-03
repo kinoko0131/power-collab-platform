@@ -4,7 +4,28 @@
  * 作者：Sam（@sam）
  */
 export { AuthService } from './auth-service.js';
-export type { AuthServiceOptions, LoginOptions, LoginResult } from './auth-service.js';
+export type {
+  AuthServiceOptions,
+  DeviceLoginPollResult,
+  LoginOptions,
+  LoginResult,
+  RestoreResult,
+} from './auth-service.js';
+export { createTaskGate } from './task-gate.js';
+export type { TaskGate } from './task-gate.js';
+export { createStartupAuth } from './startup-auth.js';
+export type { StartupAuth, StartupAuthState } from './startup-auth.js';
+export { DeviceFlow } from './device-flow.js';
+export type { DeviceFlowBegin, DeviceFlowOptions } from './device-flow.js';
+export { createGatewayClient, GATEWAY_BASE_URL_ENV } from './gateway-client.js';
+export type {
+  DeviceBeginInput,
+  DeviceBeginResult,
+  DevicePollResult,
+  GatewayClient,
+  GatewayIdentity,
+  SessionCheckResult,
+} from './gateway-client.js';
 export {
   CALLBACK_HOST_ENV,
   CALLBACK_PORT_ENV,
@@ -38,7 +59,7 @@ export { createDingTalkAdapter } from './oidc-adapter.js';
 export type { DingTalkAdapter, OidcEndpoints } from './oidc-adapter.js';
 export { createOrgSyncService } from './org-sync.js';
 export type { FullSyncInput, IncrementalSyncInput, OrgSyncService } from './org-sync.js';
-export { createJsonOrgStore } from './org-store.js';
+export { createJsonOrgStore, hasEntitlement } from './org-store.js';
 export type { OrgSnapshot, OrgStore } from './org-store.js';
 export { createAuthState, createPkcePair, stateMatches } from './pkce.js';
 export {
@@ -50,7 +71,20 @@ export {
 } from './redaction.js';
 export type { AuthLogger, AuthLogEvent } from './redaction.js';
 export { SessionManager, SessionPersistenceError } from './session-manager.js';
-export type { SessionManagerOptions, EstablishInput } from './session-manager.js';
+export type {
+  SessionManagerOptions,
+  EstablishInput,
+  LogoutOutcome,
+  RestoreSessionOutcome,
+} from './session-manager.js';
 export { createFetchTransport } from './transport.js';
 export { systemClock } from './types.js';
-export type { Clock, DepMode, DirectoryUser, Session, TokenSet } from './types.js';
+export type {
+  Clock,
+  DepMode,
+  DirectoryUser,
+  Member,
+  Department,
+  Session,
+  TokenSet,
+} from './types.js';

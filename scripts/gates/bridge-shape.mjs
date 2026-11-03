@@ -120,8 +120,10 @@ function collectContractNames(root, byIdentifier) {
 }
 
 /**
- * 从 PreloadApi 接口中提取 `<namespace>.<method>` 路径。
+ * 从 PreloadApi 接口中提取方法路径。
  * public-api.ts 是手写接口，命名空间与方法固定缩进；仅解析该接口块。
+ * 支持「可调用对象挂子方法」的形态（如 `auth.login` 自身可调用且带 `cancel()`），
+ * 会同时产出 `auth.login` 与 `auth.login.cancel`。
  */
 function collectExposedPaths(root) {
   const file = path.join(root, REL_PUBLIC_API);
@@ -140,6 +142,18 @@ function collectExposedPaths(root) {
       /(?:^|\n) {4}(?:readonly )?([A-Za-z_$][\w$]*)\s*(?:<[^>\n]*>)?\s*\(/g,
     )) {
       paths.push(`${namespace}.${member[1]}`);
+    }
+    // 四空格缩进的子对象：自身作为可调用路径，内部六空格方法作为子路径
+    for (const nested of members.matchAll(
+      /\n {4}(?:readonly )?([A-Za-z_$][\w$]*): \{\n([\s\S]*?)\n {4}\};/g,
+    )) {
+      const [, parent, inner] = nested;
+      paths.push(`${namespace}.${parent}`);
+      for (const child of inner.matchAll(
+        /(?:^|\n) {6}(?:readonly )?([A-Za-z_$][\w$]*)\s*(?:<[^>\n]*>)?\s*\(/g,
+      )) {
+        paths.push(`${namespace}.${parent}.${child[1]}`);
+      }
     }
   }
   return [...new Set(paths)].sort();

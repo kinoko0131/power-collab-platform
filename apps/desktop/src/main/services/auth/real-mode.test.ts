@@ -95,6 +95,7 @@ async function realEndpointsFor(
   const profile = await loadIdentityProfile(PROFILE_DIR);
   const toLocal = (url: string): string => `${origin}${new URL(url).pathname}`;
   return {
+    isPackaged: false,
     mode: 'real',
     env: { ASTER_ENV: 'development' },
     appKey: 'real-app-key',

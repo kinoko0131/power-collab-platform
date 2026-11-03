@@ -12,7 +12,12 @@ import { defineIpcChannel, TraceIdSchema } from './channel.js';
 /** 所有宿主通道都至少可能返回这三种 IPC 级失败 */
 const IPC_ERRORS = ['ASTER-IPC-INVALID-ARGS', 'ASTER-TIMEOUT', 'ASTER-INTERNAL'] as const;
 
-/** 身份域失败码：AUTH-2001…2012 / ORG-3001…3004 已在 contracts 登记 */
+/**
+ * 身份域失败码：AUTH-2001…2013 / ORG-3001…3004。
+ * AUTH-2013 为启动期回调端点不可用（端口占用或 redirect_uri 非法）；
+ * ASTER-SECRET-* 为会话凭证落盘/解密失败，会从 login/logout 透出；
+ * ASTER-DEP-* 为装配期身份依赖解析失败，启动阶段即可透出。
+ */
 const IDENTITY_ERRORS = [
   ...IPC_ERRORS,
   'AUTH-2001',
@@ -27,10 +32,13 @@ const IDENTITY_ERRORS = [
   'AUTH-2010',
   'AUTH-2011',
   'AUTH-2012',
+  'AUTH-2013',
   'ORG-3001',
   'ORG-3002',
   'ORG-3003',
   'ORG-3004',
+  'ASTER-SECRET-UNAVAILABLE',
+  'ASTER-SECRET-DECRYPT',
   'ASTER-DEP-CREDENTIAL-MISSING',
   'ASTER-DEP-CONTRACT-MISMATCH',
   'ASTER-DEP-MODE-ILLEGAL',
@@ -59,8 +67,9 @@ export const authLogin = defineIpcChannel({
     session: AuthSessionViewSchema,
   }),
   errorCodes: IDENTITY_ERRORS,
-  // 登录包含人工扫码，回环接收默认 120s；通道超时需覆盖整个交互窗口
-  timeoutMs: 180_000,
+  // 生产为设备码登录：服务端事务有效期 300s（POST /auth/device/code 的 expiresIn），
+  // 通道超时须覆盖“等待用户授权 + 会话落地（组织同步）”，故取 300s + 30s 余量。
+  timeoutMs: 330_000,
   permission: 'auth.write',
   idempotent: false,
 });
@@ -91,6 +100,40 @@ export const authMe = defineIpcChannel({
   idempotent: true,
 });
 
+export const authLoginCancel = defineIpcChannel({
+  name: 'aster.v1.auth.login.cancel',
+  version: 1,
+  request: z.object({ traceId: TraceIdSchema }),
+  response: z.object({ ok: z.literal(true) }),
+  errorCodes: IDENTITY_ERRORS,
+  // 只中断本机轮询，不做网络等待；无进行中登录时幂等返回成功
+  timeoutMs: 5_000,
+  permission: 'auth.write',
+  idempotent: true,
+});
+
+/** 启动期恢复状态：只读、无凭证、无内部错误细节 */
+export const AuthStartupStateSchema = z.enum([
+  'idle',
+  'restoring',
+  'ready',
+  'unauthenticated',
+  'offline',
+]);
+
+export const authStartupState = defineIpcChannel({
+  name: 'aster.v1.auth.startupState',
+  version: 1,
+  request: z.object({ traceId: TraceIdSchema }),
+  response: z.object({ state: AuthStartupStateSchema }),
+  errorCodes: IDENTITY_ERRORS,
+  // 纯内存状态读取，不触发网络探测
+  timeoutMs: 5_000,
+  permission: 'auth.read',
+  idempotent: true,
+});
+
 export type AuthSessionView = z.infer<typeof AuthSessionViewSchema>;
 export type AuthLoginResult = z.infer<typeof authLogin.response>;
 export type AuthMeResult = z.infer<typeof authMe.response>;
+export type AuthStartupState = z.infer<typeof AuthStartupStateSchema>;

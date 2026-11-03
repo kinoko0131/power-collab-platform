@@ -14,6 +14,7 @@ import {
   AuthService,
   CALLBACK_REDIRECT_URI_ENV,
   DependencyRegistry,
+  DomainError,
   resolveIdentityDependency,
   systemClock,
 } from '../services/auth/index.js';
@@ -132,6 +133,85 @@ describe('M1 AuthService 装配', () => {
     expect(logoutSpy).toHaveBeenCalledTimes(1);
     expect(logout).toEqual({ ok: true });
   });
+
+  it('auth.login.cancel 无进行中登录时幂等返回成功且不改状态', async () => {
+    const { runtime } = await buildRuntime();
+    const signal = new AbortController().signal;
+    expect(runtime.host.cancelLogin).toBeTypeOf('function');
+
+    expect(await runtime.host.cancelLogin?.({ traceId: createTraceId() }, signal)).toEqual({
+      ok: true,
+    });
+    // 第二次调用仍成功，不产生副作用
+    expect(await runtime.host.cancelLogin?.({ traceId: createTraceId() }, signal)).toEqual({
+      ok: true,
+    });
+    expect(runtime.sessions.currentSession()).toBeNull();
+  });
+
+  it('auth.login.cancel 中断进行中的登录：login 以 AUTH-2005 收尾且不建立会话', async () => {
+    const { runtime } = await buildRuntime();
+    const traceId = createTraceId();
+    const signal = new AbortController().signal;
+    let loginSignal: AbortSignal | undefined;
+
+    // 模拟真实设备码等待：只在收到中断信号时结束
+    vi.spyOn(runtime.authService, 'login').mockImplementation(async (options) => {
+      loginSignal = options.signal;
+      await new Promise<never>((_resolve, reject) => {
+        if (options.signal?.aborted === true) {
+          reject(new DomainError('AUTH-2005'));
+          return;
+        }
+        options.signal?.addEventListener(
+          'abort',
+          () => reject(new DomainError('AUTH-2005')),
+          { once: true },
+        );
+      });
+      throw new Error('unreachable');
+    });
+
+    const handlers = createIpcHandlers({
+      version: '0.1.0',
+      buildId: 'test-build',
+      startedAt: 0,
+      agent: {
+        snapshot: () => ({ state: 'ready', restarts: 0, lastHeartbeatAt: 0 }),
+      } as unknown as AgentSupervisor,
+      host: { auth: runtime.host },
+    });
+    const cancelHandler = handlers.get('aster.v1.auth.login.cancel');
+    expect(cancelHandler).toBeDefined();
+
+    const login = runtime.host.login?.({ traceId }, signal);
+    // 提前挂接拒收处理器，避免取消瞬间产生未处理拒绝
+    const outcome = login?.then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(await cancelHandler?.({ traceId }, { traceId, signal })).toEqual({ ok: true });
+    const error = await outcome;
+    expect(error).toMatchObject({ code: 'AUTH-2005' });
+    expect(loginSignal?.aborted).toBe(true);
+    expect(runtime.sessions.currentSession()).toBeNull();
+  });
+
+  it('auth.startupState 只读映射启动恢复状态机', async () => {
+    const { runtime } = await buildRuntime();
+    const signal = new AbortController().signal;
+    expect(runtime.startup.state()).toBe('idle');
+    expect(await runtime.host.startupState?.({ traceId: createTraceId() }, signal)).toEqual({
+      state: 'idle',
+    });
+
+    vi.spyOn(runtime.authService, 'restore').mockResolvedValue({ status: 'offline' });
+    await expect(runtime.startup.restore()).resolves.toBe('offline');
+    expect(await runtime.host.startupState?.({ traceId: createTraceId() }, signal)).toEqual({
+      state: 'offline',
+    });
+  });
 });
 
 /**
@@ -247,22 +327,23 @@ describe('M8 packaged 下 mock 不开浏览器', () => {
     snapshot: () => ({ state: 'ready', restarts: 0, lastHeartbeatAt: 0 }),
   } as unknown as AgentSupervisor;
 
-  it('packaged 解析为 real；缺凭证抛 CREDENTIAL-MISSING；未装配时 login 为 unbound；opener 0 次', async () => {
+  it('packaged 解析为 real（网关设备码）；缺网关抛 CONTRACT-MISMATCH；未装配时 login 为 unbound；opener 0 次', async () => {
     const openBrowser = vi.fn(async () => undefined);
     const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-auth-pack-real-'));
 
-    // ① 有凭证：打包态必须解析为 real
+    // ① 有网关基址：打包态解析为 real + 设备码流程，且不携带钉钉凭证
     const resolved = await new DependencyRegistry({
       isPackaged: true,
       configManifestPath: manifestPath,
       env: {
-        ASTER_DEP_IDP_DINGTALK_APP_ID: 'packaged-app-id',
-        ASTER_DEP_IDP_DINGTALK_APP_SECRET: 'packaged-app-secret',
+        ASTER_IDP_GATEWAY_BASE_URL: 'https://gw.example.com',
       },
     }).resolve('idp.dingtalk');
     expect(resolved.mode).toBe('real');
+    expect(resolved.flow).toBe('device-code');
+    expect(resolved.credentials).toEqual({ appKey: '', appSecret: '' });
 
-    // ② 无凭证：抛凭证缺失，绝不静默回落 mock；装配失败即 authHost 未建立
+    // ② 无网关：生产 fail-closed（不回落直连、不回落 mock）；装配失败即 authHost 未建立
     await expect(
       assembleAuth({
         isPackaged: true,
@@ -274,7 +355,7 @@ describe('M8 packaged 下 mock 不开浏览器', () => {
         openBrowser,
         secretsBackend: backend,
       }),
-    ).rejects.toMatchObject({ code: 'ASTER-DEP-CREDENTIAL-MISSING' });
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-CONTRACT-MISMATCH' });
 
     // authHost undefined 的等价状态：不注入 auth 适配器时通道为 unbound
     const handlers = createIpcHandlers({

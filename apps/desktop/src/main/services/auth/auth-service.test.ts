@@ -8,9 +8,11 @@ import { mkdtemp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from './auth-service.js';
+import { DeviceFlow } from './device-flow.js';
+import type { GatewayClient, GatewayIdentity } from './gateway-client.js';
 import { resolveIdentityDependency } from './dependency-registry.js';
 import type { CallbackParams, LoopbackReceiver } from './loopback.js';
 import { createOrgSyncService } from './org-sync.js';
@@ -98,6 +100,8 @@ async function createHarness(
     readonly faultIds?: readonly string[];
     readonly behavior?: Behavior;
     readonly clock?: FakeClock;
+    /** 注入设备码网关时走设备码登录；用于验证取消语义 */
+    readonly deviceFlowGateway?: GatewayClient;
     readonly adapterOverride?: (
       dependency: Awaited<ReturnType<typeof resolveIdentityDependency>>,
     ) => Awaited<ReturnType<typeof resolveIdentityDependency>>;
@@ -144,6 +148,16 @@ async function createHarness(
     close: async () => Promise.resolve(),
   });
 
+  const deviceFlow =
+    options.deviceFlowGateway === undefined
+      ? undefined
+      : new DeviceFlow({
+          gateway: options.deviceFlowGateway,
+          clock,
+          deviceId: 'device-1',
+          deviceName: 'Aster Desktop',
+        });
+
   const auth = new AuthService({
     dependency,
     sessions,
@@ -152,6 +166,7 @@ async function createHarness(
     clock,
     logger,
     deviceId: 'device-1',
+    ...(deviceFlow === undefined ? {} : { deviceFlow }),
   });
 
   return {
@@ -276,6 +291,162 @@ describe('AuthService 失败路径', () => {
     await expect(harness.auth.login({ openExternal: harness.openExternal })).rejects.toMatchObject({
       code: 'AUTH-2003',
     });
+  });
+});
+
+/** 只在收到中断信号时才结束 sleep，用于模拟 330s 设备码等待被取消 */
+class CancelAwareClock extends FakeClock {
+  override sleep(_ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal === undefined) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        return;
+      }
+      signal.addEventListener(
+        'abort',
+        () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+        { once: true },
+      );
+      // 保留 resolve 形参，避免未使用告警
+      void resolve;
+    });
+  }
+}
+
+/** 设备码网关替身：记录轮询次数，始终 pending 直到外部取消 */
+function pendingDeviceGateway(onPoll: () => void): GatewayClient {
+  return {
+    beginDeviceLogin: async () => ({
+      deviceCode: 'device-code-1',
+      userCode: 'ABCD-EFGH',
+      verificationUri: 'https://example.com/device',
+      intervalMs: 5_000,
+      expiresInMs: 300_000,
+    }),
+    pollDeviceLogin: async () => {
+      onPoll();
+      return { status: 'pending' as const };
+    },
+    getSession: async () => ({ status: 'invalid' as const }),
+    refresh: async () => Promise.reject(new Error('not used')),
+    logout: async () => undefined,
+    fullSync: async () => null,
+  };
+}
+
+/** 设备码网关替身：立即授权，用于覆盖"会话落盘期间被取消"的竞态 */
+function authorizedDeviceGateway(identity: GatewayIdentity): GatewayClient {
+  return {
+    beginDeviceLogin: async () => ({
+      deviceCode: 'device-code-1',
+      userCode: 'ABCD-EFGH',
+      verificationUri: 'https://example.com/device',
+      intervalMs: 5_000,
+      expiresInMs: 300_000,
+    }),
+    pollDeviceLogin: async () => ({ status: 'authorized' as const, identity }),
+    getSession: async () => ({ status: 'invalid' as const }),
+    refresh: async () => Promise.reject(new Error('not used')),
+    logout: async () => undefined,
+    fullSync: async () => null,
+  };
+}
+
+const TEST_IDENTITY: GatewayIdentity = {
+  tokens: { accessToken: 'access-token', refreshToken: 'refresh-token', expiresInSec: 60 },
+  user: {
+    userId: 'user-1',
+    unionId: 'union-1',
+    displayName: '测试用户',
+    title: '工程师',
+    deptIds: [1],
+    status: 'active',
+  },
+  orgId: 'org-1',
+  orgName: '测试组织',
+  deptId: 1,
+  deptPath: '测试组织',
+  roles: [],
+  clearance: 'L1',
+};
+
+describe('AuthService 设备码取消', () => {
+  it('取消后不再轮询、不建立会话、不留凭证，并以 AUTH-2005 收尾且不计失败', async () => {
+    let pollCount = 0;
+    let notifyPoll: (() => void) | undefined;
+    const firstPoll = new Promise<void>((resolve) => {
+      notifyPoll = resolve;
+    });
+    const gateway = pendingDeviceGateway(() => {
+      pollCount += 1;
+      notifyPoll?.();
+    });
+    const harness = await createHarness({
+      clock: new CancelAwareClock(),
+      deviceFlowGateway: gateway,
+    });
+
+    const controller = new AbortController();
+    const login = harness.auth.login({
+      openExternal: harness.openExternal,
+      signal: controller.signal,
+    });
+    await firstPoll;
+    controller.abort();
+
+    await expect(login).rejects.toMatchObject({ code: 'AUTH-2005' });
+    expect(pollCount).toBe(1);
+    expect(harness.sessions.currentSession()).toBeNull();
+    const listed = await harness.secrets.list();
+    expect(listed.ok && listed.value.length).toBe(0);
+
+    // AUTH-2005 不计入失败窗口：连续取消 5 次也不会触发设备锁定
+    for (let index = 0; index < 4; index += 1) {
+      const again = new AbortController();
+      const cancelled = harness.auth.login({
+        openExternal: harness.openExternal,
+        signal: again.signal,
+      });
+      again.abort();
+      await expect(cancelled).rejects.toMatchObject({ code: 'AUTH-2005' });
+    }
+    expect(harness.sessions.currentSession()).toBeNull();
+  });
+
+  it('取消恰好发生在会话落盘期间：丢弃会话并清空凭证与待吊销标记', async () => {
+    let releaseEstablish: (() => void) | undefined;
+    let notifyEstablish: (() => void) | undefined;
+    const establishStarted = new Promise<void>((resolve) => {
+      notifyEstablish = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      releaseEstablish = resolve;
+    });
+    const harness = await createHarness({
+      clock: new CancelAwareClock(),
+      deviceFlowGateway: authorizedDeviceGateway(TEST_IDENTITY),
+    });
+    const original = harness.sessions.establish.bind(harness.sessions);
+    vi.spyOn(harness.sessions, 'establish').mockImplementation(async (input) => {
+      notifyEstablish?.();
+      await gate;
+      return original(input);
+    });
+
+    const controller = new AbortController();
+    const login = harness.auth.login({
+      openExternal: harness.openExternal,
+      signal: controller.signal,
+    });
+    await establishStarted;
+    controller.abort();
+    releaseEstablish?.();
+
+    await expect(login).rejects.toMatchObject({ code: 'AUTH-2005' });
+    expect(harness.sessions.currentSession()).toBeNull();
+    const listed = await harness.secrets.list();
+    expect(listed.ok && listed.value.length).toBe(0);
   });
 });
 
