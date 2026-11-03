@@ -10,7 +10,17 @@
 import { fork, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, realpathSync } from 'node:fs';
-import { cp, mkdir, readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { PluginManifestSchema, type PluginManifest, type SignatureFile } from './manifest.js';
 import { computePluginDigest, readSignature, verifyPluginSignature } from './signature.js';
@@ -71,19 +81,66 @@ export interface InstallResult {
   readonly auditEventId: string;
 }
 
-export interface FileSnapshot {
-  readonly path: string;
+/**
+ * 插件拿到的文件入参描述（spec/47 §3.4.6 FileInput）。
+ * 只给逻辑相对路径，不给绝对路径；正文必须经 broker（ctx.fs.read / fs 代理）读取。
+ */
+export interface FileInputRef {
+  readonly relPath: string;
+  readonly name: string;
+  readonly size: number;
+  readonly sha256: string;
+  readonly mime: string;
+}
+
+/** 给 renderer 的快照摘要：同样不含绝对路径与正文预览 */
+export interface InvokeSnapshot {
+  readonly relPath: string;
   readonly bytes: number;
   readonly sha256: string;
-  readonly preview: string;
 }
 
 export interface InvokeResult {
   readonly invokeId: string;
   readonly result: unknown;
-  readonly snapshot: FileSnapshot | null;
+  readonly snapshot: InvokeSnapshot | null;
   readonly auditEventId: string;
   readonly durationMs: number;
+}
+
+/** 一次 invoke 的授权集合项：登记后只按 relPath 精确匹配 */
+interface InputAuthorization {
+  readonly paramName: string;
+  readonly relPath: string;
+  readonly canonicalPath: string;
+  readonly size: number;
+  readonly sha256: string;
+}
+
+const MAX_INPUT_READ_BYTES = 20 * 1024 * 1024;
+
+/** 扩展名 → MIME；不在表内按二进制流处理，仅作展示用途 */
+const MIME_BY_EXT: Readonly<Record<string, string>> = {
+  '.csv': 'text/csv',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.json': 'application/json',
+  '.md': 'text/markdown',
+  '.pdf': 'application/pdf',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.txt': 'text/plain',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+function mimeForExtension(ext: string): string {
+  return MIME_BY_EXT[ext] ?? 'application/octet-stream';
+}
+
+/** 规范化插件提交的 relPath：只接受 dataDir 内的普通相对路径，其余一律 null */
+function normalizeInputRelPath(raw: string): string | null {
+  if (raw === '' || raw.includes('\\') || raw.includes('\0') || path.isAbsolute(raw)) return null;
+  const segments = raw.split('/');
+  if (segments.some((segment) => segment === '' || segment === '..')) return null;
+  return segments.join('/');
 }
 
 export interface ExtensionHostOptions {
@@ -155,6 +212,8 @@ export class ExtensionHost {
   private readonly sandboxWorkerPath: string | undefined;
   private readonly dataDirRoot: string;
   private readonly workers = new Map<string, SandboxWorker>();
+  /** invokeId → 本次调用登记的授权集合；invoke 结束即删除（AC-17 前提） */
+  private readonly inputAuthorizations = new Map<string, Map<string, InputAuthorization>>();
   private disposePromise: Promise<void> | undefined;
 
   constructor(options: ExtensionHostOptions) {
@@ -288,13 +347,23 @@ export class ExtensionHost {
 
     const invokeId = randomUUID();
     const startedAt = this.now();
-    const { byParam } = await this.snapshotFiles(invokeId, target, input.files ?? {});
+    let byParam: Record<string, FileInputRef>;
+    let firstSnapshot: InvokeSnapshot | null;
+    try {
+      const prepared = await this.snapshotFiles(invokeId, target, input.files ?? {});
+      byParam = prepared.byParam;
+      firstSnapshot = prepared.first;
+    } catch (error: unknown) {
+      // 快照任一步失败：本次 invoke 的 inputs 目录与授权集合一并作废
+      await this.cleanupInputs(target, invokeId);
+      throw error;
+    }
     // 只传纯数据：跨进程后不存在宿主 realm 引用，constructor 链拿不回主进程
     const payload = {
       packageId: target.packageId,
       version: target.version,
       commandId: command.id,
-      // 文件参数按声明名注入（如 file），路径对象只暴露快照摘要，不暴露读取句柄
+      // 文件参数只暴露逻辑相对路径与摘要，正文由 broker 按本次授权读取
       input: { ...input.params, ...byParam },
     };
 
@@ -314,10 +383,12 @@ export class ExtensionHost {
       // 已登记的越权/超时错误保持原码，其余统一收敛为 PLUGIN-ERROR
       if (error instanceof ExtensionHostError) throw error;
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.PLUGIN_ERROR, message);
+    } finally {
+      // 授权按 invoke 生效：调用结束即撤销授权并删除 inputs/<invokeId>
+      await this.cleanupInputs(target, invokeId);
     }
 
     const durationMs = this.now() - startedAt;
-    const firstSnapshot = Object.values(byParam)[0] ?? null;
     const event = await this.audit({
       action: 'market.invoke',
       result: 'ok',
@@ -374,29 +445,36 @@ export class ExtensionHost {
     }
   }
 
-  /** 按声明生成文件快照；同时保留"参数名→快照"与"路径→快照"两份索引 */
+  /**
+   * 把用户选中的文件复制到本插件的 inputs/<invokeId>/<paramName>/，并登记本次 invoke 的授权集合。
+   * spec/47 §3.4.6：插件只看到 relPath，正文必须经 broker 读取。
+   */
   private async snapshotFiles(
     invokeId: string,
     target: InstalledPlugin,
     files: Readonly<Record<string, string>>,
-  ): Promise<{ byParam: Record<string, FileSnapshot>; byPath: Record<string, FileSnapshot> }> {
-    const byParam: Record<string, FileSnapshot> = {};
-    const byPath: Record<string, FileSnapshot> = {};
+  ): Promise<{ byParam: Record<string, FileInputRef>; first: InvokeSnapshot | null }> {
+    const byParam: Record<string, FileInputRef> = {};
+    const authorizations = new Map<string, InputAuthorization>();
+    this.inputAuthorizations.set(invokeId, authorizations);
+    let first: InvokeSnapshot | null = null;
     for (const [paramName, filePath] of Object.entries(files)) {
-      const snapshot = await this.snapshotOne(invokeId, target, filePath, paramName);
-      byParam[paramName] = snapshot;
-      byPath[filePath] = snapshot;
+      const input = await this.snapshotOne(invokeId, target, filePath, paramName, authorizations);
+      byParam[paramName] = input;
+      first ??= { relPath: input.relPath, bytes: input.size, sha256: input.sha256 };
     }
-    return { byParam, byPath };
+    return { byParam, first };
   }
 
   private async snapshotOne(
     invokeId: string,
     target: InstalledPlugin,
     filePath: string,
-    paramName?: string,
-  ): Promise<FileSnapshot> {
+    paramName: string,
+    authorizations: Map<string, InputAuthorization>,
+  ): Promise<FileInputRef> {
     const absolute = path.resolve(filePath);
+    // 用户选文件时的授权根校验（授权根由生产装配按配置注入）
     if (!this.allowedRoots.some((root) => isInside(root, absolute))) {
       await this.audit({
         action: 'market.file.snapshot',
@@ -404,37 +482,85 @@ export class ExtensionHost {
         packageId: target.packageId,
         version: target.version,
         invokeId,
-        details: { reason: 'fileNotGranted', path: absolute },
+        details: { paramName, reason: 'fileNotGranted' },
       });
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_NOT_GRANTED, '文件不在授权范围内');
     }
-    const info = await stat(absolute).catch(() => null);
+    // lstat 拒绝符号链接：避免用户选中的软链把授权扩到任意路径
+    const info = await lstat(absolute).catch(() => null);
     if (info === null) {
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '文件不存在或不可读');
     }
     if (!info.isFile()) {
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '入参必须是常规文件');
     }
+    // 50MB 上限在 main 侧按字节判定；超限既不复制也不登记授权
     if (info.size > this.maxFileBytes) {
+      await this.audit({
+        action: 'market.file.snapshot',
+        result: 'deny',
+        packageId: target.packageId,
+        version: target.version,
+        invokeId,
+        details: { paramName, reason: 'tooLarge', bytes: info.size },
+      });
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '文件超过 50MB 上限');
     }
-    const bytes = await readFile(absolute);
+
+    const ext = path.extname(absolute).toLowerCase();
+    const fileName = ext === '' ? 'input' : `input${ext}`;
+    const destDir = path.join(this.inputsDirOf(target, invokeId), paramName);
+    const destPath = path.join(destDir, fileName);
+    await mkdir(destDir, { recursive: true });
+    await cp(absolute, destPath);
+    // 复制后复核，防止复制期间源文件被替换或放大
+    const copied = await lstat(destPath).catch(() => null);
+    if (copied === null || !copied.isFile() || copied.size > this.maxFileBytes) {
+      await this.audit({
+        action: 'market.file.snapshot',
+        result: 'deny',
+        packageId: target.packageId,
+        version: target.version,
+        invokeId,
+        details: { paramName, reason: 'tooLarge' },
+      });
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '文件超过 50MB 上限');
+    }
+    const bytes = await readFile(destPath);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
-    const preview = bytes.subarray(0, 512).toString('utf8');
-    const snapshotDir = path.join(this.installRoot, '..', 'snapshots');
-    await mkdir(snapshotDir, { recursive: true });
-    const snapshotPath = path.join(snapshotDir, `${invokeId}.json`);
-    const snapshot: FileSnapshot = { path: absolute, bytes: info.size, sha256, preview };
-    await writeFile(snapshotPath, JSON.stringify(snapshot, null, 2));
+    const canonicalPath = await realpath(destPath);
+    const relPath = `inputs/${invokeId}/${paramName}/${fileName}`;
+    authorizations.set(relPath, {
+      paramName,
+      relPath,
+      canonicalPath,
+      size: bytes.byteLength,
+      sha256,
+    });
+    // 审计不落绝对路径（spec/47：renderer 与审计均只看到逻辑路径）
     await this.audit({
       action: 'market.file.snapshot',
       result: 'allow',
       packageId: target.packageId,
       version: target.version,
       invokeId,
-      details: { paramName: paramName ?? null, path: absolute, bytes: info.size, sha256 },
+      details: { paramName, relPath, bytes: bytes.byteLength, sha256 },
     });
-    return snapshot;
+    return {
+      relPath,
+      name: path.basename(absolute).slice(0, 128),
+      size: bytes.byteLength,
+      sha256,
+      mime: mimeForExtension(ext),
+    };
+  }
+
+  /** invoke 结束（成功/失败/超时）统一撤销授权并清空 inputs/<invokeId> */
+  private async cleanupInputs(target: InstalledPlugin, invokeId: string): Promise<void> {
+    this.inputAuthorizations.delete(invokeId);
+    await rm(this.inputsDirOf(target, invokeId), { recursive: true, force: true }).catch(
+      () => undefined,
+    );
   }
 
   /**
@@ -722,27 +848,32 @@ export class ExtensionHost {
     const libRoot = realpathSync(path.join(this.installRoot, target.packageId, target.version));
     const workDir = realpathSync(this.workDirOf(target));
     const rawPath = String(message['path']);
+
+    // 文件入参只走 relPath：ctx.fs.read 一律进授权集合校验；
+    // fs.promises.readFile('inputs/...') 同样进集合校验，避免跨 invoke 或越界读取。
+    const relPath = normalizeInputRelPath(rawPath);
+    if (op === 'read' || (op === 'readFile' && relPath !== null && relPath.startsWith('inputs/'))) {
+      return this.readAuthorizedInput(active, rawPath, op, message);
+    }
+    // 相对路径落在 inputs/ 但不在集合内（典型：新 invoke 读旧 relPath）→ 明确拒绝
+    if (relPath !== null && relPath.startsWith('inputs/')) {
+      await this.auditRead(active, 'deny', op, 0, 'fileNotGranted');
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.FILE_NOT_GRANTED,
+        '文件不在本次调用的授权范围内',
+      );
+    }
+
     const candidate = path.isAbsolute(rawPath)
       ? path.resolve(rawPath)
       : path.resolve(workDir, rawPath);
 
-    // snapshot 是输入文件接口（允许 allowedRoots）；其余 fs 只允许 lib/work
-    const roots = op === 'snapshot' ? [...this.allowedRoots, libRoot, workDir] : [libRoot, workDir];
-    if (!roots.some((root) => isInside(root, candidate))) {
-      await this.audit({
-        action: 'market.file.read',
-        result: 'deny',
-        packageId: target.packageId,
-        version: target.version,
-        invokeId: active.invokeId,
-        details: { op, reason: 'fileNotGranted' },
-      });
+    if (![libRoot, workDir].some((root) => isInside(root, candidate))) {
+      await this.auditRead(active, 'deny', op, 0, 'fileNotGranted');
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_NOT_GRANTED, '文件不在授权范围内');
     }
 
     switch (op) {
-      case 'snapshot':
-        return this.snapshotOne(active.invokeId, target, candidate);
       case 'readFile':
       case 'stat':
       case 'lstat':
@@ -771,14 +902,7 @@ export class ExtensionHost {
           );
         }
         const content = await readFile(candidate);
-        await this.audit({
-          action: 'market.file.read',
-          result: 'ok',
-          packageId: target.packageId,
-          version: target.version,
-          invokeId: active.invokeId,
-          details: { op: 'readFile', bytes: content.byteLength },
-        });
+        await this.auditRead(active, 'ok', 'readFile', content.byteLength, 'ok');
         return { base64: content.toString('base64'), bytes: content.byteLength };
       }
       default:
@@ -787,8 +911,101 @@ export class ExtensionHost {
     }
   }
 
+  /**
+   * broker 读取文件入参：只认本 invoke 的授权集合，路径/符号链接/大小三重校验。
+   * op='read' 为分片读取（单次 ≤20MB）；op='readFile' 为整文件读取（≤50MB）。
+   */
+  private async readAuthorizedInput(
+    active: ActiveInvoke,
+    rawPath: string,
+    op: string,
+    message: Record<string, unknown>,
+  ): Promise<{ base64: string; bytes: number }> {
+    const relPath = normalizeInputRelPath(rawPath);
+    const entry =
+      relPath === null ? undefined : this.inputAuthorizations.get(active.invokeId)?.get(relPath);
+    if (entry === undefined) {
+      await this.auditRead(active, 'deny', op, 0, 'fileNotGranted');
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.FILE_NOT_GRANTED,
+        '文件不在本次调用的授权范围内',
+      );
+    }
+    // 登记后路径被替换/移动（含符号链接）一律拒绝
+    const resolved = await realpath(entry.canonicalPath).catch(() => null);
+    const info = resolved === null ? null : await lstat(resolved).catch(() => null);
+    if (resolved !== entry.canonicalPath || info === null || !info.isFile()) {
+      await this.auditRead(active, 'deny', op, 0, 'fileNotGranted');
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.FILE_NOT_GRANTED,
+        '文件不在本次调用的授权范围内',
+      );
+    }
+    if (info.size > this.maxFileBytes) {
+      await this.auditRead(active, 'deny', op, 0, 'tooLarge');
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '文件超过 50MB 上限');
+    }
+
+    let offset = 0;
+    let length = info.size;
+    if (op === 'read') {
+      const rawOffset = message['offset'];
+      const rawLength = message['length'];
+      if (rawOffset !== undefined && rawOffset !== null) {
+        if (!Number.isInteger(rawOffset) || (rawOffset as number) < 0) {
+          throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '偏移量非法');
+        }
+        offset = rawOffset as number;
+      }
+      if (rawLength !== undefined && rawLength !== null) {
+        if (!Number.isInteger(rawLength) || (rawLength as number) <= 0) {
+          throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '读取长度非法');
+        }
+        if ((rawLength as number) > MAX_INPUT_READ_BYTES) {
+          throw new ExtensionHostError(
+            EXTENSION_HOST_ERROR.FILE_REJECTED,
+            '单次读取超过 20MB 上限',
+          );
+        }
+        length = rawLength as number;
+      } else {
+        length = Math.min(MAX_INPUT_READ_BYTES, info.size);
+      }
+      offset = Math.min(offset, info.size);
+      length = Math.min(length, info.size - offset);
+    }
+
+    const content = await readFile(entry.canonicalPath);
+    const chunk = content.subarray(offset, offset + length);
+    await this.auditRead(active, 'ok', op, chunk.byteLength, 'ok');
+    return { base64: chunk.toString('base64'), bytes: chunk.byteLength };
+  }
+
+  /** market.file.read 审计：ok 与 deny 都记，details 固定含 op/bytes/reason */
+  private async auditRead(
+    active: ActiveInvoke,
+    result: 'ok' | 'deny',
+    op: string,
+    bytes: number,
+    reason: string,
+  ): Promise<void> {
+    await this.audit({
+      action: 'market.file.read',
+      result,
+      packageId: active.target.packageId,
+      version: active.target.version,
+      invokeId: active.invokeId,
+      details: { op, bytes, reason },
+    });
+  }
+
   private workDirOf(target: InstalledPlugin): string {
     return path.join(this.dataDirRoot, target.packageId, target.version, 'work');
+  }
+
+  /** 本插件的文件入参根：dataDir/inputs，按 invoke 再分子目录 */
+  private inputsDirOf(target: InstalledPlugin, invokeId: string): string {
+    return path.join(this.dataDirRoot, target.packageId, target.version, 'inputs', invokeId);
   }
 
   private killWorker(worker: SandboxWorker): void {

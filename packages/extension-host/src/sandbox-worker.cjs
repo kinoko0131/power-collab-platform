@@ -395,7 +395,7 @@ async function runInvoke(message) {
     if (typeof invoke !== 'function') {
       throw violation('entry', 'entry 未导出函数');
     }
-    const ctx = buildCtx(payload, invokeId);
+    const ctx = buildCtx(payload);
     const result = await invoke(ctx);
     // 序列化在子进程内完成：getter/thenable 只会在插件自己的 realm 中执行，
     // main 侧只接收纯 JSON，不调用插件提供的任何函数（47 §3.4.4）
@@ -416,15 +416,35 @@ async function runInvoke(message) {
   }
 }
 
-/** ctx 只含 JSON 数据与两个受控函数；任何对象都在子进程这一侧，不再是宿主引用 */
-function buildCtx(payload, invokeId) {
+/** ctx.fs：只给入参读取入口；relPath 由 main 侧按当前 invoke 授权集合校验（spec/47 §3.4.6） */
+function makeCtxFs() {
+  const read = (relPath, options) =>
+    callMain({
+      type: 'fs',
+      op: 'read',
+      invokeId: currentInvokeKey(),
+      path: String(relPath),
+      offset: options?.offset,
+      length: options?.length,
+    }).then((data) => Buffer.from(data.base64, 'base64'));
+  const readFile = (relPath) =>
+    callMain({
+      type: 'fs',
+      op: 'readFile',
+      invokeId: currentInvokeKey(),
+      path: String(relPath),
+    }).then((data) => Buffer.from(data.base64, 'base64'));
+  return Object.freeze({ read, readFile });
+}
+
+/** ctx 只含 JSON 数据与受控函数；任何对象都在子进程这一侧，不再是宿主引用 */
+function buildCtx(payload) {
   return {
     packageId: payload.packageId,
     version: payload.version,
     commandId: payload.commandId,
     input: payload.input,
-    readFile: (filePath) =>
-      callMain({ type: 'fs', op: 'snapshot', invokeId, path: String(filePath) }),
+    fs: makeCtxFs(),
   };
 }
 

@@ -2,6 +2,6 @@
   "schemaVersion": 1,
   "algorithm": "ed25519",
   "keyId": "m1-test-key",
-  "digest": "sha256:4c91a30a778e29afc992d454039610e6cc4e7a521f92628263220d7703d8ae4d",
-  "signature": "qo/9JzhcJ2pvUMlkM5/6w1cgSUv6I3nmxF6C56CyW1FycDK+5W25o51dVzBBTxTm3vHSHRcd6iqKjZDBjTCZDg=="
+  "digest": "sha256:c98e2e0f786d734c67ee45c74c57157086e4c2085e27c67b37d16064d7c98338",
+  "signature": "NXQsAm7krD6UtpKNqOIsbwS21AjdyRO4JgKSDV2ecN3ra1UST2SHTn5Fh4aZCHHVAr4abiLeFn0ZO4Gbcj0JCQ=="
 }

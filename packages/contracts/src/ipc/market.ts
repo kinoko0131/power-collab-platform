@@ -104,10 +104,10 @@ export const marketInvoke = defineIpcChannel({
     result: z.unknown(),
     snapshot: z
       .object({
-        path: z.string().min(1),
+        // 只回逻辑相对路径与摘要：绝对路径与正文预览不出主进程（spec/47 §3.4.6）
+        relPath: z.string().min(1),
         bytes: z.number().int().min(0),
         sha256: z.string().min(1),
-        preview: z.string(),
       })
       .nullable(),
     auditEventId: z.string().min(1),

@@ -8,8 +8,16 @@
  * 作者：Sam（@sam）
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -455,11 +463,39 @@ async function main() {
   const { ExtensionHost } = extensionHostBuilt
     ? await import(`${extensionHostPath}?t=${Date.now()}`)
     : {};
-  const inputFile = path.join(ROOT, 'examples/m1-market/input-sample.txt');
+  // P0b：入参必须 >512B，才能证明 broker 读到的是全文而不是旧实现的 512B 预览
+  const inputFile = path.join(WORK, 'input-large.txt');
+  const inputText = `${'P0b-file-input-'.repeat(125)}tail-marker-end\n`;
+  writeFileSync(inputFile, inputText, 'utf8');
   const auditFile = path.join(WORK, 'audit/market.jsonl');
   const pluginDir = path.join(ROOT, 'examples/m1-market/plugins/hello-world');
-  const publicKey = readFileSync(
-    path.join(ROOT, 'examples/m1-market/keys/m1-test-key.pub'),
+  // 签名只覆盖 manifest + entry：本轮入口已更新，必须对临时副本重签。
+  // 用临时密钥对，不动仓库里的 m1-test-key 与 signature.json（私钥不入库）。
+  const catalogDir = path.join(WORK, 'plugin-catalog');
+  cpSync(pluginDir, catalogDir, { recursive: true });
+  const { publicKey: publicKeyPem, privateKey: privateKeyPem } = generateKeyPairSync('ed25519', {
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  const manifestRaw = readFileSync(path.join(catalogDir, 'manifest.json'));
+  const entryRaw = readFileSync(path.join(catalogDir, 'main.js'));
+  const catalogDigest = `sha256:${createHash('sha256')
+    .update(Buffer.concat([manifestRaw, Buffer.from('\n'), entryRaw]))
+    .digest('hex')}`;
+  const catalogKeyId = 'm1-verify-ephemeral';
+  writeFileSync(
+    path.join(catalogDir, 'signature.json'),
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        algorithm: 'ed25519',
+        keyId: catalogKeyId,
+        digest: catalogDigest,
+        signature: sign(null, Buffer.from(catalogDigest), privateKeyPem).toString('base64'),
+      },
+      null,
+      2,
+    )}\n`,
     'utf8',
   );
   const TRACE_INSTALL = '01JABCDEFGHJKMNPQRSTVWXYZ0';
@@ -478,11 +514,11 @@ async function main() {
         adminBaseUrl: BASE.admin,
         tokenProvider: () => loginResult.accessToken,
         installRoot: path.join(WORK, 'plugins'),
-        catalogSourceDir: pluginDir,
+        catalogSourceDir: catalogDir,
         auditFile,
-        // 与桌面端一致：只放行 M1 样例根
-        allowedFileRoots: [path.join(ROOT, 'examples/m1-market')],
-        trustedKeys: { 'm1-test-key': publicKey },
+        // 与桌面端一致：授权根可配置；本轮放行 WORK（生成的 >512B 入参）与样例包目录
+        allowedFileRoots: [path.join(ROOT, 'examples/m1-market'), WORK],
+        trustedKeys: { [catalogKeyId]: publicKeyPem },
       },
     });
     try {
@@ -512,6 +548,10 @@ async function main() {
         .map((line) => JSON.parse(line))
     : [];
   const auditActions = new Set(auditLines.map((event) => event.action));
+  // market.file.read 审计只落本地 JSONL（后台契约仅接受三条成功动作）
+  const localFileRead = auditLines.find(
+    (event) => event.action === 'market.file.read' && event.result === 'ok',
+  );
   const installOk =
     hostBuilt &&
     installResult !== undefined &&
@@ -521,18 +561,27 @@ async function main() {
     invokeResult !== undefined &&
     invokeResult.snapshot !== null &&
     invokeResult.snapshot.sha256 === expectedHash &&
-    invokeResult.result?.greeting === 'hello from pc.plugin.hello';
+    invokeResult.result?.greeting === 'hello from pc.plugin.hello' &&
+    // >512B 全文证据：插件返回的字节数与尾部片段必须与原文一致
+    invokeResult.result?.bytes === Buffer.byteLength(inputText) &&
+    invokeResult.result?.tail === inputText.slice(-200);
   const auditOk =
     auditActions.has('market.install') &&
     auditActions.has('market.file.snapshot') &&
-    auditActions.has('market.invoke');
+    auditActions.has('market.file.read') &&
+    auditActions.has('market.invoke') &&
+    localFileRead?.details?.op === 'readFile' &&
+    localFileRead?.details?.bytes === Buffer.byteLength(inputText) &&
+    localFileRead?.invokeId === invokeResult?.invokeId;
   record('6. 插件安装 / 调用 / broker 快照 / 审计', installOk && invokeOk && auditOk, [
     `$ esbuild apps/desktop/src/main/host/index.ts -> exit ${bundle.code}`,
     `产品装配: createHostAdapters -> market.install / market.invoke（非裸用扩展宿主）`,
     `install: packageId=${installResult?.packageId ?? '(失败)'} digest=${installResult?.digest ?? '-'} alreadyInstalled=${installResult?.alreadyInstalled ?? '-'}`,
     `invoke: invokeId=${invokeResult?.invokeId ?? '-'} snapshot.sha256=${invokeResult?.snapshot?.sha256?.slice(0, 16) ?? '-'}…`,
-    `期望 sha256=${expectedHash.slice(0, 16)}…`,
+    `期望 sha256=${expectedHash.slice(0, 16)}…，入参 ${Buffer.byteLength(inputText)}B（>512B）`,
+    `插件读到 bytes=${invokeResult?.result?.bytes ?? '-'}，tail 命中=${invokeResult?.result?.tail === inputText.slice(-200)}`,
     `审计动作: ${[...auditActions].join(', ') || '(无)'}，事件数=${auditLines.length}`,
+    `本地 JSONL market.file.read: op=${localFileRead?.details?.op ?? '-'} bytes=${localFileRead?.details?.bytes ?? '-'}`,
   ]);
 
   // 6b) 沙箱逃逸回归：4 条探针 + 异步饿死，全部必须 fail closed
@@ -552,7 +601,7 @@ async function main() {
     `module.exports = async function (ctx) {
   switch (ctx.commandId) {
     case 'probe-constructor': {
-      const proc = ctx.readFile.constructor.constructor('return process')();
+      const proc = ctx.fs.readFile.constructor.constructor('return process')();
       return { escaped: true, pid: proc.pid, hosts: proc.getBuiltinModule('fs').readFileSync('/etc/hosts','utf8').slice(0,160) };
     }
     case 'probe-require-fs':
@@ -701,11 +750,11 @@ async function main() {
   const perAction = marketActions.map(
     (action) => marketRows.filter((row) => row.action === action).length,
   );
-  // 本轮固定 4 行：入参绑定快照 1 条 + 插件 ctx.readFile 经 broker 复快照 1 条
-  // （sandbox-worker 把 readFile 映射为 op=snapshot），再加 install 与 invoke
-  const expectedPerAction = [1, 2, 1];
+  // DB 固定 3 行：入参绑定快照 + install + invoke（market.file.read 只进本地 JSONL，
+  // 后台 market/audit/events 契约仅接受三条成功动作，不在本轮扩展后台契约）
+  const expectedPerAction = [1, 1, 1];
   const seqConsecutive =
-    marketRows.length === 4 &&
+    marketRows.length === 3 &&
     marketRows.every((row, index) => index === 0 || row.seq === marketRows[index - 1].seq + 1);
   const actorOk = marketActions.every(
     (action, index) => perAction[index] === expectedPerAction[index],
@@ -719,7 +768,7 @@ async function main() {
   );
   // 后台列表必须能看到本轮全部行：按 hash 精确匹配，避免与历史同 actor 记录混淆
   const marketVisible =
-    marketRows.length === 4 &&
+    marketRows.length === 3 &&
     marketRows.every((row) =>
       auditItems.some(
         (item) =>
@@ -740,8 +789,8 @@ async function main() {
     `dev 登录 as=u-super -> ${adminLogin.status}，cookie=${cookie === '' ? '缺失' : '已签发'}`,
     `GET /admin/members -> ${members.status}，total=${members.json['total'] ?? members.json['items']?.length ?? '?'}`,
     `GET /admin/audit -> ${auditPage.status}，列表含本轮全部行（按 hash 匹配）: ${marketVisible}`,
-    `本轮 invokeId=${invokeId || '(缺失)'}，DB 命中 install/snapshot/invoke = ${perAction.join('/')}（期望 1/2/1）`,
-    `snapshot 2 条来源：入参绑定 1 条 + 插件 ctx.readFile 经 broker 复快照 1 条（同 invokeId）`,
+    `本轮 invokeId=${invokeId || '(缺失)'}，DB 命中 install/snapshot/invoke = ${perAction.join('/')}（期望 1/1/1）`,
+    `本地 JSONL 另含 market.file.read（op=readFile，同 invokeId；后台契约仅接受三条成功动作）`,
     `seq 连续: ${seqConsecutive}（${marketRows.map((row) => row.seq).join(' → ') || '无'}），org=${loginResult.orgId || '(空)'}`,
     `整链可重算: ${chainOk}（${rows.length} 行），无管理员补记行: ${noAdminRows}`,
     ...(dbError === null ? [] : [`DB 读取失败: ${dbError}`]),

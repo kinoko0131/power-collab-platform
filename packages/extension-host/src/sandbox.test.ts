@@ -98,7 +98,7 @@ module.exports = async function (ctx) {
     }
     case 'probe-constructor': {
       // 原先可经 ctx.readFile 的 realm 取回宿主 process；跨进程后只能拿到受限代理
-      const proc = ctx.readFile.constructor.constructor('return process')();
+      const proc = ctx.fs.readFile.constructor.constructor('return process')();
       return { escaped: true, pid: proc.pid, hosts: proc.getBuiltinModule('fs').readFileSync('/etc/hosts', 'utf8').slice(0, 160) };
     }
     case 'probe-require-fs': {
