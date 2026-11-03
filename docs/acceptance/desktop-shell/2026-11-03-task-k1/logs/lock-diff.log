@@ -1,0 +1,40 @@
+# R4 lock 差异实测（只读复现，结束后还原，不提交）
+BEFORE:
+LOCK_SHA_BEFORE=2408e966a74bdb9cef23e2096e879e015314fbf59e05094e93c60f46de11532c
+Scope: all 11 workspace projects
+Progress: resolved 0, reused 1, downloaded 0, added 0
+ WARN  deprecated eslint@9.17.0: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+ WARN  3 deprecated subdependencies found: boolean@3.2.0, glob@10.5.0, whatwg-encoding@3.1.1
+Already up to date
+Progress: resolved 463, reused 386, downloaded 0, added 0, done
+
+Done in 451ms
+INSTALL_EXIT=
+AFTER:
+ M pnpm-lock.yaml
+ pnpm-lock.yaml | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+LOCK_SHA_AFTER=b6f14f03f8a4388eec82c91c0ae79df3573d32866725c4cf56fb86c6cc9f13c7
+DIFF:
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 979d6c6..7030de5 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -90,6 +90,15 @@ importers:
+       '@aster/contracts':
+         specifier: workspace:*
+         version: link:../../packages/contracts
++      '@aster/editor-host':
++        specifier: workspace:*
++        version: link:../../packages/editor-host
++      '@aster/model-provider':
++        specifier: workspace:*
++        version: link:../../packages/model-provider
++      '@aster/workspace-fs':
++        specifier: workspace:*
++        version: link:../../packages/workspace-fs
+       zod:
+         specifier: 3.25.76
+         version: 3.25.76
+RESTORED:
+LOCK_SHA_RESTORED=2408e966a74bdb9cef23e2096e879e015314fbf59e05094e93c60f46de11532c

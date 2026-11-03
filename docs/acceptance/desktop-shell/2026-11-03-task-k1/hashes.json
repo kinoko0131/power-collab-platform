@@ -3,18 +3,19 @@
   "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
   "note": "report.json 不列入 files：其字段 hashes.bundleSelfSha256 依赖本文件，列入会形成自引用环",
   "files": {
-    "coverage/coverage-summary.json": "0e5aaba32920534aceda3da7899b26212072b03ae2fbdcdfde82c3c33af2db38",
-    "logs/coverage.log": "3c322c727db6b87cbad1052455f3aeb8dc65207890f6cde5ce2b4bdd84df1b0a",
-    "logs/error-code-sites.log": "ea03bc84dc15a831b1ff340b63f80eaf517fdb3369d3f3ce5055af70d5be4ddd",
-    "logs/evidence-verify.log": "30645efc277c2d900d0d72587a780d6bb70ff68fd089e23da3af329e04033bb2",
-    "logs/g0.log": "e5bd6ae008d7f7b2a84c981d52a3291818084b8d27bd5021852f2fbe00063d6c",
-    "logs/g1.log": "466be9fa4e402bccd260e262e80d2257461ee1fce9dfeed8405e2408e7f2e87c",
-    "logs/ipc-ledger.log": "7154cff78fc940b7d4dbdd52ae75f6c542e1cc20204bb724b56a91e7d05e57d0",
+    "coverage/coverage-summary.json": "00cd2e18870cb1437c3e8f1af1941436f08e7503ce48ebafc73a2e3ddc379954",
+    "logs/coverage.log": "c258f6dbb42cb4b5d427eac071eabaf659963f8ce7a83362f640fac8bb997944",
+    "logs/error-code-sites-selftest.log": "1f18f013dd9b124fdb36aac9690696af9931db2520789a651ced44eaa0ebdb17",
+    "logs/error-code-sites.log": "94f169839a72bd395a4f285eb9083095f8d29334cfab5ea24fc47c5b5ccee270",
+    "logs/evidence-verify.log": "f4f1c60b2c8be67a034e58d24d7cc90813e102296cffe4e6db143f1c7d7bf782",
+    "logs/g0.log": "2b175f053a9bf540c951a7851506557ef4ba54cca1fd778ef5114c11cb2ffda6",
+    "logs/g1.log": "2254eed87d46fefcb807ad9d0c56449eff6d1534a2a9055d08e1f2a27d2eebc1",
+    "logs/ipc-ledger.log": "c04116961a322a16fab94f33cdba2e5462a7588126e437b07794372f15639bb5",
     "logs/lock-diff.log": "5a38c19db82edef061ece5eab670d285c881f50ea4ef0060bf6e76df52974936",
     "logs/model-key-missing.log": "cc0eeee7eb919efbb3d759ec05b030461baf085cfa19b7cf251aab3bee097be7",
     "logs/model-mock-e2e.log": "b44979f56324eb67e7264d4caba89fd10c2a1c910d1e3167452cded38e5a1184",
     "logs/model-samples.log": "366784e92a7d1278ac481c133a31784277cf5b0708a3bcb83d0d3bb474388680",
-    "report.md": "0f8bf183531e37cbdeaec4254edb8835c3c6d24541fc91991b8b2b25f09d1c08",
-    "tools/error-code-sites.mjs": "22f8b1731b89473bc3dd083d285a72fa700a079961076cd9d34fc5131ed8364c"
+    "report.md": "e72ad37d3e2a55b8a6ce630a27208bef181481d2db09ba5b89f2602520ee3efa",
+    "tools/error-code-sites.mjs": "4007f64aa0b14209ae56a43f9720f1ed30b753adbf08bb7d6d166e56d0d707bf"
   }
 }

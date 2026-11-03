@@ -1,7 +1,7 @@
 # K1 宿主装配与 IPC 通道扩展 · 实施证据
 
 > 依据 [docs/spec/33](../../../spec/33-Agent自运行开发与自验证规范.md) §4.5 / §5.1 / §10.1。
-> 状态：**PENDING-ACCEPTANCE（第三轮返工后待复验）**（实现方自述，未经独立验收；本文件不构成 GREEN 结论）。
+> 状态：**PENDING-ACCEPTANCE（第四轮返工 M1–M3 后待复验）**（实现方自述，未经独立验收；本文件不构成 GREEN 结论）。
 
 ## 1. 任务与基线
 
@@ -13,7 +13,7 @@
 | 第一轮基线 | `15d8f20` |
 | 第二轮合入 | `origin/main` = `9b862b9`（M3 `a1b7ca2`、CR-09 `9b862b9`、admin-console `11dd004`） |
 | 合并提交 | `7a4a6aa`（Merge remote-tracking branch 'origin/main' into feat/host-assembly，第二父 `9b862b9`） |
-| 头提交 | 第二轮实现 `58910a8`；第三轮返工 `4e72e56`（R1/R2）；证据包随分支后续提交 |
+| 头提交 | 第二轮实现 `58910a8`；第三轮返工 `4e72e56`（R1/R2）；第四轮返工 `a0b19aa`（M2，从 `agent.send/cancel` 移除无落点错误码）；证据包随分支后续提交 |
 | 需求 | F-WKS-02/03/04/08、F-AGT-03/08、F-SET-02 |
 | 合并状态 | 未合并，PR #14 待评审；本轮不开新 PR |
 
@@ -53,7 +53,7 @@
 - G0 唯一红项为 `tests-lock`：`locked=23 checked=136 drift=117`。**真实拆解为 117 = 基线已有 113 + K1 新增 4**（新增 `approval-service.test.ts`、`event-hub.test.ts`、`model-host.test.ts`、`host-chain.test.ts`；基线 113 含 109 个本任务未触碰文件 + 4 个被本任务修改但基点即已 drift 的文件 `host-channels.test.ts`、`api.test.ts`、`contracts.test.ts`、`contract-alignment.test.ts`）。**未修改、未签署 `tests.lock.json`**。
 - G0 链在 `tests-lock` 处中断，`secrets` 与 `hook-audit` 已按同一脚本单独执行并追加到 `logs/g0.log` 末尾：`secrets_exit=0`、`hook-audit_exit=0`，即 tests-lock 之外全部通过。
 - G1：82 个测试文件 / **770 个用例全部通过**（合并后含 M3/CR-09/admin-console）。
-- 覆盖率：行 **15561/16644 = 93.49%**；分支 **83.73%**（统计范围随 main 扩大到 `apps/** + packages/**`）。安全核心：`handlers.ts` 95.58%/95.52%、`router.ts` 98.64%/97.82%、`guard.ts`/`window.ts`/`security.ts` 100%，均 ≥ 90/80。
+- 覆盖率：行 **15559/16642 = 93.49%**；分支 **83.73%**（统计范围随 main 扩大到 `apps/** + packages/**`）。安全核心：`handlers.ts` 95.58%/95.52%、`router.ts` 98.64%/97.82%、`guard.ts`/`window.ts`/`security.ts` 100%，均 ≥ 90/80。
 - IPC 台账：契约 27、preload 27、main handler 27，差集 0（`preloadOnly` / `mainOnly` / `contractMissing` 均为空）。
 - 模型专项：缺密钥场景 `model.chat` 返回 `ASTER-SECRET-UNAVAILABLE`（非 `UNIMPLEMENTED`）；mock 传输端到端成功，流式 seq = `[1,2,3]`。
 
@@ -112,8 +112,8 @@
 | `aster.v1.session.rename` | R→M | `{sessionId,name}` | `{sessionId,name}` | `ASTER-SESSION-NOT-FOUND`、`ASTER-SESSION-UNAVAILABLE` |
 | `aster.v1.workspace.pickFolder` | R→M | 无 | `{path:string\|null}` | `ASTER-WORKSPACE-PICKER-UNAVAILABLE` |
 | `aster.v1.model.list` | R→M | 无 | `{models:[{id,displayName,provider,isDefault}]}` | `ASTER-MODEL-UNAVAILABLE`（仅模型网关未装配时；设置读取异常降级内置项不抛） |
-| `aster.v1.agent.send` | R→M | `{sessionId,content}` | `{turnId}` | `ASTER-SESSION-NOT-FOUND`、`ASTER-AGENT-UNAVAILABLE` |
-| `aster.v1.agent.cancel` | R→M | `{sessionId,turnId}` | `{cancelled:boolean}` | `ASTER-SESSION-NOT-FOUND`、`ASTER-AGENT-UNAVAILABLE` |
+| `aster.v1.agent.send` | R→M | `{sessionId,content}` | `{turnId}` | `ASTER-AGENT-UNAVAILABLE` |
+| `aster.v1.agent.cancel` | R→M | `{sessionId,turnId}` | `{cancelled:boolean}` | `ASTER-AGENT-UNAVAILABLE` |
 | `aster.v1.agent.approve` | R→M | `{approvalId,decision:'approved'\|'denied',scope:'once'\|'task',reason?}` | `{ok:true,expiresAt}` | `ASTER-APPROVAL-INVALID`、`ASTER-APPROVAL-EXPIRED`、`ASTER-APPROVAL-REPLAY`、`ASTER-IPC-DENIED` |
 | `aster.v1.agent.subscribeEvents` | R→M | 无 | `{subscriptionId}` | `ASTER-IPC-DENIED` |
 | `aster.v1.agent.unsubscribeEvents` | R→M | `{subscriptionId}` | `{ok:true}` | `ASTER-IPC-DENIED` |
@@ -183,10 +183,11 @@
 
 ## 9. 证据包完整性
 
-- `report.json`、`report.md`、`hashes.json`、`logs/{g0,g1,coverage,ipc-ledger,evidence-verify,model-samples,model-key-missing,model-mock-e2e,error-code-sites,lock-diff}.log`、`coverage/coverage-summary.json`、`tools/error-code-sites.mjs`（R1 只读核对脚本，源码派生 + 抛出点计数）。
+- `report.json`、`report.md`、`hashes.json`、`logs/{g0,g1,coverage,ipc-ledger,evidence-verify,model-samples,model-key-missing,model-mock-e2e,error-code-sites,error-code-sites-selftest,lock-diff}.log`、`coverage/coverage-summary.json`、`tools/error-code-sites.mjs`（只读核对脚本：源码派生闭集 + 引用点计数 + 反向扫描 + `--self-test` 红/绿夹具）。
+- **M3 强制入库**：`logs/error-code-sites.log`、`logs/error-code-sites-selftest.log`、`logs/lock-diff.log` 命中 `.gitignore:45`（`logs/`）被忽略，干净树曾因此 `evidence-verify` exit 1、artifacts 缺 2/11；本轮用 `git add -f` 强制入库，未改 `.gitignore`。
 - `hashes.json` 覆盖除自身、`report.json`、`bundle.sig` 外的全部文件；`hashes.bundleSelfSha256` 记录 `hashes.json` 自身的 sha256（具体值以 `report.json` 为准）。
 - `tests.lock.json` 哈希记录在 `report.json.hashes.testsLockSha256`，文件本身未改动。
-- 自引用说明：`logs/evidence-verify.log` 记录的是“尚未纳入该日志自身与 `GATE-EVIDENCE-VERIFY`”时同一棵树的校验结果（`checked.artifacts=10`、`checked.gates=4`、`ok=true`）；finalize 追加该日志与门禁记录并重签后，再复跑一次确认 `ok=true`（`checked.artifacts=11`、`checked.gates=5`）。复跑输出不纳入哈希，避免自引用环。
+- 自引用说明：`logs/evidence-verify.log` 记录的是“尚未纳入该日志自身与 `GATE-EVIDENCE-VERIFY`”时同一棵树的校验结果（`checked.artifacts=11`、`checked.gates=4`、`ok=true`）；finalize 追加该日志与门禁记录并重签后，再复跑一次确认 `ok=true`（`checked.artifacts=12`、`checked.gates=5`）。复跑输出不纳入哈希，避免自引用环。
 
 ## 10. 降级与偏离（如实登记）
 
@@ -204,7 +205,7 @@
 - K5 更新锁文件与 CI 安装链路；`tests.lock.json` 由验收方统一签署。
 - 验收方复核重点：`report.json.cases`、§6 通道矩阵、§8 用例、`model-host.test.ts` 与专项日志。
 
-## 12. 返工记录（独立验收 PENDING-FIX → R1–R4）
+## 12. 返工记录（独立验收 PENDING-FIX → R1–R5）
 
 判定来源：`/tmp/k1-accept/docs/acceptance/K1-HOST/2026-11-03-d5efe8a/verdict.md`。本轮只改 K1 归属文件，**未改 contracts 核心、未改 M3 测试、未动 `docs/PROGRESS.md`**；证据包只追加修正，历史字段以 `report.json.amendments` 的 `originalValue/correctedValue` 留痕。
 
@@ -213,14 +214,14 @@
 | 码 | 处置 | 可核实依据 |
 | --- | --- | --- |
 | `ASTER-MODEL-UNAVAILABLE` | **落真实抛出点**：模型通道适配器缺端口（M3 网关未装配）时由 `unbound()` 抛出，与 `ASTER-IPC-UNIMPLEMENTED` 语义分离。删码不可行：会改动 contracts 闭集（85）与 M3 硬编码测试，属集成方范围 | 抛出点 [handlers.ts](../../../../apps/desktop/src/main/ipc/handlers.ts) L323–L324（运行期调用点）；L122/L136 为类型声明；用例 [host-channels.test.ts](../../../../apps/desktop/src/main/ipc/host-channels.test.ts) |
-| `ASTER-SESSION-NOT-FOUND` | **K1 不承担落点，明确归属 M2**：会话存在性由 M2-T14a storage（`packages/storage/src/session*`）判定并抛出；K1 的 `agent.send/cancel` 仅透传端口结果 | `docs/spec/35-并行开发与文件所有权.md` §3.5 第 163 行（M2-T14a storage 所有权）；`docs/spec/15-数据模型与接口清单.md` §2.3 sessions 表。K1 侧 throwSites=0、契约声明 5 处（`errors.ts:54/256`、`ipc/agent.ts:51/73`、`ipc/product.ts:90`） |
+| `ASTER-SESSION-NOT-FOUND` | **已从 K1 的 `agent.send/cancel` 声明移除**（第二轮复验 M2 选“移除”路径）：K1 不判定会话存在性，agent 通道不承接该码；会话存储端口的 `session.rename` 仍保留声明，其抛点由该端口实现方负责 | [agent.ts:48-53](../../../../packages/contracts/src/ipc/agent.ts#L48-L53)、[agent.ts:69-74](../../../../packages/contracts/src/ipc/agent.ts#L69-L74)；仅剩声明点 [product.ts:90](../../../../packages/contracts/src/ipc/product.ts#L90)。`logs/error-code-sites.log` 显示 `refSites=0`、contract=1 |
 
-核对方式（不靠删登记变绿）：[tools/error-code-sites.mjs](tools/error-code-sites.mjs) 从 `packages/contracts/src/errors.ts` **源码派生** `ERROR_CODES`/`ERROR_META` 闭集（85/85），再逐码统计生产源码抛出点、契约声明与测试引用，并断言弃用码在 `apps/desktop` 生产源码引用=0。输出见 [logs/error-code-sites.log](logs/error-code-sites.log)（`problems=0 PASS`）。
+核对方式（不靠删登记变绿）：[tools/error-code-sites.mjs](tools/error-code-sites.mjs) 从 `packages/contracts/src/errors.ts` **源码派生** `ERROR_CODES`/`ERROR_META` 闭集（85/85），再逐码统计生产源码**引用点**（`refSites`，不再自称“抛出点”）与契约声明、测试引用，并**反向扫描** `apps/**`、`packages/**` 中所有 `ASTER-*` 字面量（剥离注释、排除 `errors.ts`），凡不在闭集内即报红；同时断言弃用码在 `apps/desktop` 生产源码引用=0。输出见 [logs/error-code-sites.log](logs/error-code-sites.log)（`problems=0 PASS`），自测红/绿见 [logs/error-code-sites-selftest.log](logs/error-code-sites-selftest.log)（见 §12 R5-M1）。
 
 ### R2 旧码新增引用
 
 - 处置：**改映射新码**。删除 [workspace-host.ts](../../../../apps/desktop/src/main/host/workspace-host.ts) L181–L184 的 overrides，`workspace.open` 直接抛 `ASTER-FS-NOT-A-DIRECTORY`；[fs-errors.ts](../../../../apps/desktop/src/main/host/fs-errors.ts) 注释改为“默认不改写库码、旧码不得新增引用”；[host-chain.test.ts](../../../../apps/desktop/src/preload/host-chain.test.ts) 期望同步为新码。
-- 依据：`packages/contracts/src/errors.ts` 弃用计划第 2/3 条（过渡期不得新增引用；迁移由集成方在契约批次执行）；`logs/error-code-sites.log` 中 `[deprecated] ASTER-FS-NOT-DIRECTORY throwSites=0`。
+- 依据：`packages/contracts/src/errors.ts` 弃用计划第 2/3 条（过渡期不得新增引用；迁移由集成方在契约批次执行）；`logs/error-code-sites.log` 中 `[deprecated] ASTER-FS-NOT-DIRECTORY refSites=0`。
 - 契约层 `workspace.open.errorCodes` 仍声明旧码，属集成方契约批次（见 §13）。
 
 ### R3 证据包事实修正
@@ -234,6 +235,43 @@
 - 实测：`corepack pnpm install --no-frozen-lockfile --prefer-offline` 会向 `pnpm-lock.yaml` 注入 `@aster/editor-host` / `@aster/model-provider` / `@aster/workspace-fs` 三条 workspace link（+9 行），随后已还原且未提交；详见 [logs/lock-diff.log](logs/lock-diff.log)（含 `LOCK_SHA_BEFORE` / `LOCK_SHA_AFTER` / `LOCK_SHA_RESTORED`）。
 - 结论：**lock 补齐为集成方遗留项**，K1 不改锁。
 
+### R5 第二轮复验 M1–M3
+
+#### M1 `tools/error-code-sites.mjs` 检查方向修正
+
+- 原状（验收方反例）：脚本只遍历已登记码统计引用，从不反向扫描源码中未登记的 `ASTER-*` 字面量；写入 `ASTER-NOT-IN-REGISTRY` 后仍 `problems=0`。
+- 改法：新增反向扫描——递归 `apps/**`、`packages/**`（跳过 `node_modules`/`dist`/`coverage`/`build`/`.turbo`，仅源码扩展名），状态机剥离 `//`、`/* */` 注释并保留行号（字符串/模板原样保留，避免 `https://` 误判），排除 `errors.ts` 自身登记块避免自证；按行抽取 `ASTER-[A-Z0-9]+(?:-[A-Z0-9]+)*`（至少一段，兼容 `ASTER-INTERNAL` 单段码）；不在 `ERROR_CODES` 闭集内即报红并列出 `文件:行`。仅“已登记码的前缀”字面量（`ASTER-DEP`、`ASTER-APPROVAL-`、`ASTER-CKPT-`、`ASTER-MODEL` 等 7 条，用于 `startsWith`/拼接）进 `[prefix-allowlisted]`，不计红。
+- 语义修正：输出字段 `throwSites` → **`refSites`**（`apps/desktop` 生产源码非测试字面量引用），legend 同步；不再把“引用数”叫“抛出点”。
+- 固定夹具自测 `--self-test`：写入 `apps/desktop/src/__error-code-orphan.fixture.ts`（`export const ORPHAN_ERROR_CODE = 'ASTER-NOT-IN-REGISTRY';`）→ 必须 RED；`unlinkSync` 后 → 必须 GREEN；两次原始输出全量打印，退出码 0 仅当 `run1_red && run2_green`。
+- 两次原始输出（节选，完整见 [logs/error-code-sites-selftest.log](logs/error-code-sites-selftest.log)，`exit=0`）：
+
+```text
+===== RUN 1（夹具存在，期望 RED）=====
+[unknown] count=1
+  - unregistered ASTER-NOT-IN-REGISTRY @ apps/desktop/src/__error-code-orphan.fixture.ts:2
+[result] problems=1 FAIL
+[problem] 未登记错误码字面量：ASTER-NOT-IN-REGISTRY @ apps/desktop/src/__error-code-orphan.fixture.ts:2
+
+===== RUN 2（夹具已删除，期望 GREEN）=====
+[unknown] count=0
+[result] problems=0 PASS
+[self-test] run1_red=true run2_green=true PASS
+```
+
+- 基线（夹具不存在）跑 [logs/error-code-sites.log](logs/error-code-sites.log)：`[unknown] count=0`、`[prefix-allowlisted] count=7`、`[deprecated] ASTER-FS-NOT-DIRECTORY refSites=0`、`[result] problems=0 PASS`（`exit=0`）。
+
+#### M2 `ASTER-SESSION-NOT-FOUND` 归属
+
+- 选择**移除**路径，不补 spec 条款。理由：`docs/spec/35` §3.5 是 M2 任务表、`docs/spec/15` §2.3 是 sessions 表，**两处均未出现该码**；补正式条款属 spec 改动、需与集成方确认归属，本轮无法取得确认，故不伪造依据。
+- 处置：从 [agent.ts](../../../../packages/contracts/src/ipc/agent.ts) 的 `agent.send`、`agent.cancel` 的 `errorCodes` 各删一行 `'ASTER-SESSION-NOT-FOUND',`（剩余 `ASTER-IPC-INVALID-ARGS` / `ASTER-TIMEOUT` / `ASTER-AGENT-UNAVAILABLE` / `ASTER-INTERNAL`）。`session.rename`（[product.ts:90](../../../../packages/contracts/src/ipc/product.ts#L90)）仍保留声明，其抛点归该端口实现方；`errors.ts` 注册未动（不改核心闭集）。
+- 提交：`a0b19aa`（`fix(contracts): 从 agent.send/cancel 移除无落点错误码`，1 file changed、2 deletions）。
+
+#### M3 证据包干净树校验
+
+- 失败原因：`logs/` 被 `.gitignore:45` 忽略，`logs/error-code-sites.log`、`logs/lock-diff.log` 未入库，干净树 `evidence-verify` exit 1、artifacts 缺 2/11。
+- 处置：`git add -f` 强制入库 `logs/error-code-sites.log`、`logs/error-code-sites-selftest.log`、`logs/lock-diff.log`；重算 `hashes.json` 与 artifacts 计数（11，finalize 后 12）；干净树 `evidence-verify` exit `0`（初检 `artifacts=11/gates=4`，复检 `artifacts=12/gates=5`，见 §9）。
+- **未改 `.gitignore`**（根配置属集成方）。同一条规则已第三次咬人：B1 缺 24 项、M2 丢 `coverage-summary.json`、本轮丢 2 份日志；收口建议见 §13.6。
+
 ## 13. 集成方遗留项（明确移交）
 
 1. **`85` 硬编码改派生**：`packages/model-provider/test/contract-alignment.test.ts:158` 仍以字面量 `toHaveLength(85)` 断言闭集大小（`packages/contracts/test/contracts.test.ts` 已用 `ERROR_CODES.length`，无需改）；应由集成方改为从 `ERROR_CODES` 派生或“基线快照 + 变更清单”双校验，避免新增/删除码时逐处改数字。
@@ -241,6 +279,8 @@
 3. **M3 测试越界改动归属**：`packages/model-provider/test/contract-alignment.test.ts` 的 80 → 85 改动属 M3 owner 范围，需 M3 确认/接管；K1 未再改动该文件。
 4. **`pnpm-lock.yaml` 补齐**：合并 K1 后由集成方执行 `pnpm install` 并提交 lock 差异（3 条 workspace link）；否则 CI 的 `--frozen-lockfile` 会失败。
 5. **`workspace.open` 契约错误码迁移**：`packages/contracts/src/ipc/host.ts` 的 `errorCodes` 仍声明弃用码 `ASTER-FS-NOT-DIRECTORY`，而实现已返回 `ASTER-FS-NOT-A-DIRECTORY`；需集成方在契约批次完成声明迁移（本次按约束不改 contracts 核心）。
+6. **证据目录忽略规则收口（建议）**：`.gitignore:45`（`logs/`）已第三次导致证据包缺件——B1 缺 24 项、M2 丢 `coverage-summary.json`、K1 第四轮丢 `logs/error-code-sites.log` 与 `logs/lock-diff.log`。建议集成方把 `docs/acceptance/**/logs/` 改为否定规则（或仅忽略仓库根 `logs/`），否则每个任务都需 `git add -f`，干净树校验随时判红。K1 **未改** `.gitignore`。
+7. **契约声明变更知会（M2）**：K1 已从 `packages/contracts/src/ipc/agent.ts` 的 `agent.send` / `agent.cancel` 移除 `ASTER-SESSION-NOT-FOUND`（提交 `a0b19aa`，因为该码在两处 spec 章节均无条款、K1 也无抛出点）。该文件属契约层，K2/K3 与契约 owner 需在契约批次确认是否需同步 spec 条款；`session.rename`（`product.ts:90`）保留声明不变。
 
 ## 14. 签名
 

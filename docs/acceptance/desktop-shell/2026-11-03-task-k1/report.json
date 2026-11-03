@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "taskId": "K1",
-  "runId": "20261103T032700Z-4e72e56",
+  "runId": "20261103T035720Z-a0b19aa",
   "milestone": "M2",
   "status": "PENDING-ACCEPTANCE",
   "reqs": [
@@ -41,7 +41,7 @@
   "git": {
     "branch": "feat/host-assembly",
     "baseSha": "9b862b95be8dac9a763425a8698d77385b3b5f6b",
-    "headSha": "4e72e56b8691c9a76a3cb75f7b93edd34d32a6f9",
+    "headSha": "a0b19aa615212cd773c84a4747f84d13e67dbe08",
     "baseGreenTag": "N/A（K1 无对应 green tag；本轮基线为 origin/main 9b862b9）"
   },
   "env": {
@@ -266,8 +266,8 @@
     {
       "path": "packages/contracts/src/ipc/agent.ts",
       "changeType": "modified",
-      "sha256": "e2c40ea98fb408c1a866bbedf24205f117954f3e434b1fce8851be67f9ddb2e1",
-      "additions": 114,
+      "sha256": "e13fdb1f59a5fb7fe2755729829813dbb9b7a3001862a48bc2218b40f22180ad",
+      "additions": 112,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -342,53 +342,53 @@
       "name": "静态（prettier/eslint/tsc/no-skip/tests-lock；tests-lock 之后两项单列执行）",
       "command": "pnpm g0",
       "cwd": ".",
-      "startedAt": "2026-11-03T03:27:36.000Z",
-      "durationMs": 5314,
+      "startedAt": "2026-11-03T03:57:20.514Z",
+      "durationMs": 6004,
       "timeoutMs": 600000,
       "exitCode": 1,
       "result": "fail",
       "failureClass": "TEST",
       "logPath": "logs/g0.log",
-      "logSha256": "e5bd6ae008d7f7b2a84c981d52a3291818084b8d27bd5021852f2fbe00063d6c"
+      "logSha256": "2b175f053a9bf540c951a7851506557ef4ba54cca1fd778ef5114c11cb2ffda6"
     },
     {
       "id": "GATE-G1",
       "name": "单元/契约（vitest：82 文件 / 770 用例）",
       "command": "pnpm g1",
       "cwd": ".",
-      "startedAt": "2026-11-03T03:27:41.000Z",
-      "durationMs": 4019,
+      "startedAt": "2026-11-03T03:56:51.682Z",
+      "durationMs": 3732,
       "timeoutMs": 600000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g1.log",
-      "logSha256": "466be9fa4e402bccd260e262e80d2257461ee1fce9dfeed8405e2408e7f2e87c"
+      "logSha256": "2254eed87d46fefcb807ad9d0c56449eff6d1534a2a9055d08e1f2a27d2eebc1"
     },
     {
       "id": "GATE-COVERAGE",
       "name": "覆盖率门禁（vitest --coverage + core 阈值）",
       "command": "pnpm test:coverage",
       "cwd": ".",
-      "startedAt": "2026-11-03T03:27:45.000Z",
-      "durationMs": 4571,
+      "startedAt": "2026-11-03T03:56:55.459Z",
+      "durationMs": 4568,
       "timeoutMs": 600000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/coverage.log",
-      "logSha256": "3c322c727db6b87cbad1052455f3aeb8dc65207890f6cde5ce2b4bdd84df1b0a"
+      "logSha256": "c258f6dbb42cb4b5d427eac071eabaf659963f8ce7a83362f640fac8bb997944"
     },
     {
       "id": "GATE-IPC-LEDGER",
       "name": "IPC 台账三面对齐（契约 27 / preload 27 / 差集 0）",
       "command": "pnpm gate:ipc-ledger",
       "cwd": ".",
-      "startedAt": "2026-11-03T03:27:50.000Z",
-      "durationMs": 48,
+      "startedAt": "2026-11-03T03:57:00.070Z",
+      "durationMs": 193,
       "timeoutMs": 300000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/ipc-ledger.log",
-      "logSha256": "7154cff78fc940b7d4dbdd52ae75f6c542e1cc20204bb724b56a91e7d05e57d0"
+      "logSha256": "c04116961a322a16fab94f33cdba2e5462a7588126e437b07794372f15639bb5"
     },
     {
       "id": "GATE-EVIDENCE-VERIFY",
@@ -401,7 +401,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/evidence-verify.log",
-      "logSha256": "30645efc277c2d900d0d72587a780d6bb70ff68fd089e23da3af329e04033bb2"
+      "logSha256": "f4f1c60b2c8be67a034e58d24d7cc90813e102296cffe4e6db143f1c7d7bf782"
     }
   ],
   "cases": [
@@ -481,13 +481,13 @@
   "coverage": {
     "scope": "全局（vitest.config.ts coverage.include：apps/desktop/src/** + packages/** + apps/admin-console/src/**）",
     "lines": {
-      "covered": 15561,
-      "total": 16644,
+      "covered": 15559,
+      "total": 16642,
       "pct": 93.49
     },
     "branches": {
-      "covered": 3264,
-      "total": 3898,
+      "covered": 3265,
+      "total": 3899,
       "pct": 83.73
     },
     "thresholds": {
@@ -543,26 +543,26 @@
     {
       "type": "log",
       "path": "logs/g0.log",
-      "sha256": "e5bd6ae008d7f7b2a84c981d52a3291818084b8d27bd5021852f2fbe00063d6c",
-      "bytes": 23433
+      "sha256": "2b175f053a9bf540c951a7851506557ef4ba54cca1fd778ef5114c11cb2ffda6",
+      "bytes": 23417
     },
     {
       "type": "log",
       "path": "logs/g1.log",
-      "sha256": "466be9fa4e402bccd260e262e80d2257461ee1fce9dfeed8405e2408e7f2e87c",
-      "bytes": 12441
+      "sha256": "2254eed87d46fefcb807ad9d0c56449eff6d1534a2a9055d08e1f2a27d2eebc1",
+      "bytes": 12442
     },
     {
       "type": "log",
       "path": "logs/coverage.log",
-      "sha256": "3c322c727db6b87cbad1052455f3aeb8dc65207890f6cde5ce2b4bdd84df1b0a",
-      "bytes": 29147
+      "sha256": "c258f6dbb42cb4b5d427eac071eabaf659963f8ce7a83362f640fac8bb997944",
+      "bytes": 29148
     },
     {
       "type": "log",
       "path": "logs/ipc-ledger.log",
-      "sha256": "7154cff78fc940b7d4dbdd52ae75f6c542e1cc20204bb724b56a91e7d05e57d0",
-      "bytes": 984
+      "sha256": "c04116961a322a16fab94f33cdba2e5462a7588126e437b07794372f15639bb5",
+      "bytes": 1085
     },
     {
       "type": "log",
@@ -585,8 +585,14 @@
     {
       "type": "log",
       "path": "logs/error-code-sites.log",
-      "sha256": "ea03bc84dc15a831b1ff340b63f80eaf517fdb3369d3f3ce5055af70d5be4ddd",
-      "bytes": 33445
+      "sha256": "94f169839a72bd395a4f285eb9083095f8d29334cfab5ea24fc47c5b5ccee270",
+      "bytes": 28400
+    },
+    {
+      "type": "log",
+      "path": "logs/error-code-sites-selftest.log",
+      "sha256": "1f18f013dd9b124fdb36aac9690696af9931db2520789a651ced44eaa0ebdb17",
+      "bytes": 57313
     },
     {
       "type": "log",
@@ -597,19 +603,19 @@
     {
       "type": "coverage",
       "path": "coverage/coverage-summary.json",
-      "sha256": "0e5aaba32920534aceda3da7899b26212072b03ae2fbdcdfde82c3c33af2db38",
+      "sha256": "00cd2e18870cb1437c3e8f1af1941436f08e7503ce48ebafc73a2e3ddc379954",
       "bytes": 48219
     },
     {
       "type": "log",
       "path": "logs/evidence-verify.log",
-      "sha256": "30645efc277c2d900d0d72587a780d6bb70ff68fd089e23da3af329e04033bb2",
+      "sha256": "f4f1c60b2c8be67a034e58d24d7cc90813e102296cffe4e6db143f1c7d7bf782",
       "bytes": 387
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "e104cd5498fcb5f1d5d27a4a9b233410c42e6eaa4dc55c8255681db44733c8af"
+    "bundleSelfSha256": "e98ac545c0f1d93de081261f0f1587684946d3b489d3aa9175e21017bce1872d"
   },
   "signoff": {
     "implementer": {
@@ -623,7 +629,7 @@
     "applicable": true,
     "steps": [
       "git switch feat/host-assembly",
-      "git revert 4e72e56b8691c9a76a3cb75f7b93edd34d32a6f9",
+      "git revert a0b19aa615212cd773c84a4747f84d13e67dbe08",
       "pnpm g1 && pnpm gate:ipc-ledger",
       "重新生成证据包后提交"
     ],
@@ -697,6 +703,27 @@
       "signedBy": "Sam @sam（implementer）",
       "originalValue": "pnpm-lock.yaml 零差异，未说明原因与责任方",
       "correctedValue": "实测 corepack pnpm install --no-frozen-lockfile --prefer-offline 会向 pnpm-lock.yaml 注入 3 条 workspace link（+9 行，diff 见 logs/lock-diff.log），随后已 git checkout 还原（sha 2408e966…不变）；lock 补齐由集成方在合并 K1 后执行 pnpm install 并提交"
+    },
+    {
+      "at": "2026-11-03T11:55:00Z",
+      "reason": "M1 修正（审计脚本检查方向）：原脚本只正向遍历已登记码统计引用，从不反向扫描源码中未登记 ASTER-* 字面量，验收方写入 ASTER-NOT-IN-REGISTRY 后仍 problems=0。新增反向扫描 + 固定夹具自测，并把 throwSites 改名 refSites。",
+      "signedBy": "Sam @sam（implementer）",
+      "originalValue": "tools/error-code-sites.mjs 仅遍历 ERROR_CODES 已登记码统计引用（字段名 throwSites），无反向扫描；反例 ASTER-NOT-IN-REGISTRY 写入源码后 problems=0",
+      "correctedValue": "递归扫描 apps/** 与 packages/**（状态机剥离注释、排除 errors.ts 自证），未登记 ASTER-* 字面量报红并列出 文件:行；字段改名 refSites；--self-test 固定夹具 RUN1 RED（problems=1）/ RUN2 GREEN（problems=0）双跑通过，原始输出见 logs/error-code-sites-selftest.log"
+    },
+    {
+      "at": "2026-11-03T11:55:00Z",
+      "reason": "M2 修正（ASTER-SESSION-NOT-FOUND 归属）：原 R1 条目（2026-11-03T03:30:00Z）指向 docs/spec/35 §3.5（M2 任务表）与 docs/spec/15 §2.3（sessions 表），两处均未写该码，归属依据作废。本轮选择「移除声明」路径，不补 spec 条款（spec 改动需集成方确认归属）。",
+      "signedBy": "Sam @sam（implementer）",
+      "originalValue": "ASTER-SESSION-NOT-FOUND 由 agent.send/agent.cancel 契约声明，归属依据为 docs/spec/35 §3.5（第 163 行）与 docs/spec/15 §2.3；K1 sides 无抛出点",
+      "correctedValue": "从 packages/contracts/src/ipc/agent.ts 的 agent.send、agent.cancel errorCodes 各删除该码（提交 a0b19aa，1 file changed/2 deletions）；session.rename（product.ts:90）保留声明，抛点归该端口实现方；errors.ts 闭集未动；logs/error-code-sites.log 显示 refSites=0、contract=1"
+    },
+    {
+      "at": "2026-11-03T11:55:00Z",
+      "reason": "M3 修正（证据包干净树校验）：logs/error-code-sites.log 与 logs/lock-diff.log 被 .gitignore:45（logs/）忽略未入库，干净树 evidence-verify exit 1、artifacts 缺 2/11。用 git add -f 强制入库并重算 hashes.json 与 artifacts；未改 .gitignore（根配置属集成方）。",
+      "signedBy": "Sam @sam（implementer）",
+      "originalValue": "干净树 evidence-verify exit 1：logs/error-code-sites.log、logs/lock-diff.log 被忽略未入库，artifacts 缺 2/11",
+      "correctedValue": "git add -f 入库 logs/error-code-sites.log、logs/error-code-sites-selftest.log、logs/lock-diff.log；artifacts=11（finalize 后 12）；干净树 evidence-verify exit 0（初检 artifacts=11/gates=4，复检 12/5）；同一条 logs/ 忽略规则第三次咬人，收口建议见 report.md §13.6"
     }
   ]
 }
