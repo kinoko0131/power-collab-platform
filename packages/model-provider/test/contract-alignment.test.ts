@@ -198,9 +198,9 @@ describe('M3 错误码与 contracts 注册表对齐', () => {
     expect(identityInSource, '身份域源码派生的码集合').toEqual([...M3_DEP_CODES].sort());
   });
 
-  it('源码派生的码数量与归域口径一致（模型域 16 个 MODEL + 1 个 DEP）', () => {
-    // STREAM-STALLED 当前无抛出点，未登记；契约仍保留该码
-    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toHaveLength(16);
+  it('源码派生的码数量与归域口径一致（模型域 17 个 MODEL + 1 个 DEP）', () => {
+    // STREAM-STALLED 已由网关计时器与断流判定产生抛出点，重新纳入登记
+    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toHaveLength(17);
     expect(modelledInSource.filter((code) => code.startsWith('ASTER-DEP-'))).toEqual([
       'ASTER-DEP-CREDENTIAL-MISSING',
     ]);
@@ -236,6 +236,28 @@ describe('M3 错误码与 contracts 注册表对齐', () => {
     expect(fresh.retryableHint).toBe(false);
     expect(partial.retryableHint).toBe(false);
     expect(partial.partial).toBe(true);
+  });
+
+  it('STREAM-STALLED 已恢复登记：lookup 命中 timeout/可重试，与契约一致', () => {
+    const code = 'ASTER-MODEL-STREAM-STALLED';
+    // 契约侧：timeout 类可重试，但 partial=true 时由运行时按「更保守」原则禁止自动重试
+    expect(ERROR_REGISTRY[code].retryable, '契约应判可重试').toBe(true);
+    expect(ERROR_REGISTRY[code].recoverActions).toContain('retry');
+    // 实现侧：lookup() 必须命中登记表，不得回落 unknown/false
+    expect(MODEL_ERRORS[code]).toEqual({ errorClass: 'timeout', retryableHint: true });
+    const fresh = createGatewayError({ code, message: '上游流在 [DONE] 前意外结束' });
+    expect(fresh.errorClass).toBe('timeout');
+    expect(fresh.retryableHint).toBe(true);
+    const partial = createGatewayError({
+      code,
+      message: '上游流在 [DONE] 前意外结束',
+      partial: true,
+      receivedDeltas: 2,
+    });
+    expect(partial.partial).toBe(true);
+    expect(partial.receivedDeltas).toBe(2);
+    // hint 恒与契约一致；能否重试由运行时刻的 partial 决定（partial=true 一律不自动重试）
+    expect(partial.retryableHint).toBe(true);
   });
 
   it('四项修正码：契约与 M3 实现均判不可重试', () => {
