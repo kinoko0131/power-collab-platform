@@ -7,8 +7,11 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, type BrowserWindow } from 'electron';
+import { app, dialog, type BrowserWindow } from 'electron';
 import path from 'node:path';
+import { ApprovalService } from './agent/approval-service.js';
+import { AgentEventHub } from './agent/event-hub.js';
+import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
 import { createLogger } from './lifecycle/logger.js';
@@ -34,6 +37,7 @@ const allowedUrlPrefixes = createAllowedUrlPrefixes(rendererHtmlPath);
 
 let mainWindow: BrowserWindow | null = null;
 let supervisor: AgentSupervisor | null = null;
+let hostAdapters: HostAdapters | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -53,6 +57,10 @@ function registerQuitHandlers(): void {
       return;
     }
     logger.info('app.quit');
+    // 关闭文件监听器，避免退出时残留句柄
+    void hostAdapters?.dispose().catch(() => {
+      logger.error('app.dispose_failed', { result: 'error' });
+    });
     const current = supervisor;
     stopPromise =
       current === null
@@ -109,6 +117,22 @@ async function start(): Promise<void> {
   supervisor = agentSupervisor;
   agentSupervisor.start();
 
+  // 宿主装配：workspace/fs 走真实库；settings/model 端口缺失时返回明确不可用码
+  const host = createHostAdapters({
+    recentStorePath: path.join(app.getPath('userData'), 'recent-projects.json'),
+    onStoreCorrupt: () => {
+      logger.warn('workspace.store_corrupt', { code: 'ASTER-WORKSPACE-STORE-CORRUPT' });
+    },
+  });
+  hostAdapters = host;
+
+  // 事件中心：唯一的 M→R 投影出口；审批服务通过它推送 approval.requested
+  const events = new AgentEventHub({ logger });
+  const approvalService = new ApprovalService({
+    emit: (input) => events.publish(input),
+    hasAnswerer: () => events.hasSubscribers(),
+  });
+
   const window = createMainWindow({
     preloadPath,
     logger,
@@ -118,6 +142,8 @@ async function start(): Promise<void> {
   });
   mainWindow = window;
   window.on('closed', () => {
+    // 窗口销毁后不再有审批应答者，悬挂请求立即失败（fail-closed）
+    approvalService.abortAll('window-closed');
     mainWindow = null;
   });
 
@@ -130,6 +156,20 @@ async function start(): Promise<void> {
       buildId,
       startedAt,
       agent: agentSupervisor,
+      host,
+      approvals: approvalService,
+      events,
+      // 会话/回合端口由 K3/M2 注入；未注入时通道返回可区分的不可用码
+      pickFolder: async () => {
+        if (mainWindow === null || mainWindow.isDestroyed()) {
+          return null;
+        }
+        const selected = await dialog.showOpenDialog(mainWindow, {
+          title: '选择项目目录',
+          properties: ['openDirectory'],
+        });
+        return selected.canceled ? null : (selected.filePaths[0] ?? null);
+      },
     }),
   });
 

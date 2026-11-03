@@ -20,8 +20,10 @@ import {
   fsUnwatch,
   fsWatch,
   modelChat,
+  modelList,
+  projectList,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -74,6 +76,13 @@ const CASES: readonly {
   readonly request: Record<string, unknown>;
   readonly value: unknown;
 }[] = [
+  {
+    channel: projectList,
+    request: { traceId: TRACE_ID },
+    value: {
+      projects: [{ id: 'ws-1', name: 'ws', path: '/tmp/ws', lastActiveAt: 1_000 }],
+    },
+  },
   {
     channel: workspaceOpen,
     request: { traceId: TRACE_ID, path: '/tmp/ws' },
@@ -159,7 +168,7 @@ const CASES: readonly {
     value: { records: [RECORD] },
   },
   {
-    channel: settingsSave,
+    channel: settingsSet,
     request: {
       traceId: TRACE_ID,
       input: {
@@ -196,6 +205,20 @@ const CASES: readonly {
       usage: { promptTokens: 1, completionTokens: 1 },
     },
   },
+  {
+    channel: modelList,
+    request: { traceId: TRACE_ID },
+    value: {
+      models: [
+        {
+          id: 'deepseek-chat',
+          displayName: 'DeepSeek Chat',
+          provider: 'deepseek',
+          isDefault: true,
+        },
+      ],
+    },
+  },
 ];
 
 /** 以 CASES 的值构造全量适配器，保证每条通道都有接线目标 */
@@ -206,6 +229,7 @@ function createAdapters(): HostServiceAdapters {
     reply(byName.get(channel.name));
 
   return {
+    project: { list: pick(projectList) },
     workspace: {
       open: pick(workspaceOpen),
       create: pick(workspaceCreate),
@@ -220,8 +244,8 @@ function createAdapters(): HostServiceAdapters {
       watch: pick(fsWatch),
       unwatch: pick(fsUnwatch),
     },
-    settings: { get: pick(settingsGet), save: pick(settingsSave) },
-    model: { chat: pick(modelChat) },
+    settings: { get: pick(settingsGet), set: pick(settingsSet) },
+    model: { chat: pick(modelChat), list: pick(modelList) },
   };
 }
 
@@ -283,7 +307,7 @@ function createHarness(host: HostServiceAdapters): Harness {
 }
 
 describe('宿主通道注册面', () => {
-  it('handlers Map 覆盖 16 条登记通道，未登记通道不会被 ipcMain.handle 注册', () => {
+  it('handlers Map 覆盖全部登记通道，未登记通道不会被 ipcMain.handle 注册', () => {
     const harness = createHarness(createAdapters());
 
     expect(new Set(harness.channels)).toEqual(new Set(IPC_CHANNELS.map((c) => c.name)));

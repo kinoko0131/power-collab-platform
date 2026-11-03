@@ -7,12 +7,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   AGENT_EVENT_NAMES,
+  AGENT_PUSH_EVENT_NAMES,
+  AgentPushEventSchema,
   DEPRECATED_ERROR_CODES,
   ERROR_CODES,
   ERROR_REGISTRY,
   IPC_CHANNELS,
   IPC_PERMISSIONS,
+  agentApprove,
+  agentCancel,
   agentPing,
+  agentSend,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
   appGetVersion,
   createAppError,
   createIpcResultSchema,
@@ -25,11 +32,17 @@ import {
   isAgentEventName,
   isAppError,
   modelChat,
+  modelList,
+  projectList,
+  sessionCreate,
+  sessionList,
+  sessionRename,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
+  workspacePickFolder,
   workspaceRemoveRecent,
   workspaceSetTrust,
   type AnyIpcChannel,
@@ -87,9 +100,35 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       };
     case fsWatch.name:
       return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, paths: ['src'] };
+    case workspacePickFolder.name:
+      return { traceId: VALID_TRACE_ID };
+    case projectList.name:
+    case sessionList.name:
+      return { traceId: VALID_TRACE_ID };
+    case sessionCreate.name:
+      return { traceId: VALID_TRACE_ID, name: '新会话' };
+    case sessionRename.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', name: '改名' };
+    case agentSend.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', content: '你好' };
+    case agentCancel.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', turnId: 't-1' };
+    case agentApprove.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        approvalId: 'a-1',
+        decision: 'approved',
+        scope: 'once',
+      };
+    case agentSubscribeEvents.name:
+      return { traceId: VALID_TRACE_ID };
+    case agentUnsubscribeEvents.name:
+      return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
+    case modelList.name:
+      return { traceId: VALID_TRACE_ID };
     case settingsGet.name:
       return { traceId: VALID_TRACE_ID };
-    case settingsSave.name:
+    case settingsSet.name:
       return {
         traceId: VALID_TRACE_ID,
         input: {
@@ -121,8 +160,8 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 16 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    expect(IPC_CHANNELS).toHaveLength(16);
+  it('登记 27 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    expect(IPC_CHANNELS).toHaveLength(27);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -375,6 +414,45 @@ describe('Agent 事件白名单（spec/12 §6.2）', () => {
     expect(isAgentEventName('context.built')).toBe(true);
     expect(isAgentEventName('tool.invoke')).toBe(false);
     expect(isAgentEventName('task.made_up')).toBe(false);
+  });
+});
+
+describe('K1 渲染面事件（M→R 推送）', () => {
+  it('11 类事件名与 K2 清单一致，且要求 sessionId/turnId/seq', () => {
+    expect([...AGENT_PUSH_EVENT_NAMES]).toEqual([
+      'plan.proposed',
+      'plan.approved',
+      'step.started',
+      'step.finished',
+      'tool.call',
+      'tool.result',
+      'text.delta',
+      'approval.requested',
+      'task.settled',
+      'turn.done',
+      'error',
+    ]);
+
+    const base = {
+      eventId: '01JABCDEFGHJKMNPQRSTVWXYZ0',
+      type: 'step.started',
+      seq: 1,
+      sessionId: 's-1',
+      turnId: 't-1',
+      traceId: VALID_TRACE_ID,
+      ts: 1_000,
+      payload: {},
+    };
+    expect(AgentPushEventSchema.safeParse(base).success).toBe(true);
+    for (const missing of ['seq', 'sessionId', 'turnId'] as const) {
+      const candidate: Record<string, unknown> = { ...base };
+      delete candidate[missing];
+      expect(AgentPushEventSchema.safeParse(candidate).success, missing).toBe(false);
+    }
+    expect(AgentPushEventSchema.safeParse({ ...base, seq: 0 }).success).toBe(false);
+    expect(AgentPushEventSchema.safeParse({ ...base, type: 'approval.decided' }).success).toBe(
+      false,
+    );
   });
 });
 

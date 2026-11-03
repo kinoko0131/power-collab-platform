@@ -146,9 +146,9 @@ describe('preload API 防伪造 traceId', () => {
       (api) => api.model.chat({ request: { traceId: 'inner' }, traceId: 'attacker' } as never),
     ],
     [
-      'settings.save',
+      'settings.set',
       'attacker',
-      (api) => api.settings.save({ input: { endpointId: 'ep-1' }, traceId: 'attacker' } as never),
+      (api) => api.settings.set({ input: { endpointId: 'ep-1' }, traceId: 'attacker' } as never),
     ],
   ];
 
@@ -166,12 +166,48 @@ describe('preload API 防伪造 traceId', () => {
       expect(TraceIdSchema.safeParse(actual).success).toBe(true);
     },
   );
+
+  it('model.chat 嵌套 metadata.traceId 也被强制覆盖', async () => {
+    const { calls, invoke } = createFakeInvoke(async () => undefined);
+    const api = createPreloadApi(invoke);
+
+    await api.model.chat({
+      request: {
+        requestId: 'req-1',
+        endpointId: 'ep-1',
+        model: 'deepseek-chat',
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+        maxOutputTokens: 256,
+        stream: false,
+        // 渲染进程伪造内层链路 ID
+        metadata: { traceId: 'forged-inner', sessionId: 's-1', purpose: 'chat' },
+      },
+      traceId: 'forged-outer',
+    } as never);
+
+    const request = firstInvocation(calls).request as {
+      traceId: string;
+      request: { metadata: { traceId: string } };
+    };
+    expect(request.traceId).not.toBe('forged-outer');
+    expect(request.request.metadata.traceId).toBe(request.traceId);
+    expect(TraceIdSchema.safeParse(request.request.metadata.traceId).success).toBe(true);
+  });
 });
 
-const NAMESPACES = ['agent', 'app', 'fs', 'model', 'settings', 'workspace'] as const;
+const NAMESPACES = [
+  'agent',
+  'app',
+  'fs',
+  'model',
+  'project',
+  'session',
+  'settings',
+  'workspace',
+] as const;
 
 describe('preload API 暴露面', () => {
-  it('只暴露 6 个白名单命名空间，方法与对象全部冻结', () => {
+  it('只暴露 8 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),
@@ -179,17 +215,20 @@ describe('preload API 暴露面', () => {
 
     expect(Object.keys(api).sort()).toEqual([...NAMESPACES].sort());
     expect(Object.keys(api.app).sort()).toEqual(['getVersion', 'health']);
-    expect(Object.keys(api.agent)).toEqual(['ping']);
+    expect(Object.keys(api.agent).sort()).toEqual(['approve', 'cancel', 'onEvent', 'ping', 'send']);
+    expect(Object.keys(api.project)).toEqual(['list']);
+    expect(Object.keys(api.session).sort()).toEqual(['create', 'list', 'rename']);
     expect(Object.keys(api.workspace).sort()).toEqual([
       'create',
       'listRecent',
       'open',
+      'pickFolder',
       'removeRecent',
       'setTrust',
     ]);
     expect(Object.keys(api.fs).sort()).toEqual(['readDir', 'readFile', 'save', 'unwatch', 'watch']);
-    expect(Object.keys(api.settings).sort()).toEqual(['get', 'save']);
-    expect(Object.keys(api.model)).toEqual(['chat']);
+    expect(Object.keys(api.settings).sort()).toEqual(['get', 'set']);
+    expect(Object.keys(api.model).sort()).toEqual(['chat', 'list']);
 
     expect(Object.isFrozen(api)).toBe(true);
     // 每层命名空间都必须冻结，防止渲染进程替换方法绕过白名单
@@ -203,6 +242,8 @@ describe('preload API 暴露面', () => {
 
     for (const namespace of NAMESPACES) {
       for (const method of Object.keys(api[namespace])) {
+        // onEvent 是 M→R 订阅的本地包装（对应 agent.subscribeEvents），不是同名 invoke
+        if (namespace === 'agent' && method === 'onEvent') continue;
         const channelName = `aster.v1.${namespace}.${method}`;
         expect(findIpcChannel(channelName), `${channelName} 必须对应已登记通道`).toBeDefined();
       }
@@ -244,11 +285,12 @@ describe('M1/M3 通道映射', () => {
     ],
     ['aster.v1.fs.watch', (api) => api.fs.watch({ workspaceId: WORKSPACE_ID })],
     ['aster.v1.fs.unwatch', (api) => api.fs.unwatch({ subscriptionId: 'sub-1' })],
+    ['aster.v1.workspace.pickFolder', (api) => api.workspace.pickFolder()],
     ['aster.v1.settings.get', (api) => api.settings.get()],
     [
-      'aster.v1.settings.save',
+      'aster.v1.settings.set',
       (api) =>
-        api.settings.save({
+        api.settings.set({
           input: {
             endpointId: 'ep-1',
             label: '默认端点',
@@ -261,7 +303,77 @@ describe('M1/M3 通道映射', () => {
         }),
     ],
     ['aster.v1.model.chat', (api) => api.model.chat({ request: CHAT_REQUEST })],
+    ['aster.v1.model.list', (api) => api.model.list()],
+    ['aster.v1.project.list', (api) => api.project.list()],
+    ['aster.v1.session.list', (api) => api.session.list()],
+    ['aster.v1.session.create', (api) => api.session.create({ name: '新会话' })],
+    ['aster.v1.session.rename', (api) => api.session.rename({ sessionId: 's-1', name: '重命名' })],
+    ['aster.v1.agent.send', (api) => api.agent.send({ sessionId: 's-1', content: '你好' })],
+    ['aster.v1.agent.cancel', (api) => api.agent.cancel({ sessionId: 's-1', turnId: 't-1' })],
+    [
+      'aster.v1.agent.approve',
+      (api) => api.agent.approve({ approvalId: 'a-1', decision: 'approved', scope: 'once' }),
+    ],
   ];
+
+  it('agent.onEvent 订阅、校验、取消后不再收到事件', async () => {
+    const calls: Array<{ channelName: string; request: unknown }> = [];
+    const holder: { listener: ((payload: unknown) => void) | null } = { listener: null };
+    let detached = 0;
+    const invoke = async (channelName: string, request: unknown): Promise<unknown> => {
+      calls.push({ channelName, request });
+      if (channelName === 'aster.v1.agent.subscribeEvents') {
+        return { ok: true, value: { subscriptionId: 'sub-1' }, traceId: VALID_TRACE_ID };
+      }
+      return { ok: true, value: { ok: true }, traceId: VALID_TRACE_ID };
+    };
+    const events = {
+      subscribe: (_channel: string, next: (payload: unknown) => void) => {
+        holder.listener = next;
+        return () => {
+          detached += 1;
+          holder.listener = null;
+        };
+      },
+    };
+    const api = createPreloadApi(invoke, events);
+    const received: string[] = [];
+    const off = api.agent.onEvent((event) => {
+      received.push(event.type);
+    });
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    const valid = {
+      eventId: '01JABCDEFGHJKMNPQRSTVWXYZ0',
+      type: 'text.delta',
+      seq: 1,
+      sessionId: 's-1',
+      turnId: 't-1',
+      traceId: VALID_TRACE_ID,
+      ts: 1_000,
+      payload: { text: 'hi' },
+    };
+    holder.listener?.(valid);
+    // 坏结构在 preload 侧被丢弃，不进入渲染进程
+    holder.listener?.({ type: 'text.delta' });
+    expect(received).toEqual(['text.delta']);
+
+    off();
+    expect(detached).toBe(1);
+    holder.listener?.(valid);
+    expect(received).toEqual(['text.delta']);
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    const unsubscribed = calls.find(
+      (call) => call.channelName === 'aster.v1.agent.unsubscribeEvents',
+    );
+    expect(unsubscribed?.request).toMatchObject({ subscriptionId: 'sub-1' });
+  });
 
   it.each(CALLS)('%s 只调用同名通道，且请求携带合法 traceId', async (channelName, call) => {
     const { calls, invoke } = createFakeInvoke(async () => undefined);

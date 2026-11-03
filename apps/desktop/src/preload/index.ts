@@ -7,8 +7,8 @@
  * 作者：Sam（@sam）
  */
 import { IPC_CHANNEL_NAMES, createAppError, createTraceId } from '@aster/contracts';
-import { contextBridge, ipcRenderer } from 'electron';
-import { createPreloadApi, type PreloadInvoke } from './api.js';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { createPreloadApi, type PreloadEventSource, type PreloadInvoke } from './api.js';
 
 const invoke: PreloadInvoke = (channelName: string, request: unknown): Promise<unknown> => {
   // 白名单来自契约登记表，任何未登记名称在到达 ipcRenderer 前就被拒绝
@@ -18,6 +18,17 @@ const invoke: PreloadInvoke = (channelName: string, request: unknown): Promise<u
   return ipcRenderer.invoke(channelName, request);
 };
 
-const api = createPreloadApi(invoke);
+/** 只转发 payload，不把 IpcRendererEvent（含 sender）暴露给渲染进程 */
+const events: PreloadEventSource = {
+  subscribe(channelName: string, listener: (payload: unknown) => void): () => void {
+    const handler = (_event: IpcRendererEvent, payload: unknown): void => listener(payload);
+    ipcRenderer.on(channelName, handler);
+    return (): void => {
+      ipcRenderer.removeListener(channelName, handler);
+    };
+  },
+};
+
+const api = createPreloadApi(invoke, events);
 
 contextBridge.exposeInMainWorld('aster', api);

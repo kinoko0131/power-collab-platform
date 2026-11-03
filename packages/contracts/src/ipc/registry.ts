@@ -7,8 +7,16 @@
 import { z, type ZodTypeAny } from 'zod';
 import { AppErrorSchema } from '../errors.js';
 import type { IpcResult } from '../result.js';
-import { agentPing } from './agent.js';
+import {
+  agentApprove,
+  agentCancel,
+  agentPing,
+  agentSend,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
+} from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
+import { projectList, sessionCreate, sessionList, sessionRename } from './product.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
   fsReadDir,
@@ -17,11 +25,13 @@ import {
   fsUnwatch,
   fsWatch,
   modelChat,
+  modelList,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
+  workspacePickFolder,
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
@@ -35,19 +45,30 @@ export const IPC_CHANNELS = [
   appGetVersion,
   appHealth,
   agentPing,
+  projectList,
+  sessionList,
+  sessionCreate,
+  sessionRename,
   workspaceOpen,
   workspaceCreate,
   workspaceListRecent,
   workspaceRemoveRecent,
   workspaceSetTrust,
+  workspacePickFolder,
   fsReadDir,
   fsReadFile,
   fsSave,
   fsWatch,
   fsUnwatch,
   settingsGet,
-  settingsSave,
+  settingsSet,
   modelChat,
+  modelList,
+  agentSend,
+  agentCancel,
+  agentApprove,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

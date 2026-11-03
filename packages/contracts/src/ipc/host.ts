@@ -20,6 +20,22 @@ const WorkspaceIdSchema = z
   .string()
   .regex(/^[0-9a-f]{32}$/, 'workspaceId 必须是 32 位小写十六进制');
 
+/**
+ * 目录相对路径：`fs.readDir` 需要能读取工作区根目录，空串表示根；
+ * 其余规则与文件路径一致（拒绝绝对路径、反斜杠、空段与 `.`/`..` 段）。
+ */
+const RelativeDirPathSchema = z
+  .string()
+  .max(4096)
+  .refine(
+    (value) =>
+      value === '' ||
+      (!value.startsWith('/') &&
+        !value.includes('\\') &&
+        value.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')),
+    '必须是工作区内规范化的相对目录路径（空串表示根目录）',
+  );
+
 /** 工作区相对路径：拒绝绝对路径、反斜杠、空段与 `.`/`..` 段 */
 const RelativePathSchema = z
   .string()
@@ -94,6 +110,8 @@ export const workspaceCreate = defineIpcChannel({
     ...IPC_ERRORS,
     'ASTER-FS-INVALID-ARGS',
     'ASTER-FS-PERMISSION',
+    // 父目录不存在时由 workspace-fs 返回 NOT-FOUND，宿主层不伪装成参数错误
+    'ASTER-FS-NOT-FOUND',
     'ASTER-WORKSPACE-EXISTS',
   ],
   timeoutMs: 10_000,
@@ -127,13 +145,28 @@ export const workspaceRemoveRecent = defineIpcChannel({
   idempotent: true,
 });
 
+/**
+ * 原生目录选择（K2 打开项目入口）。取消返回 path=null，不当作错误。
+ * 主进程未注入 dialog 实现时返回 ASTER-WORKSPACE-PICKER-UNAVAILABLE。
+ */
+export const workspacePickFolder = defineIpcChannel({
+  name: 'aster.v1.workspace.pickFolder',
+  version: 1,
+  request: z.object({ traceId: TraceIdSchema }),
+  response: z.object({ path: z.string().min(1).max(4096).nullable() }),
+  errorCodes: [...IPC_ERRORS, 'ASTER-WORKSPACE-PICKER-UNAVAILABLE'],
+  timeoutMs: 300_000,
+  permission: 'workspace.read',
+  idempotent: false,
+});
+
 export const fsReadDir = defineIpcChannel({
   name: 'aster.v1.fs.readDir',
   version: 1,
   request: z.object({
     traceId: TraceIdSchema,
     workspaceId: WorkspaceIdSchema,
-    path: RelativePathSchema,
+    path: RelativeDirPathSchema,
     cursor: z.string().min(1).max(256).optional(),
     pageSize: z.number().int().min(1).max(1000).optional(),
   }),
@@ -219,6 +252,10 @@ export const fsSave = defineIpcChannel({
     'ASTER-FS-DISK-FULL',
     'ASTER-FS-PERMISSION',
     'ASTER-FS-OUTSIDE-WORKSPACE',
+    // 目标或父目录不存在（原子写前检查）
+    'ASTER-FS-NOT-FOUND',
+    // 未知 workspaceId 时宿主适配层返回该码（避免把装配错误伪装成内部错误）
+    'ASTER-FS-INVALID-ARGS',
     'ASTER-WORKSPACE-UNTRUSTED',
   ],
   timeoutMs: 15_000,
@@ -275,7 +312,13 @@ const ModelSettingsRecordSchema = z.object({
   updatedAt: z.number().int().min(0),
 });
 
-const SETTINGS_ERRORS = [...IPC_ERRORS, 'ASTER-SETTINGS-INVALID', 'ASTER-SETTINGS-STORE'] as const;
+const SETTINGS_ERRORS = [
+  ...IPC_ERRORS,
+  'ASTER-SETTINGS-INVALID',
+  'ASTER-SETTINGS-STORE',
+  // K1：设置端口未注入（K3 合入前），与 UNIMPLEMENTED 区分
+  'ASTER-SETTINGS-UNAVAILABLE',
+] as const;
 const SECRET_ERRORS = ['ASTER-SECRET-UNAVAILABLE', 'ASTER-SECRET-DECRYPT'] as const;
 
 export const settingsGet = defineIpcChannel({
@@ -289,8 +332,8 @@ export const settingsGet = defineIpcChannel({
   idempotent: true,
 });
 
-export const settingsSave = defineIpcChannel({
-  name: 'aster.v1.settings.save',
+export const settingsSet = defineIpcChannel({
+  name: 'aster.v1.settings.set',
   version: 1,
   request: z.object({
     traceId: TraceIdSchema,
@@ -393,11 +436,12 @@ export const modelChat = defineIpcChannel({
     }),
   }),
   /**
-   * 只列 model-provider 已实现的归一化码（逐个对齐 `packages/model-provider/src/errors.ts`），
-   * 不列不存在的 `ASTER-MODEL-UNAVAILABLE` / `ASTER-MODEL-CONTEXT-SMALL`。
+   * 宿主级 `ASTER-MODEL-UNAVAILABLE` 是 K1 新增的装配态错误码（M3 合入后不再返回），
+   * 与 model-provider 的归一化码并列声明，便于前端区分“未接通”与真实失败。
    */
   errorCodes: [
     ...IPC_ERRORS,
+    'ASTER-MODEL-UNAVAILABLE',
     'ASTER-MODEL-BAD-REQUEST',
     'ASTER-MODEL-AUTH',
     'ASTER-MODEL-QUOTA',
@@ -422,6 +466,27 @@ export const modelChat = defineIpcChannel({
   idempotent: false,
 });
 
+/** 可用模型列表。M3 未合入前宿主返回 ASTER-MODEL-UNAVAILABLE（不是空列表）。 */
+export const modelList = defineIpcChannel({
+  name: 'aster.v1.model.list',
+  version: 1,
+  request: z.object({ traceId: TraceIdSchema }),
+  response: z.object({
+    models: z.array(
+      z.object({
+        id: z.string().min(1).max(128),
+        displayName: z.string().min(1).max(128),
+        provider: z.enum(['deepseek', 'openai-compatible']),
+        isDefault: z.boolean(),
+      }),
+    ),
+  }),
+  errorCodes: [...IPC_ERRORS, 'ASTER-MODEL-UNAVAILABLE'],
+  timeoutMs: 3_000,
+  permission: 'model.read',
+  idempotent: true,
+});
+
 export const fsUnwatch = defineIpcChannel({
   name: 'aster.v1.fs.unwatch',
   version: 1,
@@ -437,6 +502,9 @@ export const fsUnwatch = defineIpcChannel({
 });
 
 export type WorkspaceSetTrustResult = z.infer<typeof workspaceSetTrust.response>;
+export type WorkspacePickFolderResult = z.infer<typeof workspacePickFolder.response>;
+export type ModelListResult = z.infer<typeof modelList.response>;
+export type ModelSummary = ModelListResult['models'][number];
 
 export type WorkspaceOpenResult = z.infer<typeof workspaceOpen.response>;
 export type WorkspaceCreateResult = z.infer<typeof workspaceCreate.response>;
@@ -446,5 +514,6 @@ export type OpenedTextFileResult = z.infer<typeof fsReadFile.response>;
 export type SavedTextFileResult = z.infer<typeof fsSave.response>;
 export type WatchSubscriptionResult = z.infer<typeof fsWatch.response>;
 export type SettingsSnapshot = z.infer<typeof settingsGet.response>;
-export type SettingsSaveResult = z.infer<typeof settingsSave.response>;
+export type SettingsSaveResult = z.infer<typeof settingsSet.response>;
+export type SettingsSetInput = z.infer<typeof settingsSet.request>['input'];
 export type ModelChatResult = z.infer<typeof modelChat.response>;

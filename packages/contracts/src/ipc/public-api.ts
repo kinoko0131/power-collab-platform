@@ -9,11 +9,15 @@
  */
 import type { z } from 'zod';
 import type { IpcResult } from '../result.js';
+import type { AgentPushEvent } from '../events.js';
+import type { agentApprove, agentCancel, agentSend } from './agent.js';
 import type { AgentPingResult } from './agent-ping-schema.js';
 import type { AppHealth, AppVersion } from './app.js';
+import type { sessionCreate, sessionRename } from './product.js';
 import type {
   DirectoryPageResult,
   ModelChatResult,
+  ModelListResult,
   OpenedTextFileResult,
   RecentProjectsResult,
   SavedTextFileResult,
@@ -22,6 +26,7 @@ import type {
   WatchSubscriptionResult,
   WorkspaceCreateResult,
   WorkspaceOpenResult,
+  WorkspacePickFolderResult,
   WorkspaceSetTrustResult,
   fsReadDir,
   fsReadFile,
@@ -29,7 +34,7 @@ import type {
   fsUnwatch,
   fsWatch,
   modelChat,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -52,8 +57,33 @@ export interface PreloadApi {
     getVersion(): Promise<IpcResult<AppVersion>>;
     health(): Promise<IpcResult<AppHealth>>;
   };
+  readonly project: {
+    list(): Promise<IpcResult<{ projects: import('./product.js').ProjectSummary[] }>>;
+  };
+  readonly session: {
+    list(): Promise<IpcResult<{ sessions: import('./product.js').SessionSummary[] }>>;
+    create(input?: RequestInput<typeof sessionCreate>): Promise<
+      IpcResult<{
+        sessionId: string;
+        state: import('./product.js').SessionInitialState;
+      }>
+    >;
+    rename(
+      input: RequestInput<typeof sessionRename>,
+    ): Promise<IpcResult<{ sessionId: string; name: string }>>;
+  };
   readonly agent: {
     ping(input?: AgentPingInput): Promise<IpcResult<AgentPingResult>>;
+    send(input: RequestInput<typeof agentSend>): Promise<IpcResult<{ turnId: string }>>;
+    cancel(input: RequestInput<typeof agentCancel>): Promise<IpcResult<{ cancelled: boolean }>>;
+    approve(
+      input: RequestInput<typeof agentApprove>,
+    ): Promise<IpcResult<{ ok: true; expiresAt: number }>>;
+    /**
+     * 订阅主进程事件投影（aster.v1.agent.events）。
+     * 返回取消函数；调用后主进程停止向本窗口推送。
+     */
+    onEvent(listener: (event: AgentPushEvent) => void): () => void;
   };
   readonly workspace: {
     open(input: RequestInput<typeof workspaceOpen>): Promise<IpcResult<WorkspaceOpenResult>>;
@@ -67,6 +97,7 @@ export interface PreloadApi {
     setTrust(
       input: RequestInput<typeof workspaceSetTrust>,
     ): Promise<IpcResult<WorkspaceSetTrustResult>>;
+    pickFolder(): Promise<IpcResult<WorkspacePickFolderResult>>;
   };
   readonly fs: {
     readDir(input: RequestInput<typeof fsReadDir>): Promise<IpcResult<DirectoryPageResult>>;
@@ -77,9 +108,10 @@ export interface PreloadApi {
   };
   readonly settings: {
     get(): Promise<IpcResult<SettingsSnapshot>>;
-    save(input: RequestInput<typeof settingsSave>): Promise<IpcResult<SettingsSaveResult>>;
+    set(input: RequestInput<typeof settingsSet>): Promise<IpcResult<SettingsSaveResult>>;
   };
   readonly model: {
     chat(input: RequestInput<typeof modelChat>): Promise<IpcResult<ModelChatResult>>;
+    list(): Promise<IpcResult<ModelListResult>>;
   };
 }

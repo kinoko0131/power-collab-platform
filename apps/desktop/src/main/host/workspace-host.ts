@@ -1,0 +1,443 @@
+/**
+ * 工作区与文件系统宿主适配层（K1）。
+ *
+ * 这里是 `aster.v1.workspace.*` / `aster.v1.fs.*` 的真实调用链：
+ * 通道请求 → workspace-fs（open/create/readDirectory/readTextFile/saveTextFile/watcher）
+ * 与 editor-host（只读策略、脏标记、保存冲突语义）。宿主层不重新实现业务规则，
+ * 只做「已装配的 descriptor 注册表 + 错误码映射 + 最近项目持久化」。
+ *
+ * 安全约束：
+ * - 未知 workspaceId 一律 ASTER-FS-INVALID-ARGS，不猜测路径；
+ * - 保存前必须同时通过 readOnly 与 trustState 校验（fail-closed）；
+ * - 监听器在 unwatch / dispose 时关闭，避免进程退出时残留句柄。
+ *
+ * 作者：Sam（@sam）
+ */
+import {
+  createAppError,
+  createTraceId,
+  ErrorCodeSchema,
+  fsReadDir,
+  fsReadFile,
+  fsSave,
+  fsUnwatch,
+  fsWatch,
+  workspaceCreate,
+  workspaceListRecent,
+  workspaceOpen,
+  workspaceRemoveRecent,
+  workspaceSetTrust,
+} from '@aster/contracts';
+import {
+  buildEditorPolicy,
+  createEditorSession,
+  saveEditorSession,
+  type EditorOpenFile,
+  type EditorSavePort,
+  type EditorSessionState,
+} from '@aster/editor-host';
+import {
+  createWorkspace,
+  createWorkspaceId,
+  createWorkspaceWatcher,
+  MAX_RECENT_PROJECTS,
+  openWorkspace,
+  readDirectory,
+  readTextFile,
+  refreshRecentProjectAvailability,
+  removeRecentProject,
+  saveTextFile,
+  setWorkspaceTrust,
+  toRecentProjectEntry,
+  upsertRecentProject,
+  type SavedTextFile,
+  type WorkspaceDescriptor,
+  type WorkspaceWatcher,
+  type WatchFactory,
+  type WorkspaceWatchEvent,
+} from '@aster/workspace-fs';
+import { stat } from 'node:fs/promises';
+import type { z } from 'zod';
+import { assertFsOk, fsResultError } from './fs-errors.js';
+import type { RecentProjectStore } from './recent-store.js';
+
+type WorkspaceOpenRequest = z.infer<typeof workspaceOpen.request>;
+type WorkspaceCreateRequest = z.infer<typeof workspaceCreate.request>;
+type WorkspaceListRecentRequest = z.infer<typeof workspaceListRecent.request>;
+type WorkspaceRemoveRecentRequest = z.infer<typeof workspaceRemoveRecent.request>;
+type WorkspaceSetTrustRequest = z.infer<typeof workspaceSetTrust.request>;
+type FsReadDirRequest = z.infer<typeof fsReadDir.request>;
+type FsReadFileRequest = z.infer<typeof fsReadFile.request>;
+type FsSaveRequest = z.infer<typeof fsSave.request>;
+type FsWatchRequest = z.infer<typeof fsWatch.request>;
+type FsUnwatchRequest = z.infer<typeof fsUnwatch.request>;
+
+/** 监听事件出口：K2 目前未定义 fs 事件通道，由主进程决定是否接线 */
+export interface WatchEventBatch {
+  readonly subscriptionId: string;
+  readonly workspaceId: string;
+  readonly events: readonly WorkspaceWatchEvent[];
+}
+export type WatchEventSink = (batch: WatchEventBatch) => void;
+
+export interface WorkspaceHostOptions {
+  readonly store: RecentProjectStore;
+  readonly now?: () => number;
+  readonly onWatchEvent?: WatchEventSink;
+  /** 测试注入假 watcher；生产使用 workspace-fs 默认实现 */
+  readonly watchFactory?: WatchFactory;
+  readonly onStoreCorrupt?: () => void;
+}
+
+export interface WorkspaceHost {
+  readonly workspace: {
+    open(request: WorkspaceOpenRequest): Promise<unknown>;
+    create(request: WorkspaceCreateRequest): Promise<unknown>;
+    listRecent(request: WorkspaceListRecentRequest): Promise<unknown>;
+    removeRecent(request: WorkspaceRemoveRecentRequest): Promise<unknown>;
+    setTrust(request: WorkspaceSetTrustRequest): Promise<unknown>;
+  };
+  readonly fs: {
+    readDir(request: FsReadDirRequest): Promise<unknown>;
+    readFile(request: FsReadFileRequest): Promise<unknown>;
+    save(request: FsSaveRequest): Promise<unknown>;
+    watch(request: FsWatchRequest): Promise<unknown>;
+    unwatch(request: FsUnwatchRequest): Promise<unknown>;
+  };
+  dispose(): Promise<void>;
+}
+
+interface WatcherHandle {
+  readonly workspaceId: string;
+  readonly watcher: WorkspaceWatcher;
+}
+
+const UNKNOWN_WORKSPACE = 'unknown_workspace';
+
+export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHost {
+  // workspaceId 只在本进程内有效：descriptor 是“本次运行已打开”的凭证
+  const descriptors = new Map<string, WorkspaceDescriptor>();
+  const watchers = new Map<string, WatcherHandle>();
+
+  function requireDescriptor(
+    workspaceId: string,
+    traceId: string,
+    channel: string,
+  ): WorkspaceDescriptor {
+    const descriptor = descriptors.get(workspaceId);
+    if (descriptor === undefined) {
+      throw createAppError('ASTER-FS-INVALID-ARGS', traceId, {
+        channel,
+        reason: UNKNOWN_WORKSPACE,
+      });
+    }
+    return descriptor;
+  }
+
+  function requireRoot(
+    descriptor: WorkspaceDescriptor,
+    traceId: string,
+    channel: string,
+  ): NonNullable<WorkspaceDescriptor['roots'][number]> {
+    const root = descriptor.roots[0];
+    if (root === undefined) {
+      throw createAppError('ASTER-FS-INVALID-ARGS', traceId, { channel, reason: 'empty_roots' });
+    }
+    return root;
+  }
+
+  async function remember(descriptor: WorkspaceDescriptor): Promise<void> {
+    try {
+      const loaded = await options.store.load();
+      if (loaded.corrupt) {
+        options.onStoreCorrupt?.();
+      }
+      const next = upsertRecentProject(
+        loaded.entries,
+        toRecentProjectEntry({ path: descriptor.rootPath, lastOpenedAt: descriptor.openedAt }),
+      );
+      await options.store.save(next);
+    } catch {
+      // 最近项目只是辅助信息，持久化失败不应让“打开工作区”失败
+      options.onStoreCorrupt?.();
+    }
+  }
+
+  async function isAvailable(projectPath: string): Promise<boolean> {
+    try {
+      return (await stat(projectPath)).isDirectory();
+    } catch {
+      return false;
+    }
+  }
+
+  return {
+    workspace: {
+      async open(request) {
+        const result = await openWorkspace({
+          path: request.path,
+          ...(options.now === undefined ? {} : { now: options.now }),
+        });
+        const descriptor = assertFsOk(result, request.traceId, workspaceOpen.name, {
+          // workspace.open 仍保留过渡码，避免破坏既有前端分支
+          'ASTER-FS-NOT-A-DIRECTORY': 'ASTER-FS-NOT-DIRECTORY',
+        });
+        descriptors.set(descriptor.workspaceId, descriptor);
+        await remember(descriptor);
+        return {
+          workspaceId: descriptor.workspaceId,
+          rootPath: descriptor.rootPath,
+          trustState: descriptor.trustState,
+          readOnly: descriptor.readOnly,
+          hasGitDir: descriptor.hasGitDir,
+          openedAt: descriptor.openedAt,
+        };
+      },
+
+      async create(request) {
+        const result = await createWorkspace({
+          parentPath: request.parentPath,
+          name: request.name,
+          ...(options.now === undefined ? {} : { now: options.now }),
+        });
+        if (!result.ok) {
+          // 库把 EEXIST 归为 INVALID-ARGS + reason；契约要求可区分的 WORKSPACE-EXISTS
+          if (
+            result.error.code === 'ASTER-FS-INVALID-ARGS' &&
+            result.error.details?.['reason'] === 'already_exists'
+          ) {
+            throw createAppError('ASTER-WORKSPACE-EXISTS', request.traceId, {
+              channel: workspaceCreate.name,
+            });
+          }
+          throw fsResultError(result.error, request.traceId, workspaceCreate.name, {
+            'ASTER-FS-NOT-A-DIRECTORY': 'ASTER-FS-INVALID-ARGS',
+          });
+        }
+        const descriptor = result.value;
+        descriptors.set(descriptor.workspaceId, descriptor);
+        await remember(descriptor);
+        return { workspaceId: descriptor.workspaceId, rootPath: descriptor.rootPath };
+      },
+
+      async listRecent(request) {
+        const loaded = await options.store.load();
+        if (loaded.corrupt) {
+          // 损坏降级为空列表，前端仍能进入“选择目录”流程
+          options.onStoreCorrupt?.();
+        }
+        const refreshed = await refreshRecentProjectAvailability(loaded.entries, isAvailable);
+        const limit = request.limit ?? MAX_RECENT_PROJECTS;
+        return { items: refreshed.slice(0, limit) };
+      },
+
+      async removeRecent(request) {
+        const loaded = await options.store.load();
+        if (loaded.corrupt) {
+          options.onStoreCorrupt?.();
+        }
+        await options.store.save(removeRecentProject(loaded.entries, request.path));
+        return { ok: true } as const;
+      },
+
+      async setTrust(request) {
+        const descriptor = requireDescriptor(
+          request.workspaceId,
+          request.traceId,
+          workspaceSetTrust.name,
+        );
+        const next = setWorkspaceTrust(descriptor, request.trust);
+        descriptors.set(next.workspaceId, next);
+        return { workspaceId: next.workspaceId, trustState: next.trustState };
+      },
+    },
+
+    fs: {
+      async readDir(request) {
+        const descriptor = requireDescriptor(request.workspaceId, request.traceId, fsReadDir.name);
+        const root = requireRoot(descriptor, request.traceId, fsReadDir.name);
+        const result = await readDirectory({
+          root,
+          relativePath: request.path,
+          ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+          ...(request.pageSize === undefined ? {} : { limit: request.pageSize }),
+        });
+        return assertFsOk(result, request.traceId, fsReadDir.name, {
+          // fs.readDir 未声明 NOT-A-DIRECTORY，按参数错误暴露
+          'ASTER-FS-NOT-A-DIRECTORY': 'ASTER-FS-INVALID-ARGS',
+        });
+      },
+
+      async readFile(request) {
+        const descriptor = requireDescriptor(request.workspaceId, request.traceId, fsReadFile.name);
+        const root = requireRoot(descriptor, request.traceId, fsReadFile.name);
+        const result = await readTextFile({ root, relativePath: request.path });
+        return assertFsOk(result, request.traceId, fsReadFile.name, {
+          'ASTER-FS-NOT-A-DIRECTORY': 'ASTER-FS-INVALID-ARGS',
+        });
+      },
+
+      async save(request) {
+        const descriptor = requireDescriptor(request.workspaceId, request.traceId, fsSave.name);
+        const root = requireRoot(descriptor, request.traceId, fsSave.name);
+        // 写前双重校验：只读工作区与未信任工作区都必须在落盘前拒绝
+        if (descriptor.readOnly) {
+          throw createAppError('ASTER-FS-READ-ONLY', request.traceId, { channel: fsSave.name });
+        }
+        if (descriptor.trustState !== 'trusted') {
+          throw createAppError('ASTER-WORKSPACE-UNTRUSTED', request.traceId, {
+            channel: fsSave.name,
+          });
+        }
+
+        const opened: EditorOpenFile = {
+          path: request.path,
+          content: request.content,
+          sha256: request.expectedSha256 ?? '',
+          encoding: 'utf-8',
+          sizeBytes: 0,
+          readOnly: false,
+          readOnlyReasons: [],
+          warnings: [],
+        };
+        const policy = buildEditorPolicy({
+          file: opened,
+          workspaceReadOnly: descriptor.readOnly,
+          trustState: descriptor.trustState,
+        });
+        const session: EditorSessionState = {
+          ...createEditorSession(opened, policy),
+          // fs.save 是显式落盘请求，不依赖编辑器 reducer 的脏标记
+          phase: 'dirty',
+          baseSha256: request.expectedSha256 ?? null,
+        };
+
+        // 保存结果由端口回调写回；用对象持有以便在闭包外读取（避免控制流窄化误判）
+        const captured: { saved: SavedTextFile | null } = { saved: null };
+        const port: EditorSavePort = {
+          async save(editorRequest) {
+            const result = await saveTextFile({
+              root,
+              relativePath: editorRequest.path,
+              content: editorRequest.content,
+              ...(editorRequest.expectedSha256 === undefined
+                ? {}
+                : { expectedSha256: editorRequest.expectedSha256 }),
+              ...(editorRequest.overwrite === true ? { overwrite: true } : {}),
+            });
+            if (!result.ok) {
+              if (result.error.code === 'ASTER-FS-CHANGED') {
+                const disk = result.error.details?.['disk'];
+                return {
+                  ok: false,
+                  code: result.error.code,
+                  diskSha256: typeof disk === 'string' && disk !== 'missing' ? disk : null,
+                };
+              }
+              return { ok: false, code: result.error.code };
+            }
+            captured.saved = result.value;
+            return { ok: true, sha256: result.value.sha256 };
+          },
+        };
+
+        const flow = await saveEditorSession(
+          session,
+          port,
+          request.overwrite === true ? { overwrite: true } : {},
+        );
+
+        if (flow.outcome.kind === 'saved') {
+          const file = captured.saved;
+          if (file === null) {
+            throw createAppError('ASTER-INTERNAL', request.traceId, { channel: fsSave.name });
+          }
+          return {
+            path: file.path,
+            sha256: file.sha256,
+            sizeBytes: file.sizeBytes,
+            created: file.created,
+          };
+        }
+        if (flow.outcome.kind === 'conflict') {
+          throw createAppError('ASTER-FS-CHANGED', request.traceId, {
+            channel: fsSave.name,
+            diskSha256: flow.outcome.diskSha256 ?? 'missing',
+          });
+        }
+        if (flow.outcome.kind === 'failed') {
+          const parsed = ErrorCodeSchema.safeParse(flow.outcome.code);
+          if (parsed.success) {
+            throw createAppError(parsed.data, request.traceId, { channel: fsSave.name });
+          }
+          throw createAppError('ASTER-INTERNAL', request.traceId, {
+            channel: fsSave.name,
+            reason: flow.outcome.code,
+          });
+        }
+        // blocked：写前校验已覆盖 read-only；not-dirty 仅可能来自空内容边界
+        throw createAppError(
+          flow.outcome.reason === 'read-only' ? 'ASTER-FS-READ-ONLY' : 'ASTER-FS-INVALID-ARGS',
+          request.traceId,
+          { channel: fsSave.name, reason: flow.outcome.reason },
+        );
+      },
+
+      async watch(request) {
+        const descriptor = requireDescriptor(request.workspaceId, request.traceId, fsWatch.name);
+        const root = requireRoot(descriptor, request.traceId, fsWatch.name);
+        const subscriptionId = `sub_${createTraceId()}`;
+        const allowed = request.paths === undefined ? null : [...request.paths];
+        const result = await createWorkspaceWatcher({
+          root,
+          onChange: (events) => {
+            const filtered =
+              allowed === null
+                ? events
+                : events.filter((event) =>
+                    allowed.some(
+                      (prefix) => event.path === prefix || event.path.startsWith(`${prefix}/`),
+                    ),
+                  );
+            if (filtered.length === 0) {
+              return;
+            }
+            options.onWatchEvent?.({
+              subscriptionId,
+              workspaceId: request.workspaceId,
+              events: filtered,
+            });
+          },
+          ...(options.watchFactory === undefined ? {} : { watchFactory: options.watchFactory }),
+        });
+        const watcher = assertFsOk(result, request.traceId, fsWatch.name, {
+          'ASTER-FS-NOT-A-DIRECTORY': 'ASTER-FS-INVALID-ARGS',
+        });
+        watchers.set(subscriptionId, { workspaceId: request.workspaceId, watcher });
+        return { subscriptionId };
+      },
+
+      async unwatch(request) {
+        const handle = watchers.get(request.subscriptionId);
+        if (handle === undefined) {
+          // 契约声明幂等：重复取消不报错
+          return { ok: true } as const;
+        }
+        watchers.delete(request.subscriptionId);
+        await handle.watcher.close();
+        return { ok: true } as const;
+      },
+    },
+
+    async dispose() {
+      const handles = [...watchers.values()];
+      watchers.clear();
+      await Promise.all(handles.map((handle) => handle.watcher.close()));
+    },
+  };
+}
+
+/** 供 project.list 复用的稳定项目 ID（与 workspace.open 的 workspaceId 同一算法）。 */
+export function projectIdForPath(projectPath: string): string {
+  return createWorkspaceId(projectPath);
+}

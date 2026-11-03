@@ -25,6 +25,13 @@ export const IPC_PERMISSIONS = [
   'settings.read',
   'settings.write',
   'model.invoke',
+  'model.read',
+  // K1 产品面通道（K2 消费）：项目、会话、Agent 回合与审批
+  'project.read',
+  'session.read',
+  'session.write',
+  'agent.write',
+  'agent.approve',
 ] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 
