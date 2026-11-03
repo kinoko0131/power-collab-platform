@@ -1,0 +1,54 @@
+
+> @powercollab/admin-server@0.1.0 verify:concurrency /private/tmp/integ-s3/apps/admin-server
+> node --import ./src/ts-resolve.mjs scripts/verify-audit-concurrency.ts
+
+{
+  "concurrency": {
+    "requests": 20,
+    "httpStatuses": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "ok": 20,
+    "elapsedMs": 51,
+    "totalRows": 20,
+    "seqFirst": 1,
+    "seqLast": 20,
+    "seqContiguous": true,
+    "duplicates": 0,
+    "gaps": [],
+    "chainValid": true,
+    "brokenAt": null
+  },
+  "restart": {
+    "rowsAfterRestart": 20,
+    "seqLast": 20,
+    "hashLast": "9a643089f6e5e3745878000106049d2f186a26aa7fbe166da5ed3255d8c2cc83",
+    "chainValid": true
+  },
+  "tamper": {
+    "tamperedSeq": 3,
+    "tamperedEventId": "evt_d43a07ec-d9c0-4c86-a246-1bd3717791d6",
+    "chainValid": false,
+    "brokenAt": "evt_d43a07ec-d9c0-4c86-a246-1bd3717791d6",
+    "detected": true
+  }
+}
