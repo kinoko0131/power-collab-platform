@@ -271,7 +271,8 @@ export async function resolveIdentityDependency(
       explicitEnv,
     };
     if (options.onWarn === undefined) {
-      console.warn(JSON.stringify(event));
+      // 默认审计出口：stderr 单行 JSON（生产应注入正式审计通道）
+      process.stderr.write(`${JSON.stringify(event)}\n`);
     } else {
       options.onWarn(event);
     }
