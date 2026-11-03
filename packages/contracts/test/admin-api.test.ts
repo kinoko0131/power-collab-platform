@@ -9,6 +9,7 @@ import {
   ADMIN_ERROR_STATUS,
   AdminErrorSchema,
   AuditEventWriteSchema,
+  AuditExportQuerySchema,
   AuditPageSchema,
   DingTalkSnapshotSchema,
   EntitlementDecisionRequestSchema,
@@ -30,10 +31,10 @@ function omitKey<T extends Record<string, unknown>, K extends keyof T>(
 }
 
 describe('/admin/* 接口清单', () => {
-  it('恰好 8 个接口，method+path 唯一', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(8);
+  it('恰好 12 个接口：8 个治理端点 + 4 个收敛的列表端点，method+path 唯一', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(12);
     const keys = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
-    expect(new Set(keys).size).toBe(8);
+    expect(new Set(keys).size).toBe(12);
   });
 
   it('每个接口都声明请求/响应 schema 与至少一个已登记错误码', () => {
@@ -51,6 +52,28 @@ describe('/admin/* 接口清单', () => {
     const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
     expect(paths).toContain('GET /admin/entitlements/grants');
     expect(paths).toContain('POST /admin/audit/events');
+  });
+
+  it('前端此前直连的 4 条外部路径已收敛进契约', () => {
+    const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
+    expect(paths).toContain('GET /admin/departments');
+    expect(paths).toContain('GET /admin/members');
+    expect(paths).toContain('GET /market/packages');
+    expect(paths).toContain('GET /templates');
+  });
+
+  it('导出为 GET（不携带请求体），actor 由服务端从会话取', () => {
+    const exportEndpoint = ADMIN_ENDPOINTS.find((endpoint) => endpoint.id === 'auditExport');
+    expect(exportEndpoint?.method).toBe('GET');
+    const parsed = AuditExportQuerySchema.safeParse({
+      purpose: '季度合规检查',
+      role: 'ADM-AUD',
+      result: 'deny',
+    });
+    expect(parsed.success).toBe(true);
+    // 旧契约的 body 形状（含 actor 对象）已移除：actor 不再由客户端提交
+    expect(Object.keys(AuditExportQuerySchema.shape)).not.toContain('actor');
+    expect(Object.keys(AuditExportQuerySchema.shape)).toContain('purpose');
   });
 });
 

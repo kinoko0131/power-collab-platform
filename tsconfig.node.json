@@ -11,6 +11,8 @@
     "apps/desktop/src/workers/**/*.ts",
     "apps/desktop/src/renderer/**/*.test.ts",
     "packages/*/src/**/*.ts",
+    "apps/admin-server/src/**/*.ts",
+    "apps/admin-server/test/**/*.ts",
     "test/unit/**/*.ts",
     "test/contract/**/*.ts",
     "test/security/**/*.ts",

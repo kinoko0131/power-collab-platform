@@ -82,6 +82,15 @@ importers:
         specifier: 2.1.9
         version: 2.1.9(@types/node@22.10.2)(jsdom@25.0.1)
 
+  apps/admin-server:
+    dependencies:
+      '@aster/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
+
   apps/desktop:
     dependencies:
       '@aster/agent-runtime':

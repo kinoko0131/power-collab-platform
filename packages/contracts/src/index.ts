@@ -15,4 +15,6 @@ export * from './ipc/host.js';
 export * from './ipc/registry.js';
 export * from './ipc/public-api.js';
 export * from './agent-protocol.js';
+export * from './admin-base.js';
+export * from './admin-catalog.js';
 export * from './admin-api.js';

@@ -1,56 +1,22 @@
 /**
- * `/admin/*` HTTP 契约定稿（spec/25 补充）。8 个接口的唯一 schema 来源。
- * 管理后台前端与真实后端（K1/K2）都只允许从这里导入请求/响应类型。
+ * `/admin/*` HTTP 契约。8 个治理端点 + 4 个从「契约外调用」收敛而来的列表端点，
+ * 共 12 条为唯一 schema 来源。管理后台前端与真实后端都只允许从这里导入请求/响应类型。
  *
  * 作者：Sam（@sam）
  */
 import { z, type ZodTypeAny } from 'zod';
-
-/** 后台角色（与 admin-console 的 RoleId 保持一致） */
-export const ADMIN_ROLES = [
-  'ADM-SUPER',
-  'ADM-ORG',
-  'ADM-DEPT',
-  'ADM-TPL',
-  'ADM-REV',
-  'ADM-AUD',
-  'ADM-USER',
-] as const;
-export const AdminRoleSchema = z.enum(ADMIN_ROLES);
-
-/**
- * 后台 HTTP 错误码：与 401/403/503 的映射是契约的一部分。
- * 注意这些码不进入 IPC 的 `ERROR_REGISTRY`（后者仅承载 ASTER-* 应用错误）。
- */
-export const ADMIN_ERROR_CODE_VALUES = [
-  'UNAUTHENTICATED',
-  'REASON_REQUIRED',
-  'APPROVAL_SELF_DENIED',
-  'SCOPE_DENIED',
-  'ROLE_ESCALATION_DENIED',
-  'NOT_FOUND',
-  'SERVICE_BUSY',
-] as const;
-export type AdminErrorCode = (typeof ADMIN_ERROR_CODE_VALUES)[number];
-export const AdminErrorCodeSchema = z.enum(ADMIN_ERROR_CODE_VALUES);
-
-/** 错误码 → HTTP 状态码的唯一映射 */
-export const ADMIN_ERROR_STATUS: Readonly<Record<AdminErrorCode, number>> = Object.freeze({
-  UNAUTHENTICATED: 401,
-  REASON_REQUIRED: 400,
-  APPROVAL_SELF_DENIED: 403,
-  SCOPE_DENIED: 403,
-  ROLE_ESCALATION_DENIED: 403,
-  NOT_FOUND: 404,
-  SERVICE_BUSY: 503,
-});
-
-export const AdminErrorSchema = z.object({
-  code: AdminErrorCodeSchema,
-  message: z.string().min(1),
-});
-
-const IsoDateTimeSchema = z.string().datetime({ offset: true });
+import {
+  AdminRoleSchema,
+  IsoDateTimeSchema,
+  pagedSchema,
+  type AdminErrorCode,
+} from './admin-base.js';
+import {
+  PackagePageSchema,
+  PackageQuerySchema,
+  TemplateItemSchema,
+  TemplateQuerySchema,
+} from './admin-catalog.js';
 
 /* ------------------------------ 会话与组织 ------------------------------ */
 
@@ -192,10 +158,14 @@ export const AuditPageSchema = z.object({
   snapshotAt: IsoDateTimeSchema,
 });
 
-export const AuditExportRequestSchema = z.object({
-  query: AuditQuerySchema,
+/**
+ * 导出请求：GET 不能携带请求体（HTTP 语义未定义，fetch 直接报错），
+ * 故原 `AuditExportRequestSchema`（GET + body 含 actor）改为纯查询参数。
+ * `actor` 不再由客户端提交：服务端从会话取身份，避免「前端自报身份 = 提权」；
+ * `role` 仍由客户端声明，但必须是会话实际持有的角色，否则 403 SCOPE_DENIED。
+ */
+export const AuditExportQuerySchema = AuditQuerySchema.extend({
   purpose: z.string().min(1),
-  actor: CurrentUserSchema,
   role: AdminRoleSchema,
 });
 
@@ -253,6 +223,20 @@ export const MemberSchema = z.object({
   entitlements: z.array(LicenseItemSchema),
 });
 
+export const EntitlementRequestsQuerySchema = z.object({
+  status: EntitlementRequestStatusSchema.optional(),
+});
+
+/** 成员查询：`q` 匹配姓名/工号，`deptId` 含子树，`cursor` 为不透明游标 */
+export const MemberQuerySchema = z.object({
+  q: z.string().min(1).optional(),
+  deptId: z.string().min(1).optional(),
+  role: AdminRoleSchema.optional(),
+  status: z.enum(['active', 'disabled', 'left']).optional(),
+  cursor: z.string().min(1).optional(),
+  limit: z.number().int().positive().max(100).optional(),
+});
+
 export const DingTalkSnapshotSchema = z.object({
   org: OrgSummarySchema,
   departments: z.array(DepartmentNodeSchema),
@@ -260,7 +244,7 @@ export const DingTalkSnapshotSchema = z.object({
   syncedAt: IsoDateTimeSchema,
 });
 
-/* ------------------------------ 8 个接口 ------------------------------ */
+/* ------------------------------ 接口清单 ------------------------------ */
 
 export interface AdminEndpoint {
   readonly id: string;
@@ -285,7 +269,7 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     id: 'entitlementRequests',
     method: 'GET',
     path: '/admin/entitlements/requests',
-    request: z.object({ status: EntitlementRequestStatusSchema.optional() }),
+    request: EntitlementRequestsQuerySchema,
     response: z.array(EntitlementRequestSchema),
     errorCodes: ['UNAUTHENTICATED', 'SCOPE_DENIED'],
   },
@@ -304,6 +288,9 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     request: EntitlementDecisionRequestSchema,
     response: EntitlementDecisionResponseSchema,
     errorCodes: [
+      'UNAUTHENTICATED',
+      'INVALID_REQUEST',
+      'SCOPE_DENIED',
       'REASON_REQUIRED',
       'APPROVAL_SELF_DENIED',
       'ROLE_ESCALATION_DENIED',
@@ -317,15 +304,15 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     path: '/admin/audit',
     request: AuditQuerySchema,
     response: AuditPageSchema,
-    errorCodes: ['UNAUTHENTICATED', 'SCOPE_DENIED'],
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
   },
   {
     id: 'auditExport',
     method: 'GET',
     path: '/admin/audit/export',
-    request: AuditExportRequestSchema,
+    request: AuditExportQuerySchema,
     response: AuditExportResponseSchema,
-    errorCodes: ['SCOPE_DENIED'],
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
   },
   {
     id: 'auditEventWrite',
@@ -341,6 +328,62 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     path: '/admin/dingtalk/snapshot',
     request: z.object({}),
     response: DingTalkSnapshotSchema,
-    errorCodes: ['SCOPE_DENIED', 'SERVICE_BUSY'],
+    errorCodes: ['UNAUTHENTICATED', 'SCOPE_DENIED', 'SERVICE_BUSY'],
+  },
+
+  /* --------- 以下 4 条原属「契约外调用」，收敛后与服务端同源 --------- */
+  {
+    id: 'departments',
+    method: 'GET',
+    path: '/admin/departments',
+    request: z.object({}),
+    response: z.array(DepartmentNodeSchema),
+    errorCodes: ['UNAUTHENTICATED', 'SCOPE_DENIED'],
+  },
+  {
+    id: 'members',
+    method: 'GET',
+    path: '/admin/members',
+    request: MemberQuerySchema,
+    response: pagedSchema(MemberSchema),
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
+  },
+  {
+    id: 'packages',
+    method: 'GET',
+    path: '/market/packages',
+    request: PackageQuerySchema,
+    response: PackagePageSchema,
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
+  },
+  {
+    id: 'templates',
+    method: 'GET',
+    path: '/templates',
+    request: TemplateQuerySchema,
+    response: z.array(TemplateItemSchema),
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
   },
 ]);
+
+/* ---------------- 类型导出：一律从 schema 推导，禁止手写重复结构 ---------------- */
+
+export type OrgSummary = z.infer<typeof OrgSummarySchema>;
+export type LicenseItem = z.infer<typeof LicenseItemSchema>;
+export type CurrentUser = z.infer<typeof CurrentUserSchema>;
+export type Session = z.infer<typeof SessionSchema>;
+export type EntitlementRequestStatus = z.infer<typeof EntitlementRequestStatusSchema>;
+export type EntitlementRequest = z.infer<typeof EntitlementRequestSchema>;
+export type EntitlementGrant = z.infer<typeof EntitlementGrantSchema>;
+export type EntitlementDecisionRequest = z.infer<typeof EntitlementDecisionRequestSchema>;
+export type EntitlementDecisionResponse = z.infer<typeof EntitlementDecisionResponseSchema>;
+export type AuditQuery = z.infer<typeof AuditQuerySchema>;
+export type AuditEvent = z.infer<typeof AuditEventSchema>;
+export type AuditPage = z.infer<typeof AuditPageSchema>;
+export type AuditExportQuery = z.infer<typeof AuditExportQuerySchema>;
+export type AuditExportResponse = z.infer<typeof AuditExportResponseSchema>;
+export type AuditEventWrite = z.infer<typeof AuditEventWriteSchema>;
+export type EntitlementRequestsQuery = z.infer<typeof EntitlementRequestsQuerySchema>;
+export type Member = z.infer<typeof MemberSchema>;
+export type MemberQuery = z.infer<typeof MemberQuerySchema>;
+export type DingTalkSnapshot = z.infer<typeof DingTalkSnapshotSchema>;

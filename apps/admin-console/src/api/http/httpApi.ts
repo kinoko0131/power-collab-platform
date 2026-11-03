@@ -1,7 +1,7 @@
 /**
- * 真实后端适配器骨架。
- * 接口路径严格优先采用 docs/spec/25（市场）、docs/spec/15 §6.6（/admin/audit）；
- * 成员、许可、导出接口在 spec 中尚未定稿，已在 reports/admin-console/contract-requests.md 登记。
+ * 真实后端适配器。
+ * 端点路径统一来自 `endpoints.ts`（与 packages/contracts 的 ADMIN_ENDPOINTS 逐条对照），
+ * 不再有任何「契约外偷偷调用」的字面量路径。
  * 作者：Sam（@sam）
  */
 import type {
@@ -25,6 +25,7 @@ import type {
   Session,
   TemplateItem,
 } from '../types';
+import { ADMIN_PATHS, decisionPath } from './endpoints';
 
 export class HttpApiError extends Error implements ApiErrorShape {
   public readonly code: string;
@@ -82,16 +83,16 @@ export class HttpAdminApi implements AdminApi {
   }
 
   public getSession(): Promise<Session> {
-    return this.request<Session>('/me');
+    return this.request<Session>(ADMIN_PATHS.session);
   }
 
   public getDepartments(): Promise<DepartmentNode[]> {
-    return this.request<DepartmentNode[]>('/admin/departments');
+    return this.request<DepartmentNode[]>(ADMIN_PATHS.departments);
   }
 
   public listMembers(query: MemberQuery): Promise<Paged<Member>> {
     return this.request<Paged<Member>>(
-      `/admin/members${buildQuery({
+      `${ADMIN_PATHS.members}${buildQuery({
         q: query.q,
         deptId: query.deptId,
         role: query.role,
@@ -102,35 +103,40 @@ export class HttpAdminApi implements AdminApi {
     );
   }
 
+  /** status 过滤不下发到服务端：与 Mock 保持一致，由页面按状态筛选 */
   public listEntitlementRequests(): Promise<EntitlementRequest[]> {
-    return this.request<EntitlementRequest[]>('/admin/entitlements/requests?status=pending');
+    return this.request<EntitlementRequest[]>(ADMIN_PATHS.entitlementRequests);
   }
 
   listGrants(): Promise<EntitlementGrant[]> {
-    return this.request<EntitlementGrant[]>('/admin/entitlements/grants');
+    return this.request<EntitlementGrant[]>(ADMIN_PATHS.entitlementGrants);
   }
 
   /** 真实后端：未认证请求通常由服务端在 401 处留痕；此调用失败不阻断登录跳转 */
   async logAuthEvent(input: AuthDeniedInput): Promise<void> {
-    await this.request<{ ok: boolean }>('/admin/audit/events', {
+    await this.request<{ ok: boolean }>(ADMIN_PATHS.auditEventWrite, {
       method: 'POST',
       body: JSON.stringify({ action: 'auth.guard', result: 'deny', route: input.route }),
     });
   }
 
   public decideEntitlement(input: EntitlementDecisionInput): Promise<EntitlementDecisionResult> {
-    return this.request<EntitlementDecisionResult>(
-      `/admin/entitlements/${encodeURIComponent(input.requestId)}/decision`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ decision: input.decision, reason: input.reason }),
-      },
-    );
+    return this.request<EntitlementDecisionResult>(decisionPath(input.requestId), {
+      method: 'POST',
+      // 契约为准：请求体必须带 requestId + actorId/actorName，服务端会用会话身份复核
+      body: JSON.stringify({
+        requestId: input.requestId,
+        decision: input.decision,
+        reason: input.reason,
+        actorId: input.actorId,
+        actorName: input.actorName,
+      }),
+    });
   }
 
   public listPackages(query: PackageQuery): Promise<Paged<PackageSummary>> {
     return this.request<Paged<PackageSummary>>(
-      `/market/packages${buildQuery({
+      `${ADMIN_PATHS.packages}${buildQuery({
         type: query.type,
         q: query.q,
         status: query.status,
@@ -143,13 +149,13 @@ export class HttpAdminApi implements AdminApi {
 
   public listTemplates(query?: { q?: string; category?: string }): Promise<TemplateItem[]> {
     return this.request<TemplateItem[]>(
-      `/templates${buildQuery({ q: query?.q, category: query?.category })}`,
+      `${ADMIN_PATHS.templates}${buildQuery({ q: query?.q, category: query?.category })}`,
     );
   }
 
   public listAudit(query: AuditQuery): Promise<AuditPage> {
     return this.request<AuditPage>(
-      `/admin/audit${buildQuery({
+      `${ADMIN_PATHS.auditList}${buildQuery({
         from: query.from,
         to: query.to,
         actorId: query.actorId,
@@ -162,13 +168,20 @@ export class HttpAdminApi implements AdminApi {
   }
 
   public exportAudit(input: AuditExportInput): Promise<AuditExportResult> {
-    return this.request<AuditExportResult>('/admin/audit/export', {
-      method: 'POST',
-      body: JSON.stringify({
-        format: 'csv',
-        filter: input.query,
+    // 契约为准：GET + 查询参数。导出人身份不随请求上送，服务端从会话取，防止自报身份提权；
+    // role 必须与查询串一并上送，服务端会校验该角色确实属于当前会话。
+    return this.request<AuditExportResult>(
+      `${ADMIN_PATHS.auditExport}${buildQuery({
         purpose: input.purpose,
-      }),
-    });
+        role: input.role,
+        from: input.query.from,
+        to: input.query.to,
+        actorId: input.query.actorId,
+        action: input.query.action,
+        result: input.query.result,
+        cursor: input.query.cursor,
+        limit: input.query.limit,
+      })}`,
+    );
   }
 }

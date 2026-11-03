@@ -1,0 +1,345 @@
+/**
+ * 服务端鉴权/授权用例（黑盒 HTTP）。
+ * 目标：**拒绝路径**与成功路径同等覆盖——401、角色不足 403、许可 deny 403 且无数据、
+ * 自审/越级 403、导出角色校验 403，以及全部拒绝事件都进了同一条审计链。
+ * 作者：Sam（@sam）
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ADMIN_ENDPOINTS } from '@aster/contracts';
+import type { ServerConfig } from '../src/config.js';
+import { allAuditRows } from '../src/db/audit-repository.js';
+import { openDatabase } from '../src/db/database.js';
+import { getOrg } from '../src/db/repository.js';
+import { assertContractAlignment, buildRoutes } from '../src/http/router.js';
+import { startAdminServer, type RunningServer } from '../src/http/server.js';
+import { SESSION_COOKIE, issueSession } from '../src/http/session.js';
+import { seedAll } from '../src/seed.js';
+
+const CONFIG: ServerConfig = {
+  port: 0,
+  host: '127.0.0.1',
+  dbPath: ':memory:',
+  devLogin: true,
+  consoleOrigin: 'http://127.0.0.1:5174',
+  sessionTtlSeconds: 3600,
+  bodyLimitBytes: 64 * 1024,
+};
+
+let running: RunningServer;
+let api: string;
+let origin: string;
+
+interface CallResult {
+  readonly status: number;
+  readonly json: Record<string, unknown> | null;
+  readonly text: string;
+  readonly headers: Headers;
+}
+
+async function call(
+  path: string,
+  init: { readonly cookie?: string; readonly method?: string; readonly body?: unknown } = {},
+): Promise<CallResult> {
+  const headers: Record<string, string> = {};
+  if (init.cookie !== undefined) headers['cookie'] = init.cookie;
+  const requestInit: RequestInit = { method: init.method ?? 'GET', headers, redirect: 'manual' };
+  if (init.body !== undefined) {
+    headers['content-type'] = 'application/json';
+    requestInit.body = JSON.stringify(init.body);
+  }
+  const res = await fetch(`${api}${path}`, requestInit);
+  const text = await res.text();
+  const json = text.length > 0 ? (JSON.parse(text) as Record<string, unknown>) : null;
+  return { status: res.status, json, text, headers: res.headers };
+}
+
+/** 直接签发会话，等价于开发登录页点选人物后的结果 */
+function cookieFor(userId: string): string {
+  const issued = issueSession(running.db, CONFIG, userId, new Date());
+  if (!issued) throw new Error(`无法为 ${userId} 签发会话`);
+  return `${SESSION_COOKIE}=${issued.sid}`;
+}
+
+function decisionBody(userId: string, name: string, requestId: string): Record<string, unknown> {
+  return {
+    requestId,
+    decision: 'allow',
+    reason: '本机联调验证审批链路',
+    actorId: userId,
+    actorName: name,
+  };
+}
+
+function rejectionDetail(action: string): string[] {
+  return allAuditRows(running.db)
+    .filter((row) => row.action === action && row.result === 'deny')
+    .map((row) => row.detail);
+}
+
+beforeAll(async () => {
+  const db = openDatabase(':memory:');
+  seedAll(db);
+  running = await startAdminServer({ ...CONFIG }, db);
+  api = `http://127.0.0.1:${running.port}/api/v1`;
+  origin = `http://127.0.0.1:${running.port}`;
+});
+
+afterAll(async () => {
+  await running.close();
+});
+
+describe('契约对齐', () => {
+  it('12 条契约端点在服务端全部实现，method/path 逐字一致', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(12);
+    expect(() => assertContractAlignment(buildRoutes())).not.toThrow();
+  });
+
+  it('登录入口存在：GET / 返回开发登录页，SSO 入口 302 到选择页（不再 404）', async () => {
+    const page = await fetch(origin);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('本机开发登录');
+    const start = await fetch(`${api}/auth/dingtalk/start?redirect=%23%2Fworkbench`, {
+      redirect: 'manual',
+    });
+    expect(start.status).toBe(302);
+    expect(start.headers.get('location')).toBe('/dev-login?redirect=%23%2Fworkbench');
+  });
+});
+
+describe('S3 三组拒绝证据', () => {
+  it('① 未登录：401 UNAUTHENTICATED，且写入 auth.guard 拒绝事件', async () => {
+    const before = allAuditRows(running.db).length;
+    const result = await call('/admin/audit');
+    expect(result.status).toBe(401);
+    expect(result.json?.['code']).toBe('UNAUTHENTICATED');
+    const rows = allAuditRows(running.db);
+    expect(rows.length).toBe(before + 1);
+    const last = rows[rows.length - 1];
+    expect(last?.action).toBe('auth.guard');
+    expect(last?.result).toBe('deny');
+    expect(last?.actorId).toBe('anon');
+    expect(last?.targetId).toBe('/api/v1/admin/audit');
+  });
+
+  it('② 已登录但角色不足：403 SCOPE_DENIED，并写入 authz.reject', async () => {
+    const cookie = cookieFor('u-user'); // ADM-USER 对 entitlement 只有 R，审批需 W
+    const result = await call('/admin/entitlements/req-001/decision', {
+      cookie,
+      method: 'POST',
+      body: decisionBody('u-user', '周洋', 'req-001'),
+    });
+    expect(result.status).toBe(403);
+    expect(result.json?.['code']).toBe('SCOPE_DENIED');
+    expect(rejectionDetail('authz.reject').some((detail) => detail.includes('角色不足'))).toBe(
+      true,
+    );
+  });
+
+  it('③ 许可 effect=deny：拒绝且**不返回任何数据**（不是空列表）', async () => {
+    const cookie = cookieFor('u-aud-denied'); // ADM-AUD + user 级 deny(audit)
+    const result = await call('/admin/audit', { cookie });
+    expect(result.status).toBe(403);
+    expect(result.json?.['code']).toBe('SCOPE_DENIED');
+    // 无 items / chainValid / snapshotAt：不能用「空结果」掩盖拒绝
+    expect(result.json).not.toHaveProperty('items');
+    expect(result.json).not.toHaveProperty('chainValid');
+    expect(result.text).not.toContain('"items"');
+    expect(
+      rejectionDetail('authz.reject').some((detail) => detail.includes('许可被显式拒绝')),
+    ).toBe(true);
+  });
+});
+
+describe('审批业务前置（服务端权威）', () => {
+  it('自审冲突：申请人是审批人本人 → 403 APPROVAL_SELF_DENIED', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call('/admin/entitlements/req-003/decision', {
+      cookie,
+      method: 'POST',
+      body: decisionBody('u-dept', '王强', 'req-003'),
+    });
+    expect(result.status).toBe(403);
+    expect(result.json?.['code']).toBe('APPROVAL_SELF_DENIED');
+  });
+
+  it('角色越级：需 ADM-SUPER 的申请不能被 ADM-DEPT 审批 → 403 ROLE_ESCALATION_DENIED', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call('/admin/entitlements/req-002/decision', {
+      cookie,
+      method: 'POST',
+      body: decisionBody('u-dept', '王强', 'req-002'),
+    });
+    expect(result.status).toBe(403);
+    expect(result.json?.['code']).toBe('ROLE_ESCALATION_DENIED');
+  });
+
+  it('冒充身份：请求体 actorId 与会话不一致 → 403，且不落 grant', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call('/admin/entitlements/req-001/decision', {
+      cookie,
+      method: 'POST',
+      body: decisionBody('u-super', '张启明', 'req-001'),
+    });
+    expect(result.status).toBe(403);
+    expect(result.json?.['code']).toBe('SCOPE_DENIED');
+    const grants = await call('/admin/entitlements/grants', { cookie });
+    const items = grants.json as unknown as Array<Record<string, unknown>>;
+    expect(items.some((grant) => grant['requestId'] === 'req-001')).toBe(false);
+  });
+
+  it('理由 <5 字 → 400 REASON_REQUIRED（不是 403）', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call('/admin/entitlements/req-004/decision', {
+      cookie,
+      method: 'POST',
+      body: { ...decisionBody('u-dept', '王强', 'req-004'), reason: '同意' },
+    });
+    expect(result.status).toBe(400);
+    expect(result.json?.['code']).toBe('REASON_REQUIRED');
+  });
+});
+
+describe('导出角色校验', () => {
+  it('ADM-DEPT 只有 R，不足以导出 → 403', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call(
+      `/admin/audit/export?purpose=${encodeURIComponent('季度合规检查')}&role=ADM-DEPT`,
+      { cookie },
+    );
+    expect(result.status).toBe(403);
+    expect(result.json?.['code']).toBe('SCOPE_DENIED');
+  });
+
+  it('声明未持有的高权角色（ADM-SUPER）→ 403', async () => {
+    const cookie = cookieFor('u-aud');
+    const result = await call(
+      `/admin/audit/export?purpose=${encodeURIComponent('季度合规检查')}&role=ADM-SUPER`,
+      { cookie },
+    );
+    expect(result.status).toBe(403);
+    expect(result.json?.['code']).toBe('SCOPE_DENIED');
+    expect(
+      rejectionDetail('authz.reject').some((detail) => detail.includes('不属于当前会话')),
+    ).toBe(true);
+  });
+
+  it('ADM-AUD 导出成功：200 + CSV，且审计链记 audit.export', async () => {
+    const cookie = cookieFor('u-aud');
+    const result = await call(
+      `/admin/audit/export?purpose=${encodeURIComponent('季度合规检查')}&role=ADM-AUD`,
+      { cookie },
+    );
+    expect(result.status).toBe(200);
+    expect(result.json?.['rowCount']).toBeGreaterThan(0);
+    expect(String(result.json?.['csv'])).toContain('eventId');
+    const rows = allAuditRows(running.db);
+    expect(rows.some((row) => row.action === 'audit.export' && row.result === 'allow')).toBe(true);
+  });
+});
+
+describe('成功路径与数据可见性', () => {
+  it('ADM-DEPT 审批本部门子树内的申请：200 + grant 落库', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call('/admin/entitlements/req-001/decision', {
+      cookie,
+      method: 'POST',
+      body: decisionBody('u-dept', '王强', 'req-001'),
+    });
+    expect(result.status).toBe(200);
+    expect(result.json?.['status']).toBe('approved');
+    expect(result.json?.['auditEventId']).toMatch(/^evt_/);
+    const grant = result.json?.['grant'] as Record<string, unknown> | null;
+    expect(grant?.['requestId']).toBe('req-001');
+    expect(grant?.['grantedBy']).toBe('u-dept');
+  });
+
+  it('重复审批同一申请 → 400 INVALID_REQUEST', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call('/admin/entitlements/req-001/decision', {
+      cookie,
+      method: 'POST',
+      body: decisionBody('u-dept', '王强', 'req-001'),
+    });
+    expect(result.status).toBe(400);
+    expect(result.json?.['code']).toBe('INVALID_REQUEST');
+  });
+
+  it('审计查询：ADM-AUD 200，chainValid=true，拒绝事件可查', async () => {
+    const cookie = cookieFor('u-aud');
+    const result = await call('/admin/audit?limit=100', { cookie });
+    expect(result.status).toBe(200);
+    expect(result.json?.['chainValid']).toBe(true);
+    const items = result.json?.['items'] as Array<Record<string, unknown>>;
+    expect(items.some((item) => item['result'] === 'deny')).toBe(true);
+  });
+
+  it('部门树按 dept 范围裁剪：ADM-DEPT 看不到集团总部与兄弟部门', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call('/admin/departments', { cookie });
+    expect(result.status).toBe(200);
+    const roots = result.json as unknown as Array<Record<string, unknown>>;
+    expect(roots.map((node) => node['deptId'])).toEqual(['dept-it']);
+    const children = roots[0]?.['children'] as Array<Record<string, unknown>>;
+    expect(children.map((node) => node['deptId'])).toEqual(['dept-it-ai']);
+  });
+
+  it('成员分页按 dept 范围裁剪（3 人）', async () => {
+    const cookie = cookieFor('u-dept');
+    const result = await call('/admin/members?limit=2', { cookie });
+    expect(result.status).toBe(200);
+    expect(result.json?.['total']).toBe(3);
+    expect((result.json?.['items'] as unknown[]).length).toBe(2);
+    expect(result.json?.['nextCursor']).toBe('2');
+  });
+
+  it('收敛端点 /market/packages 与 /templates 返回种子数据', async () => {
+    const cookie = cookieFor('u-user');
+    const packages = await call('/market/packages?type=plugin', { cookie });
+    expect(packages.status).toBe(200);
+    expect(packages.json?.['total']).toBe(1);
+    const templates = await call('/templates', { cookie });
+    expect(templates.status).toBe(200);
+    expect((templates.json as unknown as unknown[]).length).toBe(2);
+  });
+
+  it('钉钉快照是契约形状 {org,departments,members,syncedAt}', async () => {
+    const cookie = cookieFor('u-super');
+    const result = await call('/admin/dingtalk/snapshot', { cookie });
+    expect(result.status).toBe(200);
+    expect(Object.keys(result.json ?? {}).sort()).toEqual(
+      ['departments', 'members', 'org', 'syncedAt'].sort(),
+    );
+  });
+
+  it('/me 返回会话：身份、组织与许可全部来自服务端', async () => {
+    const cookie = cookieFor('u-aud-denied');
+    const result = await call('/me', { cookie });
+    expect(result.status).toBe(200);
+    const user = result.json?.['user'] as Record<string, unknown>;
+    expect(user['userId']).toBe('u-aud-denied');
+    const licenses = result.json?.['licenses'] as Array<Record<string, unknown>>;
+    expect(licenses.some((item) => item['effect'] === 'deny')).toBe(true);
+  });
+});
+
+describe('持久化：写 → 关库 → 重开 → 读回', () => {
+  it('SQLite 落盘后数据仍在（非内存/JSON 文件）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'admin-server-'));
+    const dbPath = join(dir, 'admin.db');
+    const first = openDatabase(dbPath);
+    seedAll(first);
+    first.close();
+
+    const second = openDatabase(dbPath);
+    expect(getOrg(second)?.name).toBe('华源能源集团');
+    const members = second.prepare('SELECT COUNT(*) AS total FROM member').get() as unknown as {
+      total: number;
+    };
+    expect(members.total).toBe(10);
+    second.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
