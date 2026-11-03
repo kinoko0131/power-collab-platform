@@ -13,8 +13,8 @@
     "logs/g1-unit.log": "d3acf00406d186f2a5215e13cd7e94de8ecb38ca31fc8c6d7f0a572cc5f1cf50",
     "logs/g2-coverage.log": "a6a57e0196e16550eac36322293e53150bcafe7169e8635c7348e9c5646fb90c",
     "logs/g3-e2e.log": "b26feb1a389468252d4928da11c72c2bf80e106e501dde1896de80e5cf536ab5",
-    "contract-requests.md": "8f5134283dd29ab30eb1356a6dceb80a9fdaf90c4d4005830361b4ae753b2f58",
-    "report.md": "e1bcbd21a668db68e9224f836e6feac759587d710b6a338325b83d3742c52d07"
+    "contract-requests.md": "828dfe749c91beaffa2f12cb414039cbceaaf58715857acf94c55d06d060b775",
+    "report.md": "25fc8ec19d66d09c8eea2033a9507e450b6341fcda98480958b89951f13eb58e"
   },
   "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292"
 }

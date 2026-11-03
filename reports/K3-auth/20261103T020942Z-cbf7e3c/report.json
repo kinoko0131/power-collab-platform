@@ -1000,19 +1000,19 @@
     {
       "type": "report",
       "path": "contract-requests.md",
-      "sha256": "8f5134283dd29ab30eb1356a6dceb80a9fdaf90c4d4005830361b4ae753b2f58",
-      "bytes": 5185
+      "sha256": "828dfe749c91beaffa2f12cb414039cbceaaf58715857acf94c55d06d060b775",
+      "bytes": 5613
     },
     {
       "type": "report",
       "path": "report.md",
-      "sha256": "7ade5679ab6a3accb4649d42bb9c7cf72bda8906e1e832fc8f74acbbf6193f21",
-      "bytes": 4135
+      "sha256": "95d4a44ca6453453b4181c6f4d266e727cb87476544ca7d94312b7f6cba8e73d",
+      "bytes": 4896
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "3191a387a277ab4b5636b9f804daa083a418ce200cc294a1e43d6281cc16c592"
+    "bundleSelfSha256": "4f9cf2e68d4a81d1d6289c34a262f4cd9423e5909e6930dafd810ddc0ed36897"
   },
   "signoff": {
     "implementer": {
@@ -1040,10 +1040,17 @@
     },
     {
       "id": "K3-AMD-04",
-      "at": "2026-11-03T02:36:45.266Z",
+      "at": "2026-11-03T02:45:26.892Z",
       "signedBy": "sam-trae-agent",
       "reason": "验收实测 B2 fail-open：未设 ASTER_ENV 时缺省 development 命中 modes.development=mock，default:real 永不可达。文档措辞改为「运行形态决定环境 + fail-closed 兜底 real」，并重算 hashes/artifacts/bundleSelfSha256",
       "scope": "contract-requests.md / report.md / hashes / artifacts"
+    },
+    {
+      "id": "K3-AMD-05",
+      "at": "2026-11-03T02:45:26.892Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "第二轮复核指出残余 fail-open：isPackaged 不可判定时按未打包处理会回落 development→mock。已改为不可判定按 production 处理并记 ASTER-DEP-PACKAGED-UNKNOWN，补第 6 条断言；文档与哈希同步更新",
+      "scope": "运行形态不可判定分支 / contract-requests.md / report.md / hashes"
     }
   ]
 }

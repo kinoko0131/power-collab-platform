@@ -1,0 +1,50 @@
+{
+  "ok": true,
+  "mode": "check",
+  "checked": 20,
+  "recorded": 12,
+  "warnings": [
+    {
+      "sha": "c83839e00aa97da4618d89ffcb0a539f6235ebb1",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "01c62f949cabccf24528b608623fb8df65042159",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "89a3991369000cc9cd5662c0338ff9aa41eaae0b",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "4a4c8ae31dc0f778d588894fef381c597861e3da",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "9b862b95be8dac9a763425a8698d77385b3b5f6b",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "99f5e28f17210c51ae8c846d1ff0b59d93be4492",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "11dd004187734533a48190b18653db980e024cec",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "b2e249598acd1f98065f72a1ead22845120e219a",
+      "reason": "no-audit-record"
+    }
+  ],
+  "strict": false
+}
+[hook-audit] checked=20 recorded=12 warnings=8
+[hook-audit] c83839e0 -> no-audit-record
+[hook-audit] 01c62f94 -> no-audit-record
+[hook-audit] 89a39913 -> no-audit-record
+[hook-audit] 4a4c8ae3 -> no-audit-record
+[hook-audit] 9b862b95 -> no-audit-record
+[hook-audit] 99f5e28f -> no-audit-record
+[hook-audit] 11dd0041 -> no-audit-record
+[hook-audit] b2e24959 -> no-audit-record

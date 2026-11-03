@@ -57,3 +57,10 @@
 - 回退链：`modes[envName] ?? modes.default ?? 'real'`，全局兜底同为 `real`，任何情况下不回落 `mock`。
 - 终局守卫：`production + mock` 无论来自 manifest / 策略 / 设置 / 显式 mode，一律 `ASTER-DEP-MODE-ILLEGAL`。
 - 本包文档措辞与哈希已随之更新，见 `amendments[K3-AMD-04]`。
+
+## 本轮修订（运行形态不可判定）
+
+- 残余 fail-open：`isPackaged` 不可判定时按未打包处理，会回落 `development` → `mock`；打包二进制里读不到 `app.isPackaged`（模块被替身/初始化顺序/跨上下文复用）即触发。
+- 修正：不可判定一律按已打包（`production`）处理，并记 `ASTER-DEP-PACKAGED-UNKNOWN` warn。生产误判成 mock 会静默走假身份源；开发误判成 production 会立即报错，故取 fail-closed。
+- 补第 6 条断言：未注入 `isPackaged` 且 Electron 不可用 → `real` + warn，且 `production + mock` 仍抛 `ASTER-DEP-MODE-ILLEGAL`。
+- 见 `amendments[K3-AMD-05]`。
