@@ -52,8 +52,14 @@
 
 ## K 线（并行交付项）
 
-> 本表为新登记：K 线此前未在本看板成表（K1/K2 仍待登记），本行只登记**已核实**事实。
+> 本表为新增登记：K 线此前未在本看板成表。**只登记事实**：状态取自 2026-11-03 用户口径；「项」在仓库无直接证据处标注「待确认」，不预写结论。
 
 | 编号 | 项 | 状态 | 说明 | 证据 |
 |---|---|---|---|---|
+| K1 | 管理后台前端（`apps/admin-console`）※ | 返工中 | 前次交付已合入 main（PR #12，merge `11dd004`）；返工范围本仓库未登记 | `apps/admin-console/`、`reports/admin-console/` 已在 main |
+| K2 | 管理后台真实后端（身份服务）※ | 验收中 | 本仓库未见对应实现分支或验收结论，状态取自用户口径 | `pnpm-lock.yaml` 含 `services/identity` importer |
+| K3 | AUTH（钉钉登录与密钥加密） | 返工中 | 已有验收结论（本地未入库）；返工项以该结论为准 | `docs/acceptance/K3-AUTH/2026-11-03-9c92435/verdict.md`（本地）、分支 `feat/auth-identity` |
 | K5 | 打包能力（`dist:mac` / `pack`） | **已验证能力，冻结为参考产物** | 已实测产出 dmg/zip 且可安装可启动，证明「本机有能力产出可安装包」；**不代表每版都要重新打包**。功能模块验收一律不做打包验证，后续仅在发布候选（RC）阶段由发布负责人复跑一次。 | `feat/packaging`（`6d4442b`，Gatekeeper / 数据目录 / 卸载与产物卫生报告） |
+| K8 | 更新器 / 打包配置（M4-T14） | 进行中 | 工作区存在未提交新增，尚未形成分支提交 | 本地分支 `feat/updater-M4-T14`（HEAD `9b862b9`）、worktree `/private/tmp/updater-K8` |
+
+> ※ K1/K2 的「项」取自 `reports/admin-console/contract-requests.md`（`feat/admin-console` 分支版本）所述「管理后台前端与真实后端（K1/K2）」及本轮用户口径；main 当前版本该文件未含 K 编号，故名称属**待确认**。
