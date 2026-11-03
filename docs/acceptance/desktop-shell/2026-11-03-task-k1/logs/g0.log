@@ -1,0 +1,273 @@
+
+> powercollab@0.1.0 g0 /private/tmp/host-assembly
+> prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json && node scripts/gates/no-skip.mjs && node scripts/gates/tests-lock.mjs --verify && node scripts/gates/secrets.mjs && node scripts/gates/hook-audit.mjs
+
+Checking formatting...
+All matched files use Prettier code style!
+[no-skip] 扫描文件 237 个，命中 0 处
+{
+  "ok": true,
+  "count": 0,
+  "hits": [],
+  "excluded": {
+    "prefixes": [
+      "node_modules/",
+      "docs/",
+      "reports/",
+      ".git/",
+      "scripts/git-hooks/"
+    ],
+    "markdown": true
+  }
+}
+[tests-lock] locked=23 checked=67 drift=48
+[tests-lock] apps/desktop/src/e2e/m0-smoke.test.ts -> changed
+[tests-lock] apps/desktop/src/main/agent/approval-service.test.ts -> new
+[tests-lock] apps/desktop/src/main/agent/event-hub.test.ts -> new
+[tests-lock] apps/desktop/src/main/ipc/handlers.test.ts -> changed
+[tests-lock] apps/desktop/src/main/ipc/host-channels.test.ts -> new
+[tests-lock] apps/desktop/src/preload/api.test.ts -> changed
+[tests-lock] apps/desktop/src/preload/host-chain.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/editor/editor-view-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/file-tree-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/recent-projects.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
+[tests-lock] ops/gates/thresholds.yaml -> new
+[tests-lock] packages/agent-runtime/src/checkpoint/checkpoint.test.ts -> new
+[tests-lock] packages/agent-runtime/src/context/compaction.test.ts -> new
+[tests-lock] packages/agent-runtime/src/context/context.test.ts -> new
+[tests-lock] packages/agent-runtime/src/errors.test.ts -> new
+[tests-lock] packages/agent-runtime/src/events/events.test.ts -> new
+[tests-lock] packages/agent-runtime/src/fs/fs.test.ts -> new
+[tests-lock] packages/agent-runtime/src/state/rules.test.ts -> new
+[tests-lock] packages/agent-runtime/src/state/task-machine.test.ts -> new
+[tests-lock] packages/agent-runtime/src/tool-bus/approval.test.ts -> new
+[tests-lock] packages/agent-runtime/src/tool-bus/bus.test.ts -> new
+[tests-lock] packages/agent-runtime/src/tool-bus/descriptor.test.ts -> new
+[tests-lock] packages/agent-runtime/src/tools/command-runner.test.ts -> new
+[tests-lock] packages/agent-runtime/src/tools/tools-term.test.ts -> new
+[tests-lock] packages/agent-runtime/src/tools/tools.test.ts -> new
+[tests-lock] packages/contracts/test/contracts.test.ts -> changed
+[tests-lock] packages/editor-host/src/editor-session.test.ts -> new
+[tests-lock] packages/editor-host/src/language.test.ts -> new
+[tests-lock] packages/editor-host/src/monaco-adapter.test.ts -> new
+[tests-lock] packages/editor-host/src/save-flow.test.ts -> new
+[tests-lock] packages/workspace-fs/src/atomic-save.test.ts -> new
+[tests-lock] packages/workspace-fs/src/directory.test.ts -> new
+[tests-lock] packages/workspace-fs/src/file-read.test.ts -> new
+[tests-lock] packages/workspace-fs/src/ignore.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.acceptance.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.test.ts -> new
+[tests-lock] packages/workspace-fs/src/recent-projects.test.ts -> new
+[tests-lock] packages/workspace-fs/src/watcher.test.ts -> new
+[tests-lock] packages/workspace-fs/src/workspace.test.ts -> new
+[tests-lock] vitest.config.ts -> new
+{
+  "ok": false,
+  "mode": "verify",
+  "locked": 23,
+  "checked": 67,
+  "testFiles": 55,
+  "drift": [
+    {
+      "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/agent/approval-service.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/main/agent/event-hub.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/preload/host-chain.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/editor/editor-view-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/file-tree-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "ops/gates/thresholds.yaml",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/checkpoint/checkpoint.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/context/compaction.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/context/context.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/errors.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/events/events.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/fs/fs.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/state/rules.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/state/task-machine.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/approval.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/bus.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/tool-bus/descriptor.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/command-runner.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/tools-term.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/agent-runtime/src/tools/tools.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "packages/editor-host/src/editor-session.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/language.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/monaco-adapter.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/save-flow.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/atomic-save.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/directory.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/file-read.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/ignore.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.acceptance.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/watcher.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/workspace.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "vitest.config.ts",
+      "reason": "new"
+    }
+  ]
+}
+ ELIFECYCLE  Command failed with exit code 1.
