@@ -27,6 +27,15 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5174,
+      /**
+       * 本机 HTTP 模式不直连 8787：`VITE_ADMIN_API_BASE_URL=/api/v1` 走同源代理，
+       * 这样 HttpOnly 会话 Cookie（Path=/、SameSite=Lax）天然可用，无需 CORS。
+       * `/dev-login` 也要代理：登录页由服务端渲染，但保持浏览器停留在控制台同源下。
+       */
+      proxy: {
+        '/api/v1': { target: 'http://127.0.0.1:8787', changeOrigin: false },
+        '/dev-login': { target: 'http://127.0.0.1:8787', changeOrigin: false },
+      },
     },
     preview: {
       port: 4174,

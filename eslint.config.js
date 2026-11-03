@@ -47,6 +47,36 @@ export default tseslint.config(
     },
   },
   {
+    /**
+     * admin-server 是独立叶子应用（同仓单包）：`src/http/routes/**` → `src/db/**` 这类
+     * `../../` 引用仍在同一个包内，不属于「跨包相对路径」。
+     * 因此只禁止真正逃出该应用的相对路径（`../../../**` 起即可覆盖更深的越界），
+     * 跨包入口规则（@aster/*）保持不变。
+     */
+    files: ['apps/admin-server/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@aster/workspace-core', '@aster/storage'],
+              message: '仅主进程可依赖 workspace-core/storage；其他进程走契约。',
+            },
+            {
+              group: ['@aster/*/src/**'],
+              message: '禁止跨包引用内部文件，必须从包入口 index.ts 导入。',
+            },
+            {
+              group: ['../../../**'],
+              message: 'admin-server 内禁止引用应用目录之外的文件，跨包必须走包入口。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // 渲染进程不得触碰 Node / Electron 能力（spec/11 §2.2）
     files: ['apps/desktop/src/renderer/**/*.ts'],
     rules: {

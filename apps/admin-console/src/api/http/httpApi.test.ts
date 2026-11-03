@@ -48,6 +48,9 @@ describe('HttpAdminApi', () => {
     await api.listMembers({ q: 'zhang', status: 'active', limit: 20, cursor: '' });
     expect(calls[0]?.url).toBe(`${BASE}/admin/members?q=zhang&status=active&limit=20`);
     calls.length = 0;
+    await api.listEntitlementRequests();
+    expect(calls[0]?.url).toBe(`${BASE}/admin/entitlements/requests`);
+    calls.length = 0;
     await api.listPackages({ type: 'skill', q: 'pdf', category: '', limit: 10 });
     expect(calls[0]?.url).toContain('/market/packages?type=skill&q=pdf&limit=10');
     calls.length = 0;
@@ -73,12 +76,15 @@ describe('HttpAdminApi', () => {
       'application/json',
     );
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+      requestId: 'REQ/01',
       decision: 'allow',
       reason: '工作需要使用',
+      actorId: 'u1',
+      actorName: '张三',
     });
   });
 
-  it('导出与未认证审计事件同样走 POST', async () => {
+  it('导出改为 GET + 查询参数（不携带请求体），未认证审计事件仍走 POST', async () => {
     calls.length = 0;
     await api.logAuthEvent({ route: '/audit' });
     expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({
@@ -93,11 +99,11 @@ describe('HttpAdminApi', () => {
       actor: { userId: 'u1' } as never,
       role: 'ADM-AUD',
     });
-    expect(calls[0]?.url).toBe(`${BASE}/admin/audit/export`);
-    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({
-      format: 'csv',
-      purpose: '季度合规检查',
-    });
+    expect(calls[0]?.url).toBe(
+      `${BASE}/admin/audit/export?purpose=${encodeURIComponent('季度合规检查')}&role=ADM-AUD&result=deny`,
+    );
+    expect(calls[0]?.init?.method).toBeUndefined();
+    expect(calls[0]?.init?.body).toBeUndefined();
   });
 
   it('4xx/5xx 抛出 HttpApiError 并保留错误码、traceId', async () => {

@@ -5,6 +5,7 @@
  * 作者：Sam（@sam）
  */
 import type { DepartmentNode, Member, OrgSummary } from './types';
+import { ADMIN_PATHS } from './http/endpoints';
 
 export interface DingTalkDirectorySnapshot {
   org: OrgSummary;
@@ -22,7 +23,9 @@ export class HttpDingTalkDirectory implements DingTalkDirectoryPort {
   public constructor(private readonly baseUrl: string) {}
 
   public async pullDirectory(): Promise<DingTalkDirectorySnapshot> {
-    const response = await fetch(`${this.baseUrl}/admin/dingtalk/snapshot`, {
+    const response = await fetch(`${this.baseUrl}${ADMIN_PATHS.dingtalkSnapshot}`, {
+      // 会话是 HttpOnly Cookie：缺 credentials 时浏览器不发送 Cookie，服务端只会回 401
+      credentials: 'include',
       headers: { Accept: 'application/json' },
     });
     if (!response.ok) {
