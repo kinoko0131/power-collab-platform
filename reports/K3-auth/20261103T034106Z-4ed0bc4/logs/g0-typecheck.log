@@ -1,0 +1,4 @@
+
+> powercollab@0.1.0 typecheck /private/tmp/auth-identity
+> tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json
+

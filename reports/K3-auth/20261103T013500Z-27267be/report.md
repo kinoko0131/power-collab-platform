@@ -60,11 +60,11 @@
 
 ## 本包修正记录（K3-AMD-06）
 
-- 事实：`a948c14` 对已发布的三个旧包做过**原位改写**（替换 `contract-requests.md` / `report.md` 正文，
-  并把已签的 `K3-AMD-04.at` 由 `2026-11-03T02:36:45.227Z` 改为 `2026-11-03T02:45:26.862Z`，
-  `bundleSelfSha256` 随之重算），导致本包不再是交付时的字节、签名事实失效。
-- 处置：四个文件已按 `2daa7b8`（该包最后交付状态）恢复原字节；`K3-AMD-04.at` 恢复为原值。
+- 事实：`a948c14` 对已发布的旧包做过**原位改写**——替换 `contract-requests.md` 与 `report.md` 正文，
+  改写 `K3-AMD-04.at`（本包：`2026-11-03T02:45:26.862Z`），并重算 `bundleSelfSha256`；已签事实因此失效。
+- 处置：四个文件按 `2daa7b8`（该包最后一次合规发布状态）恢复原字节。
+  恢复后被改的 at 为 `2026-11-03T02:36:45.227Z`；
+  `a948c14` 中属于追加的 `K3-AMD-05` 已按原值重新追加，不丢事实。
 - `bundleSelfSha256` 说明（**非静默替换**）：原位改写后的值为 `b5d7dd2693c3736b3fe1b31bbb4c1519ce72acb3ad222b0d90c4b9b8e60acd7e`；
-  恢复原字节并追加本记录后重算，新值见 `hashes.json` 与 `report.json.hashes.bundleSelfSha256`。
-- 原改写内容不再回填到本包正文；运行形态不可判定的最新口径见最新证据包
-  `reports/K3-auth/20261103T024858Z-2ae575e/` 与后续包。
+  恢复字节并追加本记录后重算，新值见 `hashes.json` 与 `report.json.hashes.bundleSelfSha256`。
+- `contract-requests.md` 不再回填改写内容；最新契约口径见最新证据包。
