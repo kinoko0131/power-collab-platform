@@ -1,0 +1,175 @@
+/**
+ * 宿主装配入口（K1）。
+ *
+ * 把「已验收但未接线」的内核库装进产品：
+ * - workspace / fs → @aster/workspace-fs + @aster/editor-host（真实调用链）；
+ * - project / settings → 最近项目持久化 + 设置端口（K3 负责密钥加密，这里只保留接口）；
+ * - model → M3 `@aster/model-provider` + `services/model-gateway`（真实 `streamChat`）；
+ *   设置/密钥端口由 K3 注入，未接线时 `model.chat` 如实返回 ASTER-SECRET-UNAVAILABLE。
+ *
+ * 会话与回合在本文件实例化：`packages/storage` 当前为空（K3 未落地），因此使用
+ * `agent-state-store` 的真实 JSON 落盘作为会话/任务读源，回合端口基于
+ * checkpoint + workspace-fs 真实推进。K3 合体后可用同接口替换，契约不变。
+ *
+ * 作者：Sam（@sam）
+ */
+import { createTraceId } from '@aster/contracts';
+import { refreshRecentProjectAvailability, type WatchFactory } from '@aster/workspace-fs';
+import { stat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import type { HostServiceAdapters } from '../ipc/handlers.js';
+import type { ApprovalGateway } from '../agent/approval-service.js';
+import type { AgentEventHub } from '../agent/event-hub.js';
+import { createAgentStateStore, type AgentStateStore } from './agent-state-store.js';
+import {
+  createAgentTurnHost,
+  type AgentTurnPort,
+  type ProposePatchPort,
+} from './agent-turn-host.js';
+import { createModelHost, type ModelHost, type ModelHostOptions } from './model-host.js';
+import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
+import { createSessionHost, type SessionPort } from './session-host.js';
+import type { SettingsPort } from './settings-host.js';
+import { createSettingsHost } from './settings-host.js';
+import { createWorkspaceHost, projectIdForPath, type WatchEventSink } from './workspace-host.js';
+
+export interface HostAdapterOptions {
+  /** 最近项目 JSON 的绝对路径（生产由 app.getPath('userData') 推导） */
+  readonly recentStorePath: string;
+  readonly settings?: SettingsPort;
+  /** 模型宿主选项：settings/resolveSecret 端口 + 事件出口（生产注入 AgentEventHub.publish） */
+  readonly model?: ModelHostOptions;
+  readonly now?: () => number;
+  readonly onWatchEvent?: WatchEventSink;
+  readonly watchFactory?: WatchFactory;
+  readonly onStoreCorrupt?: () => void;
+  /** 测试可注入替身；生产使用 JSON 文件实现 */
+  readonly store?: RecentProjectStore;
+  /** 会话/任务状态目录；默认沿用最近项目文件所在目录下的 agent-state */
+  readonly agentStateRoot?: string;
+  /** checkpoint 目录；默认沿用最近项目文件所在目录下的 checkpoints */
+  readonly checkpointRoot?: string;
+  /** 事件中心：回合停点事件与审批事件由此发射 */
+  readonly events?: AgentEventHub;
+  /** 审批网关：approval 停点注册等待 */
+  readonly approvals?: ApprovalGateway;
+  /** M2 提案生产者接入缝 */
+  readonly proposePatch?: ProposePatchPort;
+  /** 测试可注入状态存储；生产使用真实 JSON 存储 */
+  readonly agentStore?: AgentStateStore;
+}
+
+export interface HostAdapters extends HostServiceAdapters {
+  readonly sessions: SessionPort;
+  readonly turns: AgentTurnPort;
+  dispose(): Promise<void>;
+}
+
+/**
+ * diff 提案默认执行体：复用 model-gateway（`modelHost.chat`）。
+ *
+ * 装配根默认注入它，使 `agent.runStep` 的 diff 停点走**真实模型调用**：
+ * - 已注入 K3 密钥端口时可真正产出文件内容；
+ * - 未注入密钥端口时 chat 抛 `ASTER-SECRET-UNAVAILABLE`（真实调用后的明确失败码），
+ *   不再退化成“永远 AGENT-UNAVAILABLE”。
+ * 集成方可用 `options.proposePatch` 覆盖为 M2 的产出。
+ */
+function createModelProposePatch(modelHost: ModelHost): ProposePatchPort {
+  return async (input) => {
+    const result = await modelHost.chat(
+      {
+        traceId: createTraceId(),
+        messages: [
+          {
+            role: 'system',
+            content: [
+              {
+                type: 'text',
+                text: '你是代码编辑助手。只返回修改后的完整文件内容，不要解释，不要 Markdown 代码块。',
+              },
+            ],
+          },
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `任务 ${input.taskId}，步骤 ${input.stepId}，目标文件 ${input.target}。\n当前内容：\n${input.baseline}`,
+              },
+            ],
+          },
+        ],
+      },
+      new AbortController().signal,
+    );
+    return { content: result.text };
+  };
+}
+
+export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
+  const store = options.store ?? createJsonRecentProjectStore(options.recentStorePath);
+  const workspaceHost = createWorkspaceHost({
+    store,
+    ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.onWatchEvent === undefined ? {} : { onWatchEvent: options.onWatchEvent }),
+    ...(options.watchFactory === undefined ? {} : { watchFactory: options.watchFactory }),
+    ...(options.onStoreCorrupt === undefined ? {} : { onStoreCorrupt: options.onStoreCorrupt }),
+  });
+  const settingsHost = createSettingsHost(options.settings);
+  const modelHost = createModelHost({
+    ...(options.model ?? {}),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
+
+  const baseDir = dirname(options.recentStorePath);
+  const agentStore =
+    options.agentStore ??
+    createAgentStateStore(options.agentStateRoot ?? join(baseDir, 'agent-state'));
+  const now = options.now ?? Date.now;
+  const sessions = createSessionHost({ store: agentStore, now });
+  const turns = createAgentTurnHost({
+    store: agentStore,
+    workspace: () => workspaceHost.activeWorkspace(),
+    checkpointRoot: options.checkpointRoot ?? join(baseDir, 'checkpoints'),
+    now,
+    ...(options.events === undefined ? {} : { events: options.events }),
+    ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
+    // 装配根默认接线 model-gateway；测试/集成方可用 options.proposePatch 覆盖
+    proposePatch: options.proposePatch ?? createModelProposePatch(modelHost),
+  });
+
+  const handleProjectList = async (): Promise<unknown> => {
+    const loaded = await store.load();
+    if (loaded.corrupt) {
+      options.onStoreCorrupt?.();
+    }
+    const refreshed = await refreshRecentProjectAvailability(loaded.entries, async (itemPath) => {
+      try {
+        return (await stat(itemPath)).isDirectory();
+      } catch {
+        return false;
+      }
+    });
+    return {
+      projects: refreshed.map((entry) => ({
+        id: projectIdForPath(entry.path),
+        name: entry.name,
+        path: entry.path,
+        lastActiveAt: entry.lastOpenedAt,
+      })),
+    };
+  };
+
+  return {
+    project: { list: handleProjectList },
+    workspace: workspaceHost.workspace,
+    fs: workspaceHost.fs,
+    settings: settingsHost,
+    model: modelHost,
+    sessions,
+    turns,
+    async dispose() {
+      await workspaceHost.dispose();
+    },
+  };
+}

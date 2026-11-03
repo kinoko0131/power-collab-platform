@@ -278,6 +278,18 @@ describe('M3 错误码与 contracts 注册表对齐', () => {
 
   it('依赖域双向对账：ASTER-DEP-* 源码派生集合 === 登记集合', () => {
     expect([...depDomainInSource].sort()).toEqual(registeredDep);
+    // K1 合入的 5 个 ASTER-DEP-* 必须全部登记（数量由登记集合派生，不写死）
+    const depCodes = ERROR_CODES.filter((code) => code.startsWith('ASTER-DEP-'));
+    expect(depCodes).toHaveLength(registeredDep.length);
+    expect(depCodes).toEqual(
+      expect.arrayContaining([
+        'ASTER-DEP-CREDENTIAL-MISSING',
+        'ASTER-DEP-CONTRACT-MISMATCH',
+        'ASTER-DEP-MODE-ILLEGAL',
+        'ASTER-DEP-PROFILE-NOT-FOUND',
+        'ASTER-DEP-ZEROCHANGE-VIOLATION',
+      ]),
+    );
   });
 
   it('本地分类表每个码都在契约闭集内，且 retryableHint 与注册表逐项一致', () => {

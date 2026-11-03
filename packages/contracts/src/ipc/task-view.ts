@@ -1,0 +1,210 @@
+/**
+ * 任务视图与单步结果契约（K2 消费、宿主实现）。
+ *
+ * 这些 schema 描述 renderer 恢复会话与推进步骤所需的**运行时投影**：
+ * - `TaskViewSchema` 是 `session.load` 的响应，字段语义以 spec/12 §3.1 为准；
+ * - `StepOutcomeSchema` 是 `agent.runStep` 的响应，四种取值一一对应 spec/12 §3.2
+ *   的停点迁移（done → 继续；approval → T06；diff → T10；failed → T19/T23）。
+ *
+ * 类型此前只存在于 K2 渲染层；提升到契约层后，两侧共用同一份 schema，
+ * 禁止再各自维护结构相似的本地接口。
+ *
+ * 作者：Sam（@sam）
+ */
+import { z } from 'zod';
+import { ApprovalScopeSchema } from '../events.js';
+
+/** spec/12 §3.1 的 11 个运行时状态 */
+export const RuntimeStatusSchema = z.enum([
+  'created',
+  'planning',
+  'awaiting_plan_approval',
+  'executing',
+  'awaiting_tool_approval',
+  'reviewing_diff',
+  'paused',
+  'recovering',
+  'completed',
+  'failed',
+  'cancelled',
+]);
+
+export const RiskLevelSchema = z.enum(['R0', 'R1', 'R2', 'R3']);
+export const StepStatusSchema = z.enum(['pending', 'running', 'done', 'failed', 'skipped']);
+export const ToolStatusSchema = z.enum(['running', 'success', 'failed', 'denied', 'not_executed']);
+/** 与 IPC 审批入参的 approved|denied 不同：视图记录面向用户的 allowed|denied */
+export const TaskApprovalDecisionSchema = z.enum(['allowed', 'denied']);
+export const ApprovalReasonSchema = z.enum(['user', 'timeout', 'policy']);
+export const DiffLineKindSchema = z.enum(['context', 'add', 'del']);
+export const HunkDecisionSchema = z.enum(['pending', 'accepted', 'rejected']);
+
+export const UiErrorSchema = z.object({
+  code: z.string().min(1),
+  message: z.string(),
+  recoverAction: z.string().min(1),
+});
+
+export const ChatMessageSchema = z.object({
+  id: z.string().min(1),
+  role: z.enum(['user', 'assistant', 'system']),
+  text: z.string(),
+  at: z.number().int().min(0),
+  streaming: z.boolean().optional(),
+});
+
+export const ActivityLineSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(['step', 'tool', 'note', 'approval']),
+  text: z.string(),
+  at: z.number().int().min(0),
+  status: z.union([ToolStatusSchema, z.literal('note')]),
+});
+
+export const PlanStepSchema = z.object({
+  stepId: z.string().min(1),
+  title: z.string(),
+  summary: z.string(),
+  target: z.string(),
+  risk: RiskLevelSchema,
+  acceptance: z.string(),
+  status: StepStatusSchema,
+  gate: z.enum(['none', 'approval', 'diff']),
+});
+
+export const PlanSchema = z.object({
+  planId: z.string().min(1),
+  taskId: z.string().min(1),
+  goal: z.string(),
+  riskSummary: z.string(),
+  steps: z.array(PlanStepSchema),
+  createdAt: z.number().int().min(0),
+});
+
+export const ApprovalPreviewSchema = z.object({
+  command: z.string().optional(),
+  paths: z.array(z.string()).optional(),
+  domains: z.array(z.string()).optional(),
+});
+
+export const TaskApprovalRequestSchema = z.object({
+  approvalRequestId: z.string().min(1),
+  taskId: z.string().min(1),
+  stepId: z.string().min(1),
+  callId: z.string().min(1),
+  tool: z.string().min(1),
+  risk: RiskLevelSchema,
+  summary: z.string(),
+  preview: ApprovalPreviewSchema,
+  policySource: z.enum(['user', 'enterprise']),
+  allowTaskScope: z.boolean(),
+  askedAt: z.number().int().min(0),
+  /** 300s 等待窗口（spec/12 §5.6），由 approval.asked 一次性给出 */
+  expiresAt: z.number().int().min(0),
+});
+
+export const ApprovalRecordSchema = z.object({
+  approvalRequestId: z.string().min(1),
+  decision: TaskApprovalDecisionSchema,
+  scope: ApprovalScopeSchema,
+  reason: ApprovalReasonSchema,
+  at: z.number().int().min(0),
+});
+
+export const PreauthGrantSchema = z.object({
+  tool: z.string().min(1),
+  risk: RiskLevelSchema,
+  grantedAt: z.number().int().min(0),
+  expiresAt: z.number().int().min(0),
+});
+
+export const DiffLineSchema = z.object({
+  kind: DiffLineKindSchema,
+  oldLine: z.number().int().min(0).nullable(),
+  newLine: z.number().int().min(0).nullable(),
+  text: z.string(),
+});
+
+export const DiffHunkSchema = z.object({
+  hunkId: z.string().min(1),
+  header: z.string(),
+  lines: z.array(DiffLineSchema),
+  decision: HunkDecisionSchema,
+});
+
+export const DiffFileSchema = z.object({
+  path: z.string().min(1),
+  status: z.enum(['added', 'modified', 'deleted']),
+  additions: z.number().int().min(0),
+  deletions: z.number().int().min(0),
+  binary: z.boolean(),
+  hunks: z.array(DiffHunkSchema),
+});
+
+export const DiffProposalSchema = z.object({
+  diffId: z.string().min(1),
+  taskId: z.string().min(1),
+  checkpointId: z.string().min(1),
+  createdAt: z.number().int().min(0),
+  files: z.array(DiffFileSchema),
+});
+
+export const TerminalLineSchema = z.object({
+  seq: z.number().int().min(0),
+  stream: z.enum(['stdout', 'stderr', 'system']),
+  text: z.string(),
+  at: z.number().int().min(0),
+});
+
+export const TerminalStateSchema = z.object({
+  taskId: z.string().min(1),
+  command: z.string(),
+  cwd: z.string(),
+  running: z.boolean(),
+  cancelledAt: z.number().int().min(0).nullable(),
+  lines: z.array(TerminalLineSchema),
+});
+
+export const PendingApprovalSchema = z.object({
+  request: TaskApprovalRequestSchema,
+  softReminder: z.boolean(),
+});
+
+export const TaskViewSchema = z.object({
+  taskId: z.string().min(1),
+  title: z.string(),
+  goal: z.string(),
+  createdAt: z.number().int().min(0),
+  updatedAt: z.number().int().min(0),
+  runtimeStatus: RuntimeStatusSchema,
+  plan: PlanSchema.nullable(),
+  messages: z.array(ChatMessageSchema),
+  activities: z.array(ActivityLineSchema),
+  approvals: z.array(ApprovalRecordSchema),
+  preauth: PreauthGrantSchema.nullable(),
+  diff: DiffProposalSchema.nullable(),
+  diffAppliedAt: z.number().int().min(0).nullable(),
+  diffRevertedAt: z.number().int().min(0).nullable(),
+  terminal: TerminalStateSchema.nullable(),
+  summary: z.string().nullable(),
+  pendingApproval: PendingApprovalSchema.nullable(),
+});
+
+/**
+ * 单步停点结果（spec/12 §3.2）：
+ * - done：步骤验收通过，回合继续下一步（step.completed）；
+ * - approval：命中 T06，冻结步骤等待审批（tool.approval_required / approval.asked）；
+ * - diff：命中 T10，进入 reviewing_diff（diff.proposed）；
+ * - failed：命中 T19/T23，本步失败并可重试（step.failed）。
+ */
+export const StepOutcomeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('done'), summary: z.string() }),
+  z.object({ kind: z.literal('approval'), request: TaskApprovalRequestSchema }),
+  z.object({ kind: z.literal('diff'), diff: DiffProposalSchema }),
+  z.object({ kind: z.literal('failed'), error: UiErrorSchema }),
+]);
+
+export type RuntimeStatus = z.infer<typeof RuntimeStatusSchema>;
+export type TaskView = z.infer<typeof TaskViewSchema>;
+export type StepOutcome = z.infer<typeof StepOutcomeSchema>;
+export type TaskApprovalRequest = z.infer<typeof TaskApprovalRequestSchema>;
+export type DiffProposal = z.infer<typeof DiffProposalSchema>;

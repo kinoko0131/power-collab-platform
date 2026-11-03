@@ -7,9 +7,20 @@
 import { z, type ZodTypeAny } from 'zod';
 import { AppErrorSchema } from '../errors.js';
 import type { IpcResult } from '../result.js';
-import { agentPing } from './agent.js';
+import {
+  agentApplyDiff,
+  agentApprove,
+  agentCancel,
+  agentPing,
+  agentRevertDiff,
+  agentRunStep,
+  agentSend,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
+} from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
 import { authLogin, authLogout, authMe } from './auth.js';
+import { projectList, sessionCreate, sessionList, sessionLoad, sessionRename } from './product.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
   fsReadDir,
@@ -18,11 +29,13 @@ import {
   fsUnwatch,
   fsWatch,
   modelChat,
+  modelList,
   settingsGet,
   settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
+  workspacePickFolder,
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
@@ -39,11 +52,17 @@ export const IPC_CHANNELS = [
   authLogin,
   authLogout,
   authMe,
+  projectList,
+  sessionList,
+  sessionCreate,
+  sessionRename,
+  sessionLoad,
   workspaceOpen,
   workspaceCreate,
   workspaceListRecent,
   workspaceRemoveRecent,
   workspaceSetTrust,
+  workspacePickFolder,
   fsReadDir,
   fsReadFile,
   fsSave,
@@ -52,6 +71,15 @@ export const IPC_CHANNELS = [
   settingsGet,
   settingsSet,
   modelChat,
+  modelList,
+  agentSend,
+  agentCancel,
+  agentApprove,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
+  agentRunStep,
+  agentApplyDiff,
+  agentRevertDiff,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

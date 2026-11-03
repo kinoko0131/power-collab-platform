@@ -38,12 +38,20 @@ describe('preload 静态暴露面', () => {
   it('不使用 Proxy，只通过 contextBridge 暴露 aster，且不暴露 ipcRenderer', () => {
     const apiSource = stripComments(readSource('apps/desktop/src/preload/api.ts'));
     const indexSource = stripComments(readSource('apps/desktop/src/preload/index.ts'));
+    const bridgeSource = stripComments(readSource('apps/desktop/src/preload/bridge.ts'));
 
     expect(apiSource).not.toMatch(/\bProxy\b/);
     expect(indexSource).not.toMatch(/\bProxy\b/);
 
     expect(indexSource.match(/exposeInMainWorld\(/g) ?? []).toHaveLength(1);
-    expect(indexSource).toMatch(/contextBridge\.exposeInMainWorld\('aster',\s*api\)/);
+    expect(indexSource).toMatch(/contextBridge\.exposeInMainWorld\('aster',\s*bridge\)/);
+    // M4：桥必须是 `{ v1: api }`，由 createAsterBridge 显式标注 AsterBridge；
+    // 禁止用 as unknown as 掩盖缺口
+    expect(indexSource).toMatch(/createAsterBridge\(api\)/);
+    expect(bridgeSource).toMatch(/createAsterBridge\(api: PreloadApi\): AsterBridge/);
+    expect(bridgeSource).toMatch(/return \{ v1: api \}/);
+    expect(indexSource).not.toMatch(/as unknown as/);
+    expect(bridgeSource).not.toMatch(/as unknown as/);
     expect(indexSource).not.toMatch(/exposeInMainWorld\(\s*'ipcRenderer'/);
     expect(indexSource).not.toMatch(/exposeInMainWorld\('aster',\s*ipcRenderer/);
   });

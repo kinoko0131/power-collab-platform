@@ -51,6 +51,9 @@ const IPC_ERROR_CODES = [
 
 const AGENT_ERROR_CODES = ['ASTER-AGENT-UNAVAILABLE', 'ASTER-AGENT-SEQ-INVALID'] as const;
 
+/** K1 会话通道：真实存储由 K3 服务层注入，未装配时必须返回可区分的不可用码 */
+const SESSION_ERROR_CODES = ['ASTER-SESSION-NOT-FOUND', 'ASTER-SESSION-UNAVAILABLE'] as const;
+
 /** 任务状态机、配额、计划、取消与待办（M2） */
 const TASK_ERROR_CODES = [
   'ASTER-TASK-STATE-INVALID',
@@ -78,6 +81,8 @@ const WORKSPACE_ERROR_CODES = [
   'ASTER-WORKSPACE-UNTRUSTED',
   'ASTER-WORKSPACE-EXISTS',
   'ASTER-WORKSPACE-STORE-CORRUPT',
+  // K1：原生目录选择器由主进程外壳注入，测试/无窗口环境未注入时使用
+  'ASTER-WORKSPACE-PICKER-UNAVAILABLE',
 ] as const;
 
 /**
@@ -143,6 +148,8 @@ const MODEL_ERROR_CODES = [
   'ASTER-MODEL-ENDPOINT-UNKNOWN',
   'ASTER-MODEL-CASSETTE-MISS',
   'ASTER-MODEL-TOKEN-DRIFT',
+  // K1：M3 未合入前的宿主级不可用码，禁止用 UNIMPLEMENTED 伪装
+  'ASTER-MODEL-UNAVAILABLE',
   'ASTER-DEP-CREDENTIAL-MISSING',
   // spec/30 §2.4 统一错误码表：5 个 ASTER-DEP-* 必须集中登记，禁止各模块自造
   'ASTER-DEP-CONTRACT-MISMATCH',
@@ -160,7 +167,7 @@ const MODEL_ERROR_CODES = [
 const SETTINGS_ERROR_CODES = [
   'ASTER-SETTINGS-INVALID',
   'ASTER-SETTINGS-STORE',
-  // K1 权威契约：设置存储端口未注入时使用，与 UNIMPLEMENTED 区分
+  // 设置存储端口未注入时使用，与 UNIMPLEMENTED 区分（K1/K3 共用同一码）
   'ASTER-SETTINGS-UNAVAILABLE',
   'ASTER-SECRET-UNAVAILABLE',
   'ASTER-SECRET-DECRYPT',
@@ -192,6 +199,7 @@ export const ERROR_CODES = [
   ...CORE_ERROR_CODES,
   ...IPC_ERROR_CODES,
   ...AGENT_ERROR_CODES,
+  ...SESSION_ERROR_CODES,
   ...TASK_ERROR_CODES,
   ...TOOL_ERROR_CODES,
   ...WORKSPACE_ERROR_CODES,
@@ -269,6 +277,17 @@ const AGENT_ERROR_META = [
   ],
 ] as const satisfies readonly ErrorMetaRow[];
 
+const SESSION_ERROR_META = [
+  ['ASTER-SESSION-NOT-FOUND', '会话不存在或已删除', false, ['manual_takeover'], false],
+  [
+    'ASTER-SESSION-UNAVAILABLE',
+    '会话存储服务尚未装配（K3 合入前）',
+    false,
+    ['contact_admin'],
+    true,
+  ],
+] as const satisfies readonly ErrorMetaRow[];
+
 const TASK_ERROR_META = [
   [
     'ASTER-TASK-STATE-INVALID',
@@ -304,6 +323,13 @@ const WORKSPACE_ERROR_META = [
     '最近项目记录损坏，已降级为空列表',
     false,
     ['copy_diagnostics'],
+    true,
+  ],
+  [
+    'ASTER-WORKSPACE-PICKER-UNAVAILABLE',
+    '目录选择器不可用（主进程未注入）',
+    false,
+    ['manual_takeover'],
     true,
   ],
 ] as const satisfies readonly ErrorMetaRow[];
@@ -369,6 +395,14 @@ const MODEL_ERROR_META = [
   ['ASTER-MODEL-ENDPOINT-UNKNOWN', '模型端点未登记', false, ['open_settings'], false],
   ['ASTER-MODEL-CASSETTE-MISS', '录制回放缺少对应磁带', false, ['copy_diagnostics'], true],
   ['ASTER-MODEL-TOKEN-DRIFT', 'token 计数与估算漂移超阈', true, ['retry_step'], false],
+  // K1：M3 合入前模型网关未装配；与 UNIMPLEMENTED 区分，前端可展示"暂不可用"
+  [
+    'ASTER-MODEL-UNAVAILABLE',
+    '模型网关尚未装配（M3 合入前不可用）',
+    false,
+    ['contact_admin'],
+    true,
+  ],
   ['ASTER-DEP-CREDENTIAL-MISSING', '缺少依赖所需的凭证', false, ['reconfigure_key'], true],
   [
     'ASTER-DEP-CONTRACT-MISMATCH',
@@ -437,6 +471,7 @@ const ERROR_META = [
   ...CORE_ERROR_META,
   ...IPC_ERROR_META,
   ...AGENT_ERROR_META,
+  ...SESSION_ERROR_META,
   ...TASK_ERROR_META,
   ...TOOL_ERROR_META,
   ...WORKSPACE_ERROR_META,

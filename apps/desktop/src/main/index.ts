@@ -7,10 +7,13 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, shell, type BrowserWindow } from 'electron';
+import { app, dialog, shell, type BrowserWindow } from 'electron';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ApprovalService } from './agent/approval-service.js';
+import { AgentEventHub } from './agent/event-hub.js';
+import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
 import { createLogger } from './lifecycle/logger.js';
@@ -37,6 +40,7 @@ const allowedUrlPrefixes = createAllowedUrlPrefixes(rendererHtmlPath);
 
 let mainWindow: BrowserWindow | null = null;
 let supervisor: AgentSupervisor | null = null;
+let hostAdapters: HostAdapters | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -61,6 +65,10 @@ function registerQuitHandlers(): void {
       return;
     }
     logger.info('app.quit');
+    // 关闭文件监听器，避免退出时残留句柄
+    void hostAdapters?.dispose().catch(() => {
+      logger.error('app.dispose_failed', { result: 'error' });
+    });
     const current = supervisor;
     stopPromise =
       current === null
@@ -160,6 +168,36 @@ async function start(): Promise<void> {
     });
   }
 
+  // 事件中心：唯一的 M→R 投影出口；审批与模型增量都通过它推送
+  const events = new AgentEventHub({ logger });
+
+  // 审批服务先于宿主创建：回合端口的 approval 停点需要注册等待
+  const approvalService = new ApprovalService({
+    emit: (input) => events.publish(input),
+    emitRuntime: (name, input) => events.publishRuntime(name, input),
+    hasAnswerer: () => events.hasSubscribers(),
+  });
+
+  // 宿主装配：workspace/fs 走真实库；model 走 M3 网关并把 text.delta 投影到事件中心。
+  // 会话/回合端口在这里实例化并注入，运行期不再返回 SESSION/AGENT-UNAVAILABLE。
+  const userData = app.getPath('userData');
+  const host = createHostAdapters({
+    recentStorePath: path.join(userData, 'recent-projects.json'),
+    agentStateRoot: path.join(userData, 'agent-state'),
+    checkpointRoot: path.join(userData, 'checkpoints'),
+    events,
+    approvals: approvalService,
+    model: {
+      emit: (input) => {
+        events.publish(input);
+      },
+    },
+    onStoreCorrupt: () => {
+      logger.warn('workspace.store_corrupt', { code: 'ASTER-WORKSPACE-STORE-CORRUPT' });
+    },
+  });
+  hostAdapters = host;
+
   const window = createMainWindow({
     preloadPath,
     logger,
@@ -169,6 +207,8 @@ async function start(): Promise<void> {
   });
   mainWindow = window;
   window.on('closed', () => {
+    // 窗口销毁后不再有审批应答者，悬挂请求立即失败（fail-closed）
+    approvalService.abortAll('window-closed');
     mainWindow = null;
   });
 
@@ -181,7 +221,23 @@ async function start(): Promise<void> {
       buildId,
       startedAt,
       agent: agentSupervisor,
-      ...(authHost === undefined ? {} : { host: { auth: authHost } }),
+      // K3 身份端口并入宿主适配器：auth 缺省时登录通道返回 UNIMPLEMENTED
+      host: authHost === undefined ? host : { ...host, auth: authHost },
+      approvals: approvalService,
+      events,
+      // 会话/回合端口在装配根注入：session.load / agent.runStep 等走真实实现
+      sessions: host.sessions,
+      turns: host.turns,
+      pickFolder: async () => {
+        if (mainWindow === null || mainWindow.isDestroyed()) {
+          return null;
+        }
+        const selected = await dialog.showOpenDialog(mainWindow, {
+          title: '选择项目目录',
+          properties: ['openDirectory'],
+        });
+        return selected.canceled ? null : (selected.filePaths[0] ?? null);
+      },
     }),
   });
 

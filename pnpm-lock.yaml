@@ -90,6 +90,15 @@ importers:
       '@aster/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@aster/editor-host':
+        specifier: workspace:*
+        version: link:../../packages/editor-host
+      '@aster/model-provider':
+        specifier: workspace:*
+        version: link:../../packages/model-provider
+      '@aster/workspace-fs':
+        specifier: workspace:*
+        version: link:../../packages/workspace-fs
       zod:
         specifier: 3.25.76
         version: 3.25.76

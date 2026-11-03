@@ -1,0 +1,13 @@
+[evidence-verify] 警告：signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [
+    "signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名"
+  ],
+  "checked": {
+    "artifacts": 18,
+    "gates": 9,
+    "cases": 14
+  }
+}

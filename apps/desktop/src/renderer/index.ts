@@ -16,7 +16,7 @@ function setText(id: string, text: string): void {
 }
 
 async function refreshVersion(): Promise<void> {
-  const result = await window.aster.app.getVersion();
+  const result = await window.aster.v1.app.getVersion();
   if (result.ok) {
     setText('version', `${result.value.version}（${result.value.buildId}）`);
     return;
@@ -25,7 +25,7 @@ async function refreshVersion(): Promise<void> {
 }
 
 async function refreshHealth(): Promise<void> {
-  const result = await window.aster.app.health();
+  const result = await window.aster.v1.app.health();
   if (!result.ok) {
     setText('health', `${result.error.code}: ${result.error.message}`);
     setText('agent-state', '未知');
@@ -39,7 +39,7 @@ async function refreshHealth(): Promise<void> {
 
 async function pingAgent(): Promise<void> {
   setText('ping-result', '调用中…');
-  const result = await window.aster.agent.ping();
+  const result = await window.aster.v1.agent.ping();
   if (result.ok) {
     setText('ping-result', `pong · seq=${result.value.seq} · pid=${result.value.agentPid}`);
     return;
