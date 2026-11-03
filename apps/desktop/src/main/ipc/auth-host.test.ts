@@ -2,7 +2,7 @@
  * M1 装配证据：AuthService 在组合根被真实构造，IPC 端口拿到的是同一实例。
  * 作者：Sam（@sam）
  */
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,7 +10,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTraceId } from '@aster/contracts';
 import { assembleAuth, createAuthRuntime } from './auth-host.js';
 import { createIpcHandlers } from './handlers.js';
-import { AuthService, resolveIdentityDependency, systemClock } from '../services/auth/index.js';
+import {
+  AuthService,
+  DependencyRegistry,
+  resolveIdentityDependency,
+  systemClock,
+} from '../services/auth/index.js';
 import type { LoginResult } from '../services/auth/index.js';
 import { createLogger } from '../lifecycle/logger.js';
 import type { AgentSupervisor } from '../lifecycle/agent-supervisor.js';
@@ -228,5 +233,98 @@ describe('M5 开发态装配（mock 身份源）', () => {
       code: 'ASTER-DEP-CONTRACT-MISMATCH',
       cause: expect.stringContaining('配置清单缺失'),
     });
+  });
+});
+
+/**
+ * M8：打包态「mock 不开浏览器」显式断言。
+ * 不以 isPackaged 为切换依据，而以解析出的 mode 为唯一依据；
+ * 生产解析到 mock 在到达 opener 之前就被终局守卫拦下。
+ */
+describe('M8 packaged 下 mock 不开浏览器', () => {
+  const agent = {
+    snapshot: () => ({ state: 'ready', restarts: 0, lastHeartbeatAt: 0 }),
+  } as unknown as AgentSupervisor;
+
+  it('packaged 解析为 real；缺凭证抛 CREDENTIAL-MISSING；未装配时 login 为 unbound；opener 0 次', async () => {
+    const openBrowser = vi.fn(async () => undefined);
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-auth-pack-real-'));
+
+    // ① 有凭证：打包态必须解析为 real
+    const resolved = await new DependencyRegistry({
+      isPackaged: true,
+      configManifestPath: manifestPath,
+      env: {
+        ASTER_DEP_IDP_DINGTALK_APP_ID: 'packaged-app-id',
+        ASTER_DEP_IDP_DINGTALK_APP_SECRET: 'packaged-app-secret',
+      },
+    }).resolve('idp.dingtalk');
+    expect(resolved.mode).toBe('real');
+
+    // ② 无凭证：抛凭证缺失，绝不静默回落 mock；装配失败即 authHost 未建立
+    await expect(
+      assembleAuth({
+        isPackaged: true,
+        configManifestPath: manifestPath,
+        env: {},
+        dir,
+        deviceId: 'pack-device',
+        logger,
+        openBrowser,
+        secretsBackend: backend,
+      }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-CREDENTIAL-MISSING' });
+
+    // authHost undefined 的等价状态：不注入 auth 适配器时通道为 unbound
+    const handlers = createIpcHandlers({
+      version: '0.1.0',
+      buildId: 'test-build',
+      startedAt: 0,
+      agent,
+    });
+    const traceId = createTraceId();
+    const signal = new AbortController().signal;
+    await expect(
+      handlers.get('aster.v1.auth.login')?.({ traceId }, { traceId, signal }),
+    ).rejects.toMatchObject({ code: 'ASTER-IPC-UNIMPLEMENTED' });
+
+    // ③ 整个 packaged 失败路径不得触碰浏览器
+    expect(openBrowser).not.toHaveBeenCalled();
+  });
+
+  it('反向验证：isPackaged=true 但清单写 production=mock，在到达 opener 前抛 MODE-ILLEGAL', async () => {
+    const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'aster-app-mock-'));
+    const manifestFile = path.join(tempRoot, 'external-deps.manifest.json');
+    await writeFile(
+      manifestFile,
+      JSON.stringify({
+        schemaVersion: 1,
+        deps: [
+          {
+            depId: 'idp.dingtalk',
+            kind: 'identity-idp',
+            modes: { development: 'mock', test: 'mock', production: 'mock', default: 'mock' },
+          },
+        ],
+      }),
+      'utf8',
+    );
+    const openBrowser = vi.fn(async () => undefined);
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-auth-pack-illegal-'));
+
+    // 不得「因为 packaged 就网开一面」：即使清单写了 mock，也必须被终局守卫拒绝
+    await expect(
+      assembleAuth({
+        isPackaged: true,
+        configManifestPath: manifestFile,
+        env: {},
+        dir,
+        deviceId: 'pack-device',
+        logger,
+        openBrowser,
+        secretsBackend: backend,
+      }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+    expect(openBrowser).not.toHaveBeenCalled();
   });
 });

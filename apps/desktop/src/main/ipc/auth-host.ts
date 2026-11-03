@@ -204,6 +204,8 @@ export interface AssembleAuthOptions {
   readonly configManifestPath: string;
   /** 仅开发态需要；mock profile 的 fixtures 根目录 */
   readonly fixturesRoot?: string;
+  /** 仅测试用：显式注入环境字典，避免受宿主进程环境影响 */
+  readonly env?: Readonly<Record<string, string | undefined>>;
   readonly dir: string;
   readonly deviceId: string;
   readonly logger: Logger;
@@ -227,6 +229,7 @@ export async function assembleAuth(options: AssembleAuthOptions): Promise<Assemb
     isPackaged: options.isPackaged,
     configManifestPath: options.configManifestPath,
     ...(options.fixturesRoot === undefined ? {} : { fixturesRoot: options.fixturesRoot }),
+    ...(options.env === undefined ? {} : { env: options.env }),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
   });
   const resolved = await registry.resolve(DINGTALK_DEP_ID);
