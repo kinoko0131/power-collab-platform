@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "idp.dingtalk.stream-frame",
+  "$comment": "idp.dingtalk 不提供 SSE 流式接口（spec/30 §4.4 已将第 7 类替换为同步计量字段缺失）。本文件仅占位以满足 spec/30 §3.4 的 profile 结构，EQ-03/EQ-04/EQ-05 记为 N/A。",
+  "x-applicable": false,
+  "type": "object"
+}

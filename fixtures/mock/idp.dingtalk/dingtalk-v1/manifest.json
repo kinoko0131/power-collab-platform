@@ -1,0 +1,62 @@
+{
+  "depId": "idp.dingtalk",
+  "profileId": "dingtalk-v1",
+  "kind": "identity-idp",
+  "contractVersion": "2026-11-03.1",
+  "mode": "mock",
+  "adapterRef": "@aster/identity-service",
+  "credentialKeys": ["idp.dingtalk.appKey", "idp.dingtalk.appSecret"],
+  "missingCredentialPolicy": "fail-closed",
+  "gates": ["G-MOCK", "G-REAL"],
+  "supportedEndpoints": [
+    "POST /auth/dingtalk/qrcode",
+    "GET /auth/dingtalk/qrcode/{qrId}",
+    "POST /auth/dingtalk/sso",
+    "POST /auth/dingtalk/exchange",
+    "POST /auth/logout",
+    "GET /org/sync/full",
+    "GET /org/sync/incremental"
+  ],
+  "controlPlane": {
+    "health": "GET /__mock/health",
+    "fault": "POST /__mock/control/fault",
+    "reset": "POST /__mock/control/reset",
+    "state": "GET /__mock/state"
+  },
+  "mockOnlyExtensions": [
+    "service.confirm(qrId) / service.deny(qrId) 用于模拟用户在钉钉端扫码确认，不追加 HTTP 路由（扫码属用户动作，非网关接口）"
+  ],
+  "eq": {
+    "EQ-01": "pass: 成功响应字段与 schema/success.json 一致",
+    "EQ-02": "pass: 4xx/5xx 均为 {error:{message,type,param,code}}",
+    "EQ-03": "n/a: idp.dingtalk 无 SSE 流式接口",
+    "EQ-04": "n/a: 无流式时序；轮询间隔见 timing.json",
+    "EQ-05": "n/a: 无 usage；第 7 类按 spec/30 §4.4 替换为同步计量字段缺失（ORG-3001）",
+    "EQ-06": "pass: 429 + Retry-After，错误码 AUTH-2009",
+    "EQ-07": "pass: 上游超时返回 502 AUTH-2002",
+    "EQ-08": "pass: 缺 qrId/code 返回 400 AUTH-2001"
+  },
+  "errorCodes": [
+    "AUTH-2001",
+    "AUTH-2002",
+    "AUTH-2003",
+    "AUTH-2004",
+    "AUTH-2005",
+    "AUTH-2006",
+    "AUTH-2007",
+    "AUTH-2008",
+    "AUTH-2009",
+    "AUTH-2010",
+    "AUTH-2011",
+    "AUTH-2012",
+    "ORG-3001",
+    "ORG-3002",
+    "ORG-3003",
+    "ORG-3004"
+  ],
+  "fixtures": {
+    "timing": "timing.json",
+    "cassette": "cassette.jsonl",
+    "faults": "faults/"
+  }
+}
