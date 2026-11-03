@@ -8,6 +8,8 @@
 
 ---
 
+> 阅读导航（本文件 1267 行）：§0 结论先行 → §1–§2 使用方式与仲裁 → §3–§23 按需求模块分节（ACC/WKS/SRCH/EDT/CHAT/AGT/INL/CMP/RUL/MDL/PLG/SKL/TPL/MKT/SET/TRM/PRV/MCP/NTF/HLP/TLM）→ §24 需求映射表 → §25–§26 汇总与变更。
+
 ## 0. 结论先行
 
 | 指标 | 数值 | 说明 |
