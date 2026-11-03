@@ -40,6 +40,7 @@ import {
   workspaceSetTrust,
 } from './host.js';
 import { marketInstall, marketInvoke, marketList } from './market.js';
+import { skillsLoad } from './skills.js';
 import { updateCheck, updateDownload, updateInstall, updateStatus } from './update.js';
 
 /**
@@ -92,6 +93,7 @@ export const IPC_CHANNELS = [
   marketList,
   marketInstall,
   marketInvoke,
+  skillsLoad,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

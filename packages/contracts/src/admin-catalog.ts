@@ -13,7 +13,7 @@ export const LocalizedTextSchema = z.object({
   'en-US': z.string().min(1).optional(),
 });
 
-export const PackageTypeSchema = z.enum(['plugin', 'skill']);
+export const PackageTypeSchema = z.enum(['plugin', 'skill', 'template']);
 export const PackageStatusSchema = z.enum(['published', 'deprecated', 'yanked', 'revoked']);
 export const PackageClassificationSchema = z.enum(['public', 'internal', 'secret', 'confidential']);
 export const SignatureStatusSchema = z.enum(['verified', 'unsigned', 'invalid']);

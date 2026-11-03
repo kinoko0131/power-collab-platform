@@ -1,7 +1,8 @@
 /**
- * 桌面端市场宿主（M1 最小实现）。
+ * 桌面端市场宿主（M1 最小实现 + v0.13 skill 资产）。
  *
- * 列表走身份网关 `/market/plugins`（网关按组织许可过滤，客户端不自行放宽）；
+ * 列表按"条目"而非"插件"：同时拉取网关 `/market/plugins` 与 `/market/skills`，
+ * 统一映射为带 `kind` 的条目，renderer 才能按资产类型分流。
  * 安装与调用交给 extension-host；令牌只在主进程内存中使用，不下发给渲染进程。
  *
  * 作者：Sam（@sam）
@@ -12,12 +13,14 @@ import {
   marketInvoke,
   marketList,
   type ErrorCode,
+  type skillsLoad,
 } from '@aster/contracts';
 import {
   ExtensionHost,
   ExtensionHostError,
-  type InstalledPlugin,
+  type InstalledPackage,
   type InvokeResult,
+  type LoadedSkill,
 } from '@aster/extension-host';
 import type { z } from 'zod';
 
@@ -37,6 +40,8 @@ interface RemoteMarketItem {
   readonly version: string;
   readonly summary: string;
   readonly requiredLicense?: string | null;
+  /** 网关条目类型；老网关可能省略，由调用端点补齐 */
+  readonly kind?: 'plugin' | 'skill' | 'template';
 }
 
 export interface MarketHost {
@@ -52,6 +57,8 @@ export interface MarketHost {
     input: z.infer<typeof marketInvoke.request>,
     signal: AbortSignal,
   ): Promise<z.infer<typeof marketInvoke.response>>;
+  /** skill 正文/元数据读取；main 内 selector 调用，renderer 只消费结果 */
+  loadSkill(input: z.infer<typeof skillsLoad.request>, signal: AbortSignal): Promise<LoadedSkill>;
 }
 
 /** extension-host 错误码与契约域的映射；未知错误一律归到调用失败 */
@@ -71,23 +78,37 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
     if (token === null) {
       throw createAppError('AUTH-2006', traceId);
     }
-    let response: Response;
-    try {
-      response = await fetch(`${base}/market/plugins`, {
-        headers: { authorization: `Bearer ${token}` },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
-      });
-    } catch {
-      throw createAppError('AUTH-2002', traceId);
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw createAppError('AUTH-2006', traceId);
-    }
-    if (!response.ok) {
-      throw createAppError('AUTH-2002', traceId);
-    }
-    const body = (await response.json()) as { items?: RemoteMarketItem[] };
-    return body.items ?? [];
+    const headers = { authorization: `Bearer ${token}` };
+    // 三类资产走统一条目视图：网关当前提供 plugin/skill 两个兼容别名端点
+    const endpoints = [
+      { path: '/market/plugins', kind: 'plugin' as const },
+      { path: '/market/skills', kind: 'skill' as const },
+    ];
+    const lists = await Promise.all(
+      endpoints.map(async (endpoint) => {
+        let response: Response;
+        try {
+          response = await fetch(`${base}${endpoint.path}`, {
+            headers,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+          });
+        } catch {
+          throw createAppError('AUTH-2002', traceId);
+        }
+        if (response.status === 401 || response.status === 403) {
+          throw createAppError('AUTH-2006', traceId);
+        }
+        if (!response.ok) {
+          throw createAppError('AUTH-2002', traceId);
+        }
+        const body = (await response.json()) as { items?: RemoteMarketItem[] };
+        return (body.items ?? []).map((item) => ({
+          ...item,
+          kind: item.kind ?? endpoint.kind,
+        }));
+      }),
+    );
+    return lists.flat();
   }
 
   /**
@@ -110,9 +131,9 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
   }
 
   function installedFor(
-    installed: readonly InstalledPlugin[],
+    installed: readonly InstalledPackage[],
     packageId: string,
-  ): InstalledPlugin | undefined {
+  ): InstalledPackage | undefined {
     return installed.find((item) => item.packageId === packageId);
   }
 
@@ -127,6 +148,7 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
           const local = installedFor(installed, item.id);
           return {
             packageId: item.id,
+            kind: item.kind ?? 'plugin',
             name: item.name,
             version: item.version,
             summary: item.summary,
@@ -136,8 +158,8 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
             ...(typeof item.requiredLicense !== 'string'
               ? {}
               : { requiredLicense: item.requiredLicense }),
-            // 命令列表只从本地已验签 manifest 读取，未安装条目无法提供
-            ...(local === undefined
+            // 命令列表只从本地已验签 manifest 读取；skill 是数据资产，没有 commands
+            ...(local === undefined || local.kind !== 'plugin'
               ? {}
               : { commands: local.manifest.commands.map(({ id, title }) => ({ id, title })) }),
           };
@@ -192,6 +214,20 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
           auditEventId: result.auditEventId,
           durationMs: result.durationMs,
         };
+      } catch (error: unknown) {
+        throw mapHostError(error, input.traceId);
+      }
+    },
+
+    async loadSkill(input, signal) {
+      if (signal.aborted) {
+        throw createAppError('ASTER-TIMEOUT', input.traceId);
+      }
+      try {
+        return await options.extensionHost.loadSkill({
+          packageId: input.packageId,
+          ...(input.version === undefined ? {} : { version: input.version }),
+        });
       } catch (error: unknown) {
         throw mapHostError(error, input.traceId);
       }

@@ -15,6 +15,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -469,20 +470,67 @@ async function main() {
   writeFileSync(inputFile, inputText, 'utf8');
   const auditFile = path.join(WORK, 'audit/market.jsonl');
   const pluginDir = path.join(ROOT, 'examples/m1-market/plugins/hello-world');
-  // 签名只覆盖 manifest + entry：本轮入口已更新，必须对临时副本重签。
-  // 用临时密钥对，不动仓库里的 m1-test-key 与 signature.json（私钥不入库）。
   const catalogDir = path.join(WORK, 'plugin-catalog');
   cpSync(pluginDir, catalogDir, { recursive: true });
   const { publicKey: publicKeyPem, privateKey: privateKeyPem } = generateKeyPairSync('ed25519', {
     publicKeyEncoding: { type: 'spki', format: 'pem' },
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
   });
-  const manifestRaw = readFileSync(path.join(catalogDir, 'manifest.json'));
-  const entryRaw = readFileSync(path.join(catalogDir, 'main.js'));
-  const catalogDigest = `sha256:${createHash('sha256')
-    .update(Buffer.concat([manifestRaw, Buffer.from('\n'), entryRaw]))
+  // v0.13 统一整包算序：integrity/digest 都覆盖目录内容，不再只算 manifest + entry。
+  // 这里对临时副本重算并重签；仓库里的签名与私钥不参与本脚本。
+  const collectFiles = (root, relative = '') => {
+    const files = [];
+    for (const entry of readdirSync(path.join(root, relative), { withFileTypes: true })) {
+      const relPath = relative === '' ? entry.name : `${relative}/${entry.name}`;
+      if (entry.isSymbolicLink()) throw new Error(`包内不允许符号链接：${relPath}`);
+      if (entry.isDirectory()) files.push(...collectFiles(root, relPath));
+      else if (entry.isFile()) files.push(relPath);
+    }
+    return files;
+  };
+  const computeDigest = (root, excluded) => {
+    const files = collectFiles(root)
+      .filter((relPath) => !excluded.has(relPath))
+      .sort((left, right) => Buffer.compare(Buffer.from(left, 'utf8'), Buffer.from(right, 'utf8')));
+    const lines = files.map((relPath) => {
+      const bytes = readFileSync(path.join(root, relPath));
+      const item = createHash('sha256')
+        .update(Buffer.concat([Buffer.from(`${relPath}\0`, 'utf8'), bytes]))
+        .digest('hex');
+      return `${relPath}\0${item}\n`;
+    });
+    return createHash('sha256').update(lines.join(''), 'utf8').digest('hex');
+  };
+  const canonicalJson = (value) => {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
+    return `{${Object.keys(value)
+      .sort()
+      .filter((key) => value[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
+      .join(',')}}`;
+  };
+  const manifestPath = path.join(catalogDir, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  manifest.integrity = {
+    algorithm: 'sha256',
+    hash: computeDigest(catalogDir, new Set(['manifest.json', 'signature.json'])),
+  };
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const catalogDigest = `sha256:${computeDigest(catalogDir, new Set(['signature.json']))}`;
+  const manifestHash = `sha256:${createHash('sha256')
+    .update(readFileSync(manifestPath))
     .digest('hex')}`;
+  const signedAt = new Date().toISOString();
   const catalogKeyId = 'm1-verify-ephemeral';
+  const payload = canonicalJson({
+    schemaVersion: 1,
+    algorithm: 'ed25519',
+    keyId: catalogKeyId,
+    digest: catalogDigest,
+    manifestHash,
+    signedAt,
+  });
   writeFileSync(
     path.join(catalogDir, 'signature.json'),
     `${JSON.stringify(
@@ -491,7 +539,9 @@ async function main() {
         algorithm: 'ed25519',
         keyId: catalogKeyId,
         digest: catalogDigest,
-        signature: sign(null, Buffer.from(catalogDigest), privateKeyPem).toString('base64'),
+        manifestHash,
+        signedAt,
+        signature: sign(null, Buffer.from(payload, 'utf8'), privateKeyPem).toString('base64'),
       },
       null,
       2,

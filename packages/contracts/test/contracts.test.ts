@@ -46,6 +46,7 @@ import {
   sessionRename,
   settingsGet,
   settingsSet,
+  skillsLoad,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -151,6 +152,8 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
         packageId: 'pc.plugin.hello',
         commandId: 'greet',
       };
+    case skillsLoad.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.skill.official-doc.draft' };
     case modelList.name:
       return { traceId: VALID_TRACE_ID };
     case settingsGet.name:
@@ -182,10 +185,10 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 43 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+  it('登记 44 条通道，名称、版本、超时、权限与错误码全部合法', () => {
     // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
-    // + 3（M1 市场: market.list/install/invoke）= 43
-    expect(IPC_CHANNELS).toHaveLength(43);
+    // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）= 44
+    expect(IPC_CHANNELS).toHaveLength(44);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -249,6 +252,7 @@ describe('市场列表响应 schema（v0.11 可选字段）', () => {
   /** 既有 6 字段基线：不含两个新增可选字段时也必须能解析 */
   const baseItem = {
     packageId: 'pc.plugin.pro',
+    kind: 'plugin',
     name: 'Pro 插件',
     version: '1.0.0',
     summary: '一句话用途',
@@ -323,12 +327,13 @@ describe('统一结果信封', () => {
 });
 
 describe('错误码注册表', () => {
-  it('基线 129 个码，其中市场域 9 个（spec/47 §6.4 规划 20 的 M1 子集）', () => {
-    // 120（HEAD 基线：ASTER 103 + AUTH 13 + ORG 4）+ 9 个 ASTER-MKT-* = 129
-    expect(ERROR_CODES).toHaveLength(129);
-    expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-MKT-'))).toHaveLength(9);
+  it('基线 131 个码，其中市场域 11 个（spec/47 §6.4 已实现子集）', () => {
+    // 120（HEAD 基线：ASTER 103 + AUTH 13 + ORG 4）+ 11 个 ASTER-MKT-*
+    // （M1 的 9 个 + v0.13 的 SKILL-LOAD-FAILED / SKILL-NOT-EXECUTABLE）= 131
+    expect(ERROR_CODES).toHaveLength(131);
+    expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-MKT-'))).toHaveLength(11);
     // 元数据与码必须一一对应，零缺口
-    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(129);
+    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(131);
   });
 
   it('每个错误码都有中文文案、恢复动作与布尔可重试标记', () => {

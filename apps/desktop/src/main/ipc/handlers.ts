@@ -46,6 +46,7 @@ import {
   sessionRename,
   settingsGet,
   settingsSet,
+  skillsLoad,
   updateCheck,
   updateDownload,
   updateInstall,
@@ -154,6 +155,8 @@ export interface HostServiceAdapters {
     readonly list?: HostCall<z.infer<typeof marketList.request>>;
     readonly install?: HostCall<z.infer<typeof marketInstall.request>>;
     readonly invoke?: HostCall<z.infer<typeof marketInvoke.request>>;
+    /** skill 数据资产读取；由 main 内 selector 调用，renderer 只消费结果 */
+    readonly loadSkill?: HostCall<z.infer<typeof skillsLoad.request>>;
   };
 }
 
@@ -436,5 +439,6 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [marketList.name, bind(marketList, host, (h) => h.market?.list)],
     [marketInstall.name, bind(marketInstall, host, (h) => h.market?.install)],
     [marketInvoke.name, bind(marketInvoke, host, (h) => h.market?.invoke)],
+    [skillsLoad.name, bind(skillsLoad, host, (h) => h.market?.loadSkill)],
   ]);
 }

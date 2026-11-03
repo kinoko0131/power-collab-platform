@@ -49,6 +49,7 @@ import {
   sessionRename,
   settingsGet,
   settingsSet,
+  skillsLoad,
   updateCheck,
   updateDownload,
   updateInstall,
@@ -601,6 +602,13 @@ export function createPreloadApi(
           { ...input, traceId },
           traceId,
         );
+      },
+    }),
+    // 主 Agent selector 的唯一读取面；renderer 仅消费返回结果
+    skills: Object.freeze({
+      async load(input: Omit<InputOf<typeof skillsLoad>, 'traceId'>) {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, skillsLoad.name, skillsLoad, { ...input, traceId }, traceId);
       },
     }),
   });

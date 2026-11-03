@@ -224,10 +224,9 @@ const UPDATE_ERROR_CODES = [
 ] as const;
 
 /**
- * 市场域（M1）：全部沿用 spec/47 §6.4 的 20 项码表，不自创码名。
- * M1 只实现实际触达的 9 个（install/invoke/文件快照链路），
- * 其余 11 个（网络代理、进程池、降级、吊销、结果体量等）留待后续里程碑，
- * 因此这里是"已实现 9 / 规划 20"的子集，不代表漏登记。
+ * 市场域：沿用 spec/47 §6.4 的码表，不自创码名。
+ * 已实现 install/invoke/文件快照链路，以及 v0.13 新增的 skill 加载与不可执行两条；
+ * 其余（网络代理、进程池、降级、吊销、结果体量等）留待后续里程碑。
  */
 const MARKET_ERROR_CODES = [
   'ASTER-MKT-NOT-ENTITLED',
@@ -239,6 +238,9 @@ const MARKET_ERROR_CODES = [
   'ASTER-MKT-FILE-NOT-GRANTED',
   'ASTER-MKT-FILE-REJECTED',
   'ASTER-MKT-PLUGIN-ERROR',
+  // v0.13：skill 是数据资产，无进程可 invoke；加载失败与错用调用各自独立报码
+  'ASTER-MKT-SKILL-LOAD-FAILED',
+  'ASTER-MKT-SKILL-NOT-EXECUTABLE',
 ] as const;
 
 export const ERROR_CODES = [
@@ -598,6 +600,20 @@ const MARKET_ERROR_META = [
   ['ASTER-MKT-FILE-NOT-GRANTED', '文件不在本次调用的授权范围内', false, ['reduce_scope'], false],
   ['ASTER-MKT-FILE-REJECTED', '文件超过单次读取上限或不是常规文件', false, ['reduce_scope'], false],
   ['ASTER-MKT-PLUGIN-ERROR', '插件调用失败或超时', true, ['retry', 'copy_diagnostics'], true],
+  [
+    'ASTER-MKT-SKILL-LOAD-FAILED',
+    'Skill 未安装、缺少 SKILL.md、正文超长或元数据不一致',
+    false,
+    ['copy_diagnostics'],
+    true,
+  ],
+  [
+    'ASTER-MKT-SKILL-NOT-EXECUTABLE',
+    'Skill 是声明式数据资产，不可作为插件命令调用',
+    false,
+    ['copy_diagnostics'],
+    false,
+  ],
 ] as const satisfies readonly ErrorMetaRow[];
 
 /** 与 `ERROR_CODES` 的分组顺序一一对应，便于逐域核对 */
