@@ -1,0 +1,33 @@
+
+> @powercollab/identity-gateway@0.1.0 demo /private/tmp/integ-s3/apps/identity-gateway
+> node --import ./src/ts-resolve.mjs scripts/e2e-demo.ts
+
+PASS  [u-1001] 核对页可访问且展示核对码（大小写不敏感）
+PASS  [u-1001] 核对页不回显 device_code 明文
+PASS  [u-1001] 确认后跳转钉钉授权
+PASS  [u-1001] 假钉钉授权码回调 302
+PASS  [u-1001] 服务端完成换 token 与组织同步
+PASS  [u-1001] 轮询返回 authorized 且下发令牌
+PASS  device_code 仅以 SHA-256 入库（长度 64 且非明文）
+PASS  会话恢复返回已认证身份
+PASS  u-1001 可见需 license.pro 的插件  (pc.plugin.basic,pc.plugin.docs,pc.plugin.pro)
+PASS  u-1001 可见需 license.pro 的技能
+PASS  组织全量同步包含部门/成员/许可
+PASS  [u-1002] 核对页可访问且展示核对码（大小写不敏感）
+PASS  [u-1002] 核对页不回显 device_code 明文
+PASS  [u-1002] 确认后跳转钉钉授权
+PASS  [u-1002] 假钉钉授权码回调 302
+PASS  [u-1002] 服务端完成换 token 与组织同步
+PASS  [u-1002] 轮询返回 authorized 且下发令牌
+PASS  u-1002 看不到需 license.pro 的插件  (pc.plugin.basic)
+PASS  无许可用户仍可见公开插件
+PASS  refresh 轮换成功并返回新 refresh
+PASS  旧 refresh 重放被拒绝（401）  (AUTH-2008)
+PASS  重放后整个家族被撤销（新 refresh 同样 401）
+PASS  家族撤销后会话立即失效
+PASS  登出调用网关并返回成功
+PASS  登出后会话失效（访问 /auth/session 返回 401）
+
+数据库证据：已吊销会话 2 个；演示结束
+
+结果：全部通过
