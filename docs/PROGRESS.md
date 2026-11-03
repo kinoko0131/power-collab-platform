@@ -49,3 +49,11 @@
 
 1. ~~`package.json` 的 `name` 已在工作树改为 `powercollab`，尚未入库~~ → **已关闭**：`package.json` 的 `name` 已随 M0 合入 `main`（合并提交 `32291c0`），实测 `name = "powercollab"`。
 2. **`productName` / `appId` 与 `.pcplug` 扩展名在仓库中尚不存在**：根 `package.json` 与 `apps/desktop/package.json` 均无这两个字段，仓库亦无 electron-builder 配置与插件清单；需在 electron-builder 配置落地时补齐 `productName` 与 `appId`（`com.powercollab.desktop`），在插件清单/扩展注册落地时补齐 `.pcplug`。
+
+## K 线（并行交付项）
+
+> 本表为新登记：K 线此前未在本看板成表（K1/K2 仍待登记），本行只登记**已核实**事实。
+
+| 编号 | 项 | 状态 | 说明 | 证据 |
+|---|---|---|---|---|
+| K5 | 打包能力（`dist:mac` / `pack`） | **已验证能力，冻结为参考产物** | 已实测产出 dmg/zip 且可安装可启动，证明「本机有能力产出可安装包」；**不代表每版都要重新打包**。功能模块验收一律不做打包验证，后续仅在发布候选（RC）阶段由发布负责人复跑一次。 | `feat/packaging`（`6d4442b`，Gatekeeper / 数据目录 / 卸载与产物卫生报告） |
