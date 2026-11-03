@@ -66,7 +66,6 @@ function makeService(server: MockServer, options: ServiceOptions = {}) {
     deviceId: 'device-int-001',
     platform: 'darwin',
     arch: 'arm64',
-    installSizeBytes: 1024,
     trustedKeys: TRUSTED,
     codesign: async () => ({ ok: false, output: 'code object is not signed at all' }),
     isWritable: () => true,
@@ -428,6 +427,24 @@ describe('G：磁盘预检、互斥与 Range 续传', () => {
     await service.check();
     await expect(service.download()).rejects.toMatchObject({ code: 'ASTER-UPD-DISK-FULL' });
     expect(existsSync(join(workDir, 'PowerCollab-0.2.0-arm64.zip.part'))).toBe(false);
+  });
+
+  it('2.5× 预检以签名清单 size 为准：差 1 字节拒绝，刚好够放行', async () => {
+    const server = await startServer('stable-normal');
+    const probe = makeService(server);
+    const checked = await probe.service.check();
+    const size = checked.update?.sizeBytes ?? 0;
+    expect(size).toBe(506);
+    const required = Math.ceil(size * 2.5);
+
+    const tight = makeService(server, { freeBytes: async () => required - 1 });
+    await tight.service.check();
+    await expect(tight.service.download()).rejects.toMatchObject({ code: 'ASTER-UPD-DISK-FULL' });
+    expect(existsSync(join(tight.workDir, 'PowerCollab-0.2.0-arm64.zip.part'))).toBe(false);
+
+    const enough = makeService(server, { freeBytes: async () => required });
+    await enough.service.check();
+    await expect(enough.service.download()).resolves.toBeDefined();
   });
 
   it('同一时刻只有一个下载生效，第二个返回 BUSY', async () => {

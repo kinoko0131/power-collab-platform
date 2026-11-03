@@ -33,7 +33,6 @@
       "credentialKeys": [],
       "baseUrl": "http://127.0.0.1:4319",
       "channel": "stable",
-      "installSizeBytes": 261095424,
       "publish": {
         "provider": "generic",
         "channel": "stable"
@@ -41,7 +40,7 @@
       "keyring": "resources/update-keyring.json",
       "missingCredentialPolicy": "fail-closed",
       "gates": ["G-MOCK", "G-REAL"],
-      "notes": "更新源 URL 唯一来源；禁止在代码或 electron-builder 中硬编码。生产构建用 ASTER_UPDATE_BASE_URL 覆盖，生产公钥由发布流水线注入 resources/update-keyring.json。"
+      "notes": "baseUrl 仅为 development/test 的本地 mock 源；production（real）只认构建期 ASTER_UPDATE_BASE_URL，缺失即禁用更新（fail-closed），禁止回落。磁盘 2.5× 预检使用签名清单的 size 字段，不设静态包大小。生产公钥由发布流水线注入 resources/update-keyring.json。"
     }
   ]
 }

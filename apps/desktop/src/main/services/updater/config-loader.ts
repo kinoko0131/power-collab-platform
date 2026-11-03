@@ -39,10 +39,14 @@ export function loadTrustedKeys(path: string | null): TrustedKey[] {
 export interface UpdaterRuntimeConfig {
   readonly baseUrl: string;
   readonly channel: string;
-  readonly installSizeBytes: number;
   readonly keyringPath: string | null;
   /** 清单按 envName 解析后的模式；mock 仅允许出现在 development/test */
   readonly mode: 'mock' | 'real' | 'deferred';
+}
+
+export interface UpdaterConfigOptions {
+  /** 构建期注入的更新源（ASTER_UPDATE_BASE_URL）；real 模式下它是唯一允许的来源 */
+  readonly baseUrlEnv?: string | undefined;
 }
 
 export type DepEnvName = 'development' | 'test' | 'production' | 'default';
@@ -66,7 +70,6 @@ interface DepEntry {
   readonly modes?: unknown;
   readonly baseUrl?: unknown;
   readonly channel?: unknown;
-  readonly installSizeBytes?: unknown;
   readonly keyring?: unknown;
 }
 
@@ -107,10 +110,27 @@ function resolveMode(modes: unknown, envName: DepEnvName): DepMode {
   return resolved;
 }
 
+/**
+ * 解析最终更新源。real（生产）模式下环境变量是硬性唯一来源：
+ * 缺失或非法即返回 null，由调用方禁用更新（fail-closed），**不得回落到清单值**。
+ * mock 模式（仅 development/test）才允许使用清单里的本地 mock 源。
+ */
+function resolveBaseUrl(
+  manifestBaseUrl: string,
+  envBaseUrl: string | undefined,
+  mode: DepMode,
+): string | null {
+  if (typeof envBaseUrl === 'string' && /^https?:\/\//.test(envBaseUrl)) {
+    return envBaseUrl;
+  }
+  return mode === 'real' ? null : manifestBaseUrl;
+}
+
 /** 读取并校验 updater 条目；缺失/非法返回 null，调用方保持 fail-closed（不得提示"已是最新"） */
 export function loadUpdaterConfig(
   path: string,
   envName: DepEnvName = 'development',
+  options: UpdaterConfigOptions = {},
 ): UpdaterRuntimeConfig | null {
   if (!existsSync(path)) {
     return null;
@@ -127,16 +147,20 @@ export function loadUpdaterConfig(
     (entry as { adapterRef?: unknown }).adapterRef !== '@aster/desktop/updater' ||
     typeof entry.baseUrl !== 'string' ||
     !/^https?:\/\//.test(entry.baseUrl) ||
-    typeof entry.channel !== 'string' ||
-    typeof entry.installSizeBytes !== 'number'
+    typeof entry.channel !== 'string'
   ) {
     return null;
   }
+  const mode = resolveMode(entry.modes, envName);
+  const baseUrl = resolveBaseUrl(entry.baseUrl, options.baseUrlEnv, mode);
+  if (baseUrl === null) {
+    // 生产环境没有注入更新源：禁用更新，绝不静默使用清单里的地址
+    return null;
+  }
   return {
-    baseUrl: entry.baseUrl,
+    baseUrl,
     channel: entry.channel,
-    installSizeBytes: entry.installSizeBytes,
     keyringPath: typeof entry.keyring === 'string' ? entry.keyring : null,
-    mode: resolveMode(entry.modes, envName),
+    mode,
   };
 }

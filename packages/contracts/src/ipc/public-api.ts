@@ -29,7 +29,7 @@ import type {
   fsUnwatch,
   fsWatch,
   modelChat,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -84,7 +84,7 @@ export interface PreloadApi {
   };
   readonly settings: {
     get(): Promise<IpcResult<SettingsSnapshot>>;
-    save(input: RequestInput<typeof settingsSave>): Promise<IpcResult<SettingsSaveResult>>;
+    set(input: RequestInput<typeof settingsSet>): Promise<IpcResult<SettingsSaveResult>>;
   };
   readonly model: {
     chat(input: RequestInput<typeof modelChat>): Promise<IpcResult<ModelChatResult>>;

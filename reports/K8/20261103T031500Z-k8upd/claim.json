@@ -10,6 +10,7 @@
       "docs/acceptance/upd/**",
       "apps/desktop/src/main/services/updater/**",
       "apps/desktop/src/main/ipc/handlers.ts",
+      "apps/desktop/src/main/ipc/host-channels.test.ts",
       "apps/desktop/src/main/ipc/channel-contract.test.ts",
       "apps/desktop/src/main/index.ts",
       "apps/desktop/src/preload/**",

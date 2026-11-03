@@ -238,7 +238,6 @@ describe('config-loader / device', () => {
             modes: { development: 'mock', test: 'mock', production: 'real', default: 'real' },
             baseUrl: 'http://127.0.0.1:4319',
             channel: 'stable',
-            installSizeBytes: 100,
             keyring: 'keys.json',
           },
         ],
@@ -264,7 +263,6 @@ describe('config-loader / device', () => {
       adapterRef: '@aster/desktop/updater',
       baseUrl: 'http://127.0.0.1:4319',
       channel: 'stable',
-      installSizeBytes: 100,
     };
     writeFileSync(path, JSON.stringify({ deps: [{ ...base, adapterRef: '@aster/desktop/auth' }] }));
     expect(loadUpdaterConfig(path)).toBeNull();
@@ -299,8 +297,19 @@ describe('config-loader / device', () => {
         ],
       }),
     );
-    expect(loadUpdaterConfig(path, 'production')?.mode).toBe('real');
+    expect(
+      loadUpdaterConfig(path, 'production', { baseUrlEnv: 'https://updates.corp.example' })?.mode,
+    ).toBe('real');
     expect(loadUpdaterConfig(path, 'development')?.mode).toBe('mock');
+
+    // D3：real 模式只认构建期注入的 URL；缺失即禁用更新（fail-closed），禁止回落到清单值
+    expect(loadUpdaterConfig(path, 'production')).toBeNull();
+    expect(
+      loadUpdaterConfig(path, 'production', { baseUrlEnv: 'https://updates.corp.example' })
+        ?.baseUrl,
+    ).toBe('https://updates.corp.example');
+    // mock 模式（development）才使用清单里的本地 mock 源
+    expect(loadUpdaterConfig(path, 'development')?.baseUrl).toBe('http://127.0.0.1:4319');
 
     const keyPath = join(dir, 'keys.json');
     writeFileSync(keyPath, JSON.stringify({ keys: [{ keyId: 'k1', publicKeyPem }, { keyId: 2 }] }));

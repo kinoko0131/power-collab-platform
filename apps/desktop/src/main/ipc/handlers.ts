@@ -23,7 +23,7 @@ import {
   fsWatch,
   modelChat,
   settingsGet,
-  settingsSave,
+  settingsSet,
   updateCheck,
   updateDownload,
   updateInstall,
@@ -80,7 +80,7 @@ export interface HostServiceAdapters {
   };
   readonly settings?: {
     readonly get?: HostCall<z.infer<typeof settingsGet.request>>;
-    readonly save?: HostCall<z.infer<typeof settingsSave.request>>;
+    readonly set?: HostCall<z.infer<typeof settingsSet.request>>;
   };
   readonly model?: {
     readonly chat?: HostCall<z.infer<typeof modelChat.request>>;
@@ -179,7 +179,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [fsUnwatch.name, bind(fsUnwatch, host, (h) => h.fs?.unwatch)],
     [workspaceSetTrust.name, bind(workspaceSetTrust, host, (h) => h.workspace?.setTrust)],
     [settingsGet.name, bind(settingsGet, host, (h) => h.settings?.get)],
-    [settingsSave.name, bind(settingsSave, host, (h) => h.settings?.save)],
+    [settingsSet.name, bind(settingsSet, host, (h) => h.settings?.set)],
     [modelChat.name, bind(modelChat, host, (h) => h.model?.chat)],
     [updateCheck.name, bind(updateCheck, host, (h) => h.update?.check)],
     [updateStatus.name, bind(updateStatus, host, (h) => h.update?.status)],

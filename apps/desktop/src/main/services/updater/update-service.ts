@@ -57,7 +57,6 @@ export interface UpdateServiceDeps {
   readonly deviceId: string;
   readonly platform: NodeJS.Platform;
   readonly arch: string;
-  readonly installSizeBytes: number;
   readonly trustedKeys: readonly TrustedKey[];
   readonly managed?: boolean;
   readonly fetchImpl?: typeof fetch;
@@ -219,7 +218,8 @@ export class UpdateService {
     }
 
     const freeBytes = await (this.deps.freeBytes ?? defaultFreeBytes)(this.deps.workDir);
-    const requiredBytes = Math.ceil(this.deps.installSizeBytes * 2.5);
+    // 2.5× 预检以本次签名清单声明的制品大小为准（size 随版本变化，禁止用写死估值）
+    const requiredBytes = Math.ceil(update.sizeBytes * 2.5);
     if (freeBytes < requiredBytes) {
       throw new UpdaterError(
         'ASTER-UPD-DISK-FULL',

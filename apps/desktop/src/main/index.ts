@@ -140,7 +140,12 @@ async function start(): Promise<void> {
   let updaterConfig: ReturnType<typeof loadUpdaterConfig> = null;
   try {
     updaterConfig =
-      updaterConfigPath === null ? null : loadUpdaterConfig(updaterConfigPath, depEnvName);
+      updaterConfigPath === null
+        ? null
+        : loadUpdaterConfig(updaterConfigPath, depEnvName, {
+            // real 模式下这是唯一来源；缺失则 loadUpdaterConfig 返回 null → 更新被禁用
+            baseUrlEnv: process.env['ASTER_UPDATE_BASE_URL'],
+          });
   } catch (error) {
     // ASTER-DEP-MODE-ILLEGAL：不回落、不重试，直接禁用更新（fail-closed）
     logger.error('外部依赖清单非法，更新功能已禁用', { error: String(error) });
@@ -149,7 +154,7 @@ async function start(): Promise<void> {
     updaterConfig === null || updaterConfigPath === null
       ? null
       : new UpdateService({
-          baseUrl: process.env['ASTER_UPDATE_BASE_URL'] ?? updaterConfig.baseUrl,
+          baseUrl: updaterConfig.baseUrl,
           channel: updaterConfig.channel,
           currentVersion: version,
           currentBuild: Number(process.env['ASTER_BUILD_NUMBER'] ?? 0),
@@ -159,7 +164,6 @@ async function start(): Promise<void> {
           deviceId: resolveDeviceId(path.join(app.getPath('userData'), 'updater')),
           platform: process.platform,
           arch: process.arch,
-          installSizeBytes: updaterConfig.installSizeBytes,
           trustedKeys: loadTrustedKeys(
             updaterConfig.keyringPath === null
               ? null
