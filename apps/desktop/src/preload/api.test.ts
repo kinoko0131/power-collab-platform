@@ -209,6 +209,8 @@ const NAMESPACES = [
   'app',
   'auth',
   'fs',
+  // market 由 M1 引入（94936cd），仅暴露 list / install / invoke 三个方法
+  'market',
   'model',
   'project',
   'session',
@@ -218,7 +220,7 @@ const NAMESPACES = [
 ] as const;
 
 describe('preload API 暴露面', () => {
-  it('只暴露 10 个白名单命名空间，方法与对象全部冻结', () => {
+  it('只暴露 11 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),
@@ -252,6 +254,8 @@ describe('preload API 暴露面', () => {
     expect(Object.keys(api.settings).sort()).toEqual(['get', 'set']);
     expect(Object.keys(api.model).sort()).toEqual(['chat', 'list']);
     expect(Object.keys(api.update).sort()).toEqual(['check', 'download', 'install', 'status']);
+    // 市场命名空间由 M1 引入，只允许 list / install / invoke，不得随 UI 扩展而增方法
+    expect(Object.keys(api.market).sort()).toEqual(['install', 'invoke', 'list']);
 
     expect(Object.isFrozen(api)).toBe(true);
     // 每层命名空间都必须冻结，防止渲染进程替换方法绕过白名单
