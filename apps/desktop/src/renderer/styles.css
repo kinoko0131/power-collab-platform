@@ -18,6 +18,7 @@
 @import '../../src/renderer/features/workbench/styles/responsive.css';
 @import '../../src/renderer/features/updates/styles/update.css';
 @import '../../src/renderer/features/auth/styles/auth.css';
+@import '../../src/renderer/features/workbench/market/styles/market.css';
 
 html {
   scrollbar-color: var(--pn-primitive-neutral-6) transparent;

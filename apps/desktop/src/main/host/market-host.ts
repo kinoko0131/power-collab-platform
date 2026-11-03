@@ -36,6 +36,7 @@ interface RemoteMarketItem {
   readonly name: string;
   readonly version: string;
   readonly summary: string;
+  readonly requiredLicense?: string | null;
 }
 
 export interface MarketHost {
@@ -131,6 +132,11 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
             summary: item.summary,
             installed: local !== undefined,
             installedVersion: local?.version ?? null,
+            requiredLicense: item.requiredLicense ?? null,
+            // 命令列表只从本地已验签 manifest 读取，未安装条目无法提供
+            ...(local === undefined
+              ? {}
+              : { commands: local.manifest.commands.map(({ id, title }) => ({ id, title })) }),
           };
         }),
       };

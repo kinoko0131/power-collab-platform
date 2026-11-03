@@ -28,6 +28,12 @@ const MARKET_ERRORS = [
   'AUTH-2006',
 ] as const;
 
+/** 已安装插件可由本地 manifest 回填的声明式命令（M1 只做选择与回显） */
+export const MarketCommandSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+});
+
 export const MarketItemSchema = z.object({
   packageId: z.string().min(1),
   name: z.string().min(1),
@@ -35,6 +41,10 @@ export const MarketItemSchema = z.object({
   summary: z.string(),
   installed: z.boolean(),
   installedVersion: z.string().nullable(),
+  /** 网关下发的许可键（如 `license.pro`）；公开条目为 null */
+  requiredLicense: z.string().nullable().optional(),
+  /** 只有已安装条目能回填命令列表；未安装时不提供 */
+  commands: z.array(MarketCommandSchema).optional(),
 });
 
 export const marketList = defineIpcChannel({
