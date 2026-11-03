@@ -746,7 +746,31 @@
 
 ---
 
-## 28. ADR-021–025 与既有决策的关系
+## 28. ADR-027 外部依赖模式改按环境 `modes`，并纳入 `update-feed`
+
+**状态**：已定 ｜ 2026-11-03 ｜ Sam（@sam）
+
+**背景**：K3 第五轮复核（GREEN）发现 spec/30 自相矛盾：§2.2 的 `ExternalDependencyDescriptor` 无 `mode`/`modes` 字段，§2.3 却引用清单 `mode` 字段并要求"单依赖只允许一个 `mode`"。K3 实现（`535d0e9`）采用 `modes: {development, test, production, default}`，因为需同时满足"生产/default 均 real"与"裸开发可 mock"，单值 `mode` 表达不了。另一处：K8（`7e31f0b`）清单用 `kind: "update-feed"`，而 §2.1 闭集未登记该值。
+
+**决定**：
+
+1. spec/30 §2.2 以四键 `modes` 表替代单值 `mode`（四键齐全、`DepModeTable`），并补齐字段表；§2.3 第 4 级改为"清单提供按环境默认表，运行时按 `envName` 取值（`modes[envName] ?? modes.default`）"；硬性规则 2 改为"同依赖 `modes` 各键不得冲突，`production`/`default` 不得为 `mock`"；新增规则 5 终局规则：`production` 或 `default` 为 `mock` → `ASTER-DEP-MODE-ILLEGAL`，与来源无关（环境变量、企业策略、用户设置均不能豁免）。
+2. `DepKind` 闭集**纳入** `update-feed`，语义为"受签发布清单分发源"，允许的 `adapterRef` 仅 `@aster/desktop/updater`；与 `artifact-registry` 以"客户端自身版本 vs pnpm 依赖包"划界，禁止互相借用。K8 清单须将 `adapter` 改为 `adapterRef`、单值 `mode` 改为 `modes`（`development/test=mock`、`production/default=real`）。
+3. 明确"开发态回落 mock / 打包态缺清单 fail-closed"是**运行形态决定的环境差异**（`envName` 由 `isPackaged` 判定，打包态忽略 `ASTER_ENV`，不可判定按 production），不是同一规则的两种解释，也不构成 fail-open（新增 spec/30 §2.3.1 逐条论证）。
+
+**理由**：模式必须能同时表达"生产不得 mock"与"裸开发可 mock"，按环境表是唯一不会把约束写死进代码的方案；把 `update-feed` 归入 `artifact-registry` 会复用到错误的降级策略（更新源缺清单必须 fail-closed，而非回退离线镜像）。
+
+**影响面**：spec/30 §1.2、§2.1–§2.4、§3.2、§4.6、§7.1–§7.2、§8 规则 8；K8 清单条目的键名与 `modes` 结构；K3 `dependency-registry.ts` 的静态校验需补一条（见"残留风险"）。不改通道、事件模型与门禁阈值。
+
+**残留风险（本次未改代码）**：K3 当前只在解析后、且 `envName=production` 时检查 `mode === 'mock'`；对 `modes.default = 'mock'` 且 `modes.production = 'real'` 的清单不会在启动期静态拒绝。这与 §2.3 规则 5 的字面要求（`default` 为 `mock` 即非法）存在 1 处差额，需 K3 在清单加载处补静态校验（约 1 行），否则规格严于实现。
+
+**回滚方式**：将 spec/30 恢复 v0.1 并删除本 ADR；K3 无需改动（实现本就按 `modes`）。
+
+**关联**：spec/30 §2.1–§2.4、§3.2；spec/31（`updater` 条目登记）；K3 `535d0e9`、K8 `7e31f0b`；K3 复核（GREEN）规格矛盾项。
+
+---
+
+## 29. ADR-021–025 与既有决策的关系
 
 | 新 ADR | 与既有决策的关系 | 类型 | 理由 |
 |---|---|---|---|
@@ -760,10 +784,11 @@
 
 ---
 
-## 29. 版本与作者
+## 30. 版本与作者
 
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 首版 20 条架构决策记录 | Sam（@sam） |
 | v0.2 | 2026-11-03 | 新增 ADR-021（压缩事务化）、ADR-022（工具批次屏障）、ADR-023（审批 fail-closed）、ADR-024（子 agent 不继承权限）、ADR-025（重试上移）；新增第 27 节关系表 | Sam（@sam） |
 | v0.3 | 2026-11-03 | 新增 ADR-026（`ASTER-MODEL-STREAM-MALFORMED` 不可重试）；关系表与版本表顺延为第 28/29 节 | Sam（@sam） |
+| v0.4 | 2026-11-03 | 新增 ADR-027（外部依赖模式改按环境 `modes`、`update-feed` 纳入 `DepKind`）；ADR-026 后的关系表/版本表顺延为第 29/30 节 | Sam（@sam） |
