@@ -378,6 +378,9 @@ async function main() {
     '--bundle',
     '--platform=node',
     '--format=esm',
+    // 产品构建为 CJS（__dirname 原生可用）；ESM bundle 需补同语义 shim，
+    // 指向 bundle 所在目录，与复制到 WORK 的 sandbox-worker.cjs 保持一致。
+    '--banner:js=import { dirname as __bDir } from "node:path"; import { fileURLToPath as __bFile } from "node:url"; const __dirname = __bDir(__bFile(import.meta.url));',
     `--outfile=${path.join(WORK, 'desktop-host.mjs')}`,
     '--log-level=error',
   ]);
