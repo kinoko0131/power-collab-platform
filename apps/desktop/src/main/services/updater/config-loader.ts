@@ -77,20 +77,32 @@ interface ExternalDepsFile {
 /** 校验 v0.2 modes 四键表；违规抛 ASTER-DEP-MODE-ILLEGAL（启动期 fail-closed） */
 function resolveMode(modes: unknown, envName: DepEnvName): DepMode {
   if (typeof modes !== 'object' || modes === null) {
-    throw new UpdaterError('ASTER-DEP-MODE-ILLEGAL', 'ASTER-DEP-MODE-ILLEGAL：外部依赖清单 modes 非法（production/default 不得为 mock）');
+    throw new UpdaterError(
+      'ASTER-DEP-MODE-ILLEGAL',
+      'ASTER-DEP-MODE-ILLEGAL：外部依赖清单 modes 非法（production/default 不得为 mock）',
+    );
   }
   const table = modes as Record<string, unknown>;
   for (const name of DEP_ENV_NAMES) {
     if (typeof table[name] !== 'string' || !DEP_MODES.includes(table[name] as DepMode)) {
-      throw new UpdaterError('ASTER-DEP-MODE-ILLEGAL', 'ASTER-DEP-MODE-ILLEGAL：外部依赖清单 modes 非法（production/default 不得为 mock）');
+      throw new UpdaterError(
+        'ASTER-DEP-MODE-ILLEGAL',
+        'ASTER-DEP-MODE-ILLEGAL：外部依赖清单 modes 非法（production/default 不得为 mock）',
+      );
     }
   }
   if (table['production'] === 'mock' || table['default'] === 'mock') {
-    throw new UpdaterError('ASTER-DEP-MODE-ILLEGAL', 'ASTER-DEP-MODE-ILLEGAL：外部依赖清单 modes 非法（production/default 不得为 mock）');
+    throw new UpdaterError(
+      'ASTER-DEP-MODE-ILLEGAL',
+      'ASTER-DEP-MODE-ILLEGAL：外部依赖清单 modes 非法（production/default 不得为 mock）',
+    );
   }
   const resolved = (table[envName] ?? table['default']) as DepMode;
   if (envName === 'production' && resolved === 'mock') {
-    throw new UpdaterError('ASTER-DEP-MODE-ILLEGAL', 'ASTER-DEP-MODE-ILLEGAL：外部依赖清单 modes 非法（production/default 不得为 mock）');
+    throw new UpdaterError(
+      'ASTER-DEP-MODE-ILLEGAL',
+      'ASTER-DEP-MODE-ILLEGAL：外部依赖清单 modes 非法（production/default 不得为 mock）',
+    );
   }
   return resolved;
 }
