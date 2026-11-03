@@ -7,7 +7,7 @@
  *
  * 作者：Sam（@sam）
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,6 +28,7 @@ const PG_URL =
   process.env['M1_DATABASE_URL'] ?? 'postgresql://power:power_dev_pw@127.0.0.1:55440/powercollab';
 
 const results = [];
+const skipped = [];
 const children = [];
 let summarized = false;
 
@@ -36,9 +37,16 @@ function summarize() {
   if (summarized) return;
   summarized = true;
   const failed = results.filter((item) => !item.ok);
+  const passed = results.length - failed.length;
   process.stdout.write(
-    `\nM1 证据汇总：${results.length - failed.length} PASS / ${failed.length} FAIL\n`,
+    `\nM1 证据汇总：${passed} PASS / ${skipped.length} SKIP / ${failed.length} FAIL（共 ${results.length + skipped.length} 段）\n`,
   );
+  if (skipped.length > 0) {
+    const reasons = [...new Set(skipped.map((item) => item.reason))].join('；');
+    process.stdout.write(
+      `已跳过 ${skipped.length} 段（原因：${reasons}）：${skipped.map((item) => item.name).join('、')}\n`,
+    );
+  }
   process.exitCode = failed.length === 0 ? 0 : 1;
 }
 
@@ -46,6 +54,47 @@ function record(name, ok, evidence) {
   results.push({ name, ok, evidence });
   process.stdout.write(`${ok ? 'PASS' : 'FAIL'}  ${name}\n`);
   for (const line of evidence) process.stdout.write(`      ${line}\n`);
+}
+
+/** SKIP 单独计数，绝不并入 PASS：环境不具备时错误码不应由代码逻辑承担 */
+function skip(name, reason, evidence) {
+  skipped.push({ name, reason });
+  process.stdout.write(`SKIP  ${name} — SKIP (no display)\n`);
+  for (const line of evidence) process.stdout.write(`      ${line}\n`);
+}
+
+/**
+ * 无显示环境判定（第一性原理：Electron 建窗必须有图形会话）。
+ * CI 变量、远程 SSH、Linux 无 DISPLAY/WAYLAND_DISPLAY、macOS 非 Aqua 管理域均视为 headless。
+ */
+function detectDisplay() {
+  if (process.env['CI'] === 'true' || process.env['CI'] === '1') {
+    return { available: false, reason: 'CI 环境（无交互桌面会话）' };
+  }
+  if (process.env['SSH_CONNECTION'] !== undefined && process.env['SSH_CONNECTION'] !== '') {
+    return { available: false, reason: '远程 SSH 会话（无本地图形会话）' };
+  }
+  if (process.platform === 'linux') {
+    if (process.env['DISPLAY'] === undefined && process.env['WAYLAND_DISPLAY'] === undefined) {
+      return { available: false, reason: '无 DISPLAY/WAYLAND_DISPLAY（无窗口服务器）' };
+    }
+    return { available: true, reason: '' };
+  }
+  if (process.platform === 'darwin') {
+    // macOS 图形登录会话落在 Aqua 管理域；Background/System 即无 GUI
+    try {
+      const manager = execFileSync('launchctl', ['managername'], { encoding: 'utf8' }).trim();
+      if (manager !== 'Aqua') {
+        return {
+          available: false,
+          reason: `macOS launchctl managername=${manager || '(空)'}（无图形会话）`,
+        };
+      }
+    } catch {
+      return { available: false, reason: 'macOS 无法读取 launchctl managername（无图形会话）' };
+    }
+  }
+  return { available: true, reason: '' };
 }
 
 function run(command, args, options = {}) {
@@ -603,9 +652,6 @@ async function main() {
   });
   const auditItems = auditPage.json['items'] ?? [];
   const marketActions = ['market.install', 'market.file.snapshot', 'market.invoke'];
-  const marketVisible = marketActions.every((action) =>
-    auditItems.some((item) => item.action === action && item.actor?.id === loginResult.userId),
-  );
 
   let rows = [];
   let dbError = null;
@@ -614,24 +660,64 @@ async function main() {
   } catch (error) {
     dbError = error instanceof Error ? error.message : String(error);
   }
-  // 仅看本轮：at 为 ISO 文本，可直接比较
-  const runRows = rows.filter((row) => typeof row.at === 'string' && row.at >= runStartedAt);
-  const marketRows = runRows.filter(
-    (row) => row.actorId === loginResult.userId && marketActions.includes(row.action),
-  );
+  // 只认本轮 invokeId：共享库里历史轮次的同 actor 行不得混入断言（也不清理历史行）
+  const invokeId = invokeResult?.invokeId ?? '';
+  const detailOf = (row) => (typeof row.detail === 'string' ? row.detail : '');
+  const invokeRowsInDb =
+    invokeId === ''
+      ? []
+      : rows.filter(
+          (row) =>
+            row.actorId === loginResult.userId && detailOf(row).includes(`invokeId=${invokeId}`),
+        );
+  const snapshotRows = invokeRowsInDb.filter((row) => row.action === 'market.file.snapshot');
+  const invokeRow = invokeRowsInDb.find((row) => row.action === 'market.invoke');
+  const firstSnapshot = snapshotRows[0];
+  // install 事件不携带 invokeId：取同一 actor 在该轮首个快照之前最近的一条安装行
+  const installRow =
+    firstSnapshot === undefined
+      ? undefined
+      : rows
+          .filter(
+            (row) =>
+              row.action === 'market.install' &&
+              row.actorId === loginResult.userId &&
+              row.seq < firstSnapshot.seq,
+          )
+          .at(-1);
+  const marketRows = [installRow, ...snapshotRows, invokeRow]
+    .filter((row) => row !== undefined)
+    .sort((left, right) => left.seq - right.seq);
   const perAction = marketActions.map(
     (action) => marketRows.filter((row) => row.action === action).length,
   );
+  // 本轮固定 4 行：入参绑定快照 1 条 + 插件 ctx.readFile 经 broker 复快照 1 条
+  // （sandbox-worker 把 readFile 映射为 op=snapshot），再加 install 与 invoke
+  const expectedPerAction = [1, 2, 1];
   const seqConsecutive =
-    marketRows.length === 3 &&
+    marketRows.length === 4 &&
     marketRows.every((row, index) => index === 0 || row.seq === marketRows[index - 1].seq + 1);
-  const actorOk = perAction.every((count) => count === 1);
+  const actorOk = marketActions.every(
+    (action, index) => perAction[index] === expectedPerAction[index],
+  );
   const orgOk = marketRows.every((row) => row.orgId === loginResult.orgId);
   const chainOk = rows.length > 0 && verifyAuditChain(rows);
-  // 脚本不得替产品记账：本轮不应出现管理员身份的 market.* 行
+  // 时间窗内不应出现管理员身份的 market.* 行（脚本不得替产品记账）
+  const runRows = rows.filter((row) => typeof row.at === 'string' && row.at >= runStartedAt);
   const noAdminRows = !runRows.some(
     (row) => row.actorId === 'u-super' && String(row.action).startsWith('market.'),
   );
+  // 后台列表必须能看到本轮全部行：按 hash 精确匹配，避免与历史同 actor 记录混淆
+  const marketVisible =
+    marketRows.length === 4 &&
+    marketRows.every((row) =>
+      auditItems.some(
+        (item) =>
+          item.action === row.action &&
+          item.hash === row.hash &&
+          item.actor?.id === loginResult.userId,
+      ),
+    );
   const dbOk = dbError === null && actorOk && seqConsecutive && orgOk && chainOk && noAdminRows;
   const adminOk =
     adminLogin.status === 302 &&
@@ -643,44 +729,53 @@ async function main() {
   record('7. 管理后台可见 + 审计证据链（真实用户落库）', adminOk, [
     `dev 登录 as=u-super -> ${adminLogin.status}，cookie=${cookie === '' ? '缺失' : '已签发'}`,
     `GET /admin/members -> ${members.status}，total=${members.json['total'] ?? members.json['items']?.length ?? '?'}`,
-    `GET /admin/audit -> ${auditPage.status}，列表含三条 u-1001 市场事件: ${marketVisible}`,
-    `DB 三条 actor=${loginResult.userId}：install/snapshot/invoke = ${perAction.join('/')}`,
+    `GET /admin/audit -> ${auditPage.status}，列表含本轮全部行（按 hash 匹配）: ${marketVisible}`,
+    `本轮 invokeId=${invokeId || '(缺失)'}，DB 命中 install/snapshot/invoke = ${perAction.join('/')}（期望 1/2/1）`,
+    `snapshot 2 条来源：入参绑定 1 条 + 插件 ctx.readFile 经 broker 复快照 1 条（同 invokeId）`,
     `seq 连续: ${seqConsecutive}（${marketRows.map((row) => row.seq).join(' → ') || '无'}），org=${loginResult.orgId || '(空)'}`,
     `整链可重算: ${chainOk}（${rows.length} 行），无管理员补记行: ${noAdminRows}`,
     ...(dbError === null ? [] : [`DB 读取失败: ${dbError}`]),
   ]);
 
-  // 8) 桌面端 Electron 三层启动（真实网关配置下）
-  const desktop = startService(
-    'electron',
-    'node',
-    ['apps/desktop/node_modules/electron/cli.js', 'apps/desktop/dist/main/index.js'],
-    {
-      ASTER_ENV: 'development',
-      ASTER_IDP_GATEWAY_BASE_URL: BASE.gateway,
-      ASTER_ADMIN_BASE_URL: BASE.admin,
-    },
-  );
-  await new Promise((resolve) => setTimeout(resolve, 8_000));
-  const desktopLog = `${desktop.stdoutText}\n${desktop.stderrText}`;
-  const desktopOk =
-    desktop.exitCode === null &&
-    desktopLog.includes('app.start') &&
-    desktopLog.includes('window.ready') &&
-    !desktopLog.includes('app.start_failed');
-  record('8. 桌面端本地 dev 启动（main/renderer/preload）', desktopOk, [
-    `进程存活: ${desktop.exitCode === null}`,
-    `日志含 app.start: ${desktopLog.includes('app.start')} / window.ready: ${desktopLog.includes('window.ready')}`,
-    ...desktopLog
-      .split('\n')
-      .filter(
-        (line) =>
-          line.includes('app.start') ||
-          line.includes('window.ready') ||
-          line.includes('app.start_failed'),
-      )
-      .slice(-5),
-  ]);
+  // 8) 桌面端 Electron 三层启动（有图形会话才执行；headless 显式 SKIP，不计入 PASS/FAIL）
+  const display = detectDisplay();
+  if (!display.available) {
+    skip('8. 桌面端本地 dev 启动（main/renderer/preload）', display.reason, [
+      `无显示环境：${display.reason}`,
+      'Electron 建窗依赖图形会话；本段不计入 PASS/FAIL',
+    ]);
+  } else {
+    const desktop = startService(
+      'electron',
+      'node',
+      ['apps/desktop/node_modules/electron/cli.js', 'apps/desktop/dist/main/index.js'],
+      {
+        ASTER_ENV: 'development',
+        ASTER_IDP_GATEWAY_BASE_URL: BASE.gateway,
+        ASTER_ADMIN_BASE_URL: BASE.admin,
+      },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 8_000));
+    const desktopLog = `${desktop.stdoutText}\n${desktop.stderrText}`;
+    const desktopOk =
+      desktop.exitCode === null &&
+      desktopLog.includes('app.start') &&
+      desktopLog.includes('window.ready') &&
+      !desktopLog.includes('app.start_failed');
+    record('8. 桌面端本地 dev 启动（main/renderer/preload）', desktopOk, [
+      `进程存活: ${desktop.exitCode === null}`,
+      `日志含 app.start: ${desktopLog.includes('app.start')} / window.ready: ${desktopLog.includes('window.ready')}`,
+      ...desktopLog
+        .split('\n')
+        .filter(
+          (line) =>
+            line.includes('app.start') ||
+            line.includes('window.ready') ||
+            line.includes('app.start_failed'),
+        )
+        .slice(-5),
+    ]);
+  }
 
   summarize();
 }
