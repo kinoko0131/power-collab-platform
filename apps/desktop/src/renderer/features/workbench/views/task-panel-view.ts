@@ -4,9 +4,9 @@
  * 作者：Sam（@sam）
  */
 import type { ActivityLine, PlanStep, TaskView, WorkbenchState } from '../types.js';
-import { PREAUTH_WINDOW_MS, activeTask, toWorkState } from '../machine.js';
+import { PREAUTH_WINDOW_MS, activeTask } from '../machine.js';
 import { t } from '../i18n.js';
-import { el, formatClock, formatTime, icon, stateBadge } from './primitives.js';
+import { el, formatClock, formatTime, icon } from './primitives.js';
 
 export interface TaskPanelHandlers {
   readonly onRevoke: () => void;
@@ -22,12 +22,7 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
     className: 'pc-taskpanel',
     attrs: { 'aria-label': t('task.title') },
   });
-  const head = el('header', { className: 'pc-taskpanel__head' });
-  const title = el('h2', { className: 'pc-taskpanel__title', text: t('task.title') });
-  const badgeSlot = el('span');
-  head.append(title, badgeSlot);
 
-  const goal = el('p', { className: 'pc-taskpanel__goal' });
   const preauthSlot = el('div', { className: 'pc-taskpanel__preauth' });
   const stepsSection = el('section', { className: 'pc-taskpanel__section' });
   const stepsHead = el('h3', { text: t('task.steps') });
@@ -41,9 +36,8 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
   const timeline = el('ol', { className: 'pc-timeline' });
   timelineSection.append(timelineHead, timeline);
 
-  element.append(head, goal, preauthSlot, stepsSection, timelineSection);
+  element.append(preauthSlot, stepsSection, timelineSection);
 
-  let lastBadge = '';
   // null 作为哨兵，保证"空列表"也会渲染占位文案（空字符串会与初始值相等而跳过）
   let lastSteps: string | null = null;
   let lastTimeline: string | null = null;
@@ -53,27 +47,18 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
     const task = activeTask(state);
     if (task === null) {
       element.hidden = false;
-      goal.textContent = t('task.no.task');
-      badgeSlot.replaceChildren();
       preauthSlot.replaceChildren();
       stepsList.replaceChildren(
         el('li', { className: 'pc-steplist__empty', text: t('task.no.plan') }),
       );
-      timeline.replaceChildren(
-        el('li', { className: 'pc-timeline__empty', text: t('timeline.empty') }),
-      );
-      lastBadge = '';
+      // C-03：无任务时只留一行等待提示，空时间线整段隐藏
+      stepsHead.hidden = true;
+      timelineSection.hidden = true;
+      timeline.replaceChildren();
       lastSteps = null;
       lastTimeline = null;
       lastPreauth = '';
       return;
-    }
-
-    goal.textContent = task.goal;
-    const badgeKey = `${task.runtimeStatus}`;
-    if (badgeKey !== lastBadge) {
-      lastBadge = badgeKey;
-      badgeSlot.replaceChildren(stateBadge(toWorkState(task)));
     }
 
     renderPreauth(task, state.now);
@@ -141,9 +126,12 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
     lastSteps = key;
     stepsList.replaceChildren();
     if (steps.length === 0) {
+      // 只有一行"等待计划"，不再重复"步骤"分组标题
+      stepsHead.hidden = true;
       stepsList.append(el('li', { className: 'pc-steplist__empty', text: t('task.no.plan') }));
       return;
     }
+    stepsHead.hidden = false;
     for (const step of steps) {
       stepsList.append(stepRow(step));
     }
@@ -155,10 +143,9 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
     if (key === lastTimeline) return;
     lastTimeline = key;
     timeline.replaceChildren();
-    if (lines.length === 0) {
-      timeline.append(el('li', { className: 'pc-timeline__empty', text: t('timeline.empty') }));
-      return;
-    }
+    // C-03：没有工具调用时整段隐藏，不留空列表与空标题
+    timelineSection.hidden = lines.length === 0;
+    if (lines.length === 0) return;
     for (const line of lines) {
       timeline.append(timelineRow(line));
     }

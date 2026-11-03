@@ -952,14 +952,6 @@ svg.pc-icon {
   color: var(--pc-text-3);
 }
 
-.pc-palette__hint {
-  margin: 0;
-  padding: 8px 14px;
-  border-top: 1px solid var(--pc-border-soft);
-  font-size: 11px;
-  color: var(--pc-text-3);
-}
-
 .pc-kbd {
   min-width: 24px;
   padding: 0 5px;

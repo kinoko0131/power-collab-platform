@@ -216,11 +216,6 @@ describe('SettingsView', () => {
       motion.dispatchEvent(new Event('change'));
     }
     expect(onPreferences).toHaveBeenLastCalledWith(expect.objectContaining({ motion: 'reduced' }));
-    expect(
-      view.element
-        .querySelector('.pc-settings__local')
-        ?.classList.contains('pc-settings__local--saved'),
-    ).toBe(true);
   });
 });
 
@@ -312,7 +307,7 @@ describe('WorkbenchPage 与只读面板', () => {
     document.body.append(plugins.element);
     plugins.update(makeState(null, NOW));
     expect(plugins.element.querySelector('.pc-unavailable')?.textContent).toContain(
-      t('panel.unavailable'),
+      t('panel.plugins.unavailable'),
     );
 
     const templates = createPanelPage('templates', handlers);

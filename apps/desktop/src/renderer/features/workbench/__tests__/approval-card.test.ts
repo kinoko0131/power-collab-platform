@@ -83,7 +83,11 @@ describe('ApprovalCard', () => {
   it('300s 倒计时环初始显示 05:00', () => {
     const { view } = mount();
     expect(APPROVAL_WINDOW_MS).toBe(300_000);
-    expect(view.element.querySelector('.pc-ring__label')?.textContent).toBe('05:00');
+    // C-08：可视只剩时间环，秒数保留在读屏文本里
+    expect(view.element.querySelector('.pc-ring__label')?.textContent).toBe('');
+    expect(view.element.querySelector('.pc-approval__ring .pc-sr-only')?.textContent).toBe(
+      '剩余 05:00',
+    );
   });
 
   it('90s 内出现软提醒，超过 90s 不出现', () => {

@@ -29,17 +29,20 @@ export function createTerminalView(handlers: TerminalViewHandlers): TerminalView
     el('p', { className: 'pc-pagehead__sub', text: t('terminal.subtitle') }),
   );
   const cancel = button(t('terminal.cancel'), { variant: 'danger', onClick: handlers.onCancel });
+  // T-03：终止语义只在这里说明
+  cancel.title = t('terminal.cancel.hint');
   header.append(titles, cancel);
 
   const meta = el('div', { className: 'pc-terminal__meta' });
   const empty = el('div', { className: 'pc-terminal__empty' });
-  empty.append(el('h2', { text: t('terminal.title') }), el('p', { text: t('terminal.empty') }));
+  // T-02：页面标题已说明主题，空状态只留一句
+  empty.append(el('p', { text: t('terminal.empty') }));
   const output = el('pre', {
     className: 'pc-terminal__output',
     attrs: { role: 'log', 'aria-live': 'polite', tabindex: '0' },
   });
-  const note = el('p', { className: 'pc-terminal__note', text: t('terminal.readonly') });
-  element.append(header, meta, empty, output, note);
+  // T-01：删除底部只读提示条，只读语义由副标题与 role 承担
+  element.append(header, meta, empty, output);
 
   let key = '';
 

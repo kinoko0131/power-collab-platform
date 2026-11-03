@@ -105,9 +105,24 @@
 }
 
 .pc-field--check {
+  /* S-08：复选框独立成行，不再挤在上下文字段右侧 */
+  grid-column: 1 / -1;
   flex-direction: row;
   align-items: center;
   gap: 8px;
+}
+
+.pc-field__info {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--pc-text-3);
+  cursor: help;
+}
+
+.pc-settings-hint {
+  font-size: 11px;
+  color: var(--pc-text-3);
 }
 
 .pc-field--check .pc-field__label {

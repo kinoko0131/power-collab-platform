@@ -65,7 +65,7 @@ export function createApprovalCard(handlers: ApprovalCardHandlers): ApprovalCard
   const pathsRow = fact(t('approval.paths'));
   facts.append(toolRow.wrap, riskRow.wrap, commandRow.wrap, pathsRow.wrap);
 
-  const taskNote = el('p', { className: 'pc-approval__note', text: t('approval.task.note') });
+  const taskNote = t('approval.task.note');
   const soft = el('p', {
     className: 'pc-approval__soft',
     attrs: { role: 'status', 'aria-live': 'polite' },
@@ -80,9 +80,11 @@ export function createApprovalCard(handlers: ApprovalCardHandlers): ApprovalCard
   });
   const once = button(t('approval.once'), { variant: 'primary', onClick: handlers.allowOnce });
   const task = button(t('approval.task'), { variant: 'secondary', onClick: handlers.allowTask });
+  // C-08：授权范围说明改为按钮 tooltip，不再占正文行
+  task.title = taskNote;
   actions.append(deny, once, task);
 
-  main.append(head, facts, taskNote, soft, expired, actions);
+  main.append(head, facts, soft, expired, actions);
 
   const ringSlot = el('div', { className: 'pc-approval__ring' });
   element.append(main, ringSlot);
@@ -111,7 +113,14 @@ export function createApprovalCard(handlers: ApprovalCardHandlers): ApprovalCard
     const bucket = Math.ceil(remaining / 1_000);
     if (bucket !== lastRemainingBucket) {
       lastRemainingBucket = bucket;
-      ringSlot.replaceChildren(timeRing(remaining, APPROVAL_WINDOW_MS, formatClock(remaining)));
+      // C-08：可视只剩时间环；精确秒数留在读屏文本里
+      ringSlot.replaceChildren(
+        timeRing(remaining, APPROVAL_WINDOW_MS, ''),
+        el('span', {
+          className: 'pc-sr-only',
+          text: t('approval.remaining', { time: formatClock(remaining) }),
+        }),
+      );
       const finished = remaining === 0;
       deny.disabled = finished;
       once.disabled = finished;
@@ -128,9 +137,12 @@ export function createApprovalCard(handlers: ApprovalCardHandlers): ApprovalCard
     const request = pending.request;
     const summary = element.querySelector('.pc-approval__summary');
     if (summary !== null) summary.textContent = request.summary;
-    toolRow.value.textContent = request.tool;
     riskRow.value.textContent = t(`risk.${request.risk}`);
-    commandRow.wrap.hidden = request.preview.command === undefined;
+    // C-07：命令存在时只留"命令"一行；没有命令预览（如文件写入）时才用"工具"行兜底
+    const hasCommand = request.preview.command !== undefined;
+    toolRow.wrap.hidden = hasCommand;
+    commandRow.wrap.hidden = !hasCommand;
+    toolRow.value.textContent = request.tool;
     commandRow.value.replaceChildren(
       request.preview.command === undefined
         ? el('span')
@@ -146,7 +158,6 @@ export function createApprovalCard(handlers: ApprovalCardHandlers): ApprovalCard
     if (lastScopeVisible !== scopeVisible) {
       lastScopeVisible = scopeVisible;
       task.hidden = !scopeVisible;
-      taskNote.hidden = !scopeVisible;
     }
     soft.hidden = true;
     expired.hidden = true;

@@ -81,15 +81,6 @@
   color: var(--pc-text-3);
 }
 
-.pc-terminal__note {
-  flex: none;
-  margin: 0;
-  padding: 8px 28px;
-  border-top: 1px solid var(--pc-border-soft);
-  font-size: 11px;
-  color: #9aa3ad;
-}
-
 .pc-terminal__empty {
   max-width: 420px;
   margin: 10vh auto 0;

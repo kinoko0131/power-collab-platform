@@ -35,7 +35,13 @@ const ACTIONS: readonly PaletteAction[] = [
 export function createPalette(handlers: PaletteHandlers): PaletteView {
   const element = el('div', {
     className: 'pc-palette',
-    attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('palette.title') },
+    attrs: {
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': t('palette.title'),
+      // K-01：操作说明不占版面，移入无障碍描述
+      'aria-description': t('palette.hint'),
+    },
   });
   element.hidden = true;
 
@@ -59,7 +65,7 @@ export function createPalette(handlers: PaletteHandlers): PaletteView {
     className: 'pc-palette__list',
     attrs: { id: 'pc-palette-list', role: 'listbox' },
   });
-  const hint = el('p', { className: 'pc-palette__hint', text: t('palette.hint') });
+  const hint = el('p', { className: 'pc-sr-only', text: t('palette.hint') });
   box.append(searchRow, list, hint);
   element.append(box);
 

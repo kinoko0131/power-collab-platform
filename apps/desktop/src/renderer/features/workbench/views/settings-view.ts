@@ -80,10 +80,8 @@ export function createSettingsView(
   });
   const header = el('header', { className: 'pc-pagehead' });
   const titles = el('div', {});
-  titles.append(
-    el('h1', { className: 'pc-pagehead__title', text: t('settings.title') }),
-    el('p', { className: 'pc-pagehead__sub', text: t('settings.subtitle') }),
-  );
+  // S-01：页头只留标题，分区说明由各分区标题承担
+  titles.append(el('h1', { className: 'pc-pagehead__title', text: t('settings.title') }));
   header.append(titles);
 
   const form = el('form', {
@@ -91,7 +89,8 @@ export function createSettingsView(
     attrs: { id: 'pc-settings-form', novalidate: 'true' },
   });
   const status = el('div', { className: 'pc-settings__status', attrs: { role: 'status' } });
-  const modelCard = card(t('settings.model'), t('settings.model.note'));
+  // S-02：模型分区不再挂说明文案
+  const modelCard = card(t('settings.model'), '');
   const fields = el('div', { className: 'pc-fieldgrid' });
 
   const state = { form: { ...initialForm }, preferences: { ...initialPreferences }, saving: false };
@@ -121,10 +120,16 @@ export function createSettingsView(
   // M1：baseUrl 不允许自由填写（防止数据外流），只读展示部署注入值或开发态云端默认值
   baseUrl.input.readOnly = true;
   baseUrl.input.setAttribute('aria-describedby', 'pc-baseurl-hint');
-  const baseUrlHint = el('small', {
-    className: 'pc-settings-hint',
-    text: t('settings.baseurlLocked'),
-    attrs: { id: 'pc-baseurl-hint' },
+  // S-03：策略说明收进字段右侧 info 图标的 tooltip，读屏仍可访问
+  const baseUrlHint = el('span', {
+    className: 'pc-field__info',
+    text: 'ⓘ',
+    attrs: {
+      id: 'pc-baseurl-hint',
+      title: t('settings.baseurlLocked'),
+      'aria-label': t('settings.baseurlLocked'),
+      role: 'note',
+    },
   });
   baseUrl.wrap.appendChild(baseUrlHint);
   const model = textField('model', t('settings.modelname'), state.form.model, 'deepseek-chat');
@@ -143,6 +148,12 @@ export function createSettingsView(
   );
   const ctx = numberField('contextWindowLimit', t('settings.ctx'), state.form.contextWindowLimit);
   const enabled = checkbox('enabled', t('settings.enabled'), state.form.enabled);
+  // S-01：密钥存储事实放在密钥字段下，替代原页头说明
+  const apiKeyHint = el('small', {
+    className: 'pc-settings-hint',
+    text: t('settings.apikey.hint'),
+  });
+  apiKey.wrap.appendChild(apiKeyHint);
   fields.append(
     provider.wrap,
     endpoint.wrap,
@@ -162,19 +173,11 @@ export function createSettingsView(
   });
   modelCard.element.appendChild(modelSubmit);
 
-  const capabilityCard = card(t('settings.capabilities'), t('settings.capabilities.note'));
-  const pluginToggle = switchRow(
-    'plugins',
-    t('settings.plugin'),
-    '插件宿主能力（安装、启用、沙箱）',
-    state.preferences.plugins,
-  );
-  const skillsToggle = switchRow(
-    'skills',
-    t('settings.skills'),
-    '本机 Skills 目录与调用白名单',
-    state.preferences.skills,
-  );
+  // S-04：能力分区不再挂说明文案
+  const capabilityCard = card(t('settings.capabilities'), '');
+  // S-05 / S-06：开关行只留标题，能力范围不再逐条描述
+  const pluginToggle = switchRow('plugins', t('settings.plugin'), state.preferences.plugins);
+  const skillsToggle = switchRow('skills', t('settings.skills'), state.preferences.skills);
   capabilityCard.body.append(pluginToggle.wrap, skillsToggle.wrap);
 
   const appearanceCard = card(t('settings.appearance'), '');
@@ -197,8 +200,7 @@ export function createSettingsView(
     state.preferences.motion,
   );
   appearanceCard.body.append(theme.wrap, motion.wrap);
-  const localNote = el('p', { className: 'pc-settings__local', text: t('settings.pref.local') });
-  appearanceCard.element.appendChild(localNote);
+  // S-07：偏好只保存在本机是隐性事实，改由底部 toast 提示，不再常驻一行说明
 
   /** 更新入口始终在设置页可用；点击后由浮层/静默标记呈现宿主状态 */
   const updateCard = card(t('update.settings.title'), t('update.settings.note'));
@@ -246,8 +248,6 @@ export function createSettingsView(
     };
     state.preferences = next;
     handlers.onPreferences(next);
-    localNote.textContent = t('settings.pref.local');
-    localNote.classList.add('pc-settings__local--saved');
   }
 
   pluginToggle.input.addEventListener('change', syncPreferences);
@@ -383,10 +383,10 @@ interface SwitchField {
   readonly input: HTMLInputElement;
 }
 
-function switchRow(id: string, title: string, note: string, checked: boolean): SwitchField {
+function switchRow(id: string, title: string, checked: boolean): SwitchField {
   const wrap = el('div', { className: 'pc-switchrow' });
   const text = el('div', {});
-  text.append(el('strong', { text: title }), el('span', { text: note }));
+  text.append(el('strong', { text: title }));
   const input = el('input', {
     className: 'pc-switch',
     attrs: { id: `pc-${id}`, type: 'checkbox', role: 'switch' },
