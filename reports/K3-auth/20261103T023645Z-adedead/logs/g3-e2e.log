@@ -1,0 +1,21 @@
+
+> powercollab@0.1.0 test:e2e /private/tmp/auth-identity
+> node apps/desktop/scripts/build.mjs && vitest run --config vitest.e2e.config.ts
+
+dist/main/index.js  199001 bytes
+dist/preload/index.js  176006 bytes
+dist/workers/agent/index.js  181509 bytes
+dist/renderer/renderer.js  1652 bytes
+dist/renderer/index.html  1546 bytes
+dist/renderer/styles.css  1505 bytes
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/auth-identity[39m
+
+ [32m✓[39m apps/desktop/src/e2e/m0-smoke.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 1943[2mms[22m[39m
+   [33m[2m✓[22m[39m M0 冒烟：隔离基线 + 版本/健康 + ping seq + CSP + 导航拦截 [33m1942[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m   Start at [22m 10:35:02
+[2m   Duration [22m 2.17s[2m (transform 17ms, setup 0ms, collect 128ms, tests 1.94s, environment 0ms, prepare 23ms)[22m
+

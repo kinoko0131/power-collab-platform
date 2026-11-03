@@ -855,19 +855,19 @@
     {
       "type": "report",
       "path": "contract-requests.md",
-      "sha256": "a98d8cfb261c3088ac4252d752617945da551fcb3c4494261710fd0b881f70be",
-      "bytes": 4879
+      "sha256": "8f5134283dd29ab30eb1356a6dceb80a9fdaf90c4d4005830361b4ae753b2f58",
+      "bytes": 5185
     },
     {
       "type": "report",
       "path": "report.md",
-      "sha256": "ca2ec76b19a9e86acb1ddc7a21e16f37436343f30632cfcf937b814400fc7268",
-      "bytes": 3127
+      "sha256": "e1bcbd21a668db68e9224f836e6feac759587d710b6a338325b83d3742c52d07",
+      "bytes": 3870
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "f6b61455e07ccfa9b3bd3bf658f17107ddab136fedd25b37c316e336abb615ab"
+    "bundleSelfSha256": "cb59c34442bd1906264c7f3f332b0431911a16706f9fb24f11936b1dcf50a0eb"
   },
   "signoff": {
     "implementer": {
@@ -881,7 +881,9 @@
     {
       "id": "K3-AMD-01",
       "reason": "tests.lock.json 在 origin/main 已漂移（locked=23 / checked=64），本任务不修改不签名",
-      "scope": "G0-TESTS-LOCK"
+      "scope": "G0-TESTS-LOCK",
+      "at": "2026-11-03T02:36:45.227Z",
+      "signedBy": "sam-trae-agent"
     },
     {
       "id": "K3-AMD-02",
@@ -898,6 +900,13 @@
       "signedBy": "sam-trae-agent",
       "reason": "contract-requests.md 的 idp.dingtalk 原写 \"mode\":\"mock\"，与「production 禁止 mock」自相矛盾；改为按环境 modes 映射（development/test=mock、production/default=real）。据此重算 hashes.json、artifacts 与 bundleSelfSha256。",
       "scope": "contract-requests.md / hashes / artifacts"
+    },
+    {
+      "id": "K3-AMD-04",
+      "at": "2026-11-03T02:36:45.227Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "验收实测 B2 fail-open：未设 ASTER_ENV 时缺省 development 命中 modes.development=mock，default:real 永不可达。文档措辞改为「运行形态决定环境 + fail-closed 兜底 real」，并重算 hashes/artifacts/bundleSelfSha256",
+      "scope": "contract-requests.md / report.md / hashes / artifacts"
     }
   ]
 }

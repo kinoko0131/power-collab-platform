@@ -63,18 +63,20 @@ export type OrgErrorCode = 'ORG-3001' | 'ORG-3002' | 'ORG-3003' | 'ORG-3004';
 ```
 
 - 该片段对应 `spec/30 §2.3` 优先级第 4 级（仓库清单）；前 3 级（进程环境变量 > 企业策略 > 用户设置）可覆盖它。
-- `modes` 的键取 `ASTER_ENV`（`development` / `test` / `production`），未命中的环境走 `default`。
+- **环境判定由运行形态决定，不由环境变量缺省值决定**：`app.isPackaged === true` 恒为 `production`（显式 `ASTER_ENV=development` 被忽略并记 warn 审计，不得降级到 mock）；未打包才取 `ASTER_ENV`，缺省 `development`。
+- `modes` 的键取解析后的环境名（`development` / `test` / `production`）；未命中环境回退 `modes.default`，再兜底 `real`，**兜底永远不是 mock**。
 - `requiredEnv` 为必需凭证的环境变量名；缺失时 real 模式返回 `ASTER-DEP-CREDENTIAL-MISSING`（不出站）。
 - `profile` 指向 mock 仿真 profile：`fixtures/mock/dingtalk-oidc/dingtalk-v1/`；`contractVersion` 与 profile manifest 必须一致。
-- `production` 下被强制为 `mock`（环境变量/策略/设置）→ `ASTER-DEP-MODE-ILLEGAL`，fail-closed。
+- `production` 下解析出 `mock`（无论来自 manifest / 策略 / 设置 / 显式 mode）→ 终局守卫抛 `ASTER-DEP-MODE-ILLEGAL`，fail-closed。
 
-### 解析断言（G1 实测，4 条）
+### 解析断言（G1 实测，5 条）
 
 | 输入 | 期望 | 实测 |
 |---|---|---|
-| `ASTER_ENV=development` + 本片段 | `mode=mock` | pass |
-| `ASTER_ENV=production` + 本片段 + 真实凭证 | `mode=real`，`profileId=null` | pass |
-| `ASTER_ENV=production` + 本片段 + `ASTER_DEP_IDP_DINGTALK_MODE=mock` | 抛 `ASTER-DEP-MODE-ILLEGAL` | pass |
-| `ASTER_ENV=test` + 本片段 | 走 `modes.test=mock` 分支（与 development 同一路径） | pass |
+| 已打包 + 未设 `ASTER_ENV` | `real`（不依赖 default 键） | pass |
+| 已打包 + `ASTER_ENV=development` | 仍 `real`，并产生 `ASTER-DEP-ENV-IGNORED` warn | pass |
+| 已打包 + manifest 删除 `modes.default` | 仍 `real`（`?? real` 兜底） | pass |
+| 未打包 + 未设 `ASTER_ENV` | `development` → `modes.development=mock` | pass |
+| 任何来源下 `production + mock` | 抛 `ASTER-DEP-MODE-ILLEGAL` | pass |
 
 

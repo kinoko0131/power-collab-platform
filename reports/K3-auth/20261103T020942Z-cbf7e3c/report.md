@@ -10,7 +10,7 @@
 2. 真实模式仅通过配置切换：同一适配器 + `createFetchTransport()`；本地 HTTP 回放证明与 mock 逐字段一致。
 3. 脱敏规则已收敛到 `services/shared/redaction.ts`，auth 与 M3 model-gateway 共用同一实现。
 4. 重启恢复仅依赖加密库中的 refreshToken，内存无旧 accessToken；轮换后旧密文因指纹不匹配立即失效。
-5. `external-deps.manifest.json` 改为 `modes` 分环境表达：production 解析为 real，development/test 为 mock，生产强制 mock 抛 `ASTER-DEP-MODE-ILLEGAL`。
+5. `external-deps.manifest.json` 改为 `modes` 分环境表达，且环境名由运行形态决定：已打包恒 `production`，未打包缺省 `development`；未命中环境回退 `default`，再兜底 `real`，兜底永不 mock。
 6. K3 设置服务导出改名 `createApiKeySettings`，与 M3 `createSettingsService` 不再同名同义。
 
 ## 门禁
@@ -50,3 +50,11 @@
 
 - `tests.lock.json` 与仓库测试资产自 `origin/main` 起即不一致，需发布工程单独修复并签名。
 - `evidence-verify` 的 `reqs` 为空限制不适用本包（已填 F-ACC 编号）。
+
+## 本轮修订（B2 fail-open）
+
+- 验收实测：未设 `ASTER_ENV` 时 `envName` 缺省 `development` 命中 `modes.development=mock`，`default:real` 永不可达；打包生产端会使用 mock 身份源。
+- 修正：`resolveEnvName(explicitEnv, isPackaged)`——已打包恒 `production`（非 production 的 `ASTER_ENV` 被忽略并记 `ASTER-DEP-ENV-IGNORED` warn）；未打包缺省 `development`。
+- 回退链：`modes[envName] ?? modes.default ?? 'real'`，全局兜底同为 `real`，任何情况下不回落 `mock`。
+- 终局守卫：`production + mock` 无论来自 manifest / 策略 / 设置 / 显式 mode，一律 `ASTER-DEP-MODE-ILLEGAL`。
+- 本包文档措辞与哈希已随之更新，见 `amendments[K3-AMD-04]`。

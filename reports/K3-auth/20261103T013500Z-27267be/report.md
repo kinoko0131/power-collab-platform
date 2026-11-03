@@ -49,3 +49,11 @@
 ## 已知缺口（非本任务引入）
 
 - `tests.lock.json` 与仓库测试资产自 `origin/main` 起即不一致，需发布工程单独修复并签名。
+
+## 本轮修订（B2 fail-open）
+
+- 验收实测：未设 `ASTER_ENV` 时 `envName` 缺省 `development` 命中 `modes.development=mock`，`default:real` 永不可达；打包生产端会使用 mock 身份源。
+- 修正：`resolveEnvName(explicitEnv, isPackaged)`——已打包恒 `production`（非 production 的 `ASTER_ENV` 被忽略并记 `ASTER-DEP-ENV-IGNORED` warn）；未打包缺省 `development`。
+- 回退链：`modes[envName] ?? modes.default ?? 'real'`，全局兜底同为 `real`，任何情况下不回落 `mock`。
+- 终局守卫：`production + mock` 无论来自 manifest / 策略 / 设置 / 显式 mode，一律 `ASTER-DEP-MODE-ILLEGAL`。
+- 本包文档措辞与哈希已随之更新，见 `amendments[K3-AMD-04]`。
