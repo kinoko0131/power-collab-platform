@@ -49,7 +49,7 @@ node scripts/market-content/pack.mjs dist/market-content/pc.skill.official-doc.d
 - 模板包的三类派生产物都由打包器生成，作者不用手抄：`variables.json` ← `template.yaml.variables`；`content/main.md` ← `TEMPLATE.md`（根级 `TEMPLATE.md` 改名进 `content/`）；`CHANGELOG.md` ← `template.yaml.changeNote`（缺则 ERROR，不编造）。作者自备同名文件但与源不一致时按 PKG-003 报错。
 - 打包产物默认落 `dist/market-content/<id>/`（`dist/` 已在 `.gitignore`），含 `manifest.json` 与 `signature.json`。索引同样只写 `dist/`，不写 `docs/`，避免校验产物混入版本库。
 - 算序见 spec/24 §2.5.2：`integrity.hash` = 内容文件（排除 `manifest.json` / `signature.json`）；`digest` = 除 `signature.json` 外全部文件（含 `manifest.json`）。派生文件在 integrity 之前生成，因此同样进入两段哈希。
-- 值格式（同一节）：`integrity.hash` 是**裸 64 位 hex**（无 `sha256:` 前缀），`signature.digest` 是 `sha256:<hex>`。验签遇到带前缀的 `integrity.hash` 会直接报错，不会静默通过。
+- 值格式（同一节）：`integrity.hash` 是**裸 64 位 hex**（无 `sha256:` 前缀），`signature.digest` 是 `sha256:<hex>`。验签遇到带前缀的 `integrity.hash` 会直接报错，不会静默通过。打包日志也按同口径打 `integrity(hex)=<裸hex>`，避免被误读成 manifest 带前缀。
 - `signature.json` 含 `schemaVersion` / `algorithm` / `keyId` / `digest` / `manifestHash` / `signedAt` / `signature`（字段集是闭集，不增删）。签名对象是**规范化 JSON 载荷**（上列前六项的**声明值**，键字典序、无空白、末尾一个 `\n`），不是 `digest` 原串；`manifestHash = sha256:<hex>` 取 manifest 原始字节。验签先用声明值重建载荷，通过后再拿实算 `digest` / `manifestHash` 与声明值比对，不符报 `INTEGRITY_MISMATCH`——签名只证明「声明字段被签过」，内容是否被改由比对负责。
 - 对已打包目录加 `--verify` 只验签、不重打包；输入若已是包却未加 `--verify`，直接报错退出。
 
@@ -59,12 +59,18 @@ node scripts/market-content/pack.mjs dist/market-content/pc.skill.official-doc.d
 - 验签默认要求显式 `--trust-ring <path>`；没有时必须加 `--self-trust`，两者都缺直接失败退出，**不会隐式回落到仓库内的 fixture**。`--self-trust` 会在 stdout 打印 `SELF-TRUST: 本次验签不构成外部信任根验证`。
 - 私钥与公钥只落在 `$TMPDIR/pc-market-pack-keys/`（`ed25519.pem` 权限 600）。该目录若被判定落在仓库根内，会在**任何写盘之前**直接拒绝。公钥文件缺失不会崩，按“公钥可由私钥导出”重建。
 
+## CI 口径
+
+- **CI 只跑 `--self-trust` 冒烟**：仓库信任环里的公钥没有对应私钥（私钥不入库），CI 拿不到签名私钥，因此不可能验过任何新产物——这是设计必然，不是缺陷。
+- 对外分发的验签由**离线签名环境**负责：经典交付流程是离线持有私钥打包 + 用分发信任环验签，CI 不参与该环节。
+- `--trust-ring` 指向仓库信任环 `fixtures/market-content/trusted-keys.json` 时，新打的包必然 `Ed25519 验签失败`（签名私钥不在该环内），**属预期**，不要当回归失败排查。
+
 ## 自动化测试
 
 ```bash
 node --test scripts/market-content/pack.test.mjs
 ```
 
-7 条用例全部现场构造最小包（不依赖 `v1/` 下的 26 条资产）：① 打包→验签通过；② 改内容一行→`integrity.hash` + `signature.digest` 两段 `INTEGRITY_MISMATCH`，**Ed25519 仍 PASS**（签名只对声明值负责）；③ 派生 `variables.json` 与 `template.yaml` 不一致→PKG-003；④ 打包器不写 `fixtures/`（`git status -- fixtures` 为空）；⑤ 无 `--trust-ring` 且无 `--self-trust`→退出码非 0；⑥ `integrity.hash` 带前缀→明确报错；⑦ 篡改 `signature.json` 的 `digest` 但不重签→Ed25519 失败（证明声明值确在签名保护内）。
+7 条用例全部现场构造最小包（不依赖 `v1/` 下的 26 条资产）：① 打包→验签通过；② 改内容一行→`integrity.hash` + `signature.digest` 两段 `INTEGRITY_MISMATCH`，**Ed25519 仍 PASS**（签名只对声明值负责）；③ 派生 `variables.json` 与 `template.yaml` 不一致→PKG-003；④ 打包器不写 `fixtures/`（`git status -- fixtures` 为空）；⑤ 无 `--trust-ring` 且无 `--self-trust`→退出码非 0；⑥ `integrity.hash` 带前缀→明确报错；⑦ 篡改 `signature.json` 的 `digest` 但不重签→Ed25519 失败（证明声明值确在签名保护内；签名失败即短路，不再报完整性差异）。
 
 校验覆盖：id 规则、`id === packageId`、必填字段与 kind、许可键、运行态字段、frontmatter、验收用例、单文件 ≤ 800 行。id 的类型段只允许 `plugin` / `skill` / `template`（`pc.ppt.*` 非法，PPT 类资产应写 `pc.skill.ppt.*`）。

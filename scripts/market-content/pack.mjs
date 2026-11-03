@@ -513,7 +513,12 @@ function verifyPackage(packageDir, trust) {
     signatureOk = verify(null, Buffer.from(payload, 'utf8'), createPublicKey(publicPem), Buffer.from(String(signature.signature ?? ''), 'base64'));
     if (!signatureOk) notes.push('Ed25519 验签失败');
   }
-  // 再比对声明值与实算值：Ed25519 通过不代表内容没被改
+  // 先验签（spec/23 §6.2.3）：失败即 PKG-006，直接返回，不再打完整性差异，
+  // 避免 PKG-006 与 PKG-005 混在一条 FAIL 里无法区分责任。
+  if (!signatureOk) {
+    return { integrity, digest, signatureOk, files: listFiles(packageDir).length, notes };
+  }
+  // 验签通过后再比对声明值与实算值：Ed25519 通过不代表内容没被改
   const declared = String(manifest.integrity?.hash ?? '');
   if (declared.startsWith('sha256:')) {
     notes.push('integrity.hash 不得带前缀，见 spec/24 §2.5.2');
@@ -680,7 +685,7 @@ function main() {
 
   process.stdout.write(
     `PACK ${item['id']} kind=${item['kind']} files=${listFiles(outDir).length} ` +
-      `integrity=sha256:${contentHash} digest=${digest}\n` +
+      `integrity(hex)=${contentHash} digest=${digest}\n` +
       `     out=${relOf(outDir)} trust=${trust.label} keyId=${KEY_ID}\n`,
   );
 

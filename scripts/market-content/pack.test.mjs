@@ -101,6 +101,9 @@ test('1. 打包 → 验签通过', () => {
   assert.equal(packed.status, 0, packed.stdout + packed.stderr);
   assert.match(packed.stdout, /SELF-TRUST: 本次验签不构成外部信任根验证/u);
   assert.match(packed.stdout, /VERIFY pc\.skill\.demo\.sample PASS/u);
+  // PACK 日志里的 integrity 与 manifest 一致，打裸 hex，不带 sha256: 前缀
+  assert.match(packed.stdout, /integrity\(hex\)=[0-9a-f]{64}/u);
+  assert.doesNotMatch(packed.stdout, /integrity=sha256:/u);
   const verifyOnly = run([out, '--verify', '--self-trust']);
   assert.equal(verifyOnly.status, 0, verifyOnly.stdout + verifyOnly.stderr);
   assert.match(verifyOnly.stdout, /VERIFY pc\.skill\.demo\.sample PASS/u);
@@ -191,9 +194,9 @@ test('7. 篡改 signature.json 的 digest 但不重签 → Ed25519 失败', () =
   writeFile(signatureFile, `${JSON.stringify(signature, null, 2)}\n`);
   const result = run([out, '--verify', '--self-trust']);
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  // 证明声明值确实在签名保护范围内
+  // 证明声明值确实在签名保护范围内；签名失败即短路，不再混入完整性差异
   assert.match(result.stdout, /Ed25519 验签失败/u);
   assert.match(result.stdout, /signature=ed25519 FAIL/u);
-  assert.match(result.stdout, /INTEGRITY_MISMATCH signature\.digest=/u);
+  assert.doesNotMatch(result.stdout, /INTEGRITY_MISMATCH/u);
   rmSync(root, { recursive: true, force: true });
 });
