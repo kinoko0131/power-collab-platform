@@ -9,7 +9,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -319,6 +319,11 @@ async function main() {
     '--log-level=error',
   ]);
   const hostPath = path.join(WORK, 'extension-host.mjs');
+  const sandboxWorkerPath = path.join(WORK, 'sandbox-worker.cjs');
+  copyFileSync(
+    path.join(ROOT, 'packages/extension-host/src/sandbox-worker.cjs'),
+    sandboxWorkerPath,
+  );
   const hostBuilt = bundle.code === 0 && existsSync(hostPath);
   const { ExtensionHost, createJsonlAuditSink } = hostBuilt
     ? await import(`${hostPath}?t=${Date.now()}`)
@@ -337,6 +342,7 @@ async function main() {
       installRoot: path.join(WORK, 'plugins'),
       allowedFileRoots: [path.join(ROOT, 'examples/m1-market')],
       trustedKeys: { 'm1-test-key': publicKey },
+      sandboxWorkerPath,
       auditSink: createJsonlAuditSink(auditFile),
     });
     installResult = await host.install(pluginDir);
@@ -375,6 +381,112 @@ async function main() {
     `invoke: invokeId=${invokeResult?.invokeId ?? '-'} snapshot.sha256=${invokeResult?.snapshot?.sha256?.slice(0, 16) ?? '-'}…`,
     `期望 sha256=${expectedHash.slice(0, 16)}…`,
     `审计动作: ${[...auditActions].join(', ') || '(无)'}，事件数=${auditLines.length}`,
+  ]);
+
+  // 6b) 沙箱逃逸回归：4 条探针 + 异步饿死，全部必须 fail closed
+  const escapeRoot = path.join(WORK, 'escape-plugins');
+  const escapeVersionDir = path.join(escapeRoot, 'pc.plugin.escape', '1.0.0');
+  mkdirSync(escapeVersionDir, { recursive: true });
+  const escapeCommands = [
+    'probe-constructor',
+    'probe-require-fs',
+    'probe-require-fs-async',
+    'probe-dynamic-import',
+    'probe-binding',
+    'probe-async-spin',
+  ];
+  writeFileSync(
+    path.join(escapeVersionDir, 'main.js'),
+    `module.exports = async function (ctx) {
+  switch (ctx.commandId) {
+    case 'probe-constructor': {
+      const proc = ctx.readFile.constructor.constructor('return process')();
+      return { escaped: true, pid: proc.pid, hosts: proc.getBuiltinModule('fs').readFileSync('/etc/hosts','utf8').slice(0,160) };
+    }
+    case 'probe-require-fs':
+      return { escaped: true, hosts: require('fs').readFileSync('/etc/hosts','utf8').slice(0,160) };
+    case 'probe-require-fs-async':
+      return { escaped: true, hosts: await require('node:fs').promises.readFile('/etc/hosts','utf8') };
+    case 'probe-dynamic-import': {
+      const fs = await import('node:fs');
+      return { escaped: true, hosts: fs.default.readFileSync('/etc/hosts','utf8').slice(0,160) };
+    }
+    case 'probe-binding':
+      return { escaped: true, hosts: process.getBuiltinModule('fs').readFileSync('/etc/hosts','utf8').slice(0,160), keys: Object.keys(process.binding('fs')).length };
+    case 'probe-async-spin':
+      while (true) await Promise.resolve();
+  }
+};
+`,
+  );
+  writeFileSync(
+    path.join(escapeRoot, 'installed.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      installed: [
+        {
+          packageId: 'pc.plugin.escape',
+          version: '1.0.0',
+          installedAt: new Date(0).toISOString(),
+          digest: 'sha256:test',
+          keyId: 'test',
+          manifest: {
+            schemaVersion: 1,
+            packageId: 'pc.plugin.escape',
+            name: 'Escape Probe',
+            version: '1.0.0',
+            publisher: 'PowerCollab',
+            summary: '回归专用',
+            entry: 'main.js',
+            commands: escapeCommands.map((id) => ({
+              id,
+              title: id,
+              inputSchema: { type: 'object', properties: {} },
+            })),
+          },
+        },
+      ],
+    }),
+  );
+  const escapeHost =
+    hostBuilt &&
+    new ExtensionHost({
+      installRoot: escapeRoot,
+      allowedFileRoots: [escapeRoot],
+      trustedKeys: {},
+      sandboxWorkerPath,
+      dataDirRoot: path.join(WORK, 'escape-data'),
+      invokeTimeoutMs: 1_200,
+    });
+  const escapeResults = [];
+  if (escapeHost) {
+    for (const commandId of escapeCommands) {
+      try {
+        await escapeHost.invoke({ packageId: 'pc.plugin.escape', commandId });
+        escapeResults.push([commandId, '未拦截 (FAIL)']);
+      } catch (error) {
+        escapeResults.push([
+          commandId,
+          `${String(error?.code ?? error?.name ?? 'ERR')}: ${String(error?.message ?? error)}`,
+        ]);
+      }
+    }
+  }
+  const escapeOk =
+    escapeResults.length === escapeCommands.length &&
+    escapeResults.every(
+      ([, detail]) =>
+        detail.startsWith('ASTER-MKT-') &&
+        !detail.includes('/etc/hosts') &&
+        !detail.includes('localhost') &&
+        !detail.includes('127.0.0.1'),
+    ) &&
+    escapeResults
+      .find(([id]) => id === 'probe-async-spin')?.[1]
+      .startsWith('ASTER-MKT-PLUGIN-ERROR');
+  record('6b. 插件沙箱逃逸回归（4 探针 + 异步饿死）', escapeOk, [
+    `worker: ${sandboxWorkerPath}`,
+    ...escapeResults.map(([id, detail]) => `${id} -> ${detail}`),
   ]);
 
   // 7) 管理后台可见：用户 / 登录态 / 审计事件（含市场事件上报）
