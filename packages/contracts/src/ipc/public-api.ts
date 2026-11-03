@@ -23,6 +23,7 @@ import type { AgentPingResult } from './agent-ping-schema.js';
 import type { AppHealth, AppVersion } from './app.js';
 import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js';
 import type { marketInstall, marketInvoke, marketList } from './market.js';
+import type { skillsLoad } from './skills.js';
 import type { sessionCreate, sessionLoad, sessionRename } from './product.js';
 import type { StepOutcome, TaskView } from './task-view.js';
 import type {
@@ -165,6 +166,12 @@ export interface PreloadApi {
     invoke(
       input: Omit<RequestInput<typeof marketInvoke>, 'traceId'>,
     ): Promise<IpcResult<z.infer<typeof marketInvoke.response>>>;
+  };
+  /** skill 数据资产的受控读取；renderer 只消费结果，选择逻辑在 main 内 selector */
+  readonly skills: {
+    load(
+      input: RequestInput<typeof skillsLoad>,
+    ): Promise<IpcResult<z.infer<typeof skillsLoad.response>>>;
   };
 }
 

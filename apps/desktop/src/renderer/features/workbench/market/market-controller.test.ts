@@ -10,6 +10,7 @@ import { failureText, licenseLabel, type MarketItem } from './market-model.js';
 
 const hello: MarketItem = {
   packageId: 'pc.plugin.hello',
+  kind: 'plugin',
   name: '示例插件',
   version: '1.0.0',
   summary: '把一个文本文件读成摘要。',

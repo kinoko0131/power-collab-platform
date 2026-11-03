@@ -23,8 +23,21 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { PluginManifestSchema, type PluginManifest, type SignatureFile } from './manifest.js';
-import { computePluginDigest, readSignature, verifyPluginSignature } from './signature.js';
+import {
+  PluginManifestSchema,
+  SkillManifestSchema,
+  type PluginManifest,
+  type SignatureFile,
+  type SkillManifest,
+} from './manifest.js';
+import {
+  computeContentIntegrity,
+  computeManifestHash,
+  computePackageDigest,
+  readSignature,
+  verifyPackageSignature,
+} from './signature.js';
+import { parseSkillYaml } from './skill-yaml.js';
 
 export const EXTENSION_HOST_ERROR = {
   NOT_ENTITLED: 'ASTER-MKT-NOT-ENTITLED',
@@ -36,6 +49,9 @@ export const EXTENSION_HOST_ERROR = {
   FILE_NOT_GRANTED: 'ASTER-MKT-FILE-NOT-GRANTED',
   FILE_REJECTED: 'ASTER-MKT-FILE-REJECTED',
   PLUGIN_ERROR: 'ASTER-MKT-PLUGIN-ERROR',
+  // v0.13：skill 数据资产的加载失败与"不可当插件调用"
+  SKILL_LOAD_FAILED: 'ASTER-MKT-SKILL-LOAD-FAILED',
+  SKILL_NOT_EXECUTABLE: 'ASTER-MKT-SKILL-NOT-EXECUTABLE',
 } as const;
 
 export type ExtensionHostErrorCode =
@@ -65,12 +81,60 @@ export interface AuditEvent {
 export type AuditSink = (event: AuditEvent) => void | Promise<void>;
 
 export interface InstalledPlugin {
+  readonly kind: 'plugin';
   readonly packageId: string;
   readonly version: string;
   readonly installedAt: string;
   readonly digest: string;
   readonly keyId: string;
   readonly manifest: PluginManifest;
+}
+
+/** Skill 是数据资产：只登记清单与摘要，不含 entry/commands，不产生沙箱进程 */
+export interface InstalledSkill {
+  readonly kind: 'skill';
+  readonly packageId: string;
+  readonly version: string;
+  readonly installedAt: string;
+  readonly digest: string;
+  readonly keyId: string;
+  readonly manifest: SkillManifest;
+}
+
+export type InstalledPackage = InstalledPlugin | InstalledSkill;
+
+/** 按 `kind` 分支解析出的清单；plugin 沿用 packageId，skill 用 id */
+export type ParsedManifest =
+  | { readonly kind: 'plugin'; readonly manifest: PluginManifest }
+  | { readonly kind: 'skill'; readonly manifest: SkillManifest };
+
+export interface InstalledSkillConfig {
+  readonly key: string;
+  readonly type: 'string' | 'number' | 'boolean' | 'enum' | 'secret';
+  readonly default?: unknown;
+  readonly desc: string;
+  readonly needsBusinessConfirmation: boolean;
+}
+
+export interface SkillMetadata {
+  readonly name: string;
+  readonly summary: string;
+  readonly whenToUse: readonly string[];
+  readonly whenNotToUse: readonly string[];
+  readonly classification: 'L1' | 'L2' | 'L3' | 'L4';
+  readonly scope: readonly ('user' | 'project' | 'org' | 'market')[];
+}
+
+/** `skills.load` 的宿主返回：正文只在此处出现，绝不进入审计 */
+export interface LoadedSkill {
+  readonly packageId: string;
+  readonly version: string;
+  readonly body: string;
+  readonly format: 'markdown';
+  readonly metadata: SkillMetadata;
+  readonly config: readonly InstalledSkillConfig[];
+  readonly digest: string;
+  readonly auditEventId: string;
 }
 
 export interface InstallResult {
@@ -147,6 +211,8 @@ function normalizeInputRelPath(raw: string): string | null {
 export interface ExtensionHostOptions {
   /** 插件安装根目录，形如 <userData>/plugins */
   readonly installRoot: string;
+  /** Skill 安装根目录；缺省为 installRoot 的兄弟目录 skills（spec/24 §2.5.1） */
+  readonly skillInstallRoot?: string;
   /** 允许插件读取的文件根；不在其内一律拒绝 */
   readonly allowedFileRoots: readonly string[];
   /** keyId → Ed25519 公钥 PEM */
@@ -163,7 +229,7 @@ export interface ExtensionHostOptions {
 
 interface InstalledFile {
   readonly schemaVersion: 1;
-  readonly installed: readonly InstalledPlugin[];
+  readonly installed: readonly InstalledPackage[];
 }
 
 const INSTALLED_FILE = 'installed.json';
@@ -204,6 +270,7 @@ interface SandboxWorker {
 
 export class ExtensionHost {
   private readonly installRoot: string;
+  private readonly skillInstallRoot: string;
   private readonly allowedRoots: readonly string[];
   private readonly trustedKeys: Readonly<Record<string, string>>;
   private readonly auditSink: AuditSink | undefined;
@@ -224,6 +291,9 @@ export class ExtensionHost {
 
   constructor(options: ExtensionHostOptions) {
     this.installRoot = path.resolve(options.installRoot);
+    this.skillInstallRoot = path.resolve(
+      options.skillInstallRoot ?? path.join(this.installRoot, '..', 'skills'),
+    );
     this.allowedRoots = options.allowedFileRoots.map((root) => path.resolve(root));
     this.trustedKeys = options.trustedKeys;
     this.auditSink = options.auditSink;
@@ -245,49 +315,103 @@ export class ExtensionHost {
     return this.disposePromise;
   }
 
-  async list(): Promise<readonly InstalledPlugin[]> {
+  async list(): Promise<readonly InstalledPackage[]> {
     return (await this.readInstalled()).installed;
   }
 
   /**
-   * 安装目录型插件包。
-   * 顺序固定：清单解析 → 摘要 → 验签 → 复制 → 记账；任何一步失败都不落地。
+   * 安装目录型资产包（plugin / skill）。
+   * 顺序固定：清单解析 → 整包摘要/integrity/manifestHash → 先验 Ed25519（声明值）
+   * → 再比对实算值 → 复制 → 记账；任何一步失败都不落地。
+   * plugin 与 skill 共用同一算序，不再存在 `manifest + entry` 旧算法。
    */
   async install(sourceDir: string): Promise<InstallResult> {
-    const manifest = await this.readManifest(sourceDir);
-    const digest = await computePluginDigest(sourceDir, manifest.entry);
-    const signature = await this.readSignatureOrThrow(sourceDir);
+    const parsed = await this.readManifest(sourceDir);
+    const { manifest } = parsed;
+    // plugin 沿用 M1 的 packageId 字段；skill 按规范用点号分层 id
+    const packageId = parsed.kind === 'skill' ? parsed.manifest.id : parsed.manifest.packageId;
+    const version = manifest.version;
+
+    const [digest, integrity, manifestHash, signature] = await Promise.all([
+      computePackageDigest(sourceDir),
+      computeContentIntegrity(sourceDir),
+      computeManifestHash(sourceDir),
+      this.readSignatureOrThrow(sourceDir),
+    ]);
+
     if (this.trustedKeys[signature.keyId] === undefined) {
       await this.audit({
         action: 'market.install',
         result: 'deny',
-        packageId: manifest.packageId,
-        version: manifest.version,
+        packageId,
+        version,
         details: { reason: 'keyUnknown', keyId: signature.keyId },
       });
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.KEY_UNKNOWN, '签名密钥不在当前信任环');
     }
-    // 摘要与签名分两步校验：先比对包内容摘要，再验 Ed25519，失败原因可区分上报
-    if (
-      signature.digest !== digest ||
-      !verifyPluginSignature(digest, signature, this.trustedKeys)
-    ) {
+
+    // 第一道：先验 Ed25519。签名只保护 signature.json 的声明字段，验签失败即终止，
+    // 不得继续比对实算值，否则会把"签名被改"和"内容被改"混为一谈。
+    if (!verifyPackageSignature(signature, this.trustedKeys)) {
       await this.audit({
         action: 'market.install',
         result: 'deny',
-        packageId: manifest.packageId,
-        version: manifest.version,
-        details: { reason: 'integrityMismatch', keyId: signature.keyId },
+        packageId,
+        version,
+        details: { reason: 'signature', keyId: signature.keyId },
       });
       throw new ExtensionHostError(
         EXTENSION_HOST_ERROR.INTEGRITY_MISMATCH,
-        '插件摘要或签名与包内容不一致',
+        `${parsed.kind} 包签名校验失败：signature`,
+      );
+    }
+
+    // 第二道：验签通过后才比对实算值；三项各自落一条 deny 审计，失败原因必须可分别取证。
+    const failures: string[] = [];
+    if (manifest.integrity.hash !== integrity) {
+      failures.push('integrityHash');
+      await this.audit({
+        action: 'market.install',
+        result: 'deny',
+        packageId,
+        version,
+        details: { reason: 'integrityHash', expected: manifest.integrity.hash, actual: integrity },
+      });
+    }
+    if (signature.digest !== digest) {
+      failures.push('digest');
+      await this.audit({
+        action: 'market.install',
+        result: 'deny',
+        packageId,
+        version,
+        details: { reason: 'digest', expected: signature.digest, actual: digest },
+      });
+    }
+    if (signature.manifestHash !== undefined && signature.manifestHash !== manifestHash) {
+      failures.push('manifestHash');
+      await this.audit({
+        action: 'market.install',
+        result: 'deny',
+        packageId,
+        version,
+        details: {
+          reason: 'manifestHash',
+          expected: signature.manifestHash,
+          actual: manifestHash,
+        },
+      });
+    }
+    if (failures.length > 0) {
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.INTEGRITY_MISMATCH,
+        `${parsed.kind} 包内容与签名不一致：${failures.join(', ')}`,
       );
     }
 
     const current = await this.readInstalled();
     const existing = current.installed.find(
-      (item) => item.packageId === manifest.packageId && item.version === manifest.version,
+      (item) => item.packageId === packageId && item.version === version,
     );
     if (existing !== undefined) {
       const repeat = await this.audit({
@@ -300,29 +424,35 @@ export class ExtensionHost {
       return { ...existing, alreadyInstalled: true, auditEventId: repeat.eventId };
     }
 
-    const target = path.join(this.installRoot, manifest.packageId, manifest.version);
+    const root = parsed.kind === 'skill' ? this.skillInstallRoot : this.installRoot;
+    const target = path.join(root, packageId, version);
     await mkdir(target, { recursive: true });
     await cp(sourceDir, target, { recursive: true, force: true });
 
-    const installed: InstalledPlugin = {
-      packageId: manifest.packageId,
-      version: manifest.version,
+    const base = {
+      packageId,
+      version,
       installedAt: new Date(this.now()).toISOString(),
       digest,
       keyId: signature.keyId,
-      manifest,
     };
+    const installed: InstalledPackage =
+      parsed.kind === 'skill'
+        ? { kind: 'skill', ...base, manifest: parsed.manifest }
+        : { kind: 'plugin', ...base, manifest: parsed.manifest };
     const next: InstalledFile = {
       schemaVersion: 1,
       installed: [...current.installed, installed],
     };
+    // 记账文件固定放在插件根目录；skill 目录在兄弟目录，需先确保记账根存在
+    await mkdir(this.installRoot, { recursive: true });
     await writeFile(path.join(this.installRoot, INSTALLED_FILE), JSON.stringify(next, null, 2));
     const event = await this.audit({
       action: 'market.install',
       result: 'allow',
-      packageId: manifest.packageId,
-      version: manifest.version,
-      details: { digest, keyId: signature.keyId },
+      packageId,
+      version,
+      details: { digest, keyId: signature.keyId, kind: parsed.kind },
     });
     return { ...installed, alreadyInstalled: false, auditEventId: event.eventId };
   }
@@ -344,6 +474,20 @@ export class ExtensionHost {
       throw new ExtensionHostError(
         EXTENSION_HOST_ERROR.HOST_START_REJECTED,
         '插件未安装或已被卸载',
+      );
+    }
+    // skill 是数据资产：错用 invoke 必须给出独立错误码，不能伪装成"宿主启动被拒"
+    if (target.kind === 'skill') {
+      await this.audit({
+        action: 'market.invoke',
+        result: 'deny',
+        packageId: target.packageId,
+        version: target.version,
+        details: { commandId: input.commandId, reason: 'skillNotExecutable' },
+      });
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.SKILL_NOT_EXECUTABLE,
+        'Skill 是声明式数据资产，不支持 invoke',
       );
     }
     const command = target.manifest.commands.find((item) => item.id === input.commandId);
@@ -412,10 +556,126 @@ export class ExtensionHost {
     };
   }
 
-  private async readManifest(sourceDir: string): Promise<PluginManifest> {
+  /**
+   * 读取已安装 Skill 的 SKILL.md 正文与 skill.yaml 元数据。
+   *
+   * 只允许按 packageId/version 定位，不接受路径入参；正文不写入任何审计事件。
+   * 未安装、缺文件、元数据与清单不一致一律 `SKILL-LOAD-FAILED`。
+   */
+  async loadSkill(input: {
+    readonly packageId: string;
+    readonly version?: string;
+  }): Promise<LoadedSkill> {
+    const installed = await this.readInstalled();
+    const candidates = installed.installed.filter(
+      (item): item is InstalledSkill =>
+        item.kind === 'skill' &&
+        item.packageId === input.packageId &&
+        (input.version === undefined || item.version === input.version),
+    );
+    if (candidates.length === 0) {
+      await this.audit({
+        action: 'skills.load',
+        result: 'deny',
+        packageId: input.packageId,
+        version: input.version ?? '',
+        details: { reason: 'notInstalled' },
+      });
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.SKILL_LOAD_FAILED,
+        'Skill 未安装或版本不存在',
+      );
+    }
+    // 无显式 version 时取最近安装的版本（M1 未实现 active 指针，按 installedAt 兜底）
+    const target = candidates.reduce((latest, item) =>
+      item.installedAt > latest.installedAt ? item : latest,
+    );
+
+    try {
+      const dir = path.join(this.skillInstallRoot, target.packageId, target.version);
+      const body = await readFile(path.join(dir, 'SKILL.md'), 'utf8');
+      const yaml = parseSkillYaml(await readFile(path.join(dir, 'skill.yaml'), 'utf8'));
+      if (yaml.id !== target.manifest.id || yaml.version !== target.manifest.version) {
+        throw new Error('skill.yaml 的 id/version 与 manifest.json 不一致');
+      }
+      if (body.trim() === '') throw new Error('SKILL.md 正文为空');
+
+      const metadata: SkillMetadata = {
+        name: yaml.name['zh-CN'],
+        summary:
+          yaml.summary?.['zh-CN'] ?? target.manifest.summary?.['zh-CN'] ?? yaml.name['zh-CN'],
+        whenToUse: yaml.whenToUse,
+        whenNotToUse: yaml.whenNotToUse,
+        classification: yaml.classification ?? target.manifest.classification,
+        scope: yaml.scope,
+      };
+      const config = yaml.config.map((field) =>
+        field.default === undefined
+          ? {
+              key: field.key,
+              type: field.type,
+              desc: field.desc,
+              needsBusinessConfirmation: field.needsBusinessConfirmation,
+            }
+          : {
+              key: field.key,
+              type: field.type,
+              default: field.default,
+              desc: field.desc,
+              needsBusinessConfirmation: field.needsBusinessConfirmation,
+            },
+      );
+      // 审计只记元数据：正文、config 值一律不落
+      const event = await this.audit({
+        action: 'skills.load',
+        result: 'ok',
+        packageId: target.packageId,
+        version: target.version,
+        details: {
+          digest: target.digest,
+          bytes: Buffer.byteLength(body, 'utf8'),
+          configKeys: config.map((field) => field.key),
+        },
+      });
+      return {
+        packageId: target.packageId,
+        version: target.version,
+        body,
+        format: 'markdown',
+        metadata,
+        config,
+        digest: target.digest,
+        auditEventId: event.eventId,
+      };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.audit({
+        action: 'skills.load',
+        result: 'fail',
+        packageId: target.packageId,
+        version: target.version,
+        details: { reason: 'loadFailed', message },
+      });
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.SKILL_LOAD_FAILED,
+        `Skill 加载失败：${message}`,
+      );
+    }
+  }
+
+  /** 按 manifest.kind 分支选 schema；skill 不复用 PluginManifestSchema */
+  private async readManifest(sourceDir: string): Promise<ParsedManifest> {
     try {
       const raw = await readFile(path.join(sourceDir, 'manifest.json'), 'utf8');
-      return PluginManifestSchema.parse(JSON.parse(raw));
+      const parsed = JSON.parse(raw) as { kind?: unknown };
+      if (parsed.kind === 'skill') {
+        return { kind: 'skill', manifest: SkillManifestSchema.parse(parsed) };
+      }
+      // 兼容 M1 旧 plugin 清单：无 kind 字段，只有 entry/commands
+      if (parsed.kind === undefined || parsed.kind === 'plugin') {
+        return { kind: 'plugin', manifest: PluginManifestSchema.parse(parsed) };
+      }
+      throw new Error(`不支持的资产类型：${String(parsed.kind)}`);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.INSTALL_FAILED, `清单无效：${message}`);
@@ -442,9 +702,17 @@ export class ExtensionHost {
     try {
       const raw = await readFile(path.join(this.installRoot, INSTALLED_FILE), 'utf8');
       const parsed = JSON.parse(raw) as InstalledFile;
-      return parsed.schemaVersion === 1 && Array.isArray(parsed.installed)
-        ? parsed
-        : { schemaVersion: 1, installed: [] };
+      if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.installed)) {
+        return { schemaVersion: 1, installed: [] };
+      }
+      // M1 旧记账文件没有 kind；读取时补成 plugin，避免升级后列表把老插件当未知类型
+      return {
+        schemaVersion: 1,
+        installed: parsed.installed.map((item) => ({
+          ...item,
+          kind: item.kind === 'skill' ? 'skill' : 'plugin',
+        })) as readonly InstalledPackage[],
+      };
     } catch {
       // 首次运行没有记账文件，按空清单处理
       return { schemaVersion: 1, installed: [] };

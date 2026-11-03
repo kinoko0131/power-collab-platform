@@ -23,10 +23,15 @@ const MARKET_ERRORS = [
   'ASTER-MKT-FILE-NOT-GRANTED',
   'ASTER-MKT-FILE-REJECTED',
   'ASTER-MKT-PLUGIN-ERROR',
+  // v0.13：skill 无进程可调用，错用 market.invoke 必须独立报码（不复用 HOST-START-REJECTED）
+  'ASTER-MKT-SKILL-NOT-EXECUTABLE',
   // 列表依赖网关会话；未登录或会话失效按身份域失败码透出
   'AUTH-2002',
   'AUTH-2006',
 ] as const;
+
+/** 市场条目类型：三类资产共用同一列表，renderer 必须按 kind 分流 */
+export const MarketItemKindSchema = z.enum(['plugin', 'skill', 'template']);
 
 /** 已安装插件可由本地 manifest 回填的声明式命令（M1 只做选择与回显） */
 export const MarketCommandSchema = z.object({
@@ -37,6 +42,8 @@ export const MarketCommandSchema = z.object({
 export const MarketItemSchema = z
   .object({
     packageId: z.string().min(1),
+    /** 资产类型；schema 默认 strip 未知字段，缺 kind 会让 renderer 无法分流 */
+    kind: MarketItemKindSchema,
     name: z.string().min(1),
     version: z.string().min(1),
     summary: z.string(),

@@ -14,10 +14,17 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "file": { "type": "file", "title": "待读取文件" }
+          "file": {
+            "type": "file",
+            "title": "待读取文件"
+          }
         },
         "required": ["file"]
       }
     }
-  ]
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "hash": "a89a1fec4d3531b01b9e9c8ae19d2d2bebba068ad8bfc22bc137fadea8d74efe"
+  }
 }
