@@ -1,0 +1,31 @@
+$ corepack pnpm exec vitest run packages/model-provider/test/contract-alignment.test.ts
+[mutation] m1-drop-cassette-key
+[files] packages/model-provider/src/errors.ts
+EXIT=1
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m3-gateway[39m
+
+ [31m❯[39m packages/model-provider/test/contract-alignment.test.ts [2m([22m[2m10 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 9[2mms[22m[39m
+[31m   [31m×[31m M3 错误码与 contracts 注册表对齐[2m > [22m模型域双向对账：源码派生集合 === MODEL_ERRORS 键集合[90m 2[2mms[22m[31m[39m
+[31m     → 本地分类表漏登记源码抛出的码：ASTER-MODEL-CASSETTE-MISS: expected { …(17) } to have property "ASTER-MODEL-CASSETTE-MISS"[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m9 passed[39m[22m[90m (10)[39m
+[2m   Start at [22m 08:55:10
+[2m   Duration [22m 321ms[2m (transform 79ms, setup 0ms, collect 109ms, tests 9ms, environment 0ms, prepare 42ms)[22m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m packages/model-provider/test/contract-alignment.test.ts[2m > [22mM3 错误码与 contracts 注册表对齐[2m > [22m模型域双向对账：源码派生集合 === MODEL_ERRORS 键集合
+[31m[1mAssertionError[22m: 本地分类表漏登记源码抛出的码：ASTER-MODEL-CASSETTE-MISS: expected { …(17) } to have property "ASTER-MODEL-CASSETTE-MISS"[39m
+[36m [2m❯[22m packages/model-provider/test/contract-alignment.test.ts:[2m188:54[22m[39m
+    [90m186| [39m    [90m// 反向：源码抛出的码必须全部登记（删登记码 → 此处失败）[39m
+    [90m187| [39m    [35mfor[39m ([35mconst[39m code [35mof[39m modelledInSource) {
+    [90m188| [39m      [34mexpect[39m([33mMODEL_ERRORS[39m[33m,[39m [32m`本地分类表漏登记源码抛出的码：[39m[36m${[39mcode[36m}[39m[32m`[39m)[33m.[39m[34mto[39m…
+    [90m   | [39m                                                     [31m^[39m
+    [90m189| [39m    }
+    [90m190| [39m    [90m// 正向：登记表不得有源码未出现的僵尸码（源码删抛出点 → 此处失败）[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+

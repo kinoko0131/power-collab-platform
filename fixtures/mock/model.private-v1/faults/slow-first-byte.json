@@ -1,0 +1,10 @@
+{
+  "type": "slow_first_byte",
+  "count": 1,
+  "params": { "delayMs": 500 },
+  "expected": {
+    "code": "ASTER-MODEL-TIMEOUT",
+    "delaySource": "timing.json#slowFirstByteMs",
+    "abortAfterMs": 200
+  }
+}

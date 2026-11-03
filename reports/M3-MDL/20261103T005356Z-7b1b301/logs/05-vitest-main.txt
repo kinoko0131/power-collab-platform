@@ -1,0 +1,82 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m3-gateway[39m
+
+ [32m✓[39m packages/contracts/test/contracts.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 13[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/lifecycle/agent-supervisor.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/preload/api.test.ts [2m([22m[2m26 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/router.test.ts [2m([22m[2m21 tests[22m[2m)[22m[90m 10[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/context/compaction.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 31[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/contract-alignment.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 12[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tool-bus/bus.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 39[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/deepseek.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m services/identity/test/scenarios.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/host-channels.test.ts [2m([22m[2m41 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/window.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/context/context.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 18[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/handlers.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tools/tools.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 116[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/path-guard.acceptance.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 56[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/state/rules.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/checkpoint/checkpoint.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 528[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/state/task-machine.test.ts [2m([22m[2m41 tests[22m[2m)[22m[90m 22[2mms[22m[39m
+ [32m✓[39m services/identity/test/extra.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 16[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/gateway.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 735[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型网关[2m > [22m每收到一个新 chunk 重置空闲计时：间隔小于阈值时持续输出不触发 [33m326[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/private-openai.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 10[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tools/tools-term.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 26[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/events/events.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/session.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/cassette-replay.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/atomic-save.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 59[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/editor-session.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/agent-worker.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 10[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/file-read.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 35[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/watcher.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 32[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/workspace.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 49[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/directory.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 465[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/fs/fs.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 39[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/save-flow.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/path-guard.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 164[2mms[22m[39m
+ [32m✓[39m packages/settings/test/store.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 14[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/login.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/renderer/features/files/file-tree-model.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/monaco-adapter.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/ignore.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 22[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tool-bus/approval.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/guard.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/security.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/security/renderer-isolation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/view-model.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 13[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/lifecycle/logger.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/renderer/features/editor/editor-view-model.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m packages/settings/test/secret-store.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/pkce.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m packages/settings/test/validation.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/channel-contract.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/timing.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/redaction.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m services/identity/test/profile.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/diagnostics.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tool-bus/descriptor.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m services/identity/test/http.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 53[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/settings/settings-service.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 1[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/recent-projects.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/renderer/features/files/recent-projects.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/settings/test/view-model.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/estimate.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/language.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/errors.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tools/command-runner.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 223[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/live-mock.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 2758[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22mC-MDL-04：429 两次后恢复，Retry-After 与可重试标记正确 [33m531[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22mC-MDL-06：断流不发 [DONE] → STREAM-STALLED，partial 与增量数一致 [33m462[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22m畸形分片产生明确错误事件，且不污染后续回合 [33m928[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：OpenAI 兼容私有端点[2m > [22m完整流：data: [DONE] 终止且无 usage 事件（能力声明 usageInStream=false） [33m498[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m68 passed[39m[22m[90m (68)[39m
+[2m      Tests [22m [1m[32m604 passed[39m[22m[90m (604)[39m
+[2m   Start at [22m 08:54:31
+[2m   Duration [22m 3.37s[2m (transform 1.51s, setup 0ms, collect 4.44s, tests 5.80s, environment 7ms, prepare 4.27s)[22m
+

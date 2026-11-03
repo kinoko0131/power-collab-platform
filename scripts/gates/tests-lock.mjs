@@ -9,19 +9,23 @@
  *      即 `g1` 收集的 12 个单测文件与 `test:e2e` 收集的 1 个 e2e 文件之和 = 13 个；
  *   2) `test/ fixtures/ perf/` 下全部受控文件（夹具、占位、性能脚本）；
  *   3) `ops/gates/thresholds.yaml`（若存在）；
- *   4) `vitest.config.ts`（O-5：覆盖率阈值所在配置，改小阈值必须触发漂移）。
+ *   4) `vitest.config.ts`（O-5：覆盖率阈值所在配置，改小阈值必须触发漂移）；
+ *   5) 任意 `__snapshots__/` 目录下的 `.snap` 快照（CR-09：`vitest -u` 会静默重写，
+ *      不入锁则可用 `-u` 绕过断言锁）。
  *   旧实现只锁 1)、2) 中的目录，导致 13 个真实测试文件一条都没进锁（B-07 阻塞项）。
  * 参数：
  *   --verify（默认）        校验锁定值，输出漂移清单
  *   --update --ticket <id>  写入 tests.lock.json（必须带 verifier 工单号）
  *   --self-test             在系统临时目录构造仓库夹具，跑正例（update 后 verify 通过）、
- *                           反例一（改一条断言 → drift 命中）、反例二（篡改夹具文件 → drift 命中）
+ *                           反例一（改一条断言 → drift 命中）、反例二（篡改夹具文件 → drift 命中）、
+ *                           反例三（改小覆盖率阈值 → drift 命中）、反例四（重写快照 → drift 命中）
  *   --help                  打印用法并退出 0
  * 输出：stdout 仅一份 JSON：
  *   verify   { ok, mode:'verify', locked, checked, testFiles, drift:[{path,reason}] }
  *   update   { ok, mode:'update', ticket, files, testFiles, lockSha256 }
  *   self-test{ ok, positive:{expected,actual}, negative:{expected,actual},
- *              assertionChange:{expectedExit,actualExit,driftPaths} }
+ *              assertionChange:{expectedExit,actualExit,driftPaths},
+ *              thresholdRegression:{...}, snapshotChange:{...} }
  * 退出码：0 通过；1 不通过（有漂移 / 自测不符预期）；2 参数或环境错误。
  *
  * 作者：Sam（@sam）
@@ -42,6 +46,9 @@ const ASSET_DIRS = ['test/', 'fixtures/', 'perf/'];
 const TEST_FILE_SUFFIX = /\.(test|spec)\.(ts|tsx|mts|cts|js|jsx)$/;
 // 额外锁定文件：阈值配置与覆盖率阈值所在配置（O-5：改小阈值必须触发漂移）
 const EXTRA_FILES = ['ops/gates/thresholds.yaml', 'vitest.config.ts'];
+// 快照目录与快照后缀（CR-09：vitest -u 会静默重写 .snap，必须入锁）
+const SNAPSHOT_DIR = /(^|\/)__snapshots__\//;
+const SNAPSHOT_SUFFIX = /\.snap$/;
 
 const USAGE = `用法：node scripts/gates/tests-lock.mjs [--verify | --update --ticket <verifier工单号> | --self-test] [--help]
 
@@ -71,9 +78,11 @@ function listTracked(root) {
   return buffer.toString('utf8').split('\0').filter(Boolean);
 }
 
-/** 是否为测试资产：任意目录的测试文件，或 test/ fixtures/ perf/ 下的受控文件 */
+/** 是否为测试资产：任意目录的测试文件、`__snapshots__` 下的快照，或 test/ fixtures/ perf/ 下的受控文件 */
 function isTestAsset(file) {
   if (TEST_FILE_SUFFIX.test(file)) return true;
+  // CR-09：快照可被 `vitest -u` 静默重写，必须与测试文件同等纳入锁定集合
+  if (SNAPSHOT_DIR.test(file) && SNAPSHOT_SUFFIX.test(file)) return true;
   return ASSET_DIRS.some((dir) => file.startsWith(dir));
 }
 
@@ -193,6 +202,21 @@ function selfTest() {
     const configOriginal =
       'export default { test: { coverage: { thresholds: { lines: 90, branches: 75 } } } };\n';
     writeFileSync(configPath, configOriginal, 'utf8');
+
+    // CR-09 夹具：`__snapshots__` 下的快照（模拟 vitest 生成的 .snap）
+    const snapshotPath = path.join(
+      tmpReal,
+      'packages',
+      'model-provider',
+      'test',
+      '__snapshots__',
+      'demo.test.ts.snap',
+    );
+    mkdirSync(path.dirname(snapshotPath), { recursive: true });
+    const snapshotOriginal = 'exports[`demo 1`] = `"guard"`;\n';
+    // 反例四即「vitest -u 静默重写快照」：把期望值改掉
+    const snapshotTampered = snapshotOriginal.replace('"guard"', '"guard-tampered"');
+    writeFileSync(snapshotPath, snapshotOriginal, 'utf8');
     git(['add', '-A']);
 
     // 正例：update 后 verify 应通过（退出码等价 0）
@@ -215,16 +239,24 @@ function selfTest() {
     const threshold = verifyLock(tmpReal);
     const thresholdActual = threshold.ok ? 0 : 1;
 
+    // 反例四（CR-09）：快照被 `vitest -u` 重写后 verify 必须失败，且命中 .snap 路径
+    writeFileSync(snapshotPath, snapshotTampered, 'utf8');
+    const snapshot = verifyLock(tmpReal);
+    const snapshotActual = snapshot.ok ? 0 : 1;
+    const snapshotRel = 'packages/model-provider/test/__snapshots__/demo.test.ts.snap';
+
     const ok =
       positiveActual === 0 &&
       assertionActual === 1 &&
       negativeActual === 1 &&
       thresholdActual === 1 &&
+      snapshotActual === 1 &&
       assertion.drift.some((item) => item.path === 'apps/desktop/src/main/demo.test.ts') &&
-      threshold.drift.some((item) => item.path === 'vitest.config.ts');
+      threshold.drift.some((item) => item.path === 'vitest.config.ts') &&
+      snapshot.drift.some((item) => item.path === snapshotRel);
     if (!ok) {
       process.stderr.write(
-        `[tests-lock] 自测失败：positive=${positiveActual} assertion=${assertionActual} negative=${negativeActual} threshold=${thresholdActual}\n`,
+        `[tests-lock] 自测失败：positive=${positiveActual} assertion=${assertionActual} negative=${negativeActual} threshold=${thresholdActual} snapshot=${snapshotActual}\n`,
       );
     }
     return {
@@ -240,6 +272,11 @@ function selfTest() {
         expectedExit: 1,
         actualExit: thresholdActual,
         driftPaths: threshold.drift.map((item) => item.path),
+      },
+      snapshotChange: {
+        expectedExit: 1,
+        actualExit: snapshotActual,
+        driftPaths: snapshot.drift.map((item) => item.path),
       },
       lockedTestFiles: positive.testFiles,
     };

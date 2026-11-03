@@ -1,0 +1,136 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m3-gateway[39m
+      [2mCoverage enabled with [22m[33mv8[39m
+
+ [32m✓[39m apps/desktop/src/main/window.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m services/identity/test/scenarios.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/deepseek.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/preload/api.test.ts [2m([22m[2m26 tests[22m[2m)[22m[90m 12[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/lifecycle/agent-supervisor.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/contracts/test/contracts.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 22[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/router.test.ts [2m([22m[2m21 tests[22m[2m)[22m[90m 16[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/host-channels.test.ts [2m([22m[2m41 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+ [32m✓[39m services/identity/test/extra.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 23[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/handlers.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/private-openai.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/gateway.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/cassette-replay.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/agent-worker.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m packages/settings/test/store.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/session.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/guard.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/login.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/security.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/view-model.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/security/renderer-isolation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/lifecycle/logger.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m packages/settings/test/secret-store.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/contract-alignment.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/pkce.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/channel-contract.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m packages/settings/test/validation.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/diagnostics.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/timing.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/redaction.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m services/identity/test/profile.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m services/identity/test/http.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 55[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/settings/settings-service.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/estimate.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 1[2mms[22m[39m
+ [32m✓[39m packages/settings/test/view-model.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/live-mock.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 2757[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22mC-MDL-04：429 两次后恢复，Retry-After 与可重试标记正确 [33m531[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22mC-MDL-06：断流不发 [DONE]，partial 与增量数一致 [33m462[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22m畸形分片产生明确错误事件，且不污染后续回合 [33m927[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：OpenAI 兼容私有端点[2m > [22m完整流：data: [DONE] 终止且无 usage 事件（能力声明 usageInStream=false） [33m501[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m38 passed[39m[22m[90m (38)[39m
+[2m      Tests [22m [1m[32m319 passed[39m[22m[90m (319)[39m
+[2m   Start at [22m 06:15:30
+[2m   Duration [22m 3.24s[2m (transform 783ms, setup 0ms, collect 1.89s, tests 3.05s, environment 5ms, prepare 2.14s)[22m
+
+[34m % [39m[2mCoverage report from [22m[33mv8[39m
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |    94.3 |     82.1 |    94.9 |    94.3 |                   
+ ...sktop/src/main |     100 |      100 |     100 |     100 |                   
+  security.ts      |     100 |      100 |     100 |     100 |                   
+  window.ts        |     100 |      100 |     100 |     100 |                   
+ ...p/src/main/ipc |     100 |    99.02 |     100 |     100 |                   
+  guard.ts         |     100 |      100 |     100 |     100 |                   
+  handlers.ts      |     100 |      100 |     100 |     100 |                   
+  router.ts        |     100 |    97.82 |     100 |     100 | 127               
+ ...main/lifecycle |   86.45 |    69.81 |    86.2 |   86.45 |                   
+  ...supervisor.ts |   84.98 |    69.87 |   94.73 |   84.98 | ...73-374,398-399 
+  logger.ts        |   92.95 |    69.56 |      70 |   92.95 | 64-65,81-83       
+ .../model-gateway |   93.25 |       84 |   97.67 |   93.25 |                   
+  diagnostics.ts   |     100 |       75 |     100 |     100 | 60                
+  ...oint-guard.ts |     100 |      100 |     100 |     100 |                   
+  errors.ts        |     100 |    81.81 |     100 |     100 | 42,47             
+  gateway.ts       |   87.34 |    77.61 |   83.33 |   87.34 | ...85-191,212-213 
+  redaction.ts     |   98.48 |    87.09 |     100 |   98.48 | 69                
+  test-support.ts  |   94.52 |    86.27 |     100 |   94.52 | 77-83,203         
+  types.ts         |       0 |        0 |       0 |       0 |                   
+  usage.ts         |     100 |     62.5 |     100 |     100 | 34-44             
+ ...vices/settings |   92.85 |     87.5 |     100 |   92.85 |                   
+  ...gs-service.ts |   92.85 |     87.5 |     100 |   92.85 | 63-64             
+ ...op/src/preload |     100 |      100 |     100 |     100 |                   
+  api.ts           |     100 |      100 |     100 |     100 |                   
+ ...nt-runtime/src |   92.36 |       84 |     100 |   92.36 |                   
+  agent-worker.ts  |   92.36 |       84 |     100 |   92.36 | ...42-143,185-186 
+ .../contracts/src |   97.67 |    82.35 |   83.33 |   97.67 |                   
+  ...t-protocol.ts |   84.21 |    57.14 |       0 |   84.21 | ...,53-54,106-111 
+  errors.ts        |     100 |      100 |     100 |     100 |                   
+  events.ts        |     100 |      100 |     100 |     100 |                   
+  ids.ts           |     100 |      100 |     100 |     100 |                   
+  result.ts        |       0 |        0 |       0 |       0 |                   
+ ...tracts/src/ipc |   98.84 |    72.72 |     100 |   98.84 |                   
+  ...ing-schema.ts |     100 |      100 |     100 |     100 |                   
+  agent.ts         |     100 |      100 |     100 |     100 |                   
+  app.ts           |     100 |      100 |     100 |     100 |                   
+  channel.ts       |   78.57 |       25 |     100 |   78.57 | 63-64,66-67,69-70 
+  host.ts          |     100 |      100 |     100 |     100 |                   
+  registry.ts      |     100 |      100 |     100 |     100 |                   
+ ...ity-client/src |   97.21 |     82.6 |   96.77 |   97.21 |                   
+  errors.ts        |     100 |      100 |     100 |     100 |                   
+  login-client.ts  |     100 |     90.9 |     100 |     100 | 64                
+  pkce.ts          |   97.22 |    89.65 |     100 |   97.22 | 104-105           
+  session.ts       |   92.79 |    76.19 |   91.66 |   92.79 | ...96,121-122,146 
+  types.ts         |     100 |      100 |     100 |     100 |                   
+  view-model.ts    |   98.19 |    81.25 |     100 |   98.19 | 239-240,251-252   
+ ...l-provider/src |   89.72 |     75.3 |     100 |   89.72 |                   
+  clock.ts         |     100 |      100 |     100 |     100 |                   
+  errors.ts        |   93.84 |    73.11 |     100 |   93.84 | ...06-212,219-220 
+  estimate.ts      |   80.48 |    77.77 |     100 |   80.48 | 33-35,38-42       
+  sse.ts           |     100 |    85.29 |     100 |     100 | 39-40,63-64,68    
+  tool-calls.ts    |   74.28 |    57.89 |     100 |   74.28 | 67-72,86-91,93-98 
+  types.ts         |       0 |        0 |       0 |       0 |                   
+ ...er/src/adapter |   92.51 |    77.83 |   95.83 |   92.51 |                   
+  deepseek.ts      |     100 |      100 |     100 |     100 |                   
+  ...compatible.ts |   90.88 |    74.49 |   94.73 |   90.88 | ...39,364-365,391 
+  ...ate-openai.ts |     100 |      100 |     100 |     100 |                   
+  probe.ts         |   95.95 |    91.17 |     100 |   95.95 | 44,114-116        
+ .../src/transport |   94.28 |       82 |      75 |   94.28 |                   
+  cassette.ts      |      93 |    79.48 |      75 |      93 | 67-68,154-158     
+  http.ts          |    97.5 |     90.9 |      75 |    97.5 | 36                
+ ...s/settings/src |   95.73 |    83.33 |      95 |   95.73 |                   
+  audit.ts         |     100 |     92.3 |     100 |     100 | 17                
+  crypto.ts        |    93.1 |       75 |     100 |    93.1 | 25-26             
+  errors.ts        |     100 |      100 |     100 |     100 |                   
+  mask.ts          |     100 |      100 |     100 |     100 |                   
+  secret-store.ts  |    90.9 |    72.72 |     100 |    90.9 | ...,97-98,100-101 
+  store.ts         |   96.07 |    76.66 |   83.33 |   96.07 | ...37-138,156-157 
+  types.ts         |       0 |        0 |       0 |       0 |                   
+  validation.ts    |   93.61 |    86.95 |     100 |   93.61 | 80-81,83-84,86-87 
+  view-model.ts    |     100 |    91.66 |     100 |     100 | 57                
+ ...s/identity/src |   90.72 |    82.97 |   95.34 |   90.72 |                   
+  canonical.ts     |     100 |     87.5 |     100 |     100 | 9                 
+  errors.ts        |     100 |       50 |     100 |     100 | 37                
+  faults.ts        |   96.07 |    81.81 |     100 |   96.07 | 65,67             
+  http.ts          |   82.53 |     61.9 |     100 |   82.53 | 24-25,47-49,57-62 
+  mock-service.ts  |   90.75 |    86.16 |      92 |   90.75 | ...86,497,511-512 
+  profile.ts       |   87.67 |    81.81 |     100 |   87.67 | ...56,59-61,78-79 
+  types.ts         |       0 |        0 |       0 |       0 |                   
+-------------------|---------|----------|---------|---------|-------------------

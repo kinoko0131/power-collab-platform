@@ -49,3 +49,16 @@
 
 1. ~~`package.json` 的 `name` 已在工作树改为 `powercollab`，尚未入库~~ → **已关闭**：`package.json` 的 `name` 已随 M0 合入 `main`（合并提交 `32291c0`），实测 `name = "powercollab"`。
 2. **`productName` / `appId` 与 `.pcplug` 扩展名在仓库中尚不存在**：根 `package.json` 与 `apps/desktop/package.json` 均无这两个字段，仓库亦无 electron-builder 配置与插件清单；需在 electron-builder 配置落地时补齐 `productName` 与 `appId`（`com.powercollab.desktop`），在插件清单/扩展注册落地时补齐 `.pcplug`。
+
+## K 线（并行交付项）
+
+> K 线是**并行交付项编号**，与 M0–M4 里程碑正交。本表只登记可核实事实：状态取自 2026-11-03 用户口径；证据列只写分支名、PR 号、验收结论路径是否存在，不作推断。
+
+| 编号 | 项 | 状态 | 证据 |
+|---|---|---|---|
+| K1 | 宿主装配与 IPC 通道（workspace-fs / editor-host 接入产品、通道 16→27、traceId 修复、事件与审批） | 返工中（待补模型链路与合 main） | 分支 `feat/host-assembly`（`d5efe8a`）；PR #14（OPEN，标题注明「不合并」） |
+| K2 | 桌面端产品界面（第一屏、对话、计划、审批卡、diff、设置、六态） | 独立验收中 | 分支 `feat/product-ui`（`844dcb6`）；PR #15（OPEN）；`docs/acceptance/K2-UI/` 尚无结论目录 |
+| K3 | 钉钉登录与密钥加密（OIDC/PKCE、回环、会话、组织同步、safeStorage） | 返工中（默认值降级整改中） | 分支 `feat/auth-identity`（`2daa7b8`）；PR #11（OPEN）；验收结论 `docs/acceptance/K3-AUTH/2026-11-03-9c92435/`（本地未入库） |
+| K5 | 安装包打包 | **已验证能力，冻结为参考产物** | 分支 `feat/packaging`（`6d4442b`）；PR #10（OPEN）；dmg/zip 已实测可装可启，后续仅在 RC 阶段由发布负责人复跑一次 |
+| K8 | 版本更新与客户端升级 | 进行中（尚未交付） | 无交付分支：`origin/feat/updater` 不存在，当前无对应 PR |
+| ADM-01 | Web 管理后台（**不属 K 编号体系**） | 返工中 / 待验收 | 分支 `feat/admin-console`（`b2e2495`，与 main 无差异）；当前无 OPEN PR；历史 PR #12 已合入（merge `11dd004`）；返工验收结论目录 `docs/acceptance/ADM-01/2026-11-03-f3f28c3/`（本地未入库） |

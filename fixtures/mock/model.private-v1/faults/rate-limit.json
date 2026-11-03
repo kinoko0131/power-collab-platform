@@ -1,0 +1,11 @@
+{
+  "type": "rate_limit",
+  "count": 2,
+  "params": { "retryAfterSec": 2 },
+  "expected": {
+    "httpStatus": 429,
+    "code": "ASTER-MODEL-RATE-LIMIT",
+    "retryableHint": true,
+    "retryAfterMs": 2000
+  }
+}

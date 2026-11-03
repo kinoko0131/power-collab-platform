@@ -1,0 +1,165 @@
+{
+  "capturedAt": "2026-11-03T00:32:29.973Z",
+  "base": "http://localhost:5180",
+  "guardLog": [
+    {
+      "route": "#/workbench",
+      "requested": "http://localhost:5180/#/workbench",
+      "finalHash": "#/login",
+      "intendedRouteVisible": false,
+      "defaultHome": true,
+      "title": "工作台",
+      "ok": true
+    },
+    {
+      "route": "#/members",
+      "requested": "http://localhost:5180/#/members",
+      "finalHash": "#/login",
+      "intendedRouteVisible": true,
+      "defaultHome": false,
+      "title": "成员与角色",
+      "ok": true
+    },
+    {
+      "route": "#/entitlements",
+      "requested": "http://localhost:5180/#/entitlements",
+      "finalHash": "#/login",
+      "intendedRouteVisible": true,
+      "defaultHome": false,
+      "title": "使用许可审批",
+      "ok": true
+    },
+    {
+      "route": "#/matrix",
+      "requested": "http://localhost:5180/#/matrix",
+      "finalHash": "#/login",
+      "intendedRouteVisible": true,
+      "defaultHome": false,
+      "title": "权限矩阵",
+      "ok": true
+    },
+    {
+      "route": "#/plugins",
+      "requested": "http://localhost:5180/#/plugins",
+      "finalHash": "#/login",
+      "intendedRouteVisible": true,
+      "defaultHome": false,
+      "title": "插件市场",
+      "ok": true
+    },
+    {
+      "route": "#/skills",
+      "requested": "http://localhost:5180/#/skills",
+      "finalHash": "#/login",
+      "intendedRouteVisible": true,
+      "defaultHome": false,
+      "title": "Skills 市场",
+      "ok": true
+    },
+    {
+      "route": "#/templates",
+      "requested": "http://localhost:5180/#/templates",
+      "finalHash": "#/login",
+      "intendedRouteVisible": true,
+      "defaultHome": false,
+      "title": "国企办公模板库",
+      "ok": true
+    },
+    {
+      "route": "#/audit",
+      "requested": "http://localhost:5180/#/audit",
+      "finalHash": "#/login",
+      "intendedRouteVisible": true,
+      "defaultHome": false,
+      "title": "审计日志",
+      "ok": true
+    }
+  ],
+  "records": [
+    {
+      "file": "01-login.png",
+      "tag": "登录页",
+      "note": "未认证直达登录页，#/login",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "3edbd039654240848b3e79073e36b13260cff18cbeaee52548a74eeffbc4ffd1"
+    },
+    {
+      "file": "02-guard-workbench.png",
+      "tag": "未认证跳转 workbench",
+      "note": "访问 #/workbench → 最终 #/login；页面提示登录后返回 /workbench",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "c75a9b12f1a97d576291f4776a6533b820512935e76ebaa5bff3b87879d3d36d"
+    },
+    {
+      "file": "03-guard-members.png",
+      "tag": "未认证跳转 members",
+      "note": "访问 #/members → 最终 #/login；页面提示登录后返回 /members",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "fafd9714c682f17201880d9a8997acffd9bc1de703c1ab3c1d0336953cf43609"
+    },
+    {
+      "file": "04-guard-entitlements.png",
+      "tag": "未认证跳转 entitlements",
+      "note": "访问 #/entitlements → 最终 #/login；页面提示登录后返回 /entitlements",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "e41796a7a8d9d4b5dbd5fc46a48ef6027c924f82cf9b3c47fdca15112a10636f"
+    },
+    {
+      "file": "05-guard-matrix.png",
+      "tag": "未认证跳转 matrix",
+      "note": "访问 #/matrix → 最终 #/login；页面提示登录后返回 /matrix",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "07b788e42e9ee92433b5dabe7c4a58b4c71ded51a8db000625494661d369e2c4"
+    },
+    {
+      "file": "06-guard-plugins.png",
+      "tag": "未认证跳转 plugins",
+      "note": "访问 #/plugins → 最终 #/login；页面提示登录后返回 /plugins",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "db30aabb4500e8c57d715a468b5d51410fe54b1a4fc40058b65eaef97b3eabe8"
+    },
+    {
+      "file": "07-guard-skills.png",
+      "tag": "未认证跳转 skills",
+      "note": "访问 #/skills → 最终 #/login；页面提示登录后返回 /skills",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "e1a9990c230218323b638518bd8e255376d386e41be63e321e28721e7d9dfb0c"
+    },
+    {
+      "file": "08-guard-templates.png",
+      "tag": "未认证跳转 templates",
+      "note": "访问 #/templates → 最终 #/login；页面提示登录后返回 /templates",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "7f3670202015441744a9a84e512317c8c9e45a8ded2ec741b447cbd319428a85"
+    },
+    {
+      "file": "09-guard-audit.png",
+      "tag": "未认证跳转 audit",
+      "note": "访问 #/audit → 最终 #/login；页面提示登录后返回 /audit",
+      "url": "http://localhost:5180/#/login",
+      "sha256": "f0dbf3d922fe6493bd6d3457f7c5f7b20e16caa0ae66979bad886e525d0ec290"
+    },
+    {
+      "file": "10-workbench.png",
+      "tag": "登录后工作台",
+      "note": "Mock 登录成功后的工作台",
+      "url": "http://localhost:5180/#/workbench",
+      "sha256": "807687d3c1d42617baec7e9aa16927aca4d5384a61958966ad0b0af230f6416e"
+    },
+    {
+      "file": "11-audit-chain-broken.png",
+      "tag": "审计链断裂详情",
+      "note": "篡改中间记录后：哈希链断裂 @ AUD-20261102-0010",
+      "url": "http://localhost:5180/#/audit",
+      "sha256": "fb2f9f6cc4bbf1e36ae195062653a78b27dd79a184a09d15a0a11ac4d8892f3b"
+    },
+    {
+      "file": "12-grant-result.png",
+      "tag": "许可审批生效结果",
+      "note": "生效对象：已生成生效许可 GRT-0002；范围 org-huayuan / D-0201；到期 2027-05-02 08:32；审计已记录。",
+      "url": "http://localhost:5180/#/entitlements",
+      "sha256": "64fced90a8c7fcd38f745b71cde6aa614183ba1eedff463af3693bc4aef63b49"
+    }
+  ],
+  "allUnique": true
+}

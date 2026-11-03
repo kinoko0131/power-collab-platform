@@ -1,0 +1,135 @@
+/**
+ * HTTP 适配器用例：逐方法校验路径/方法/查询串，并覆盖 4xx/5xx、非 JSON 错误体与网络异常。
+ * 目的：保证后端到位后切配置即可用，错误形状与 MockApiError 对齐。
+ * 作者：Sam（@sam）
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpAdminApi, HttpApiError } from './httpApi';
+import type { AuditQuery } from '../types';
+
+const BASE = 'https://api.example.com/admin';
+
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+let calls: Array<{ url: string; init: RequestInit | undefined }>;
+
+beforeEach(() => {
+  calls = [];
+  fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), init });
+    return jsonResponse({ ok: true });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('HttpAdminApi', () => {
+  const api = new HttpAdminApi(BASE);
+
+  it('getSession 请求 /me 并携带 Cookie 凭据', async () => {
+    await api.getSession();
+    expect(calls[0]?.url).toBe(`${BASE}/me`);
+    expect(calls[0]?.init?.credentials).toBe('include');
+    expect((calls[0]?.init?.headers as Record<string, string>)['Accept']).toBe('application/json');
+  });
+
+  it('列表接口按查询参数拼装查询串，空值不下发', async () => {
+    calls.length = 0;
+    await api.listMembers({ q: 'zhang', status: 'active', limit: 20, cursor: '' });
+    expect(calls[0]?.url).toBe(`${BASE}/admin/members?q=zhang&status=active&limit=20`);
+    calls.length = 0;
+    await api.listPackages({ type: 'skill', q: 'pdf', category: '', limit: 10 });
+    expect(calls[0]?.url).toContain('/market/packages?type=skill&q=pdf&limit=10');
+    calls.length = 0;
+    await api.listTemplates();
+    expect(calls[0]?.url).toBe(`${BASE}/templates`);
+    calls.length = 0;
+    await api.listAudit({ from: '2026-01-01', result: 'deny', limit: 5 } as AuditQuery);
+    expect(calls[0]?.url).toContain('/admin/audit?from=2026-01-01&result=deny&limit=5');
+  });
+
+  it('写接口使用 POST 并序列化 JSON，且自动附加 Content-Type', async () => {
+    calls.length = 0;
+    await api.decideEntitlement({
+      requestId: 'REQ/01',
+      decision: 'allow',
+      reason: '工作需要使用',
+      actorId: 'u1',
+      actorName: '张三',
+    });
+    expect(calls[0]?.url).toBe(`${BASE}/admin/entitlements/REQ%2F01/decision`);
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect((calls[0]?.init?.headers as Record<string, string>)['Content-Type']).toBe(
+      'application/json',
+    );
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+      decision: 'allow',
+      reason: '工作需要使用',
+    });
+  });
+
+  it('导出与未认证审计事件同样走 POST', async () => {
+    calls.length = 0;
+    await api.logAuthEvent({ route: '/audit' });
+    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({
+      action: 'auth.guard',
+      result: 'deny',
+      route: '/audit',
+    });
+    calls.length = 0;
+    await api.exportAudit({
+      query: { result: 'deny' } as AuditQuery,
+      purpose: '季度合规检查',
+      actor: { userId: 'u1' } as never,
+      role: 'ADM-AUD',
+    });
+    expect(calls[0]?.url).toBe(`${BASE}/admin/audit/export`);
+    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({
+      format: 'csv',
+      purpose: '季度合规检查',
+    });
+  });
+
+  it('4xx/5xx 抛出 HttpApiError 并保留错误码、traceId', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ code: 'RBAC_DENIED', message: '申请人不可自审', traceId: 'tr-9' }, 403),
+    );
+    const error = await api.listGrants().catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(HttpApiError);
+    expect(error).toMatchObject({
+      code: 'RBAC_DENIED',
+      httpStatus: 403,
+      traceId: 'tr-9',
+      message: '申请人不可自审',
+    });
+  });
+
+  it('错误体不是 JSON 时回退到状态码与 x-trace-id 头', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response('<html>boom</html>', {
+        status: 502,
+        headers: { 'x-trace-id': 'tr-gateway' },
+      }),
+    );
+    await expect(api.getDepartments()).rejects.toMatchObject({
+      code: 'HTTP_502',
+      httpStatus: 502,
+      traceId: 'tr-gateway',
+    });
+  });
+
+  it('网络异常原样上抛，交由页面错误态处理', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('network down'));
+    await expect(api.listEntitlementRequests()).rejects.toThrow('network down');
+  });
+});

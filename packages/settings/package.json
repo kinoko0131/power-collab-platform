@@ -1,0 +1,15 @@
+{
+  "name": "@aster/settings",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "模型端点设置：校验、密钥存储（钥匙串/加密文件降级）、遮罩与变更审计",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
