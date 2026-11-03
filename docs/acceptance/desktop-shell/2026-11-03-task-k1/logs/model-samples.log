@@ -1,0 +1,5 @@
+SAMPLE_LIST={"models":[{"id":"deepseek","displayName":"DeepSeek 官方","provider":"deepseek","isDefault":true}]}
+SAMPLE_CHAT_FAILURE={"code":"ASTER-SECRET-UNAVAILABLE","message":"系统密钥存储不可用","retryable":false,"traceId":"01JABCDEFGHJKMNPQRSTVWXYZ0","recoverActions":["open_settings"],"details":{"channel":"aster.v1.model.chat","modelId":"deepseek"}}
+SAMPLE_CHAT_SUCCESS={"text":"你好，世界","finishReason":"stop","usage":{"promptTokens":12,"completionTokens":4},"modelId":"deepseek"}
+SAMPLE_STREAM_SEQ=["text.delta#1","text.delta#2","turn.done#3"]
+      Tests  1 passed (1)

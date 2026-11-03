@@ -4,7 +4,7 @@
 
 Checking formatting...
 All matched files use Prettier code style!
-[no-skip] 扫描文件 237 个，命中 0 处
+[no-skip] 扫描文件 412 个，命中 0 处
 {
   "ok": true,
   "count": 0,
@@ -20,12 +20,27 @@ All matched files use Prettier code style!
     "markdown": true
   }
 }
-[tests-lock] locked=23 checked=67 drift=48
+[tests-lock] locked=23 checked=136 drift=117
+[tests-lock] apps/admin-console/src/api/apiConfig.test.ts -> new
+[tests-lock] apps/admin-console/src/api/auditChain.test.ts -> new
+[tests-lock] apps/admin-console/src/api/http/httpApi.test.ts -> new
+[tests-lock] apps/admin-console/src/api/mock/mockApi.test.ts -> new
+[tests-lock] apps/admin-console/src/auth/guard.test.ts -> new
+[tests-lock] apps/admin-console/src/domain/permissions.test.ts -> new
+[tests-lock] apps/admin-console/src/lib/optimistic.test.ts -> new
+[tests-lock] apps/admin-console/src/pages/containers.test.tsx -> new
+[tests-lock] apps/admin-console/src/pages/pages.test.tsx -> new
 [tests-lock] apps/desktop/src/e2e/m0-smoke.test.ts -> changed
 [tests-lock] apps/desktop/src/main/agent/approval-service.test.ts -> new
 [tests-lock] apps/desktop/src/main/agent/event-hub.test.ts -> new
+[tests-lock] apps/desktop/src/main/host/model-host.test.ts -> new
 [tests-lock] apps/desktop/src/main/ipc/handlers.test.ts -> changed
 [tests-lock] apps/desktop/src/main/ipc/host-channels.test.ts -> new
+[tests-lock] apps/desktop/src/main/services/model-gateway/diagnostics.test.ts -> new
+[tests-lock] apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts -> new
+[tests-lock] apps/desktop/src/main/services/model-gateway/gateway.test.ts -> new
+[tests-lock] apps/desktop/src/main/services/model-gateway/redaction.test.ts -> new
+[tests-lock] apps/desktop/src/main/services/settings/settings-service.test.ts -> new
 [tests-lock] apps/desktop/src/preload/api.test.ts -> changed
 [tests-lock] apps/desktop/src/preload/host-chain.test.ts -> new
 [tests-lock] apps/desktop/src/renderer/features/editor/editor-view-model.test.ts -> new
@@ -39,6 +54,38 @@ All matched files use Prettier code style!
 [tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts -> new
 [tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
 [tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/cassette.jsonl -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/faults/disconnect-mid.json -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/faults/rate-limit-429.json -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/faults/timeout-first-byte.json -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/faults/usage-missing.json -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/manifest.json -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/schema/error.json -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/schema/stream-frame.json -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/schema/success.json -> new
+[tests-lock] fixtures/mock/idp.dingtalk/dingtalk-v1/timing.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/cassette.jsonl -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/faults/disconnect-mid.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/faults/malformed-chunk.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/faults/rate-limit.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/faults/slow-first-byte.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/faults/timeout-first-byte.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/manifest.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/schema/error.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/schema/stream-frame.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/schema/success.json -> new
+[tests-lock] fixtures/mock/model.deepseek-v1/timing.json -> new
+[tests-lock] fixtures/mock/model.private-v1/cassette.jsonl -> new
+[tests-lock] fixtures/mock/model.private-v1/faults/disconnect-mid.json -> new
+[tests-lock] fixtures/mock/model.private-v1/faults/malformed-chunk.json -> new
+[tests-lock] fixtures/mock/model.private-v1/faults/rate-limit.json -> new
+[tests-lock] fixtures/mock/model.private-v1/faults/slow-first-byte.json -> new
+[tests-lock] fixtures/mock/model.private-v1/faults/timeout-first-byte.json -> new
+[tests-lock] fixtures/mock/model.private-v1/manifest.json -> new
+[tests-lock] fixtures/mock/model.private-v1/schema/error.json -> new
+[tests-lock] fixtures/mock/model.private-v1/schema/stream-frame.json -> new
+[tests-lock] fixtures/mock/model.private-v1/schema/success.json -> new
+[tests-lock] fixtures/mock/model.private-v1/timing.json -> new
 [tests-lock] ops/gates/thresholds.yaml -> new
 [tests-lock] packages/agent-runtime/src/checkpoint/checkpoint.test.ts -> new
 [tests-lock] packages/agent-runtime/src/context/compaction.test.ts -> new
@@ -54,11 +101,29 @@ All matched files use Prettier code style!
 [tests-lock] packages/agent-runtime/src/tools/command-runner.test.ts -> new
 [tests-lock] packages/agent-runtime/src/tools/tools-term.test.ts -> new
 [tests-lock] packages/agent-runtime/src/tools/tools.test.ts -> new
+[tests-lock] packages/contracts/test/admin-api.test.ts -> new
 [tests-lock] packages/contracts/test/contracts.test.ts -> changed
 [tests-lock] packages/editor-host/src/editor-session.test.ts -> new
 [tests-lock] packages/editor-host/src/language.test.ts -> new
 [tests-lock] packages/editor-host/src/monaco-adapter.test.ts -> new
 [tests-lock] packages/editor-host/src/save-flow.test.ts -> new
+[tests-lock] packages/identity-client/test/login.test.ts -> new
+[tests-lock] packages/identity-client/test/pkce.test.ts -> new
+[tests-lock] packages/identity-client/test/session.test.ts -> new
+[tests-lock] packages/identity-client/test/view-model.test.ts -> new
+[tests-lock] packages/model-provider/test/__snapshots__/contract-alignment.test.ts.snap -> new
+[tests-lock] packages/model-provider/test/cassette-replay.test.ts -> new
+[tests-lock] packages/model-provider/test/contract-alignment.test.ts -> new
+[tests-lock] packages/model-provider/test/deepseek.test.ts -> new
+[tests-lock] packages/model-provider/test/estimate.test.ts -> new
+[tests-lock] packages/model-provider/test/live-mock.test.ts -> new
+[tests-lock] packages/model-provider/test/private-openai.test.ts -> new
+[tests-lock] packages/model-provider/test/sse.test.ts -> new
+[tests-lock] packages/model-provider/test/timing.test.ts -> new
+[tests-lock] packages/settings/test/secret-store.test.ts -> new
+[tests-lock] packages/settings/test/store.test.ts -> new
+[tests-lock] packages/settings/test/validation.test.ts -> new
+[tests-lock] packages/settings/test/view-model.test.ts -> new
 [tests-lock] packages/workspace-fs/src/atomic-save.test.ts -> new
 [tests-lock] packages/workspace-fs/src/directory.test.ts -> new
 [tests-lock] packages/workspace-fs/src/file-read.test.ts -> new
@@ -68,14 +133,54 @@ All matched files use Prettier code style!
 [tests-lock] packages/workspace-fs/src/recent-projects.test.ts -> new
 [tests-lock] packages/workspace-fs/src/watcher.test.ts -> new
 [tests-lock] packages/workspace-fs/src/workspace.test.ts -> new
+[tests-lock] services/identity/test/extra.test.ts -> new
+[tests-lock] services/identity/test/http.test.ts -> new
+[tests-lock] services/identity/test/profile.test.ts -> new
+[tests-lock] services/identity/test/scenarios.test.ts -> new
 [tests-lock] vitest.config.ts -> new
 {
   "ok": false,
   "mode": "verify",
   "locked": 23,
-  "checked": 67,
-  "testFiles": 55,
+  "checked": 136,
+  "testFiles": 91,
   "drift": [
+    {
+      "path": "apps/admin-console/src/api/apiConfig.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/admin-console/src/api/auditChain.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/admin-console/src/api/http/httpApi.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/admin-console/src/api/mock/mockApi.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/admin-console/src/auth/guard.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/admin-console/src/domain/permissions.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/admin-console/src/lib/optimistic.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/admin-console/src/pages/containers.test.tsx",
+      "reason": "new"
+    },
+    {
+      "path": "apps/admin-console/src/pages/pages.test.tsx",
+      "reason": "new"
+    },
     {
       "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
       "reason": "changed"
@@ -89,11 +194,35 @@ All matched files use Prettier code style!
       "reason": "new"
     },
     {
+      "path": "apps/desktop/src/main/host/model-host.test.ts",
+      "reason": "new"
+    },
+    {
       "path": "apps/desktop/src/main/ipc/handlers.test.ts",
       "reason": "changed"
     },
     {
       "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/main/services/model-gateway/diagnostics.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/main/services/model-gateway/gateway.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/main/services/model-gateway/redaction.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/main/services/settings/settings-service.test.ts",
       "reason": "new"
     },
     {
@@ -146,6 +275,134 @@ All matched files use Prettier code style!
     },
     {
       "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/cassette.jsonl",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/faults/disconnect-mid.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/faults/rate-limit-429.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/faults/timeout-first-byte.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/faults/usage-missing.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/manifest.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/schema/error.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/schema/stream-frame.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/schema/success.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/idp.dingtalk/dingtalk-v1/timing.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/cassette.jsonl",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/faults/disconnect-mid.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/faults/malformed-chunk.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/faults/rate-limit.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/faults/slow-first-byte.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/faults/timeout-first-byte.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/manifest.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/schema/error.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/schema/stream-frame.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/schema/success.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.deepseek-v1/timing.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/cassette.jsonl",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/faults/disconnect-mid.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/faults/malformed-chunk.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/faults/rate-limit.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/faults/slow-first-byte.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/faults/timeout-first-byte.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/manifest.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/schema/error.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/schema/stream-frame.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/schema/success.json",
+      "reason": "new"
+    },
+    {
+      "path": "fixtures/mock/model.private-v1/timing.json",
       "reason": "new"
     },
     {
@@ -209,6 +466,10 @@ All matched files use Prettier code style!
       "reason": "new"
     },
     {
+      "path": "packages/contracts/test/admin-api.test.ts",
+      "reason": "new"
+    },
+    {
       "path": "packages/contracts/test/contracts.test.ts",
       "reason": "changed"
     },
@@ -226,6 +487,74 @@ All matched files use Prettier code style!
     },
     {
       "path": "packages/editor-host/src/save-flow.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/identity-client/test/login.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/identity-client/test/pkce.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/identity-client/test/session.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/identity-client/test/view-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/__snapshots__/contract-alignment.test.ts.snap",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/cassette-replay.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/contract-alignment.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/deepseek.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/estimate.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/live-mock.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/private-openai.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/sse.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/model-provider/test/timing.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/settings/test/secret-store.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/settings/test/store.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/settings/test/validation.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/settings/test/view-model.test.ts",
       "reason": "new"
     },
     {
@@ -262,6 +591,22 @@ All matched files use Prettier code style!
     },
     {
       "path": "packages/workspace-fs/src/workspace.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "services/identity/test/extra.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "services/identity/test/http.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "services/identity/test/profile.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "services/identity/test/scenarios.test.ts",
       "reason": "new"
     },
     {

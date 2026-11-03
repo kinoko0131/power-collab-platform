@@ -6,63 +6,161 @@
 [1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/host-assembly[39m
       [2mCoverage enabled with [22m[33mv8[39m
 
+ [32m✓[39m packages/contracts/test/contracts.test.ts [2m([22m[2m17 tests[22m[2m)[22m[90m 17[2mms[22m[39m
  [32m✓[39m apps/desktop/src/main/lifecycle/agent-supervisor.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 7[2mms[22m[39m
- [32m✓[39m packages/contracts/test/contracts.test.ts [2m([22m[2m17 tests[22m[2m)[22m[90m 18[2mms[22m[39m
- [32m✓[39m apps/desktop/src/preload/api.test.ts [2m([22m[2m37 tests[22m[2m)[22m[90m 14[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/preload/api.test.ts [2m([22m[2m37 tests[22m[2m)[22m[90m 15[2mms[22m[39m
  [32m✓[39m apps/desktop/src/main/ipc/router.test.ts [2m([22m[2m21 tests[22m[2m)[22m[90m 12[2mms[22m[39m
- [32m✓[39m apps/desktop/src/main/ipc/host-channels.test.ts [2m([22m[2m47 tests[22m[2m)[22m[90m 13[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/context/compaction.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 31[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/tool-bus/bus.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 46[2mms[22m[39m
- [32m✓[39m apps/desktop/src/main/window.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 9[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/path-guard.acceptance.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 24[2mms[22m[39m
- [32m✓[39m apps/desktop/src/preload/host-chain.test.ts [2m([22m[2m23 tests[22m[2m)[22m[90m 56[2mms[22m[39m
- [32m✓[39m apps/desktop/src/main/ipc/handlers.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 12[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/context/context.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 26[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/state/rules.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 12[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/tools/tools.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 120[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/state/task-machine.test.ts [2m([22m[2m41 tests[22m[2m)[22m[90m 63[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/checkpoint/checkpoint.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 428[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/events/events.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/context/compaction.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 33[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tool-bus/bus.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 48[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/host/model-host.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 38[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/preload/host-chain.test.ts [2m([22m[2m23 tests[22m[2m)[22m[90m 89[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/contract-alignment.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 63[2mms[22m[39m
+ [32m✓[39m services/identity/test/scenarios.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/deepseek.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 15[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/checkpoint/checkpoint.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 481[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/host-channels.test.ts [2m([22m[2m47 tests[22m[2m)[22m[90m 97[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/window.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/handlers.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/context/context.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 18[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/path-guard.acceptance.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 29[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tools/tools.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 110[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/state/task-machine.test.ts [2m([22m[2m41 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/state/rules.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m services/identity/test/extra.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 22[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/gateway.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 739[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型网关[2m > [22m每收到一个新 chunk 重置空闲计时：间隔小于阈值时持续输出不触发 [33m329[2mms[22m[39m
+ [32m✓[39m packages/contracts/test/admin-api.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 5[2mms[22m[39m
  [32m✓[39m apps/desktop/src/main/agent/approval-service.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 9[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/tools/tools-term.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 37[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/atomic-save.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 62[2mms[22m[39m
- [32m✓[39m packages/editor-host/src/editor-session.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 4[2mms[22m[39m
- [32m✓[39m apps/desktop/src/main/agent/event-hub.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 15[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/watcher.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 23[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/agent-worker.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 6[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/workspace.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 38[2mms[22m[39m
- [32m✓[39m packages/editor-host/src/save-flow.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 5[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/file-read.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 41[2mms[22m[39m
- [32m✓[39m apps/desktop/src/renderer/features/files/file-tree-model.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 5[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/path-guard.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 135[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/directory.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 426[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/fs/fs.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 126[2mms[22m[39m
- [32m✓[39m apps/desktop/src/main/ipc/guard.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 2[2mms[22m[39m
- [32m✓[39m packages/editor-host/src/monaco-adapter.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 4[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/tool-bus/approval.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/ignore.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 44[2mms[22m[39m
- [32m✓[39m apps/desktop/src/main/security.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
- [32m✓[39m apps/desktop/src/renderer/features/editor/editor-view-model.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 7[2mms[22m[39m
- [32m✓[39m apps/desktop/src/security/renderer-isolation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
- [32m✓[39m apps/desktop/src/main/lifecycle/logger.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 10[2mms[22m[39m
- [32m✓[39m packages/workspace-fs/src/recent-projects.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 5[2mms[22m[39m
- [32m✓[39m apps/desktop/src/main/ipc/channel-contract.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/private-openai.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m apps/admin-console/src/api/mock/mockApi.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 71[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tools/tools-term.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 23[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/events/events.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/editor-session.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/atomic-save.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 140[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/cassette-replay.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/session.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/agent/event-hub.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 18[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/agent-worker.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/directory.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 399[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/watcher.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 83[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/file-read.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 61[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/workspace.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 94[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/save-flow.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/settings/test/store.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/path-guard.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 173[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/login.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/fs/fs.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 56[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/renderer/features/files/file-tree-model.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/admin-console/src/api/http/httpApi.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tool-bus/approval.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/guard.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/admin-console/src/pages/pages.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[90m 60[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/ignore.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 46[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/monaco-adapter.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/security.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/security/renderer-isolation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/view-model.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 11[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/lifecycle/logger.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m apps/admin-console/src/domain/permissions.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/identity-client/test/pkce.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/renderer/features/editor/editor-view-model.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m packages/settings/test/secret-store.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m packages/settings/test/validation.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/ipc/channel-contract.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/timing.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/diagnostics.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/redaction.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m services/identity/test/profile.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tool-bus/descriptor.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m apps/admin-console/src/api/auditChain.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 71[2mms[22m[39m
+ [32m✓[39m apps/desktop/src/main/services/settings/settings-service.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 1[2mms[22m[39m
+ [32m✓[39m services/identity/test/http.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 89[2mms[22m[39m
+ [32m✓[39m apps/admin-console/src/auth/guard.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/sse.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 5[2mms[22m[39m
+ [32m✓[39m packages/workspace-fs/src/recent-projects.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/settings/test/view-model.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/tools/command-runner.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 166[2mms[22m[39m
  [32m✓[39m apps/desktop/src/renderer/features/files/recent-projects.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 4[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/errors.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 2[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/tool-bus/descriptor.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 2[2mms[22m[39m
- [32m✓[39m packages/editor-host/src/language.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 1[2mms[22m[39m
- [32m✓[39m packages/agent-runtime/src/tools/command-runner.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 143[2mms[22m[39m
+ [32m✓[39m apps/admin-console/src/api/apiConfig.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m packages/agent-runtime/src/errors.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/estimate.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/editor-host/src/language.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m apps/admin-console/src/lib/optimistic.test.ts [2m([22m[2m2 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+ [32m✓[39m packages/model-provider/test/live-mock.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 2764[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22mC-MDL-04：429 两次后恢复，Retry-After 与可重试标记正确 [33m546[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22mC-MDL-06：断流不发 [DONE] → STREAM-STALLED，partial 与增量数一致 [33m460[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：DeepSeek[2m > [22m畸形分片产生明确错误事件，且不污染后续回合 [33m923[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型 live mock：OpenAI 兼容私有端点[2m > [22m完整流：data: [DONE] 终止且无 usage 事件（能力声明 usageInStream=false） [33m494[2mms[22m[39m
+[90mstderr[2m | apps/admin-console/src/pages/containers.test.tsx[2m > [22m[2m审计页容器[2m > [22m[2m导出需二次确认，确认后提示 traceId 并留痕
+[22m[39mError: Not implemented: navigation (except hash changes)
+    at module.exports (/private/tmp/host-assembly/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at navigateFetch (/private/tmp/host-assembly/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/window/navigation.js:77:3)
+    at exports.navigate (/private/tmp/host-assembly/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/window/navigation.js:55:3)
+    at Timeout._onTimeout (/private/tmp/host-assembly/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/nodes/HTMLHyperlinkElementUtils-impl.js:81:7)
+    at listOnTimeout (node:internal/timers:585:17)
+    at processTimers (node:internal/timers:521:7) [90mundefined[39m
 
-[2m Test Files [22m [1m[32m46 passed[39m[22m[90m (46)[39m
-[2m      Tests [22m [1m[32m496 passed[39m[22m[90m (496)[39m
-[2m   Start at [22m 09:59:00
-[2m   Duration [22m 1.87s[2m (transform 914ms, setup 0ms, collect 3.28s, tests 2.07s, environment 6ms, prepare 2.88s)[22m
+ [32m✓[39m apps/admin-console/src/pages/containers.test.tsx [2m([22m[2m17 tests[22m[2m)[22m[33m 721[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m82 passed[39m[22m[90m (82)[39m
+[2m      Tests [22m [1m[32m770 passed[39m[22m[90m (770)[39m
+[2m   Start at [22m 10:35:24
+[2m   Duration [22m 5.05s[2m (transform 1.87s, setup 0ms, collect 5.98s, tests 7.16s, environment 219ms, prepare 5.09s)[22m
 
 [34m % [39m[2mCoverage report from [22m[33mv8[39m
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   93.75 |    85.67 |   93.73 |   93.75 |                   
+All files          |   93.49 |    83.75 |   90.52 |   93.49 |                   
+ ...in-console/src |   86.31 |    81.66 |   81.81 |   86.31 |                   
+  App.tsx          |   96.47 |    82.75 |   88.88 |   96.47 | ...15,117,274-277 
+  main.tsx         |       0 |        0 |       0 |       0 | 1-38              
+  vite-env.d.ts    |       0 |        0 |       0 |       0 |                   
+ ...onsole/src/api |    90.9 |     86.2 |   78.57 |    90.9 |                   
+  auditChain.ts    |     100 |    90.47 |     100 |     100 | 47                
+  context.ts       |     100 |       50 |     100 |     100 | 12                
+  registry.ts      |   66.66 |       80 |   57.14 |   66.66 | 25-32,55-56       
+  types.ts         |       0 |        0 |       0 |       0 |                   
+ ...c/api/fixtures |     100 |    82.35 |     100 |     100 |                   
+  audit.ts         |     100 |      100 |     100 |     100 |                   
+  packages.ts      |     100 |      100 |     100 |     100 |                   
+  people.ts        |     100 |    81.25 |     100 |     100 | 62,88,91          
+  templates.ts     |     100 |      100 |     100 |     100 |                   
+ ...e/src/api/http |     100 |    91.42 |     100 |     100 |                   
+  httpApi.ts       |     100 |    91.42 |     100 |     100 | 78,146            
+ ...e/src/api/mock |   96.58 |    75.22 |   96.42 |   96.58 |                   
+  dingtalk.ts      |     100 |      100 |     100 |     100 |                   
+  mockApi.ts       |   96.44 |    74.77 |   96.29 |   96.44 | ...21-325,371-372 
+ ...nsole/src/auth |     100 |      100 |     100 |     100 |                   
+  guard.ts         |     100 |      100 |     100 |     100 |                   
+ ...src/components |   92.93 |     87.5 |   86.66 |   92.93 |                   
+  Badge.tsx        |     100 |      100 |     100 |     100 |                   
+  Button.tsx       |     100 |      100 |     100 |     100 |                   
+  Icon.tsx         |     100 |      100 |     100 |     100 |                   
+  Modal.tsx        |   85.36 |    78.78 |   66.66 |   85.36 | ...83,185,208,212 
+  PageHeader.tsx   |     100 |       75 |     100 |     100 | 18                
+  States.tsx       |     100 |      100 |     100 |     100 |                   
+  Toast.tsx        |   98.27 |    88.88 |     100 |   98.27 | 50                
+ ...ole/src/domain |   99.17 |     87.5 |      90 |   99.17 |                   
+  audit.ts         |     100 |      100 |     100 |     100 |                   
+  permissions.ts   |   99.08 |     88.7 |   88.88 |   99.08 | 339,364-365       
+  templates.ts     |     100 |       50 |     100 |     100 | 22                
+ ...sole/src/hooks |     100 |       90 |     100 |     100 |                   
+  useAsync.ts      |     100 |       90 |     100 |     100 | 38                
+ ...onsole/src/lib |   96.72 |    71.42 |   85.71 |   96.72 |                   
+  download.ts      |     100 |       50 |     100 |     100 | 6                 
+  format.ts        |   93.33 |    71.42 |      80 |   93.33 | 30-31             
+  optimistic.ts    |     100 |       80 |     100 |     100 | 24                
+ ...sole/src/pages |   87.96 |    79.73 |   55.69 |   87.96 |                   
+  AuditPage.tsx    |   93.12 |    73.33 |   52.94 |   93.12 | ...08-409,412-415 
+  ...mentsPage.tsx |   96.86 |    83.96 |   86.66 |   96.86 | ...93,454,502-504 
+  LoginPage.tsx    |   80.51 |       80 |      50 |   80.51 | 29-40,88-90,99    
+  MembersPage.tsx  |   79.59 |     91.3 |   53.84 |   79.59 | 199-204,317-384   
+  ...arketPage.tsx |   76.05 |    69.76 |   33.33 |   76.05 | ...87-340,354-362 
+  ...atrixPage.tsx |   97.61 |       68 |   30.76 |   97.61 | ...98,344,365-366 
+  ...latesPage.tsx |    75.1 |    85.29 |    62.5 |    75.1 | ...20-267,282-290 
+  ...benchPage.tsx |   95.33 |    80.55 |     100 |   95.33 | 154-157,290-298   
  ...sktop/src/main |     100 |      100 |     100 |     100 |                   
   security.ts      |     100 |      100 |     100 |     100 |                   
   window.ts        |     100 |      100 |     100 |     100 |                   
@@ -73,8 +171,19 @@ All files          |   93.75 |    85.67 |   93.73 |   93.75 |
  ...main/lifecycle |   86.45 |    69.81 |    86.2 |   86.45 |                   
   ...supervisor.ts |   84.98 |    69.87 |   94.73 |   84.98 | ...73-374,398-399 
   logger.ts        |   92.95 |    69.56 |      70 |   92.95 | 64-65,81-83       
- ...op/src/preload |   99.71 |    96.22 |   96.77 |   99.71 |                   
-  api.ts           |   99.71 |    96.22 |   96.77 |   99.71 | 71                
+ .../model-gateway |    95.2 |    85.76 |   96.42 |    95.2 |                   
+  diagnostics.ts   |     100 |       75 |     100 |     100 | 60                
+  ...oint-guard.ts |     100 |      100 |     100 |     100 |                   
+  errors.ts        |     100 |     90.9 |     100 |     100 | 47                
+  gateway.ts       |   92.87 |    81.96 |   88.23 |   92.87 | ...06,362-363,400 
+  redaction.ts     |   98.48 |    87.09 |     100 |   98.48 | 69                
+  test-support.ts  |   95.09 |    88.88 |     100 |   95.09 | 88-94,233         
+  types.ts         |       0 |        0 |       0 |       0 |                   
+  usage.ts         |     100 |     62.5 |     100 |     100 | 34-44             
+ ...vices/settings |   92.85 |     87.5 |     100 |   92.85 |                   
+  ...gs-service.ts |   92.85 |     87.5 |     100 |   92.85 | 63-64             
+ ...op/src/preload |   99.15 |    92.45 |   96.77 |   99.15 |                   
+  api.ts           |   99.15 |    92.45 |   96.77 |   99.15 | 71,104-105        
  ...nt-runtime/src |   95.08 |    84.84 |   94.11 |   95.08 |                   
   agent-worker.ts  |   92.36 |       84 |     100 |   92.36 | ...42-143,185-186 
   errors.ts        |   97.22 |    85.71 |      80 |   97.22 | 92-93             
@@ -122,13 +231,14 @@ All files          |   93.75 |    85.67 |   93.73 |   93.75 |
   run-command.ts   |   94.33 |    83.33 |      75 |   94.33 | 90-93,136-137     
   todo-store.ts    |   89.47 |       80 |     100 |   89.47 | 38-39,41-42       
   todo-write.ts    |      88 |       75 |   66.66 |      88 | 36-37,42-43,62-63 
- .../contracts/src |   97.96 |    82.35 |   83.33 |   97.96 |                   
+ .../contracts/src |    98.6 |    83.33 |   83.33 |    98.6 |                   
+  admin-api.ts     |     100 |      100 |     100 |     100 |                   
   ...t-protocol.ts |   84.21 |    57.14 |       0 |   84.21 | ...,53-54,106-111 
   errors.ts        |     100 |      100 |     100 |     100 |                   
   events.ts        |     100 |      100 |     100 |     100 |                   
   ids.ts           |     100 |      100 |     100 |     100 |                   
   result.ts        |       0 |        0 |       0 |       0 |                   
- ...tracts/src/ipc |   99.22 |    86.36 |     100 |   99.22 |                   
+ ...tracts/src/ipc |   99.19 |    86.36 |     100 |   99.19 |                   
   ...ing-schema.ts |     100 |      100 |     100 |     100 |                   
   agent.ts         |     100 |      100 |     100 |     100 |                   
   app.ts           |     100 |      100 |     100 |     100 |                   
@@ -141,22 +251,62 @@ All files          |   93.75 |    85.67 |   93.73 |   93.75 |
   language.ts      |     100 |      100 |     100 |     100 |                   
   ...co-adapter.ts |   94.87 |    81.81 |      80 |   94.87 | 84-85             
   save-flow.ts     |     100 |       95 |     100 |     100 | 66                
- ...rkspace-fs/src |   90.49 |    86.26 |   94.59 |   90.49 |                   
+ ...ity-client/src |   97.21 |     82.6 |   96.77 |   97.21 |                   
+  errors.ts        |     100 |      100 |     100 |     100 |                   
+  login-client.ts  |     100 |     90.9 |     100 |     100 | 64                
+  pkce.ts          |   97.22 |    89.65 |     100 |   97.22 | 104-105           
+  session.ts       |   92.79 |    76.19 |   91.66 |   92.79 | ...96,121-122,146 
+  types.ts         |     100 |      100 |     100 |     100 |                   
+  view-model.ts    |   98.19 |    81.25 |     100 |   98.19 | 239-240,251-252   
+ ...l-provider/src |   89.72 |    79.04 |     100 |   89.72 |                   
+  clock.ts         |     100 |      100 |     100 |     100 |                   
+  errors.ts        |   93.84 |    79.59 |     100 |   93.84 | ...13-219,226-227 
+  estimate.ts      |   80.48 |    77.77 |     100 |   80.48 | 33-35,38-42       
+  sse.ts           |     100 |    85.29 |     100 |     100 | 39-40,63-64,68    
+  tool-calls.ts    |   74.28 |    57.89 |     100 |   74.28 | 67-72,86-91,93-98 
+  types.ts         |       0 |        0 |       0 |       0 |                   
+ ...er/src/adapter |   92.95 |    77.54 |     100 |   92.95 |                   
+  deepseek.ts      |     100 |      100 |     100 |     100 |                   
+  ...compatible.ts |   91.48 |    74.17 |     100 |   91.48 | ...12,342-343,395 
+  ...ate-openai.ts |     100 |      100 |     100 |     100 |                   
+  probe.ts         |   95.95 |    91.17 |     100 |   95.95 | 44,114-116        
+ .../src/transport |   94.28 |    83.01 |   81.25 |   94.28 |                   
+  cassette.ts      |      93 |    80.95 |   83.33 |      93 | 67-68,154-158     
+  http.ts          |    97.5 |     90.9 |      75 |    97.5 | 36                
+ ...s/settings/src |   95.73 |    83.33 |      95 |   95.73 |                   
+  audit.ts         |     100 |     92.3 |     100 |     100 | 17                
+  crypto.ts        |    93.1 |       75 |     100 |    93.1 | 25-26             
+  errors.ts        |     100 |      100 |     100 |     100 |                   
+  mask.ts          |     100 |      100 |     100 |     100 |                   
+  secret-store.ts  |    90.9 |    72.72 |     100 |    90.9 | ...,97-98,100-101 
+  store.ts         |   96.07 |    76.66 |   83.33 |   96.07 | ...37-138,156-157 
+  types.ts         |       0 |        0 |       0 |       0 |                   
+  validation.ts    |   93.61 |    86.95 |     100 |   93.61 | 80-81,83-84,86-87 
+  view-model.ts    |     100 |    91.66 |     100 |     100 | 57                
+ ...rkspace-fs/src |   90.49 |    86.29 |   94.59 |   90.49 |                   
   atomic-save.ts   |   85.61 |       80 |     100 |   85.61 | ...87-190,197-199 
   directory.ts     |   89.83 |    86.36 |     100 |   89.83 | ...42-243,254-255 
   errors.ts        |   92.64 |    66.66 |     100 |   92.64 | 90-91,101,103,106 
   file-read.ts     |   95.37 |    91.04 |     100 |   95.37 | ...79-180,213-214 
   ignore.ts        |   92.85 |       92 |     100 |   92.85 | ...,76-83,114-115 
-  path-guard.ts    |   95.79 |    84.37 |     100 |   95.79 | ...40,174,199-200 
+  path-guard.ts    |   95.79 |    84.61 |     100 |   95.79 | ...40,174,199-200 
   ...t-projects.ts |     100 |    86.66 |     100 |     100 | 28,58             
   watcher.ts       |    77.7 |    88.23 |   66.66 |    77.7 | ...11-213,220-227 
   workspace.ts     |   92.24 |     82.6 |     100 |   92.24 | ...57-158,165-166 
+ ...s/identity/src |   90.72 |    82.97 |   95.34 |   90.72 |                   
+  canonical.ts     |     100 |     87.5 |     100 |     100 | 9                 
+  errors.ts        |     100 |       50 |     100 |     100 | 37                
+  faults.ts        |   96.07 |    81.81 |     100 |   96.07 | 65,67             
+  http.ts          |   82.53 |     61.9 |     100 |   82.53 | 24-25,47-49,57-62 
+  mock-service.ts  |   90.75 |    86.16 |      92 |   90.75 | ...86,497,511-512 
+  profile.ts       |   87.67 |    81.81 |     100 |   87.67 | ...56,59-61,78-79 
+  types.ts         |       0 |        0 |       0 |       0 |                   
 -------------------|---------|----------|---------|---------|-------------------
 {
   "ok": true,
   "global": {
-    "lines": 93.75,
-    "branches": 85.67
+    "lines": 93.49,
+    "branches": 83.75
   },
   "core": [
     {
