@@ -1,0 +1,12 @@
+[
+  {
+    "tcId": "TC-GATE-01-A",
+    "name": "单元/契约/安全测试全通过",
+    "gate": "G1",
+    "status": "pass",
+    "durationMs": 1030,
+    "assertionCount": 307,
+    "testFiles": 29,
+    "note": "vitest 自报 Test Files 29/29、Tests 307/307、Duration 1.03s（logs/03-g1.log）"
+  }
+]

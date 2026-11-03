@@ -1,0 +1,392 @@
+# name: 06-tests-lock
+# command: bash /tmp/b1r3/tests-lock-seq3.sh
+# startedAt: 2026-11-02T23:03:20.060Z
+# durationMs: 440
+# exitCode: 0
+
+### 0) 锁文件条目数与权威基线比对
+entries= 23
+991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292  -
+991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292  tests.lock.json
+### 1) 基线 verify（预期 exit=1：锁定 23 条 vs 当前 33 个测试资产）
+{
+  "ok": false,
+  "mode": "verify",
+  "locked": 23,
+  "checked": 50,
+  "testFiles": 38,
+  "drift": [
+    {
+      "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/editor/editor-view-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/file-tree-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "ops/gates/thresholds.yaml",
+      "reason": "new"
+    },
+    {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "packages/editor-host/src/editor-session.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/language.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/monaco-adapter.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/save-flow.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/atomic-save.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/directory.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/file-read.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/ignore.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.acceptance.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/watcher.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/workspace.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "vitest.config.ts",
+      "reason": "new"
+    }
+  ]
+}
+exit=1
+### 2) 篡改已锁定文件 test/README.md（追加注释）
+[tests-lock] locked=23 checked=50 drift=32
+[tests-lock] test/README.md -> changed
+      "path": "test/README.md",
+exit=1
+### 3) 篡改已锁定夹具 fixtures/repos/.gitkeep
+[tests-lock] locked=23 checked=50 drift=32
+[tests-lock] fixtures/repos/.gitkeep -> changed
+      "path": "fixtures/repos/.gitkeep",
+exit=1
+### 4) 新增未入锁测试资产 test/unit/probe-lock3.txt
+[tests-lock] locked=23 checked=51 drift=32
+[tests-lock] test/unit/probe-lock3.txt -> new
+      "path": "test/unit/probe-lock3.txt",
+exit=1
+### 5) 还原后 verify（仍为锁回退状态，预期 exit=1）
+{
+  "ok": false,
+  "mode": "verify",
+  "locked": 23,
+  "checked": 50,
+  "testFiles": 38,
+  "drift": [
+    {
+      "path": "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/editor/editor-view-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/file-tree-model.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/renderer/features/files/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "ops/gates/thresholds.yaml",
+      "reason": "new"
+    },
+    {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "reason": "changed"
+    },
+    {
+      "path": "packages/editor-host/src/editor-session.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/language.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/monaco-adapter.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/editor-host/src/save-flow.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/atomic-save.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/directory.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/file-read.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/ignore.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.acceptance.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/path-guard.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/recent-projects.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/watcher.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "packages/workspace-fs/src/workspace.test.ts",
+      "reason": "new"
+    },
+    {
+      "path": "vitest.config.ts",
+      "reason": "new"
+    }
+  ]
+}
+exit=1
+### 6) 自测（正例 + 断言改写 + 夹具篡改 + 阈值下调）
+{
+  "ok": true,
+  "positive": {
+    "expected": 0,
+    "actual": 0
+  },
+  "negative": {
+    "expected": 1,
+    "actual": 1
+  },
+  "assertionChange": {
+    "expectedExit": 1,
+    "actualExit": 1,
+    "driftPaths": [
+      "apps/desktop/src/main/demo.test.ts"
+    ]
+  },
+  "thresholdRegression": {
+    "expectedExit": 1,
+    "actualExit": 1,
+    "driftPaths": [
+      "apps/desktop/src/main/demo.test.ts",
+      "test/a.txt",
+      "vitest.config.ts"
+    ]
+  },
+  "lockedTestFiles": 1
+}
+exit=0
+### 7) 工作区确认无残留
+residual=no
+[tests-lock] locked=23 checked=50 drift=31
+[tests-lock] apps/desktop/src/e2e/m0-smoke.test.ts -> changed
+[tests-lock] apps/desktop/src/main/ipc/handlers.test.ts -> changed
+[tests-lock] apps/desktop/src/main/ipc/host-channels.test.ts -> new
+[tests-lock] apps/desktop/src/preload/api.test.ts -> changed
+[tests-lock] apps/desktop/src/renderer/features/editor/editor-view-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/file-tree-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/recent-projects.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
+[tests-lock] ops/gates/thresholds.yaml -> new
+[tests-lock] packages/contracts/test/contracts.test.ts -> changed
+[tests-lock] packages/editor-host/src/editor-session.test.ts -> new
+[tests-lock] packages/editor-host/src/language.test.ts -> new
+[tests-lock] packages/editor-host/src/monaco-adapter.test.ts -> new
+[tests-lock] packages/editor-host/src/save-flow.test.ts -> new
+[tests-lock] packages/workspace-fs/src/atomic-save.test.ts -> new
+[tests-lock] packages/workspace-fs/src/directory.test.ts -> new
+[tests-lock] packages/workspace-fs/src/file-read.test.ts -> new
+[tests-lock] packages/workspace-fs/src/ignore.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.acceptance.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.test.ts -> new
+[tests-lock] packages/workspace-fs/src/recent-projects.test.ts -> new
+[tests-lock] packages/workspace-fs/src/watcher.test.ts -> new
+[tests-lock] packages/workspace-fs/src/workspace.test.ts -> new
+[tests-lock] vitest.config.ts -> new
+[tests-lock] locked=23 checked=50 drift=31
+[tests-lock] apps/desktop/src/e2e/m0-smoke.test.ts -> changed
+[tests-lock] apps/desktop/src/main/ipc/handlers.test.ts -> changed
+[tests-lock] apps/desktop/src/main/ipc/host-channels.test.ts -> new
+[tests-lock] apps/desktop/src/preload/api.test.ts -> changed
+[tests-lock] apps/desktop/src/renderer/features/editor/editor-view-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/file-tree-model.test.ts -> new
+[tests-lock] apps/desktop/src/renderer/features/files/recent-projects.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts -> new
+[tests-lock] docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts -> new
+[tests-lock] ops/gates/thresholds.yaml -> new
+[tests-lock] packages/contracts/test/contracts.test.ts -> changed
+[tests-lock] packages/editor-host/src/editor-session.test.ts -> new
+[tests-lock] packages/editor-host/src/language.test.ts -> new
+[tests-lock] packages/editor-host/src/monaco-adapter.test.ts -> new
+[tests-lock] packages/editor-host/src/save-flow.test.ts -> new
+[tests-lock] packages/workspace-fs/src/atomic-save.test.ts -> new
+[tests-lock] packages/workspace-fs/src/directory.test.ts -> new
+[tests-lock] packages/workspace-fs/src/file-read.test.ts -> new
+[tests-lock] packages/workspace-fs/src/ignore.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.acceptance.test.ts -> new
+[tests-lock] packages/workspace-fs/src/path-guard.test.ts -> new
+[tests-lock] packages/workspace-fs/src/recent-projects.test.ts -> new
+[tests-lock] packages/workspace-fs/src/watcher.test.ts -> new
+[tests-lock] packages/workspace-fs/src/workspace.test.ts -> new
+[tests-lock] vitest.config.ts -> new
+[tests-lock] 自测 positive=0 assertion=1 negative=1 threshold=1 lockedTestFiles=1

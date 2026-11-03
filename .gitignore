@@ -51,6 +51,9 @@ logs/
 
 # ---- 测试与覆盖率 ----
 coverage/
+# 同上：仅放行证据包内的 coverage 摘要（coverage-summary.json）
+!reports/**/coverage/
+!reports/**/coverage/**
 .nyc_output/
 playwright-report/
 test-results/

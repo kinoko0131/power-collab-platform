@@ -1,0 +1,41 @@
+# name: 13-hook-audit
+# command: node scripts/gates/hook-audit.mjs
+# startedAt: 2026-11-02T23:03:59.825Z
+# durationMs: 42
+# exitCode: 0
+
+{
+  "ok": true,
+  "mode": "check",
+  "checked": 20,
+  "recorded": 15,
+  "warnings": [
+    {
+      "sha": "b1c6d427eec497355a776013de264cc55abdc53a",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "61eefcbc6246de66ff8f932df8d51564f4ace69e",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "5b34744e8139c68241b59711d066d3fa372cfc55",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "11798e041835e3a0e2992867476d1e6ba432fd4c",
+      "reason": "no-audit-record"
+    },
+    {
+      "sha": "73bcbd8223ec2fcacbac08c6c7740c4ec03c2a2f",
+      "reason": "no-audit-record"
+    }
+  ],
+  "strict": false
+}
+[hook-audit] checked=20 recorded=15 warnings=5
+[hook-audit] b1c6d427 -> no-audit-record
+[hook-audit] 61eefcbc -> no-audit-record
+[hook-audit] 5b34744e -> no-audit-record
+[hook-audit] 11798e04 -> no-audit-record
+[hook-audit] 73bcbd82 -> no-audit-record

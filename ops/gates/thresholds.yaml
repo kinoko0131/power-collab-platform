@@ -1,0 +1,17 @@
+# =============================================================================
+# 覆盖率阈值单一来源（作者：Sam / @sam）
+#
+# 用途：gate:coverage-core 从这里读取逐文件核心阈值，避免阈值散落在脚本默认值里。
+# 锁定：本文件已在 gate:tests-lock 的锁定集合（scripts/gates/tests-lock.mjs EXTRA_FILES），
+#       任何字节变化都会让 `g0` 的 tests-lock --verify 红。
+# 下限：gate:coverage-core 内置不可下调的基线（core lines 90 / branches 80，见 spec/16 §8）；
+#       把本文件改成低于基线的数值会直接被 coverage-core 判红（THRESHOLD_BELOW_FLOOR）。
+# =============================================================================
+
+core:
+  lines: 90
+  branches: 80
+
+global:
+  lines: 90
+  branches: 75

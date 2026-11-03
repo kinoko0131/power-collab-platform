@@ -74,9 +74,18 @@ jobs:
       - name: coverage
         run: pnpm test:coverage
 
-      # Electron 在无头 Linux runner 上需要虚拟显示，故用 xvfb-run 包一层（仍是同一条 e2e 阶段）
+      # Electron 在无头 Linux 上启动需要两件事（F-03）：
+      #   1) 系统依赖：Chromium 系依赖集覆盖 GTK / NSS / ALSA / GBM，用 Playwright 官方命令按发行版安装；
+      #   2) 虚拟显示 + 沙箱：xvfb-run 提供 DISPLAY，测试侧在 CI+linux 下追加 --no-sandbox。
+      # 说明：本地为 macOS，无法验证 ubuntu runner；本步骤的效果以 CI 实际运行为准（未本地验证）。
+      - name: e2e-deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          npx playwright install-deps chromium
+
       - name: e2e
-        run: xvfb-run --auto-servernum pnpm test:e2e
+        run: xvfb-run -a --server-args="-screen 0 1280x1024x24" pnpm test:e2e
 
       - name: build
         run: pnpm build
