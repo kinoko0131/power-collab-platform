@@ -186,6 +186,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
             installRoot: options.market.installRoot,
             allowedFileRoots: options.market.allowedFileRoots,
             trustedKeys: options.market.trustedKeys,
+            // 沙箱子进程入口与 main bundle 同目录（构建时复制，见 scripts/build.mjs）
+            sandboxWorkerPath: join(__dirname, 'sandbox-worker.cjs'),
             auditSink: createJsonlAuditSink(options.market.auditFile),
           }),
         });

@@ -59,6 +59,14 @@ const staticAssets = [
 ];
 
 /**
+ * 插件沙箱 worker 必须是独立文件：它要作为子进程入口 fork，
+ * 不能被打进 main bundle。与 main/index.js 同目录，运行时按 __dirname 解析。
+ * 作者：Sam（@sam）
+ */
+const sandboxWorkerSource = path.join(repoRoot, 'packages/extension-host/src/sandbox-worker.cjs');
+const sandboxWorkerTarget = 'dist/main/sandbox-worker.cjs';
+
+/**
  * 外部依赖清单必须落在 app root（`app.getAppPath()` 之下），不能只留在仓库根：
  * 打包后 `app.getAppPath()/config/...` 才是真实路径，缺失会触发 fail-closed。
  * 目标放在 dist 之外，保证 bundled 与 `electron dist/main/index.js` 解析到同一文件。
@@ -96,6 +104,12 @@ async function buildAll() {
     await copyFile(path.join(appRoot, asset.source), targetPath);
     artifacts.push(targetPath);
   }
+
+  // 沙箱 worker 原样复制（纯 CJS，无第三方依赖，不参与 bundle）
+  const sandboxTargetPath = path.join(appRoot, sandboxWorkerTarget);
+  await mkdir(path.dirname(sandboxTargetPath), { recursive: true });
+  await copyFile(sandboxWorkerSource, sandboxTargetPath);
+  artifacts.push(sandboxTargetPath);
 
   // 仓库根的 config/ 复制到 app root，供运行时按 app.getAppPath() 解析
   for (const asset of appRootAssets) {

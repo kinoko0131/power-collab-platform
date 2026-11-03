@@ -2,15 +2,16 @@
  * M1 最小插件宿主。
  *
  * 只做四件事：验签安装、列举、沙箱调用、文件快照与审计。
- * 不实现 zip 解压、进程隔离、网络/模块白名单等 P0b 能力（见 spec/47）。
+ * 插件执行在独立子进程（47 §3.4.3.1 方案 A）：Node Permission Model 静态放行
+ * lib/work 只读 + 模块拦截 + fs 代理走 IPC。**不把 vm 当安全边界（D-07）**。
  *
  * 作者：Sam（@sam）
  */
+import { fork, type ChildProcess } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync } from 'node:fs';
-import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { appendFileSync, mkdirSync, realpathSync } from 'node:fs';
+import { cp, mkdir, readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import vm from 'node:vm';
 import { PluginManifestSchema, type PluginManifest, type SignatureFile } from './manifest.js';
 import { computePluginDigest, readSignature, verifyPluginSignature } from './signature.js';
 
@@ -92,6 +93,10 @@ export interface ExtensionHostOptions {
   readonly allowedFileRoots: readonly string[];
   /** keyId → Ed25519 公钥 PEM */
   readonly trustedKeys: Readonly<Record<string, string>>;
+  /** 沙箱子进程入口（sandbox-worker.cjs）；缺省即 fail closed，不猜路径 */
+  readonly sandboxWorkerPath?: string;
+  /** 插件私有数据根；默认 <installRoot>/../plugin-data，work 子目录只读放行 */
+  readonly dataDirRoot?: string;
   readonly auditSink?: AuditSink;
   readonly maxFileBytes?: number;
   readonly invokeTimeoutMs?: number;
@@ -118,6 +123,27 @@ function isInside(root: string, candidate: string): boolean {
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
+/** 一次 invoke 的等待槽：result/error/超时三条路径只允许 settle 一次 */
+interface ActiveInvoke {
+  readonly invokeId: string;
+  readonly target: InstalledPlugin;
+  readonly finish: (value: unknown) => void;
+  readonly fail: (error: ExtensionHostError) => void;
+}
+
+/** 每插件一个常驻子进程（D-09 池化）；崩溃后按 key 重建 */
+interface SandboxWorker {
+  readonly key: string;
+  readonly child: ChildProcess;
+  /** realpath 后的 lib 根：与 --allow-fs-read 使用同一字符串，避免符号链接不命中 */
+  readonly libRoot: string;
+  current: ActiveInvoke | null;
+  /** 同一进程内 invoke 串行，避免 fs 请求串线 */
+  tail: Promise<void>;
+  readonly ready: Promise<void>;
+  readonly markReady: () => void;
+}
+
 export class ExtensionHost {
   private readonly installRoot: string;
   private readonly allowedRoots: readonly string[];
@@ -126,6 +152,9 @@ export class ExtensionHost {
   private readonly maxFileBytes: number;
   private readonly invokeTimeoutMs: number;
   private readonly now: () => number;
+  private readonly sandboxWorkerPath: string | undefined;
+  private readonly dataDirRoot: string;
+  private readonly workers = new Map<string, SandboxWorker>();
 
   constructor(options: ExtensionHostOptions) {
     this.installRoot = path.resolve(options.installRoot);
@@ -135,6 +164,10 @@ export class ExtensionHost {
     this.maxFileBytes = options.maxFileBytes ?? 50 * 1024 * 1024;
     this.invokeTimeoutMs = options.invokeTimeoutMs ?? 5_000;
     this.now = options.now ?? Date.now;
+    this.sandboxWorkerPath = options.sandboxWorkerPath;
+    this.dataDirRoot = path.resolve(
+      options.dataDirRoot ?? path.join(this.installRoot, '..', 'plugin-data'),
+    );
   }
 
   async list(): Promise<readonly InstalledPlugin[]> {
@@ -245,22 +278,19 @@ export class ExtensionHost {
 
     const invokeId = randomUUID();
     const startedAt = this.now();
-    const { byParam, byPath } = await this.snapshotFiles(invokeId, target, input.files ?? {});
-    const ctx = {
+    const { byParam } = await this.snapshotFiles(invokeId, target, input.files ?? {});
+    // 只传纯数据：跨进程后不存在宿主 realm 引用，constructor 链拿不回主进程
+    const payload = {
       packageId: target.packageId,
       version: target.version,
       commandId: command.id,
       // 文件参数按声明名注入（如 file），路径对象只暴露快照摘要，不暴露读取句柄
       input: { ...input.params, ...byParam },
-      readFile: async (filePath: string): Promise<FileSnapshot> => {
-        const snapshot = byPath[filePath] ?? (await this.snapshotOne(invokeId, target, filePath));
-        return snapshot;
-      },
     };
 
     let result: unknown;
     try {
-      result = await this.runPlugin(target, ctx);
+      result = await this.runPlugin(target, invokeId, payload);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       await this.audit({
@@ -271,6 +301,8 @@ export class ExtensionHost {
         invokeId,
         details: { commandId: command.id, reason: message },
       });
+      // 已登记的越权/超时错误保持原码，其余统一收敛为 PLUGIN-ERROR
+      if (error instanceof ExtensionHostError) throw error;
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.PLUGIN_ERROR, message);
     }
 
@@ -395,40 +427,338 @@ export class ExtensionHost {
     return snapshot;
   }
 
-  private async runPlugin(target: InstalledPlugin, ctx: Record<string, unknown>): Promise<unknown> {
-    const entryPath = path.join(
-      this.installRoot,
-      target.packageId,
-      target.version,
-      target.manifest.entry,
-    );
-    const code = await readFile(entryPath, 'utf8');
-    // 沙箱只注入 module/exports/ctx 与受控 console，不提供 require/process/fetch
-    const sandbox: Record<string, unknown> = {
-      module: { exports: {} as unknown },
-      exports: {},
-      ctx,
-      console: { log: (): void => undefined, error: (): void => undefined },
-    };
-    const wrapped = `(function (module, exports, ctx) {\n${code}\n})`;
-    const factory = vm.runInNewContext(wrapped, sandbox, {
-      timeout: this.invokeTimeoutMs,
-      filename: entryPath,
-    }) as (module: unknown, exports: unknown, context: unknown) => void;
-    factory(sandbox['module'], sandbox['exports'], ctx);
-    const exported = (sandbox['module'] as { exports: unknown }).exports;
-    if (typeof exported !== 'function') {
-      throw new ExtensionHostError(EXTENSION_HOST_ERROR.HOST_START_REJECTED, '插件入口未导出函数');
+  /**
+   * 子进程执行：不把 vm 当边界（D-07）。
+   * 权限只静态放行 lib/work 读；inputs/outputs 不放行；写一律经 broker（M1 未开放写）。
+   */
+  private async runPlugin(
+    target: InstalledPlugin,
+    invokeId: string,
+    payload: Record<string, unknown>,
+  ): Promise<unknown> {
+    const worker = await this.ensureWorker(target);
+    const previous = worker.tail;
+    let release: () => void = () => undefined;
+    worker.tail = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      if (worker.child.exitCode !== null || worker.child.signalCode !== null) {
+        throw new ExtensionHostError(
+          EXTENSION_HOST_ERROR.HOST_START_REJECTED,
+          '插件沙箱进程已退出',
+        );
+      }
+      return await this.dispatch(worker, target, invokeId, payload);
+    } finally {
+      release();
     }
-    return await Promise.race([
-      Promise.resolve((exported as (context: unknown) => unknown)(ctx)),
-      new Promise((_, reject) =>
-        setTimeout(
-          () => reject(new ExtensionHostError(EXTENSION_HOST_ERROR.PLUGIN_ERROR, '插件调用超时')),
-          this.invokeTimeoutMs,
+  }
+
+  /** 发一次 invoke 并等待结果；超时直接 SIGKILL，异步死循环也无法赖在内存里 */
+  private dispatch(
+    worker: SandboxWorker,
+    target: InstalledPlugin,
+    invokeId: string,
+    payload: Record<string, unknown>,
+  ): Promise<unknown> {
+    return new Promise<unknown>((resolve, reject) => {
+      let settled = false;
+      const timerRef: { current?: NodeJS.Timeout } = {};
+      const active: ActiveInvoke = {
+        invokeId,
+        target,
+        finish: (value) => {
+          if (settled) return;
+          settled = true;
+          if (timerRef.current !== undefined) clearTimeout(timerRef.current);
+          if (worker.current === active) worker.current = null;
+          resolve(value);
+        },
+        fail: (error) => {
+          if (settled) return;
+          settled = true;
+          if (timerRef.current !== undefined) clearTimeout(timerRef.current);
+          if (worker.current === active) worker.current = null;
+          reject(error);
+        },
+      };
+      worker.current = active;
+      timerRef.current = setTimeout(() => {
+        active.fail(
+          new ExtensionHostError(
+            EXTENSION_HOST_ERROR.PLUGIN_ERROR,
+            '插件调用超时，进程已被强制终止',
+          ),
+        );
+        this.killWorker(worker);
+      }, this.invokeTimeoutMs);
+
+      const entryPath = path.join(worker.libRoot, target.manifest.entry);
+      worker.child.send?.(
+        { type: 'invoke', invokeId, entryPath, payload },
+        (error: Error | null) => {
+          if (error !== null) {
+            active.fail(
+              new ExtensionHostError(
+                EXTENSION_HOST_ERROR.HOST_START_REJECTED,
+                '插件沙箱通道不可用',
+              ),
+            );
+          }
+        },
+      );
+    });
+  }
+
+  /** 每个 packageId@version 一个常驻进程；崩溃或超时后下次 invoke 重建 */
+  private async ensureWorker(target: InstalledPlugin): Promise<SandboxWorker> {
+    const key = `${target.packageId}@${target.version}`;
+    const existing = this.workers.get(key);
+    if (existing !== undefined) {
+      if (existing.child.exitCode === null && existing.child.signalCode === null) return existing;
+      this.workers.delete(key);
+    }
+    if (this.sandboxWorkerPath === undefined) {
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.HOST_START_REJECTED,
+        '未配置沙箱 worker 入口，拒绝在进程内执行插件',
+      );
+    }
+
+    const libRoot = realpathSync(path.join(this.installRoot, target.packageId, target.version));
+    await mkdir(this.workDirOf(target), { recursive: true });
+    // macOS 的 /tmp 等符号链接必须用 realpath 后的路径放行，否则 permission 集合不命中
+    const workDir = realpathSync(this.workDirOf(target));
+    const workerPath = realpathSync(this.sandboxWorkerPath);
+
+    let markReady: () => void = () => undefined;
+    const ready = new Promise<void>((resolve) => {
+      markReady = resolve;
+    });
+
+    const child = fork(workerPath, [], {
+      cwd: workDir,
+      // Electron 下用纯 Node 模式；纯 Node 环境该变量无副作用
+      env: {
+        ELECTRON_RUN_AS_NODE: '1',
+        PATH: process.env['PATH'] ?? '',
+        ASTER_PLUGIN_SANDBOX: '1',
+      },
+      execArgv: [
+        '--permission',
+        `--allow-fs-read=${libRoot}`,
+        `--allow-fs-read=${workDir}`,
+        `--allow-fs-read=${workerPath}`,
+        '--max-old-space-size=384',
+      ],
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      serialization: 'json',
+    });
+    const worker: SandboxWorker = {
+      key,
+      child,
+      libRoot,
+      current: null,
+      tail: Promise.resolve(),
+      ready,
+      markReady,
+    };
+
+    child.on('message', (message: unknown) => this.onWorkerMessage(worker, message));
+    child.on('error', () => {
+      this.workers.delete(key);
+      worker.current?.fail(
+        new ExtensionHostError(EXTENSION_HOST_ERROR.PLUGIN_ERROR, '插件沙箱进程启动失败'),
+      );
+    });
+    child.on('exit', (code, signal) => {
+      this.workers.delete(key);
+      const active = worker.current;
+      if (active !== null) {
+        active.fail(
+          new ExtensionHostError(
+            EXTENSION_HOST_ERROR.PLUGIN_ERROR,
+            `插件沙箱进程退出（code=${String(code)} signal=${String(signal)}）`,
+          ),
+        );
+      }
+    });
+    this.workers.set(key, worker);
+
+    let readyTimer: NodeJS.Timeout | undefined;
+    const startupTimeout = new Promise<void>((_, reject) => {
+      readyTimer = setTimeout(() => {
+        reject(
+          new ExtensionHostError(EXTENSION_HOST_ERROR.HOST_START_REJECTED, '插件沙箱启动超时'),
+        );
+      }, 5_000);
+    });
+    try {
+      await Promise.race([ready, startupTimeout]);
+    } catch (error: unknown) {
+      this.killWorker(worker);
+      throw error;
+    } finally {
+      if (readyTimer !== undefined) clearTimeout(readyTimer);
+    }
+    return worker;
+  }
+
+  private onWorkerMessage(worker: SandboxWorker, raw: unknown): void {
+    if (raw === null || typeof raw !== 'object') return;
+    const message = raw as Record<string, unknown>;
+    if (message['type'] === 'ready') {
+      worker.markReady();
+      return;
+    }
+    if (message['type'] === 'fs') {
+      void this.onWorkerFs(worker, message);
+      return;
+    }
+    if (message['type'] === 'result' || message['type'] === 'error') {
+      const active = worker.current;
+      if (active === null || String(message['id']) !== active.invokeId) return;
+      if (message['type'] === 'result') {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(String(message['result']));
+        } catch {
+          active.fail(
+            new ExtensionHostError(EXTENSION_HOST_ERROR.PLUGIN_ERROR, '插件返回结果不可序列化'),
+          );
+          return;
+        }
+        active.finish(parsed);
+        return;
+      }
+      active.fail(
+        new ExtensionHostError(
+          this.mapWorkerCode(message['code']),
+          String(message['message'] ?? '插件执行失败').slice(0, 300),
         ),
-      ),
-    ]);
+      );
+    }
+  }
+
+  /** worker 侧只发已登记码；未知码一律收敛为 PLUGIN-ERROR（不新造码） */
+  private mapWorkerCode(code: unknown): ExtensionHostErrorCode {
+    const known = Object.values(EXTENSION_HOST_ERROR) as string[];
+    const value = typeof code === 'string' ? code : '';
+    return (
+      known.includes(value) ? value : EXTENSION_HOST_ERROR.PLUGIN_ERROR
+    ) as ExtensionHostErrorCode;
+  }
+
+  /** worker 发来的每条 fs 请求都重算授权：不信任子进程的路径与身份 */
+  private async onWorkerFs(worker: SandboxWorker, message: Record<string, unknown>): Promise<void> {
+    const active = worker.current;
+    const reply = (payload: Record<string, unknown>): void => {
+      worker.child.send?.({ type: 'fs-response', id: message['id'], ...payload });
+    };
+    if (active === null || String(message['invokeId']) !== active.invokeId) {
+      reply({
+        ok: false,
+        code: EXTENSION_HOST_ERROR.HOST_START_REJECTED,
+        message: '调用上下文已失效',
+      });
+      return;
+    }
+    try {
+      reply({ ok: true, data: await this.handleFsRequest(active, message) });
+    } catch (error: unknown) {
+      reply({
+        ok: false,
+        code: error instanceof ExtensionHostError ? error.code : EXTENSION_HOST_ERROR.PLUGIN_ERROR,
+        message: error instanceof Error ? error.message.slice(0, 200) : '文件操作失败',
+      });
+    }
+  }
+
+  private async handleFsRequest(
+    active: ActiveInvoke,
+    message: Record<string, unknown>,
+  ): Promise<unknown> {
+    const op = String(message['op']);
+    const target = active.target;
+    const libRoot = path.join(this.installRoot, target.packageId, target.version);
+    const workDir = this.workDirOf(target);
+    const rawPath = String(message['path']);
+    const candidate = path.isAbsolute(rawPath)
+      ? path.resolve(rawPath)
+      : path.resolve(workDir, rawPath);
+
+    // snapshot 是输入文件接口（允许 allowedRoots）；其余 fs 只允许 lib/work
+    const roots = op === 'snapshot' ? [...this.allowedRoots, libRoot, workDir] : [libRoot, workDir];
+    if (!roots.some((root) => isInside(root, candidate))) {
+      await this.audit({
+        action: 'market.file.read',
+        result: 'deny',
+        packageId: target.packageId,
+        version: target.version,
+        invokeId: active.invokeId,
+        details: { op, reason: 'fileNotGranted' },
+      });
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_NOT_GRANTED, '文件不在授权范围内');
+    }
+
+    switch (op) {
+      case 'snapshot':
+        return this.snapshotOne(active.invokeId, target, candidate);
+      case 'readFile':
+      case 'stat':
+      case 'lstat':
+      case 'readdir':
+      case 'realpath': {
+        const info = await stat(candidate).catch(() => null);
+        if (info === null) {
+          throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '文件不存在或不可读');
+        }
+        if (op === 'stat' || op === 'lstat') {
+          return { size: info.size, isFile: info.isFile(), isDirectory: info.isDirectory() };
+        }
+        if (op === 'readdir') {
+          if (!info.isDirectory()) {
+            throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '目标不是目录');
+          }
+          return await readdir(candidate);
+        }
+        if (op === 'realpath') {
+          return await realpath(candidate);
+        }
+        if (!info.isFile() || info.size > this.maxFileBytes) {
+          throw new ExtensionHostError(
+            EXTENSION_HOST_ERROR.FILE_REJECTED,
+            '文件不可读或超过 50MB 上限',
+          );
+        }
+        const content = await readFile(candidate);
+        await this.audit({
+          action: 'market.file.read',
+          result: 'ok',
+          packageId: target.packageId,
+          version: target.version,
+          invokeId: active.invokeId,
+          details: { op: 'readFile', bytes: content.byteLength },
+        });
+        return { base64: content.toString('base64'), bytes: content.byteLength };
+      }
+      default:
+        // 写操作与未列出的方法一律拒绝（D-13：不回退原生 fs）
+        throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_NOT_GRANTED, '不支持的文件操作');
+    }
+  }
+
+  private workDirOf(target: InstalledPlugin): string {
+    return path.join(this.dataDirRoot, target.packageId, target.version, 'work');
+  }
+
+  private killWorker(worker: SandboxWorker): void {
+    this.workers.delete(worker.key);
+    if (worker.child.exitCode === null && worker.child.signalCode === null) {
+      worker.child.kill('SIGKILL');
+    }
   }
 
   private async audit(input: Omit<AuditEvent, 'eventId' | 'at'>): Promise<AuditEvent> {
