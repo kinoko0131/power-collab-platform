@@ -106,7 +106,7 @@
 | 10  | gate:secrets        | 0    |                                         |
 | 11  | gate:ipc-ledger     | 0    |                                         |
 | 12  | gate:coverage-core  | 0    | 全局 93.39 / 83.62，核心 5 文件全过     |
-| 13  | gate:scope          | 0    | 变更 221 / 范围内 221 / 越界 0          |
+| 13  | gate:scope          | 0    | 采集时 221 / 范围内 221 / 越界 0；证据包入库后复核 253 / 253 / 0（`logs/19-scope-post-commit.txt`） |
 | 14  | gate:tests-lock     | 1    | 真实 drift 102，**未自签**（见 §4.1）    |
 | 15  | identity 包脚本     | 0    | 4 文件 / 28 用例                        |
 

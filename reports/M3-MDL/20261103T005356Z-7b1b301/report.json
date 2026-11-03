@@ -40,6 +40,7 @@
     "branch": "feat/m3-gateway-identity",
     "baseSha": "15d8f2095fd14031c69684fe9d5d3c0809d63992",
     "headSha": "7b1b3018146bf3ddb8edb18ca445d7ff8790b4a3",
+    "evidenceHeadSha": "980e653d817b9966ac456ea4ed17397cfef8d2f9",
     "baseGreenTag": "green/M0-T04/2026-11-03-415087b"
   },
   "env": {
@@ -1298,6 +1299,14 @@
       "inClaimScope": true
     },
     {
+      "path": "reports/M3-MDL/20261102T233524Z-d546e17/SUPERSEDED.md",
+      "changeType": "modified",
+      "sha256": "64d13155d13661fc6aa9e0823e978cffdffdab5be86aa53451b0cbdf66d64060",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
       "path": "reports/M3-MDL/20261102T233524Z-d546e17/claim.json",
       "changeType": "modified",
       "sha256": "b8bd2123dbc610782f31f794dfb1886bc950ab74cdffbf7bbb8ce3b0b3516d16",
@@ -1507,6 +1516,254 @@
     },
     {
       "path": "reports/M3-MDL/20261102T233524Z-d546e17/ui-preview.html",
+      "changeType": "modified",
+      "sha256": "381ee13132f3a66d4c1514f05a40412350808c9fc18750417bb6b2ed3e96f31c",
+      "additions": 247,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T004540Z-4b311df/SUPERSEDED.md",
+      "changeType": "modified",
+      "sha256": "b4edfb112d4fcae4f6dddfe625a7e939365708d3520787562e3c68bc3571c1d1",
+      "additions": 8,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/claim.json",
+      "changeType": "modified",
+      "sha256": "be8f5b062d2cc6488f8436a9076d89747c6c11d71cb3045fa16a83b39d57266e",
+      "additions": 22,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/contract-requests.md",
+      "changeType": "modified",
+      "sha256": "8545d221fc3cad2d2877f165b1ba2a4d1e08df5bc722c66601ed0ac4e7b68904",
+      "additions": 26,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/hashes.json",
+      "changeType": "modified",
+      "sha256": "8202dfefe27e7710778821414082b102e8f4791c5c343d4636d032a528a81c65",
+      "additions": 31,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/01-tsc-node.txt",
+      "changeType": "modified",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/02-tsc-renderer.txt",
+      "changeType": "modified",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/03-eslint.txt",
+      "changeType": "modified",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/04-prettier-branch.txt",
+      "changeType": "modified",
+      "sha256": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20",
+      "additions": 2,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/05-vitest-main.txt",
+      "changeType": "modified",
+      "sha256": "faab1bf51a49d597b5f03407e31a935f44e80c5afec2c638ddc51cd95250900c",
+      "additions": 82,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/06-coverage.txt",
+      "changeType": "modified",
+      "sha256": "fd4b9e5b64f05d0b34470b39e2a0a6583b540cd4df60fdc2c05c055b1b5b14fd",
+      "additions": 227,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/07-tsc-identity.txt",
+      "changeType": "modified",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/08-gate-doctor.txt",
+      "changeType": "modified",
+      "sha256": "4bbdea60af1499e1d41ecd81993d6302d0ef967b55d56458e5154cf8ff8d0844",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/09-gate-no-skip.txt",
+      "changeType": "modified",
+      "sha256": "46dfcae8e8df2ed9390fa2897d652c51bb279b7a04e3336194dd4c0b51f5da40",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/10-gate-secrets.txt",
+      "changeType": "modified",
+      "sha256": "744140f66a896366c50406f6b553610af893ac2de1defccc659947b4101ad753",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/11-gate-ipc-ledger.txt",
+      "changeType": "modified",
+      "sha256": "0dc66ca836c3c438ea966127c1d046ca90516883476b6635c5eb4d76f3480174",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/12-gate-coverage-core.txt",
+      "changeType": "modified",
+      "sha256": "4bcb0a660094fbc0d3c94207963f074140dc030f0ccf34b37ec6cd47ad2f56d3",
+      "additions": 48,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/13-gate-scope.txt",
+      "changeType": "modified",
+      "sha256": "d8b9ab77aab836e9950563f5185381aa2f17d2f2287dcb8ec7fa2a0b3582a7f6",
+      "additions": 453,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/14-gate-tests-lock.txt",
+      "changeType": "modified",
+      "sha256": "406f754b323b7ca0640699af27226f52492e13c65b6c8696915b7ba8446c77b6",
+      "additions": 520,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/15-identity-pkg-test.txt",
+      "changeType": "modified",
+      "sha256": "c7860d89d34320aa28f401876f5dc2a3e39737a7bdc6dedc0ab5ca6a01e30397",
+      "additions": 17,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/16-mutation-m1-drop-cassette-key.txt",
+      "changeType": "modified",
+      "sha256": "969cbf6856d667c774dd9a0d0a291bbe109c6ad69a11855ab7e2eef2cb29a9b7",
+      "additions": 31,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/16-mutation-m2-flip-rate-limit-hint.txt",
+      "changeType": "modified",
+      "sha256": "918817f6f69b98dcf917ad156b4aafe8e0ff14586cc94ca032402ddf1a44b94a",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/16-mutation-m3-rename-cassette-code.txt",
+      "changeType": "modified",
+      "sha256": "6aeeb467b076f82c9860fe7e17c3ac0d566416bd0ea210e59540b308ff8575b4",
+      "additions": 118,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/16-mutation-m4-drop-tool-args-throw.txt",
+      "changeType": "modified",
+      "sha256": "1d800ce672d0c30288391a4b85a1f66e5d12d25373ae508c8234122e03843456",
+      "additions": 47,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/16-mutation-m5-disable-idle-timer.txt",
+      "changeType": "modified",
+      "sha256": "81f26fb131d92ac73ff47a46b55e8a03236a8e6e16f685e7bd4bc5515103e0fe",
+      "additions": 32,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/17-contracts-test.txt",
+      "changeType": "modified",
+      "sha256": "adafedd82588ee7f01ecc27cdd3dfe404146d0b2bdb8864859f25866cc6d24fc",
+      "additions": 10,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/18-gateway-timer-cases.txt",
+      "changeType": "modified",
+      "sha256": "b3c3905cdb65c668fa2b7be9ec09d48bde18aeadb53d4720d8ab5eea97c4096b",
+      "additions": 11,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/_meta.tsv",
+      "changeType": "modified",
+      "sha256": "c3edb84b3fa22309eb83ed84a3f33cfdfbad1faf04d656ff0ff8ff0612332c63",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/logs/coverage-summary.json",
+      "changeType": "modified",
+      "sha256": "02a497945e8e7b4d9ec18c36bf2d5f1471522bd42012a10819cba392d5699944",
+      "additions": 116,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/report.json",
+      "changeType": "modified",
+      "sha256": "03d7523a46a7d2fd98ffe28067920869f81498f45e623cfb65e13e4321791fe1",
+      "additions": 2364,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/report.md",
+      "changeType": "modified",
+      "sha256": "ef4150b2b7bc8c9cc3955654c827eff92ff3ca4be058feac72cd66a3eb88e103",
+      "additions": 154,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/M3-MDL/20261103T005356Z-7b1b301/ui-preview.html",
       "changeType": "modified",
       "sha256": "381ee13132f3a66d4c1514f05a40412350808c9fc18750417bb6b2ed3e96f31c",
       "additions": 247,
@@ -2124,8 +2381,8 @@
     {
       "type": "markdown",
       "path": "report.md",
-      "sha256": "c9f2e437fa7ccd4ab1a5364297110495b431a362a54959939eef0a97f62f656d",
-      "bytes": 12768
+      "sha256": "ef4150b2b7bc8c9cc3955654c827eff92ff3ca4be058feac72cd66a3eb88e103",
+      "bytes": 12840
     },
     {
       "type": "markdown",
@@ -2282,11 +2539,17 @@
       "path": "logs/18-gateway-timer-cases.txt",
       "sha256": "b3c3905cdb65c668fa2b7be9ec09d48bde18aeadb53d4720d8ab5eea97c4096b",
       "bytes": 676
+    },
+    {
+      "type": "log",
+      "path": "logs/19-scope-post-commit.txt",
+      "sha256": "4b0cc9ccf5af8cf0ec76f82ac514dbf145d5e2f3a9bd33ff1fe78a79896ac370",
+      "bytes": 31753
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "61b6f62643b91bb74ab357be8489745d2658f2c9b9c459896d612dada7f50433"
+    "bundleSelfSha256": "8202dfefe27e7710778821414082b102e8f4791c5c343d4636d032a528a81c65"
   },
   "signoff": {
     "implementer": {
@@ -2301,63 +2564,63 @@
       "id": "AMD-01",
       "reason": "F-01 修复：实现首字节守卫 30s 与流空闲 60s 两段计时器；注入点 GatewayDeps.streamTimers，默认 DEFAULT_STREAM_TIMERS={firstByteMs:30000,idleMs:60000}；首个 chunk/事件后转入 idle 并每块重置；超时 controller.abort() 终止上游",
       "evidence": "apps/desktop/src/main/services/model-gateway/gateway.ts；types.ts；test-support.ts；logs/05-vitest-main.txt",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-02",
       "reason": "F-02 修复：首字节超时的错误码按 spec/14 §4.4「首字节前超时 → ASTER-MODEL-TIMEOUT」与 §7.3「连接超时 → classifyError(timeout)」定为 ASTER-MODEL-TIMEOUT（errorClass=timeout、partial=false），非猜测",
       "evidence": "docs/spec/14 §4.4、§7.3；gateway.ts timeoutError；logs/05-vitest-main.txt",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-03",
       "reason": "F-03 修复：EOF 前无 [DONE] 且无 finish_reason 的断流改判 ASTER-MODEL-STREAM-STALLED，不再以 finishReason=length 正常收尾；C-MDL-06 断言同步改为 rejects STALLED/partial=true/receivedDeltas=2；仅缺 [DONE] 但已有 finish_reason 时保留 MODEL-DONE-MISSING 诊断",
       "evidence": "packages/model-provider/src/adapter/openai-compatible.ts；test/deepseek.test.ts；test/live-mock.test.ts",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-04",
       "reason": "F-04 修复：ASTER-MODEL-STREAM-STALLED 恢复进 MODEL_ERRORS（timeout / retryableHint=true）；lookup() 命中不再回落 unknown/false；契约 retryable=true、recoverActions 含 retry；partial=true 时由运行时禁止自动重试",
       "evidence": "packages/model-provider/src/errors.ts；test/contract-alignment.test.ts",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-05",
       "reason": "F-05 修复：计时器可注入并以 40/50/120ms 真跑；三组行为用例（首字节守卫、首字节后停滞、每块重置）全过；五组变异全红（含新增 m5 禁用 resetIdle），还原后全量 604 用例 exit 0",
       "evidence": "apps/desktop/src/main/services/model-gateway/gateway.test.ts；logs/16-mutation-*.txt",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-06",
       "reason": "证据 head：本包 git.headSha=7b1b301（含 4b311df 代码改动 + origin/main 15d8f20 合并）；证据包随后以仅含 reports/M3-MDL/** 的 docs 提交入库，不改变代码树；等价性复核：git diff 7b1b301..<分支 HEAD> -- packages apps services fixtures vitest.config.ts 为空",
       "evidence": "reports/M3-MDL/20261103T005356Z-7b1b301/report.md 抬头；git diff --stat 7b1b301..HEAD",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-07",
       "reason": "r6 合并后全量重采（head 7b1b301）：vitest 68 文件 604 用例 0 skip；覆盖率 行 93.39%（10074/10787）、分支 83.62%（2518/3011）、函数 94.37%（621/658）；gate:scope 变更 221/范围内 221/越界 0；gate:tests-lock drift 102（98 new + 4 changed，未自签）",
       "evidence": "logs/05-vitest-main.txt；logs/06-coverage.txt；logs/12-gate-coverage-core.txt；logs/13-gate-scope.txt；logs/14-gate-tests-lock.txt",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-08",
       "reason": "软约束与外部请求：快照可被 vitest -u 静默重写（CR-09，门禁脚本改动不在 M3 范围）；spec/14 §4.2 与 §4.4 断流口径冲突（CR-10）；fixtures/mock/**/disconnect-mid.json 期望仍为旧口径且属验收物料（CR-11）。本轮未改夹具、未签 tests.lock.json",
       "evidence": "reports/M3-MDL/20261103T005356Z-7b1b301/contract-requests.md CR-09..CR-11；reports/M3-MDL/20261103T005356Z-7b1b301/report.md §6",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     },
     {
       "id": "AMD-09",
       "reason": "基线变化与重采：origin/main 由 db996f9 前进到 15d8f20（B1-01 门禁加固：hook-audit/verifier-ticket/git-hooks/worktree/ops/gates/thresholds.yaml/docs/spec/16、33）；本轮以 merge commit 7b1b301 合入（零冲突，未 rebase/force push）；合并后 contract-alignment 与 packages/contracts/test 均 exit 0，STREAM-STALLED 期望保持 true；three-way 并集由 main 提供的 vitest.config.ts 保留 M1/M2/M3 分母",
       "evidence": "git log 7b1b301；logs/17-contracts-test.txt；logs/05-vitest-main.txt；logs/14-gate-tests-lock.txt",
-      "at": "2026-11-03T00:58:10Z",
+      "at": "2026-11-03T00:59:30Z",
       "signedBy": "implementer:sam"
     }
   ]
