@@ -166,7 +166,7 @@ const CASES: readonly {
     channel: settingsGet,
     request: { traceId: TRACE_ID },
     value: {
-      preferences: { modelId: null, permissionTier: 'ask', theme: 'light' },
+      preferences: { modelId: null, permissionTier: 'standard', theme: 'light' },
       records: [RECORD],
     },
   },
@@ -185,7 +185,7 @@ const CASES: readonly {
       },
     },
     value: {
-      preferences: { modelId: 'ep-1', permissionTier: 'ask', theme: 'dark' },
+      preferences: { modelId: 'ep-1', permissionTier: 'trusted', theme: 'dark' },
       record: RECORD,
       changedFields: ['label'],
       auditId: 'audit-1',
@@ -195,22 +195,16 @@ const CASES: readonly {
     channel: modelChat,
     request: {
       traceId: TRACE_ID,
-      request: {
-        requestId: 'req-1',
-        endpointId: 'ep-1',
-        model: 'deepseek-chat',
-        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-        maxOutputTokens: 256,
-        stream: false,
-        metadata: { traceId: TRACE_ID, sessionId: 's-1', purpose: 'chat' },
-      },
+      sessionId: 's-1',
+      turnId: 't-1',
+      modelId: 'deepseek',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
     },
     value: {
-      requestId: 'req-1',
+      text: 'ok',
       finishReason: 'stop',
-      content: 'ok',
-      toolCalls: [],
       usage: { promptTokens: 1, completionTokens: 1 },
+      modelId: 'deepseek',
     },
   },
   {

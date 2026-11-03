@@ -117,17 +117,24 @@ async function start(): Promise<void> {
   supervisor = agentSupervisor;
   agentSupervisor.start();
 
-  // 宿主装配：workspace/fs 走真实库；settings/model 端口缺失时返回明确不可用码
+  // 事件中心：唯一的 M→R 投影出口；审批与模型增量都通过它推送
+  const events = new AgentEventHub({ logger });
+
+  // 宿主装配：workspace/fs 走真实库；model 走 M3 网关并把 text.delta 投影到事件中心。
+  // settings/密钥端口由 K3 注入；未注入时 model.chat 如实返回 ASTER-SECRET-UNAVAILABLE。
   const host = createHostAdapters({
     recentStorePath: path.join(app.getPath('userData'), 'recent-projects.json'),
+    model: {
+      emit: (input) => {
+        events.publish(input);
+      },
+    },
     onStoreCorrupt: () => {
       logger.warn('workspace.store_corrupt', { code: 'ASTER-WORKSPACE-STORE-CORRUPT' });
     },
   });
   hostAdapters = host;
 
-  // 事件中心：唯一的 M→R 投影出口；审批服务通过它推送 approval.requested
-  const events = new AgentEventHub({ logger });
   const approvalService = new ApprovalService({
     emit: (input) => events.publish(input),
     hasAnswerer: () => events.hasSubscribers(),

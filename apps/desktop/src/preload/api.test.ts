@@ -143,7 +143,13 @@ describe('preload API 防伪造 traceId', () => {
     [
       'model.chat',
       'attacker',
-      (api) => api.model.chat({ request: { traceId: 'inner' }, traceId: 'attacker' } as never),
+      (api) =>
+        api.model.chat({
+          sessionId: 's-1',
+          turnId: 't-1',
+          messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+          traceId: 'attacker',
+        } as never),
     ],
     [
       'settings.set',
@@ -167,31 +173,28 @@ describe('preload API 防伪造 traceId', () => {
     },
   );
 
-  it('model.chat 嵌套 metadata.traceId 也被强制覆盖', async () => {
+  it('model.chat 透传 sessionId/turnId/messages，traceId 仍由 preload 生成', async () => {
     const { calls, invoke } = createFakeInvoke(async () => undefined);
     const api = createPreloadApi(invoke);
 
     await api.model.chat({
-      request: {
-        requestId: 'req-1',
-        endpointId: 'ep-1',
-        model: 'deepseek-chat',
-        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-        maxOutputTokens: 256,
-        stream: false,
-        // 渲染进程伪造内层链路 ID
-        metadata: { traceId: 'forged-inner', sessionId: 's-1', purpose: 'chat' },
-      },
+      sessionId: 's-1',
+      turnId: 't-1',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
       traceId: 'forged-outer',
     } as never);
 
     const request = firstInvocation(calls).request as {
       traceId: string;
-      request: { metadata: { traceId: string } };
+      sessionId: string;
+      turnId: string;
+      messages: unknown[];
     };
+    expect(request.sessionId).toBe('s-1');
+    expect(request.turnId).toBe('t-1');
+    expect(request.messages).toHaveLength(1);
     expect(request.traceId).not.toBe('forged-outer');
-    expect(request.request.metadata.traceId).toBe(request.traceId);
-    expect(TraceIdSchema.safeParse(request.request.metadata.traceId).success).toBe(true);
+    expect(TraceIdSchema.safeParse(request.traceId).success).toBe(true);
   });
 });
 
@@ -253,13 +256,9 @@ describe('preload API 暴露面', () => {
 
 describe('M1/M3 通道映射', () => {
   const CHAT_REQUEST = {
-    requestId: 'req-1',
-    endpointId: 'ep-1',
-    model: 'deepseek-chat',
+    sessionId: 's-1',
+    turnId: 't-1',
     messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: 'hi' }] }],
-    maxOutputTokens: 256,
-    stream: false,
-    metadata: { traceId: VALID_TRACE_ID, sessionId: 's-1', purpose: 'chat' as const },
   };
 
   const CALLS: readonly [string, (api: PreloadApi) => Promise<unknown>][] = [
@@ -302,7 +301,7 @@ describe('M1/M3 通道映射', () => {
           },
         }),
     ],
-    ['aster.v1.model.chat', (api) => api.model.chat({ request: CHAT_REQUEST })],
+    ['aster.v1.model.chat', (api) => api.model.chat(CHAT_REQUEST)],
     ['aster.v1.model.list', (api) => api.model.list()],
     ['aster.v1.project.list', (api) => api.project.list()],
     ['aster.v1.session.list', (api) => api.session.list()],

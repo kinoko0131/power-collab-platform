@@ -339,20 +339,27 @@ describe('K1 装配态通道：明确不可用码而非 UNIMPLEMENTED', () => {
     );
   });
 
-  it('model.chat/model.list 在 M3 合入前返回 ASTER-MODEL-UNAVAILABLE', async () => {
-    expectFailure(await harness.api.model.list(), 'ASTER-MODEL-UNAVAILABLE');
+  it('model.list 返回内置 DeepSeek 默认项；无密钥的 model.chat 返回 ASTER-SECRET-UNAVAILABLE', async () => {
+    const listed = await harness.api.model.list();
+    expect(listed.ok).toBe(true);
+    if (listed.ok) {
+      expect(listed.value.models).toEqual([
+        {
+          id: 'deepseek',
+          displayName: 'DeepSeek 官方',
+          provider: 'deepseek',
+          isDefault: true,
+        },
+      ]);
+    }
+
+    // K3 密钥端口未接线：必须如实报 SECRET-UNAVAILABLE，不得伪装成 UNIMPLEMENTED
     const chat = await harness.api.model.chat({
-      request: {
-        requestId: 'req-1',
-        endpointId: 'ep-1',
-        model: 'deepseek-chat',
-        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-        maxOutputTokens: 256,
-        stream: false,
-        metadata: { traceId: createTraceId(), sessionId: 's-1', purpose: 'chat' },
-      },
+      sessionId: 's-1',
+      turnId: 't-1',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
     });
-    expectFailure(chat, 'ASTER-MODEL-UNAVAILABLE');
+    expectFailure(chat, 'ASTER-SECRET-UNAVAILABLE');
   });
 
   it('session.* 未注入 K3 端口时返回 ASTER-SESSION-UNAVAILABLE', async () => {

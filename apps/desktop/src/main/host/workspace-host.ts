@@ -388,6 +388,9 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
         const root = requireRoot(descriptor, request.traceId, fsWatch.name);
         const subscriptionId = `sub_${createTraceId()}`;
         const allowed = request.paths === undefined ? null : [...request.paths];
+        // v1 边界：watcher 只建立/关闭订阅，主进程不向渲染进程推送文件变更事件，
+        // 契约中也没有 `aster.v1.fs.events` 通道。`onWatchEvent` 仅作为未来接线的内部钩子，
+        // K2 不得据此假定能收到 fs 事件；变更后的刷新必须由渲染进程重新 readDir/readFile。
         const result = await createWorkspaceWatcher({
           root,
           onChange: (events) => {

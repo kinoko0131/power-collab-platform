@@ -263,6 +263,10 @@ export const fsSave = defineIpcChannel({
   idempotent: false,
 });
 
+/**
+ * v1 边界：只建立/关闭 watcher，**不推送文件变更事件**。
+ * 没有 `aster.v1.fs.events` 通道；渲染进程需在需要时重新 `fs.readDir` / `fs.readFile`。
+ */
 export const fsWatch = defineIpcChannel({
   name: 'aster.v1.fs.watch',
   version: 1,
@@ -315,13 +319,18 @@ const ModelSettingsRecordSchema = z.object({
 /**
  * 应用级偏好（K2 设置面板读取/写入）：
  * - `modelId`：当前选择的模型端点（null 表示未选择）；
- * - `permissionTier`：权限档位，具体闭集由 K2 与合作方约定，K1 只做透传与长度约束；
+ * - `permissionTier`：权限档位闭集 `standard`（标准）/ `trusted`（信任）；
  * - `theme`：与 spec/21 §1.9 的 `data-theme` 取值一致（light/dark/auto）。
  */
 const AppThemeSchema = z.enum(['light', 'dark', 'auto']);
+/**
+ * 权限档位闭集（K1 与 K2 约定）：`standard` 标准档、`trusted` 信任档。
+ * 不再允许自由字符串，避免前端各自发明取值。
+ */
+export const PermissionTierSchema = z.enum(['standard', 'trusted']);
 export const AppPreferencesSchema = z.object({
   modelId: z.string().min(1).max(128).nullable(),
-  permissionTier: z.string().min(1).max(32),
+  permissionTier: PermissionTierSchema,
   theme: AppThemeSchema,
 });
 export const AppPreferencesPatchSchema = AppPreferencesSchema.partial();
@@ -433,53 +442,30 @@ export const modelChat = defineIpcChannel({
   version: 1,
   request: z.object({
     traceId: TraceIdSchema,
-    request: z.object({
-      requestId: z.string().min(1).max(128),
-      endpointId: z.string().min(1).max(64),
-      model: z.string().min(1).max(128),
-      messages: z.array(ChatMessageSchema).min(1),
-      tools: z
-        .array(
-          z.object({
-            name: z.string().min(1).max(128),
-            description: z.string().max(4096),
-            parameters: z.record(z.string(), z.unknown()),
-          }),
-        )
-        .optional(),
-      toolChoice: z.enum(['auto', 'required', 'none']).optional(),
-      temperature: z.number().min(0).max(2).optional(),
-      topP: z.number().min(0).max(1).optional(),
-      maxOutputTokens: z.number().int().positive(),
-      stop: z.array(z.string().min(1).max(64)).optional(),
-      /** 本轮只落地聚合式调用；事件流推送由后续批次单独设计 */
-      stream: z.boolean(),
-      metadata: z.object({
-        traceId: TraceIdSchema,
-        sessionId: z.string().min(1).max(128),
-        purpose: z.enum(['agent', 'chat', 'inline', 'completion', 'summarize', 'probe']),
-        taskId: z.string().min(1).max(128).optional(),
-      }),
-      attempt: z.number().int().min(1).optional(),
-    }),
+    /** 带 sessionId+turnId 时，主进程会把增量通过 agent.events 推给渲染进程 */
+    sessionId: z.string().min(1).max(128).optional(),
+    turnId: z.string().min(1).max(128).optional(),
+    /** 缺省时取 settings.preferences.modelId，再退回内置 DeepSeek */
+    modelId: z.string().min(1).max(128).optional(),
+    messages: z.array(ChatMessageSchema).min(1),
   }),
   response: z.object({
-    requestId: z.string().min(1).max(128),
+    text: z.string(),
     finishReason: z.enum(['stop', 'length', 'tool_calls', 'content_filter']),
-    content: z.string(),
-    toolCalls: z.array(ToolCallSchema),
     usage: z.object({
       promptTokens: z.number().int().min(0),
       completionTokens: z.number().int().min(0),
     }),
+    modelId: z.string().min(1).max(128),
   }),
   /**
-   * 宿主级 `ASTER-MODEL-UNAVAILABLE` 是 K1 新增的装配态错误码（M3 合入后不再返回），
-   * 与 model-provider 的归一化码并列声明，便于前端区分“未接通”与真实失败。
+   * `ASTER-MODEL-UNAVAILABLE` 仅保留给“网关装配缺失”等异常场景；
+   * 无密钥时必须返回 `ASTER-SECRET-UNAVAILABLE`，不得用 UNIMPLEMENTED 伪装。
    */
   errorCodes: [
     ...IPC_ERRORS,
     'ASTER-MODEL-UNAVAILABLE',
+    'ASTER-SECRET-UNAVAILABLE',
     'ASTER-MODEL-BAD-REQUEST',
     'ASTER-MODEL-AUTH',
     'ASTER-MODEL-QUOTA',
@@ -499,12 +485,13 @@ export const modelChat = defineIpcChannel({
     'ASTER-MODEL-CASSETTE-MISS',
     'ASTER-DEP-CREDENTIAL-MISSING',
   ],
-  timeoutMs: 60_000,
+  /** 交给网关自身的 30s 首字节 / 60s 空闲计时器治理，避免路由层提前截断长回答 */
+  timeoutMs: 300_000,
   permission: 'model.invoke',
   idempotent: false,
 });
 
-/** 可用模型列表。M3 未合入前宿主返回 ASTER-MODEL-UNAVAILABLE（不是空列表）。 */
+/** 可用模型列表：来自设置记录并叠加内置 DeepSeek 默认项，不再返回 UNAVAILABLE。 */
 export const modelList = defineIpcChannel({
   name: 'aster.v1.model.list',
   version: 1,

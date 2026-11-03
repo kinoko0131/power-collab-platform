@@ -1,54 +1,335 @@
 /**
- * 模型网关端口（K1 定义，M3 合入后由 #6 接线）。
+ * 模型宿主（K1 接线 M3 网关）。
  *
- * 事实校正：M3 的 `@aster/model-provider` 已随 PR #6 合入 origin/main（a1b7ca2），
- * 但本分支基线 15d8f20 早于该合并，故本轮仍只能保留端口。
- * K1 不允许用 `ASTER-IPC-UNIMPLEMENTED` 伪装“未接通”，因此：
- * - 端口缺失时 `model.chat` / `model.list` 统一返回 `ASTER-MODEL-UNAVAILABLE`；
- * - 端口注入后原样委托，K1 不保留任何第二套模型逻辑。
+ * 职责：
+ * 1. `model.list`：设置记录 + 内置 DeepSeek 默认项派生，永不返回 UNAVAILABLE；
+ * 2. `model.chat`：经 `services/model-gateway` 的 `streamChat` 调用 `@aster/model-provider`，
+ *    聚合 text/tool/usage 后返回；带 sessionId+turnId 时把 delta 投影为 `text.delta`，
+ *    结束时补 `turn.done`；
+ * 3. 鉴权：密钥解析走 `ModelSettingsPort`（由 K3 的加密设置仓库实现）。
+ *    **K3 尚未接线时 resolveSecret 返回 null，必须报 `ASTER-SECRET-UNAVAILABLE`，不得假装可用。**
  *
- * TODO(#6)：分支 rebase 到含 a1b7ca2 的 main 后，在 `createHostAdapters` 注入真实 ModelPort，
- * 并把 `model.list` 指向网关的端点注册表（默认项由设置决定）。
+ * 边界：本文件不实现加密、不落库、不改 `services/**`；只做端口桥接与事件投影。
  *
  * 作者：Sam（@sam）
  */
-import { createAppError, type ModelChatResult, type ModelListResult } from '@aster/contracts';
+import { createHash } from 'node:crypto';
+import {
+  ErrorCodeSchema,
+  createAppError,
+  type ModelChatResult,
+  type ModelListResult,
+  type modelChat,
+} from '@aster/contracts';
+import { createHttpTransport, type Transport } from '@aster/model-provider';
 import type { z } from 'zod';
-import type { modelChat } from '@aster/contracts';
+import type { AgentEventInput } from '../agent/event-hub.js';
+import { streamChat } from '../services/model-gateway/gateway.js';
+import { isGatewayError } from '../services/model-gateway/errors.js';
+import type {
+  EndpointConfig,
+  GatewayChatRequest,
+  GatewayLoggerPort,
+  StreamTimers,
+} from '../services/model-gateway/types.js';
+import { adaptTransport, createAdapterFactory } from './model-gateway-bridge.js';
 
 export type ModelChatRequest = z.infer<typeof modelChat.request>;
 
-export interface ModelListRequest {
-  readonly traceId: string;
+/** 设置记录的最小视图（结构兼容 @aster/settings ModelSettingsRecord，避免跨包耦合） */
+export interface ModelSettingsRecordView {
+  readonly endpointId: string;
+  readonly label: string;
+  readonly provider: 'deepseek' | 'openai-compatible';
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly keyRef?: string;
+  readonly contextWindowLimit?: number;
+  readonly maxOutputTokens?: number;
+  readonly enabled: boolean;
 }
 
-export interface ModelPort {
-  chat(request: ModelChatRequest, signal: AbortSignal): Promise<ModelChatResult>;
-  list(traceId: string, signal: AbortSignal): Promise<ModelListResult>;
+/**
+ * K3 设置仓库端口。
+ * `resolveSecret` 未接线/未配置时返回 null；K1 据此 fail-closed。
+ */
+export interface ModelSettingsPort {
+  list(): readonly ModelSettingsRecordView[];
+  resolveSecret(endpointId: string): Promise<string | null>;
+  /** 可选：读取用户选择的模型；缺省时用记录顺序/内置项 */
+  getPreferences?(): Promise<{ readonly modelId: string | null } | null>;
+}
+
+export interface ModelHostOptions {
+  readonly settings?: ModelSettingsPort;
+  /** 测试注入：默认 HTTP 传输；cassette/mock 走同一注入点 */
+  readonly transport?: Transport;
+  readonly streamTimers?: StreamTimers;
+  /** 事件出口：主进程注入 AgentEventHub.publish；缺省时不推送 */
+  readonly emit?: (input: AgentEventInput) => void;
+  readonly now?: () => number;
 }
 
 export interface ModelHost {
   chat(request: ModelChatRequest, signal: AbortSignal): Promise<ModelChatResult>;
-  list(request: ModelListRequest, signal: AbortSignal): Promise<ModelListResult>;
+  list(): Promise<ModelListResult>;
 }
 
-export function createModelHost(port?: ModelPort): ModelHost {
+const BUILTIN_ENDPOINT: EndpointConfig = {
+  id: 'deepseek',
+  provider: 'deepseek',
+  label: 'DeepSeek 官方',
+  baseUrl: 'https://api.deepseek.com/v1',
+  model: 'deepseek-chat',
+  keyRef: 'model.deepseek.api_key',
+  authStyle: 'bearer',
+  enabled: true,
+  maxOutputTokens: 8_192,
+};
+
+const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
+
+function toEndpoint(record: ModelSettingsRecordView): EndpointConfig {
   return {
-    async chat(request: ModelChatRequest, signal: AbortSignal): Promise<ModelChatResult> {
-      if (port === undefined) {
-        throw createAppError('ASTER-MODEL-UNAVAILABLE', request.traceId, {
-          channel: 'aster.v1.model.chat',
-        });
-      }
-      return port.chat(request, signal);
+    id: record.endpointId,
+    provider: record.provider,
+    label: record.label,
+    baseUrl: record.baseUrl,
+    model: record.model,
+    ...(record.keyRef !== undefined ? { keyRef: record.keyRef } : {}),
+    authStyle: 'bearer',
+    enabled: record.enabled,
+    maxOutputTokens: record.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+  };
+}
+
+function errorCode(code: string): ReturnType<typeof ErrorCodeSchema.safeParse> {
+  return ErrorCodeSchema.safeParse(code);
+}
+
+/** 网关错误 → 契约错误；未登记码收敛为 ASTER-MODEL-UNKNOWN */
+function gatewayFailure(error: unknown, traceId: string, modelId: string): never {
+  if (isGatewayError(error)) {
+    const parsed = errorCode(error.code);
+    if (parsed.success) {
+      throw createAppError(parsed.data, traceId, {
+        channel: 'aster.v1.model.chat',
+        modelId,
+        reason: error.code,
+        retryableHint: error.retryableHint,
+      });
+    }
+  }
+  if (error instanceof Error && error.name === 'AbortError') {
+    throw createAppError('ASTER-MODEL-CANCELLED', traceId, {
+      channel: 'aster.v1.model.chat',
+      modelId,
+    });
+  }
+  throw createAppError('ASTER-MODEL-UNKNOWN', traceId, {
+    channel: 'aster.v1.model.chat',
+    modelId,
+  });
+}
+
+function requestIdFor(traceId: string): string {
+  // 网关日志/用量需要稳定 requestId；用 traceId 派生，避免额外计时器依赖
+  return `req_${createHash('sha256').update(traceId).digest('hex').slice(0, 24)}`;
+}
+
+function defaultLogger(): GatewayLoggerPort {
+  return { log: () => undefined };
+}
+
+export function createModelHost(options: ModelHostOptions = {}): ModelHost {
+  const settings = options.settings;
+  const transport: Transport = options.transport ?? createHttpTransport();
+  const adapters = createAdapterFactory(transport);
+  const gatewayTransport = adaptTransport(transport);
+  const now = options.now ?? Date.now;
+
+  async function catalog(): Promise<{
+    readonly endpoints: readonly EndpointConfig[];
+    readonly defaultId: string;
+  }> {
+    let records: readonly ModelSettingsRecordView[] = [];
+    try {
+      records = settings?.list() ?? [];
+    } catch {
+      records = []; // 设置仓库不可读时退回内置项，避免打开应用就不可用
+    }
+    const enabled = records.filter((record) => record.enabled).map(toEndpoint);
+    const hasBuiltin = enabled.some((endpoint) => endpoint.id === BUILTIN_ENDPOINT.id);
+    const endpoints = hasBuiltin ? enabled : [BUILTIN_ENDPOINT, ...enabled];
+    let preferred: string | null = null;
+    try {
+      const preferences = await settings?.getPreferences?.();
+      preferred = preferences?.modelId ?? null;
+    } catch {
+      preferred = null;
+    }
+    const fallbackId = enabled[0]?.id ?? BUILTIN_ENDPOINT.id;
+    const preferredId =
+      preferred !== null && endpoints.some((endpoint) => endpoint.id === preferred)
+        ? preferred
+        : null;
+    const defaultId = preferredId ?? fallbackId;
+    return { endpoints, defaultId };
+  }
+
+  async function resolveEndpoint(
+    request: ModelChatRequest,
+  ): Promise<{ endpoint: EndpointConfig; endpoints: readonly EndpointConfig[] }> {
+    // 单次快照：列表与默认项来自同一次设置读取，避免调用过程中设置变化导致不一致
+    const { endpoints, defaultId } = await catalog();
+    const requested = request.modelId ?? defaultId;
+    const endpoint = endpoints.find((candidate) => candidate.id === requested);
+    if (endpoint === undefined) {
+      throw createAppError('ASTER-MODEL-ENDPOINT-UNKNOWN', request.traceId, {
+        channel: 'aster.v1.model.chat',
+        modelId: requested,
+      });
+    }
+    return { endpoint, endpoints };
+  }
+
+  return {
+    async list(): Promise<ModelListResult> {
+      const { endpoints, defaultId } = await catalog();
+      return {
+        models: endpoints.map((endpoint) => ({
+          id: endpoint.id,
+          displayName: endpoint.label,
+          provider: endpoint.provider === 'deepseek' ? 'deepseek' : 'openai-compatible',
+          isDefault: endpoint.id === defaultId,
+        })),
+      };
     },
-    async list(request: ModelListRequest, signal: AbortSignal): Promise<ModelListResult> {
-      if (port === undefined) {
-        throw createAppError('ASTER-MODEL-UNAVAILABLE', request.traceId, {
-          channel: 'aster.v1.model.list',
+
+    async chat(request: ModelChatRequest, signal: AbortSignal): Promise<ModelChatResult> {
+      const { endpoint, endpoints } = await resolveEndpoint(request);
+      const key =
+        settings === undefined ? null : await settings.resolveSecret(endpoint.id).catch(() => null);
+      if (key === null || key.length === 0) {
+        // K3 未接线 / 未配置密钥：必须 fail-closed，前端据此引导用户去设置页
+        throw createAppError('ASTER-SECRET-UNAVAILABLE', request.traceId, {
+          channel: 'aster.v1.model.chat',
+          modelId: endpoint.id,
         });
       }
-      return port.list(request.traceId, signal);
+
+      const endpointMap = new Map(endpoints.map((item) => [item.id, item] as const));
+      const allowedHosts = [
+        ...new Set([...endpointMap.values()].map((item) => new URL(item.baseUrl).hostname)),
+      ];
+      const secretCache = new Map<string, string | null>();
+      const gatewayRequest: GatewayChatRequest = {
+        requestId: requestIdFor(request.traceId),
+        endpointId: endpoint.id,
+        model: endpoint.model,
+        messages: request.messages,
+        maxOutputTokens: endpoint.maxOutputTokens,
+        metadata: {
+          traceId: request.traceId,
+          // 网关要求非空 sessionId；无会话时用 traceId 作为诊断标识
+          sessionId: request.sessionId ?? request.traceId,
+          purpose: 'chat',
+        },
+      };
+
+      // 带 sessionId+turnId 才做流式投影；两者缺一则纯聚合返回，避免生成半条事件序列
+      const streamTarget =
+        options.emit !== undefined &&
+        request.sessionId !== undefined &&
+        request.turnId !== undefined
+          ? { emit: options.emit, sessionId: request.sessionId, turnId: request.turnId }
+          : null;
+      let text = '';
+      let finishReason: ModelChatResult['finishReason'] = 'stop';
+      let usage = { promptTokens: 0, completionTokens: 0 };
+
+      try {
+        const deps = {
+          endpoints: { get: (id: string) => endpointMap.get(id) },
+          secrets: {
+            resolve: async (candidate: EndpointConfig): Promise<string | null> => {
+              if (candidate.id === endpoint.id) return key;
+              if (settings === undefined) return null;
+              const cached = secretCache.get(candidate.id);
+              if (cached !== undefined) return cached;
+              const resolved = await settings.resolveSecret(candidate.id).catch(() => null);
+              secretCache.set(candidate.id, resolved);
+              return resolved;
+            },
+          },
+          adapters,
+          transport: gatewayTransport,
+          usage: { record: () => undefined },
+          logger: defaultLogger(),
+          policy: { allowedHosts },
+          clock: { now },
+          ...(options.streamTimers !== undefined ? { streamTimers: options.streamTimers } : {}),
+        };
+
+        for await (const event of streamChat(deps, gatewayRequest, signal)) {
+          if (event.type === 'gateway.text_delta') {
+            const delta = typeof event['delta'] === 'string' ? event['delta'] : '';
+            text += delta;
+            if (streamTarget !== null && delta.length > 0) {
+              streamTarget.emit({
+                type: 'text.delta',
+                sessionId: streamTarget.sessionId,
+                turnId: streamTarget.turnId,
+                traceId: request.traceId,
+                payload: { text: delta, modelId: endpoint.id },
+              });
+            }
+          } else if (event.type === 'gateway.usage') {
+            usage = {
+              promptTokens: typeof event['inputTokens'] === 'number' ? event['inputTokens'] : 0,
+              completionTokens:
+                typeof event['outputTokens'] === 'number' ? event['outputTokens'] : 0,
+            };
+          } else if (event.type === 'gateway.done') {
+            const reason = event['finishReason'];
+            if (
+              reason === 'stop' ||
+              reason === 'length' ||
+              reason === 'tool_calls' ||
+              reason === 'content_filter'
+            ) {
+              finishReason = reason;
+            }
+          }
+        }
+      } catch (error) {
+        if (streamTarget !== null) {
+          streamTarget.emit({
+            type: 'error',
+            sessionId: streamTarget.sessionId,
+            turnId: streamTarget.turnId,
+            traceId: request.traceId,
+            payload: {
+              code: isGatewayError(error) ? error.code : 'ASTER-MODEL-UNKNOWN',
+              message: error instanceof Error ? error.message : '模型调用失败',
+              modelId: endpoint.id,
+            },
+          });
+        }
+        gatewayFailure(error, request.traceId, endpoint.id);
+      }
+
+      if (streamTarget !== null) {
+        streamTarget.emit({
+          type: 'turn.done',
+          sessionId: streamTarget.sessionId,
+          turnId: streamTarget.turnId,
+          traceId: request.traceId,
+          payload: { finishReason, usage, modelId: endpoint.id },
+        });
+      }
+
+      return { text, finishReason, usage, modelId: endpoint.id };
     },
   };
 }

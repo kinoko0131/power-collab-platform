@@ -144,15 +144,10 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
     case modelChat.name:
       return {
         traceId: VALID_TRACE_ID,
-        request: {
-          requestId: 'req-1',
-          endpointId: 'ep-1',
-          model: 'deepseek-chat',
-          messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-          maxOutputTokens: 256,
-          stream: false,
-          metadata: { traceId: VALID_TRACE_ID, sessionId: 's-1', purpose: 'chat' },
-        },
+        sessionId: 's-1',
+        turnId: 't-1',
+        modelId: 'deepseek',
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
       };
     default:
       return { traceId: VALID_TRACE_ID };
@@ -457,9 +452,17 @@ describe('K1 渲染面事件（M→R 推送）', () => {
     expect(
       settingsSet.request.safeParse({ ...base, input: { preferences: { theme: 'dark' } } }).success,
     ).toBe(true);
+    // permissionTier 为闭集 standard|trusted，自由字符串一律拒绝
     expect(
-      settingsSet.request.safeParse({ ...base, input: { permissionTier: 'ask' } }).success,
+      settingsSet.request.safeParse({ ...base, input: { preferences: { permissionTier: 'ask' } } })
+        .success,
     ).toBe(false);
+    expect(
+      settingsSet.request.safeParse({
+        ...base,
+        input: { preferences: { permissionTier: 'trusted' } },
+      }).success,
+    ).toBe(true);
     expect(settingsSet.request.safeParse({ ...base, input: {} }).success).toBe(false);
   });
 });
