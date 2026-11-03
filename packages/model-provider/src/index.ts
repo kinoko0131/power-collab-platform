@@ -47,8 +47,6 @@ export {
 } from './errors.js';
 export type { GatewayErrorInput, ModelErrorCode } from './errors.js';
 export { estimateOutputTokens, estimateTextTokens, estimateTokens } from './estimate.js';
-export { decideRetry, MAX_ATTEMPTS, MAX_RETRY_AFTER_MS } from './retry.js';
-export type { RetryDecision, RetryDecisionInput, RetryDecisionReason } from './retry.js';
 export { createOpenAiCompatibleAdapter } from './adapter/openai-compatible.js';
 export type { OpenAiCompatibleOptions } from './adapter/openai-compatible.js';
 export { createProbePlan, runProbe } from './adapter/probe.js';

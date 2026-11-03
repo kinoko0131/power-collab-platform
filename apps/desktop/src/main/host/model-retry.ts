@@ -1,13 +1,13 @@
 /**
- * 运行时重试策略（spec/14 §7.6）。
+ * 模型回合的运行时重试策略（spec/14 §7.6）。
  *
- * 网关本身不重试（§11“网关不重试，重试上移运行时”），本文件只做**纯决策**：
+ * 网关本身不重试（§11「网关不重试，重试上移运行时」），本文件只做**纯决策**：
  * 输入归一化错误 + 已完成尝试次数，输出是否可重试、下一次 attempt 与退避毫秒。
  * 决策不依赖网络、时钟或环境变量，便于逐条验证边界。
  *
  * 作者：Sam（@sam）
  */
-import type { ErrorClass } from './types.js';
+import type { ErrorClass } from '@aster/model-provider';
 
 /** 最多 2 次重试（总尝试 ≤3），与 §7.6 一致 */
 export const MAX_ATTEMPTS = 3;

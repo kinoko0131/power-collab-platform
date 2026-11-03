@@ -11,13 +11,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { isAppError } from '@aster/contracts';
-import {
-  VirtualClock,
-  createTimedTransport,
-  decideRetry,
-  type Transport,
-} from '@aster/model-provider';
+import { VirtualClock, createTimedTransport, type Transport } from '@aster/model-provider';
 import { AgentEventHub, type IpcEventSender } from '../agent/event-hub.js';
+import { decideRetry } from './model-retry.js';
 import {
   createModelHost,
   type ModelSettingsPort,

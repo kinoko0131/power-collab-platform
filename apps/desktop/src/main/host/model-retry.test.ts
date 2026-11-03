@@ -6,9 +6,20 @@
  * 作者：Sam（@sam）
  */
 import { describe, expect, it } from 'vitest';
-import { decideRetry, MAX_ATTEMPTS, MAX_RETRY_AFTER_MS } from '../src/index.js';
+import {
+  decideRetry,
+  MAX_ATTEMPTS,
+  MAX_RETRY_AFTER_MS,
+  type RetryDecision,
+} from './model-retry.js';
 
 const base = { retryableHint: true, partial: false } as const;
+
+/** 只取可重试分支的退避值；不可重试直接判失败，避免测试掩盖决策类型收窄 */
+function delayOf(decision: RetryDecision): number {
+  if (!decision.retry) throw new Error(`预期可重试，实际 ${decision.reason}`);
+  return decision.delayMs;
+}
 
 describe('decideRetry：次数与退避', () => {
   it('前两次失败可重试，第 3 次失败必须停止（总尝试 ≤3）', () => {
@@ -30,10 +41,10 @@ describe('decideRetry：次数与退避', () => {
 
   it('退避带 ±20% 抖动且不越界', () => {
     expect(
-      decideRetry({ ...base, errorClass: 'server', attempt: 1, random: () => 0 }).delayMs,
+      delayOf(decideRetry({ ...base, errorClass: 'server', attempt: 1, random: () => 0 })),
     ).toBe(800);
     expect(
-      decideRetry({ ...base, errorClass: 'server', attempt: 2, random: () => 1 }).delayMs,
+      delayOf(decideRetry({ ...base, errorClass: 'server', attempt: 2, random: () => 1 })),
     ).toBe(4_800);
   });
 
@@ -48,13 +59,15 @@ describe('decideRetry：次数与退避', () => {
       }),
     ).toEqual({ retry: true, nextAttempt: 2, delayMs: 2_000 });
     expect(
-      decideRetry({
-        ...base,
-        errorClass: 'rate_limit',
-        attempt: 1,
-        retryAfterMs: 100,
-        random: () => 0.5,
-      }).delayMs,
+      delayOf(
+        decideRetry({
+          ...base,
+          errorClass: 'rate_limit',
+          attempt: 1,
+          retryAfterMs: 100,
+          random: () => 0.5,
+        }),
+      ),
     ).toBe(1_000);
   });
 
