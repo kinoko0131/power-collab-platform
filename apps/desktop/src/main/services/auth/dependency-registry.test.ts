@@ -10,6 +10,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { DependencyRegistry, resolveIdentityDependency } from './dependency-registry.js';
+import type { DepEnvWarnEvent } from './dependency-registry.js';
 import type { Clock } from './types.js';
 
 const clock: Clock = {
@@ -82,13 +83,17 @@ describe('mode 解析优先级', () => {
     });
     expect(manifestWins.mode).toBe('mock');
 
-    // 无任何配置时，非生产环境默认 mock
-    const fallback = await resolveIdentityDependency({ env: DEV, clock });
-    expect(fallback.mode).toBe('mock');
-    expect(fallback.credentials.appKey).toBe('synthetic-dingtalk-v1-app-key');
-    expect(fallback.profileId).toBe('dingtalk-v1');
-    expect(fallback.org.orgName).toBe('合成测试组织');
-    expect(fallback.credentialFingerprint).toHaveLength(12);
+    // 无任何配置时 fail-closed：兜底 real（不再默认 mock）
+    const fallback = await resolveIdentityDependency({ env: DEV, ...REAL_CREDS, clock });
+    expect(fallback.mode).toBe('real');
+
+    // 显式 mock 时走仿真 profile
+    const mocked = await resolveIdentityDependency({ mode: 'mock', env: DEV, clock });
+    expect(mocked.mode).toBe('mock');
+    expect(mocked.credentials.appKey).toBe('synthetic-dingtalk-v1-app-key');
+    expect(mocked.profileId).toBe('dingtalk-v1');
+    expect(mocked.org.orgName).toBe('合成测试组织');
+    expect(mocked.credentialFingerprint).toHaveLength(12);
   });
 
   it('生产环境兜底 real；显式 mock 被拒绝', async () => {
@@ -162,6 +167,7 @@ describe('profile 解析', () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-fixtures-'));
     await expect(
       resolveIdentityDependency({
+        mode: 'mock',
         env: { ...DEV, ASTER_DEP_IDP_DINGTALK_PROFILE: 'missing-profile' },
         fixturesRoot: dir,
         clock,
@@ -220,6 +226,112 @@ describe('config manifest modes 映射', () => {
   });
 });
 
+describe('运行形态决定环境（fail-closed）', () => {
+  const manifestWithDefault = {
+    dependencies: {
+      'idp.dingtalk': {
+        modes: { development: 'mock', test: 'mock', production: 'real', default: 'real' },
+        profile: 'dingtalk-v1',
+        contractVersion: '2026-11-03.1',
+        requiredEnv: ['ASTER_DEP_IDP_DINGTALK_APP_ID', 'ASTER_DEP_IDP_DINGTALK_APP_SECRET'],
+      },
+    },
+  };
+  const manifestWithoutDefault = {
+    dependencies: {
+      'idp.dingtalk': {
+        modes: { development: 'mock', production: 'real' },
+        profile: 'dingtalk-v1',
+        contractVersion: '2026-11-03.1',
+        requiredEnv: ['ASTER_DEP_IDP_DINGTALK_APP_ID', 'ASTER_DEP_IDP_DINGTALK_APP_SECRET'],
+      },
+    },
+  };
+
+  async function writeManifest(value: unknown): Promise<string> {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-envname-'));
+    const file = path.join(dir, 'external-deps.manifest.json');
+    await writeFile(file, JSON.stringify(value), 'utf8');
+    return file;
+  }
+
+  it('已打包 + 未设 ASTER_ENV → real', async () => {
+    const resolved = await resolveIdentityDependency({
+      isPackaged: true,
+      env: {},
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(resolved.mode).toBe('real');
+    expect(resolved.profileId).toBeNull();
+  });
+
+  it('已打包 + ASTER_ENV=development → 仍 real，并产生 warn 审计', async () => {
+    const warns: DepEnvWarnEvent[] = [];
+    const resolved = await resolveIdentityDependency({
+      isPackaged: true,
+      env: { ASTER_ENV: 'development' },
+      configManifestPath: await writeManifest(manifestWithDefault),
+      onWarn: (event) => warns.push(event),
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(resolved.mode).toBe('real');
+    expect(warns).toHaveLength(1);
+    expect(warns[0]).toMatchObject({
+      code: 'ASTER-DEP-ENV-IGNORED',
+      envName: 'production',
+      explicitEnv: 'development',
+    });
+  });
+
+  it('已打包 + manifest 删除 modes.default → 仍 real（?? real 兜底）', async () => {
+    const resolved = await resolveIdentityDependency({
+      isPackaged: true,
+      env: {},
+      configManifestPath: await writeManifest(manifestWithoutDefault),
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(resolved.mode).toBe('real');
+  });
+
+  it('未打包 + 未设 ASTER_ENV → development，命中 modes.development=mock', async () => {
+    const resolved = await resolveIdentityDependency({
+      isPackaged: false,
+      env: {},
+      configManifestPath: await writeManifest(manifestWithDefault),
+      clock,
+    });
+    expect(resolved.mode).toBe('mock');
+    expect(resolved.profileId).toBe('dingtalk-v1');
+  });
+
+  it('任何来源下 production + mock 均抛 ASTER-DEP-MODE-ILLEGAL', async () => {
+    await expect(
+      resolveIdentityDependency({ mode: 'mock', isPackaged: true, env: {}, clock }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+
+    await expect(
+      resolveIdentityDependency({
+        isPackaged: false,
+        env: { ASTER_ENV: 'production' },
+        settingsMode: 'mock',
+        clock,
+      }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+
+    await expect(
+      resolveIdentityDependency({
+        isPackaged: false,
+        env: { ASTER_ENV: 'production' },
+        defaultMode: 'mock',
+        clock,
+      }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+  });
+});
+
 describe('DependencyRegistry.resolve', () => {
   it('未知依赖 → CONTRACT-MISMATCH', () => {
     const registry = new DependencyRegistry({ env: DEV, clock });
@@ -229,7 +341,7 @@ describe('DependencyRegistry.resolve', () => {
   });
 
   it('已知依赖透传解析结果', async () => {
-    const registry = new DependencyRegistry({ env: DEV, clock });
+    const registry = new DependencyRegistry({ mode: 'mock', env: DEV, clock });
     const resolved = await registry.resolve('idp.dingtalk');
     expect(resolved.depId).toBe('idp.dingtalk');
     expect(resolved.mode).toBe('mock');

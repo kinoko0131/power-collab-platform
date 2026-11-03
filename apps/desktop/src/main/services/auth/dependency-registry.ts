@@ -61,9 +61,24 @@ export interface ResolvedIdentityDependency {
   };
 }
 
+/** 已打包应用忽略非 production 环境变量时的审计事件（fail-closed，不降级到 mock） */
+export interface DepEnvWarnEvent {
+  readonly code: 'ASTER-DEP-ENV-IGNORED';
+  readonly message: string;
+  readonly envName: 'production';
+  readonly explicitEnv: string;
+}
+
 export interface ResolveIdentityOptions {
   readonly mode?: DepMode;
   readonly env?: Readonly<Record<string, string | undefined>>;
+  /**
+   * 运行形态：已打包（Electron `app.isPackaged`）恒按 production 解析。
+   * 未注入时读取 Electron 运行形态；不可判定时按未打包处理（单测/脚本场景）。
+   */
+  readonly isPackaged?: boolean;
+  /** 审计出口；默认写 stderr（单行 JSON），生产应注入正式审计通道 */
+  readonly onWarn?: (event: DepEnvWarnEvent) => void;
   readonly policyMode?: DepMode;
   readonly settingsMode?: DepMode;
   readonly manifestMode?: DepMode;
@@ -112,7 +127,8 @@ async function readManifestMode(
     if (typeof modes === 'object' && modes !== null) {
       const map = modes as Record<string, unknown>;
       const scoped = map[envName] ?? map['default'];
-      return parseMode(typeof scoped === 'string' ? scoped : undefined, file);
+      // fail-closed：环境与 default 都未命中时兜底 real，绝不允许回落到 mock
+      return parseMode(typeof scoped === 'string' ? scoped : undefined, file) ?? 'real';
     }
     const mode = record['mode'];
     return parseMode(typeof mode === 'string' ? mode : undefined, file);
@@ -122,12 +138,29 @@ async function readManifestMode(
   }
 }
 
-async function resolveMode(options: ResolveIdentityOptions): Promise<DepMode> {
+/**
+ * 环境判定由运行形态决定，不由 ASTER_ENV 缺省值决定：
+ * 已打包恒为 production（即使显式给了 development 也不得降级），未打包才看 ASTER_ENV。
+ */
+export function resolveEnvName(explicitEnv: string | undefined, isPackaged: boolean): string {
+  return isPackaged ? 'production' : (explicitEnv ?? 'development');
+}
+
+/** 读取 Electron 运行形态；非 Electron 环境（单测/脚本）视为未打包 */
+async function detectIsPackaged(): Promise<boolean> {
+  try {
+    const electron = (await import('electron')) as unknown as { app?: { isPackaged?: boolean } };
+    return electron.app?.isPackaged === true;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveMode(options: ResolveIdentityOptions, envName: string): Promise<DepMode> {
   const env = options.env ?? process.env;
   const envMode = parseMode(env[MODE_ENV_KEY], MODE_ENV_KEY);
-  const envName = env['ASTER_ENV'] ?? 'development';
   const configMode = await readManifestMode(options.configManifestPath, envName);
-  const fallback: DepMode = env['ASTER_ENV'] === 'production' ? 'real' : 'mock';
+  // fail-closed：整条链末端兜底 real，永不落到 mock
   return (
     options.mode ??
     envMode ??
@@ -136,7 +169,7 @@ async function resolveMode(options: ResolveIdentityOptions): Promise<DepMode> {
     configMode ??
     options.manifestMode ??
     options.defaultMode ??
-    fallback
+    'real'
   );
 }
 
@@ -226,9 +259,27 @@ export async function resolveIdentityDependency(
   options: ResolveIdentityOptions = {},
 ): Promise<ResolvedIdentityDependency> {
   const env = options.env ?? process.env;
-  const mode = await resolveMode(options);
+  const isPackaged = options.isPackaged ?? (await detectIsPackaged());
+  const explicitEnv = env['ASTER_ENV'];
+  const envName = resolveEnvName(explicitEnv, isPackaged);
+  if (isPackaged && explicitEnv !== undefined && explicitEnv !== 'production') {
+    // 已打包但显式给了非 production：忽略并要求审计，不允许借机降级到 mock
+    const event: DepEnvWarnEvent = {
+      code: 'ASTER-DEP-ENV-IGNORED',
+      message: `已打包应用忽略 ASTER_ENV=${explicitEnv}，按 production 解析`,
+      envName: 'production',
+      explicitEnv,
+    };
+    if (options.onWarn === undefined) {
+      console.warn(JSON.stringify(event));
+    } else {
+      options.onWarn(event);
+    }
+  }
+  const mode = await resolveMode(options, envName);
   const clock = options.clock ?? systemClock;
-  if (mode === 'mock' && env['ASTER_ENV'] === 'production') {
+  // 终局守卫：与来源无关，生产解析出 mock 一律 fail-closed
+  if (envName === 'production' && mode === 'mock') {
     throw new DependencyError('ASTER-DEP-MODE-ILLEGAL', '生产环境禁止使用 mock 依赖');
   }
   if (mode === 'deferred') {

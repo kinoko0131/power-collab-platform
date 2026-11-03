@@ -54,7 +54,8 @@ export interface SettingsServiceOptions {
   readonly secretStorageMode: 'system-keychain' | 'encrypted-file';
 }
 
-export interface SettingsService {
+/** K3 API Key 设置服务（密钥只进 safeStorage）；与 M3 的 AppSettings 明确区分 */
+export interface ApiKeySettings {
   snapshot(): Promise<SettingsSnapshot>;
   save(input: SettingsSaveInput): Promise<SettingsSaveResult>;
   /** 仅供主进程模型网关取用；禁止把返回值放入任何 IPC 响应 */
@@ -99,7 +100,7 @@ async function writeAtomic(file: string, content: string): Promise<void> {
   await rename(temp, file);
 }
 
-export function createApiKeySettings(options: SettingsServiceOptions): SettingsService {
+export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySettings {
   const file = path.join(options.dir, 'model-endpoints.json');
   const auditFile = path.join(options.dir, 'settings-audit.jsonl');
 
@@ -208,7 +209,7 @@ export interface SettingsHostAdapter {
   ) => Promise<SettingsSaveResult>;
 }
 
-export function createSettingsHostAdapter(service: SettingsService): SettingsHostAdapter {
+export function createSettingsHostAdapter(service: ApiKeySettings): SettingsHostAdapter {
   return {
     get: async (request, signal) => {
       signal.throwIfAborted();
