@@ -1,0 +1,71 @@
+# 渲染测试用例：只判结构完整性，不判语义质量。依据 docs/spec/26 §2.3.1 的 variables 与 TEMPLATE.md 章节。
+cases:
+  - id: "R-01"
+    variables:
+      period: "2026-01 至 2026-12"
+      unit_name: "示例供电所"
+      voltage_scope: "10kV 及以下"
+      user_unit: "低压用户"
+      data_date: "2026-11-01"
+      include_temp: true
+      compiler:
+        id: "u-1001"
+        name: "示例编制人"
+        dept: "示例供电所"
+    expect:
+      sectionsPresent:
+        - "1. 适用范围"
+        - "2. 字段定义表"
+        - "3. 计算公式"
+        - "4. 判定阈值"
+        - "5. 常见脏数据与清洗规则"
+        - "6. 验收用例（可判定）"
+        - "7. 依据与待确认项"
+      fieldsPresent:
+        - outage_id
+        - plan_type
+        - outage_object
+        - start_time
+        - end_time
+        - duration_h
+        - affected_users
+        - user_unit
+        - thc
+        - notify_time
+        - source_system
+      mustFlagMissing: []
+  - id: "R-02"
+    variables:
+      period: "2026-01 至 2026-12"
+      unit_name: "示例供电所"
+      user_unit: "低压用户"
+      data_date: "2026-11-01"
+    expect:
+      sectionsPresent:
+        - "2. 字段定义表"
+        - "3. 计算公式"
+        - "4. 判定阈值"
+      fieldsPresent:
+        - outage_id
+        - outage_object
+        - duration_h
+        - affected_users
+        - thc
+      mustFlagMissing: []
+  - id: "R-03"
+    variables:
+      period: "2026-01 至 2026-12"
+      unit_name: "示例供电所"
+      data_date: "2026-11-01"
+    expect:
+      sectionsPresent:
+        - "2. 字段定义表"
+        - "3. 计算公式"
+      fieldsPresent:
+        - outage_id
+        - duration_h
+        - affected_users
+      mustFlagMissing:
+        - user_unit
+        - thc
+        - affected_users

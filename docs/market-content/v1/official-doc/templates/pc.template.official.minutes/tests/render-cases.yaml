@@ -1,0 +1,45 @@
+# 渲染结构测试：只判章节与字段是否齐全，不判语义质量
+cases:
+  - id: R-01
+    variables:
+      org_name: 示例文本
+      meeting_name: 示例文本
+      meeting_no: 示例文本
+      meeting_time: 示例文本
+      meeting_place: 示例文本
+      host: 张三
+      attendees: [{姓名: 示例, 部门: 示例}]
+      observers: 示例文本
+      recorder: 张三
+      todos: [{事项: 示例, 责任部门: 示例, 责任人: 示例, 完成时限: 示例, 交付证据: 示例}]
+    expect:
+      sectionsPresent: ["一、纪要首部", "二、议题与议定事项", "三、待办事项清单", "四、待确认事项", "五、自检清单"]
+      fieldsPresent: ["org_name", "meeting_name", "meeting_time", "meeting_place", "host", "attendees", "recorder", "todos"]
+      mustFlagMissing: []
+  - id: R-02
+    variables:
+      org_name: 示例文本
+      meeting_name: 示例文本
+      meeting_time: 示例文本
+      meeting_place: 示例文本
+      host: 张三
+      attendees: [{姓名: 示例, 部门: 示例}]
+      recorder: 张三
+      todos: [{事项: 示例, 责任部门: 示例, 责任人: 示例, 完成时限: 示例, 交付证据: 示例}]
+    expect:
+      sectionsPresent: ["一、纪要首部", "二、议题与议定事项", "三、待办事项清单", "四、待确认事项", "五、自检清单"]
+      fieldsPresent: ["org_name", "meeting_name", "meeting_time", "meeting_place", "host", "attendees", "recorder", "todos"]
+      mustFlagMissing: []
+  - id: R-03
+    variables:
+      org_name: 示例文本
+      meeting_name: 示例文本
+      meeting_time: 示例文本
+      meeting_place: 示例文本
+      host: 张三
+      attendees: [{姓名: 示例, 部门: 示例}]
+      recorder: 张三
+    expect:
+      sectionsPresent: ["一、纪要首部", "二、议题与议定事项", "三、待办事项清单", "四、待确认事项", "五、自检清单"]
+      fieldsPresent: ["org_name", "meeting_name", "meeting_time", "meeting_place", "host", "attendees", "recorder", "todos"]
+      mustFlagMissing: ["todos"]

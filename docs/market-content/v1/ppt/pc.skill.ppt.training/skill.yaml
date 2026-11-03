@@ -1,0 +1,93 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段仅在发布时由 manifest.json 承载，源资产不伪造 signature。
+schemaVersion: "1.0"
+id: pc.skill.ppt.training
+name:
+  zh-CN: 业务培训课件（班组/供电所）
+version: 1.0.0
+summary:
+  zh-CN: 按目标—核心方法—关键数字—易混对比—流程—易错—演练—考核组织班组/供电所培训课件与讲师脚本
+description:
+  zh-CN: 把班组或供电所业务培训组织成课件大纲、逐页屏幕文案与讲师脚本，学习目标可测量、时长合计与课时一致、目标与考核点一一对齐；不编条款号、正式阈值与合格线。
+whenToUse:
+  - 生成班组或供电所业务培训课件与讲师脚本
+  - 把教材整理成目标、流程与考核对齐的逐页内容
+  - 为两小时班前培训压缩页数并配互动练习
+  - 把易错点整理成正误对比与演练题
+whenNotToUse:
+  - 需要正式考题与阅卷标准时转培训中心题库
+  - 只做会议宣贯或安全日活动时用安全日 Skill
+  - 无教材且要求写具体条款数字时先补依据
+scope:
+  - market
+defaultScope: market
+tags:
+  - 业务培训
+  - 培训课件
+  - 班组培训
+  - 供电所
+  - 讲师脚本
+  - 考核对齐
+category: office
+classification: L2
+inputs:
+  - name: topic
+    type: string
+    required: true
+    desc: 培训主题、对象、人数与时长
+  - name: materials
+    type: string
+    required: false
+    desc: 教材、操作规程、本单位细则或现行文件
+  - name: assessment
+    type: json
+    required: false
+    desc: 考核方式、题量与合格线
+  - name: constraints
+    type: string
+    required: false
+    desc: 场地、设备、页数上限与禁用表述
+outputs:
+  - name: outline
+    type: markdown
+    desc: 页序、学习目标与时长分配大纲
+  - name: slides
+    type: markdown
+    desc: 逐页屏幕文案与讲师脚本，含考核对齐说明
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: default_slide_cap
+    type: number
+    default: 10
+    desc: 未提供页数上限时的起草基准（页）
+    needsBusinessConfirmation: true
+  - key: max_objectives
+    type: number
+    default: 3
+    desc: 单课学习目标的最大条数
+    needsBusinessConfirmation: false
+  - key: pass_score_pct
+    type: number
+    default: 80
+    desc: 未提供合格线时的参考值（%），页面须标“示例值”
+    needsBusinessConfirmation: true
+  - key: interaction_interval_min
+    type: number
+    default: 20
+    desc: 互动或练习的最大间隔（分钟）
+    needsBusinessConfirmation: true
+  - key: min_interactions
+    type: number
+    default: 2
+    desc: 单课最少互动次数
+    needsBusinessConfirmation: false
+  - key: threshold_source
+    type: string
+    default: 本单位年度考核标准
+    desc: 线损等业务阈值的引用来源，只引用不内置数值
+    needsBusinessConfirmation: true

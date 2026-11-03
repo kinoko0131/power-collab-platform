@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.template.grid.defect-ledger",
+  "id": "pc.template.grid.defect-ledger",
+  "kind": "template",
+  "name": "缺陷台账数据模板",
+  "version": "1.0.0",
+  "summary": "缺陷台账字段定义、消缺及时率与闭环率公式、判定阈值与脏数据清洗规则"
+}

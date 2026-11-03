@@ -1,0 +1,8 @@
+{
+  "id": "pc.skill.meeting-minutes",
+  "packageId": "pc.skill.meeting-minutes",
+  "name": "会议纪要",
+  "version": "1.0.0",
+  "summary": "区分讨论与决议，逐项落实责任人、时限和交付证据，形成待办闭环",
+  "kind": "skill"
+}

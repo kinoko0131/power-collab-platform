@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.grid.safety",
+  "id": "pc.skill.grid.safety",
+  "kind": "skill",
+  "name": "两票三制与作业票核对",
+  "version": "1.0.0",
+  "summary": "核对工作票、操作票与安全交底要点，输出缺项清单、退回意见与复检要求，不代替签发、许可与现场判定"
+}

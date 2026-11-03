@@ -1,0 +1,8 @@
+{
+  "id": "pc.template.official.notification",
+  "packageId": "pc.template.official.notification",
+  "name": "通知模板",
+  "version": "1.0.0",
+  "summary": "发布事项、传达要求或安排事务的通知骨架",
+  "kind": "template"
+}

@@ -1,0 +1,73 @@
+# 渲染测试用例：只判结构完整性，不判语义质量。依据 docs/spec/26 §2.3.1 的 variables 与 TEMPLATE.md 章节。
+cases:
+  - id: "R-01"
+    variables:
+      period: "2026-01 至 2026-12"
+      unit_name: "示例供电所"
+      device_scope: "10kV 配电设备，含变压器与开关"
+      data_date: "2026-11-01"
+      include_repeat: true
+      compiler:
+        id: "u-1001"
+        name: "示例编制人"
+        dept: "示例供电所"
+      reviewer:
+        id: "u-1002"
+        name: "示例审核人"
+        dept: "示例运检部"
+    expect:
+      sectionsPresent:
+        - "1. 适用范围"
+        - "2. 字段定义表"
+        - "3. 计算公式"
+        - "4. 判定阈值"
+        - "5. 常见脏数据与清洗规则"
+        - "6. 验收用例（可判定）"
+        - "7. 依据与待确认项"
+      fieldsPresent:
+        - defect_id
+        - device_id
+        - defect_level
+        - discover_time
+        - deadline
+        - eliminate_time
+        - review_time
+        - overdue_flag
+        - source_system
+      mustFlagMissing: []
+  - id: "R-02"
+    variables:
+      period: "2026-01 至 2026-12"
+      unit_name: "示例供电所"
+      device_scope: "10kV 配电设备"
+      data_date: "2026-11-01"
+    expect:
+      sectionsPresent:
+        - "2. 字段定义表"
+        - "3. 计算公式"
+        - "4. 判定阈值"
+      fieldsPresent:
+        - defect_id
+        - defect_level
+        - discover_time
+        - deadline
+      mustFlagMissing: []
+  - id: "R-03"
+    variables:
+      period: "2026-01 至 2026-12"
+      unit_name: "示例供电所"
+      device_scope: "10kV 配电设备"
+      include_repeat: true
+    expect:
+      sectionsPresent:
+        - "2. 字段定义表"
+        - "4. 判定阈值"
+      fieldsPresent:
+        - defect_id
+        - defect_level
+        - deadline
+        - overdue_flag
+      mustFlagMissing:
+        - data_date
+        - discover_time
+        - eliminate_time

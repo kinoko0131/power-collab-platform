@@ -1,0 +1,8 @@
+{
+  "id": "pc.skill.work-summary",
+  "packageId": "pc.skill.work-summary",
+  "name": "工作总结与述职",
+  "version": "1.0.0",
+  "summary": "起草月度、季度、年度总结与述职，以数据和完成状态为骨架，不编造指标",
+  "kind": "skill"
+}

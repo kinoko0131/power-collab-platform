@@ -1,0 +1,111 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1；本文件为内容层源资产，随 .trtpl 分发。
+schemaVersion: "1.0"
+id: pc.template.grid.line-loss
+name:
+  zh-CN: 线损分析数据模板
+version: 1.0.0
+summary:
+  zh-CN: 线损四分字段定义、线损率与理论线损分离计算，含负线损与采集不足清洗规则
+description:
+  zh-CN: 定义分区/分压/分线/分台区线损数据字段与来源系统，给出线损率、技术线损与管理线损的公式、合理区间判定、突变与持续超标识别，以及脏数据清洗规则。合理区间与阈值统一从 config 读取，未配置时使用示例默认值并标注“示例值，需业务确认”。
+category:
+  primary: "TPL-C-08"
+  secondary:
+    - "TPL-F-04"
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+variables:
+  - key: period
+    label:
+      zh-CN: 统计周期
+    type: text
+    required: true
+    placeholder: 2026-10
+  - key: object_type
+    label:
+      zh-CN: 统计维度
+    type: enum
+    required: true
+    options:
+      - 分区
+      - 分压
+      - 分线
+      - 分台区
+  - key: unit_name
+    label:
+      zh-CN: 填报单位
+    type: text
+    required: true
+  - key: voltage_level
+    label:
+      zh-CN: 电压等级
+    type: text
+    required: false
+    placeholder: 10kV
+  - key: data_date
+    label:
+      zh-CN: 数据截止日
+    type: date
+    required: true
+  - key: include_theoretical
+    label:
+      zh-CN: 是否含理论线损
+    type: bool
+    required: false
+    default: false
+  - key: compiler
+    label:
+      zh-CN: 编制人
+    type: person
+    required: false
+renderEngine: md-v1
+config:
+  - key: benchmark_rate_zone
+    type: number
+    default: 3.0
+    desc: 分区维度线损率合理区间上限（百分比）
+    needsBusinessConfirmation: true
+  - key: benchmark_rate_voltage
+    type: number
+    default: 3.5
+    desc: 分压维度线损率合理区间上限（百分比）
+    needsBusinessConfirmation: true
+  - key: benchmark_rate_line
+    type: number
+    default: 4.0
+    desc: 分线维度线损率合理区间上限（百分比）
+    needsBusinessConfirmation: true
+  - key: benchmark_rate_station
+    type: number
+    default: 5.0
+    desc: 分台区维度线损率合理区间上限（百分比）
+    needsBusinessConfirmation: true
+  - key: delta_threshold_pp
+    type: number
+    default: 1.0
+    desc: 环比或同比突变阈值（百分点）
+    needsBusinessConfirmation: true
+  - key: completeness_min
+    type: number
+    default: 95.0
+    desc: 采集完整率下限（百分比）
+    needsBusinessConfirmation: true
+  - key: continuous_months
+    type: number
+    default: 3
+    desc: 判定持续超标所需的连续期数
+    needsBusinessConfirmation: true
+  - key: meter_relation_valid_days
+    type: number
+    default: 180
+    desc: 户变关系版本有效期（天）
+    needsBusinessConfirmation: true
+tags:
+  - 线损
+  - 四分
+  - 同期线损
+  - 数据模板
+changeNote: 首版：四分口径与公式统一，合理区间迁入 config[]，均为示例值需业务确认。

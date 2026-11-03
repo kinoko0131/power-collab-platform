@@ -1,0 +1,105 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1；本文件为内容层源资产，随 .trtpl 分发。
+schemaVersion: "1.0"
+id: pc.template.grid.reliability
+name:
+  zh-CN: 可靠性指标数据模板
+version: 1.0.0
+summary:
+  zh-CN: 按 DL/T 836 通用定义统计 SAIDI/SAIFI/CAIDI/ASAI，含事件有效性校验与口径声明
+description:
+  zh-CN: 定义供电可靠性事件字段与统计口径，按 DL/T 836 通用定义计算 SAIDI、SAIFI、CAIDI、ASAI、MAIFI、ENS，校验事件有效性并单列存疑事件。标准分部与版本、短时阈值与目标值统一从 config 读取，未配置时留空或使用示例默认值并标注“示例值，需业务确认”。
+category:
+  primary: "TPL-C-08"
+  secondary:
+    - "TPL-F-04"
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+variables:
+  - key: period_start
+    label:
+      zh-CN: 统计期开始
+    type: date
+    required: true
+  - key: period_end
+    label:
+      zh-CN: 统计期结束
+    type: date
+    required: true
+  - key: period_hours
+    label:
+      zh-CN: 统计期小时数
+    type: number
+    required: true
+    default: 8760
+    help: 日历年 8760，闰年 8784，须与实际区间一致
+  - key: user_scope
+    label:
+      zh-CN: 用户口径
+    type: enum
+    required: true
+    options:
+      - 中压用户
+      - 低压用户
+      - 混合
+    help: 混合口径须分列，不得合并分母
+  - key: unit_name
+    label:
+      zh-CN: 填报单位
+    type: text
+    required: true
+  - key: compiler
+    label:
+      zh-CN: 编制人
+    type: person
+    required: false
+renderEngine: md-v1
+config:
+  - key: std_dlt836_part
+    type: string
+    default: ""
+    desc: DL/T 836 适用分部号，留空表示按通用定义，需业务确认
+    needsBusinessConfirmation: true
+  - key: std_version
+    type: string
+    default: ""
+    desc: DL/T 836 现行受控版本号，留空表示以企业现行受控文件为准
+    needsBusinessConfirmation: true
+  - key: momentary_threshold_min
+    type: number
+    default: 3
+    desc: 短时停电判定阈值（分钟）
+    needsBusinessConfirmation: true
+  - key: target_saidi_h
+    type: number
+    default: 3.0
+    desc: SAIDI 年度目标值（小时/户·年）
+    needsBusinessConfirmation: true
+  - key: target_saifi
+    type: number
+    default: 1.0
+    desc: SAIFI 年度目标值（次/户·年）
+    needsBusinessConfirmation: true
+  - key: target_asai_pct
+    type: number
+    default: 99.9
+    desc: ASAI 年度目标值（百分比）
+    needsBusinessConfirmation: true
+  - key: include_curtailment
+    type: boolean
+    default: false
+    desc: 限电与避峰事件是否计入可靠性统计
+    needsBusinessConfirmation: true
+  - key: include_natural_disaster
+    type: boolean
+    default: false
+    desc: 自然灾害事件是否计入可靠性统计
+    needsBusinessConfirmation: true
+tags:
+  - 可靠性
+  - SAIDI
+  - DL/T 836
+  - 数据模板
+changeNote: 首版：指标公式与口径声明统一，标准分部/版本留空待确认，目标值迁入 config[]。

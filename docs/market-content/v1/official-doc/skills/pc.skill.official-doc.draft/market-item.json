@@ -1,0 +1,8 @@
+{
+  "id": "pc.skill.official-doc.draft",
+  "packageId": "pc.skill.official-doc.draft",
+  "name": "公文起草",
+  "version": "1.0.0",
+  "summary": "按六类文种起草国企公文底稿，区分行文规则，缺项列待补",
+  "kind": "skill"
+}

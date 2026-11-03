@@ -1,0 +1,112 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1；本文件为内容层源资产，随 .trtpl 分发。
+schemaVersion: "1.0"
+id: pc.template.grid.outage-stats
+name:
+  zh-CN: 停电统计分析模板
+version: 1.0.0
+summary:
+  zh-CN: 停电记录字段定义、时户数计算与重复停电/告知合规判定，含脏数据清洗规则
+description:
+  zh-CN: 定义停电记录字段、类型与来源系统，按时段累计时户数，判定提前告知、重复停电、计划执行率与临时停电占比，并给出脏数据清洗规则。业务阈值统一从 config 读取，未配置时使用示例默认值并标注“示例值，需业务确认”。
+category:
+  primary: "TPL-C-08"
+  secondary:
+    - "TPL-F-04"
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+variables:
+  - key: period
+    label:
+      zh-CN: 统计周期
+    type: text
+    required: true
+    placeholder: 2026-01 至 2026-12
+  - key: unit_name
+    label:
+      zh-CN: 填报单位
+    type: text
+    required: true
+  - key: voltage_scope
+    label:
+      zh-CN: 电压等级范围
+    type: text
+    required: false
+    placeholder: 10kV 及以下
+  - key: user_unit
+    label:
+      zh-CN: 户数口径
+    type: enum
+    required: true
+    options:
+      - 低压用户
+      - 计量点
+      - 户表
+      - 重要用户
+    help: 口径选定后全表统一，不得混用
+  - key: data_date
+    label:
+      zh-CN: 数据截止日
+    type: date
+    required: true
+  - key: include_temp
+    label:
+      zh-CN: 是否含临时停电
+    type: bool
+    required: false
+    default: true
+  - key: compiler
+    label:
+      zh-CN: 编制人
+    type: person
+    required: false
+renderEngine: md-v1
+config:
+  - key: notify_lead_days
+    type: number
+    default: 7
+    desc: 计划停电提前告知天数要求
+    needsBusinessConfirmation: true
+  - key: thc_limit
+    type: number
+    default: 1000
+    desc: 单次或月度时户数上限（户·小时）
+    needsBusinessConfirmation: true
+  - key: repeat_window_months
+    type: number
+    default: 12
+    desc: 重复停电统计窗口（月）
+    needsBusinessConfirmation: true
+  - key: repeat_limit
+    type: number
+    default: 2
+    desc: 窗口内允许的停电次数
+    needsBusinessConfirmation: true
+  - key: plan_exec_rate_target
+    type: number
+    default: 95
+    desc: 计划执行率目标（百分比）
+    needsBusinessConfirmation: true
+  - key: temp_outage_ratio_max
+    type: number
+    default: 10
+    desc: 临时停电占比上限（百分比）
+    needsBusinessConfirmation: true
+  - key: change_rate_max
+    type: number
+    default: 10
+    desc: 计划变更率上限（百分比）
+    needsBusinessConfirmation: true
+  - key: data_completeness_min
+    type: number
+    default: 95
+    desc: 关键字段完整率下限（百分比）
+    needsBusinessConfirmation: true
+tags:
+  - 停电统计
+  - 时户数
+  - 重复停电
+  - 数据模板
+changeNote: 首版：字段定义与时户数口径统一，业务阈值迁入 config[]，均为示例值需业务确认。

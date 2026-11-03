@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.ppt.project-proposal",
+  "id": "pc.skill.ppt.project-proposal",
+  "kind": "skill",
+  "name": "项目立项 / 可研汇报",
+  "version": "1.0.0",
+  "summary": "按必要性—方案比选—投资—效益—进度—风险—决策组织立项/可研汇报，缺关键参数时强制“暂不推荐”"
+}

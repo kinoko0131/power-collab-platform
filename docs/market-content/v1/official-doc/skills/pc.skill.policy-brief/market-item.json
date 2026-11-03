@@ -1,0 +1,8 @@
+{
+  "id": "pc.skill.policy-brief",
+  "packageId": "pc.skill.policy-brief",
+  "name": "上级文件解读",
+  "version": "1.0.0",
+  "summary": "把上级文件拆成谁做什么、什么时候、留什么痕迹的落实清单",
+  "kind": "skill"
+}

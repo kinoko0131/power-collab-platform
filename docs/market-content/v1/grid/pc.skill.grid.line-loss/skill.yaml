@@ -1,0 +1,126 @@
+# 依据 docs/spec/24-Skills规范.md §2；signature 待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.grid.line-loss
+name:
+  zh-CN: 线损四分分析与异常定位
+version: 1.0.0
+summary:
+  zh-CN: 按分区/分压/分线/分台区计算线损率，识别负线损、突变与持续超标并分离管理线损
+description:
+  zh-CN: 按“四分”维度计算线损率并校验供售同周期与采集完整率，识别负线损、突变、持续超标与采集不足，区分技术线损与管理线损。合理区间与阈值统一从 config 读取，未配置时使用示例默认值并标注“示例值，需业务确认”，不表述为考核值。
+whenToUse:
+  - 按分区、分压、分线、分台区计算线损率
+  - 识别负线损、突变与持续超标异常
+  - 区分技术线损与管理线损
+  - 校验采集完整率与户变关系可信度
+whenNotToUse:
+  - 只汇总线损报表时改用线损分析模板
+  - 分析设备缺陷时改用缺陷定级
+  - 计算供电可靠性指标时改用可靠性模板
+scope:
+  - market
+defaultScope: market
+tags:
+  - 线损
+  - 四分
+  - 同期线损
+  - 采集完整率
+  - 异常定位
+category: data
+classification: L2
+inputs:
+  - name: object_type
+    type: string
+    required: true
+    desc: 分区/分压/分线/分台区
+  - name: object_id
+    type: string
+    required: true
+    desc: 统计对象标识与名称
+  - name: voltage_level
+    type: string
+    required: false
+    desc: 电压等级，分压、分线、分台区必填
+  - name: period
+    type: string
+    required: true
+    desc: 统计周期，如 2026-10
+  - name: supply_energy
+    type: number
+    required: true
+    desc: 供电量（kWh）
+  - name: sale_energy
+    type: number
+    required: true
+    desc: 售电量（kWh），须与供电量同周期
+  - name: theoretical_rate
+    type: number
+    required: false
+    desc: 理论线损率（百分比），由专业计算注入
+  - name: completeness_rate
+    type: number
+    required: false
+    desc: 采集完整率（百分比）
+  - name: meter_relation_version
+    type: string
+    required: false
+    desc: 户变关系版本或日期
+  - name: history
+    type: json
+    required: false
+    desc: 近 6–12 期线损率与采集完整率
+outputs:
+  - name: calculation
+    type: markdown
+    desc: 对象口径、线损率计算与可信度校验
+  - name: anomaly
+    type: markdown
+    desc: 异常类型判定、疑似原因与核查建议
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: benchmark_rate_zone
+    type: number
+    default: 3.0
+    desc: 分区维度线损率合理区间上限（百分比）
+    needsBusinessConfirmation: true
+  - key: benchmark_rate_voltage
+    type: number
+    default: 3.5
+    desc: 分压维度线损率合理区间上限（百分比）
+    needsBusinessConfirmation: true
+  - key: benchmark_rate_line
+    type: number
+    default: 4.0
+    desc: 分线维度线损率合理区间上限（百分比）
+    needsBusinessConfirmation: true
+  - key: benchmark_rate_station
+    type: number
+    default: 5.0
+    desc: 分台区维度线损率合理区间上限（百分比）
+    needsBusinessConfirmation: true
+  - key: delta_threshold_pp
+    type: number
+    default: 1.0
+    desc: 环比或同比突变阈值（百分点）
+    needsBusinessConfirmation: true
+  - key: completeness_min
+    type: number
+    default: 95.0
+    desc: 采集完整率下限（百分比）
+    needsBusinessConfirmation: true
+  - key: continuous_months
+    type: number
+    default: 3
+    desc: 判定持续超标所需的连续期数
+    needsBusinessConfirmation: true
+  - key: meter_relation_valid_days
+    type: number
+    default: 180
+    desc: 户变关系版本有效期（天）
+    needsBusinessConfirmation: true

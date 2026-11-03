@@ -1,0 +1,46 @@
+# 渲染结构测试：只判章节与字段是否齐全，不判语义质量
+cases:
+  - id: R-01
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      background: 示例文本
+      necessity: 示例文本
+      plan_content: 示例文本
+      cost_amount: 86
+      cost_tax: 含税
+      schedule: 示例文本
+      request_items: [{请示内容: 示例, 期望批复: 示例}]
+      attachments: [{附件名称: 示例, 份数: 示例}]
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "background", "necessity", "plan_content", "schedule", "request_items"]
+      mustFlagMissing: []
+  - id: R-02
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      background: 示例文本
+      necessity: 示例文本
+      plan_content: 示例文本
+      schedule: 示例文本
+      request_items: [{请示内容: 示例, 期望批复: 示例}]
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "background", "necessity", "plan_content", "schedule", "request_items"]
+      mustFlagMissing: []
+  - id: R-03
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      background: 示例文本
+      necessity: 示例文本
+      plan_content: 示例文本
+      schedule: 示例文本
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "background", "necessity", "plan_content", "schedule", "request_items"]
+      mustFlagMissing: ["request_items"]

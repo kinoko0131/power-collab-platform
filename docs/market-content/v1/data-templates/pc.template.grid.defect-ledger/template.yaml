@@ -1,0 +1,113 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1；本文件为内容层源资产，随 .trtpl 分发。
+# 禁止写入 template.json 的服务端字段（status/review/files/signature/时间戳）。
+schemaVersion: "1.0"
+id: pc.template.grid.defect-ledger
+name:
+  zh-CN: 缺陷台账数据模板
+version: 1.0.0
+summary:
+  zh-CN: 设备缺陷台账字段定义、消缺时限判定与及时率/闭环率计算，含脏数据清洗规则
+description:
+  zh-CN: 定义设备缺陷台账的字段、类型、必填、取值范围与来源系统，给出消缺及时率与闭环率公式、阈值判定与脏数据清洗规则。时限与比例阈值统一从 config 读取，未配置时使用示例默认值并标注“示例值，需业务确认”。
+category:
+  primary: "TPL-C-06"
+  secondary:
+    - "TPL-F-04"
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+variables:
+  - key: period
+    label:
+      zh-CN: 统计周期
+    type: text
+    required: true
+    placeholder: 2026-01 至 2026-12
+    help: 写统计起止年月，与台账 discover_time 一致
+  - key: unit_name
+    label:
+      zh-CN: 填报单位
+    type: text
+    required: true
+  - key: device_scope
+    label:
+      zh-CN: 设备口径
+    type: text
+    required: true
+    help: 设备台数统计口径，须与缺陷统计同一时点
+  - key: data_date
+    label:
+      zh-CN: 数据截止日
+    type: date
+    required: true
+  - key: include_repeat
+    label:
+      zh-CN: 是否标记重复缺陷
+    type: bool
+    required: false
+    default: true
+  - key: compiler
+    label:
+      zh-CN: 编制人
+    type: person
+    required: false
+  - key: reviewer
+    label:
+      zh-CN: 审核人
+    type: person
+    required: false
+renderEngine: md-v1
+config:
+  - key: t_critical_h
+    type: number
+    default: 24
+    desc: 危急缺陷消缺时限（小时）
+    needsBusinessConfirmation: true
+  - key: t_serious_d
+    type: number
+    default: 7
+    desc: 严重缺陷消缺时限（天）
+    needsBusinessConfirmation: true
+  - key: t_general_d
+    type: number
+    default: 30
+    desc: 一般缺陷消缺时限（天）
+    needsBusinessConfirmation: true
+  - key: timely_rate_target
+    type: number
+    default: 95
+    desc: 消缺及时率目标（百分比）
+    needsBusinessConfirmation: true
+  - key: closure_rate_target
+    type: number
+    default: 95
+    desc: 缺陷闭环率目标（百分比）
+    needsBusinessConfirmation: true
+  - key: overdue_warn_h
+    type: number
+    default: 12
+    desc: 超期预警提前时长（小时）
+    needsBusinessConfirmation: true
+  - key: repeat_window_months
+    type: number
+    default: 12
+    desc: 重复缺陷统计窗口（月）
+    needsBusinessConfirmation: true
+  - key: repeat_limit
+    type: number
+    default: 2
+    desc: 窗口内允许的重复缺陷次数
+    needsBusinessConfirmation: true
+  - key: data_completeness_min
+    type: number
+    default: 95
+    desc: 关键字段完整率下限（百分比）
+    needsBusinessConfirmation: true
+tags:
+  - 缺陷台账
+  - 消缺时限
+  - 闭环率
+  - 数据模板
+changeNote: 首版：字段定义与 §4 阈值口径统一，业务阈值迁入 config[]，均为示例值需业务确认。

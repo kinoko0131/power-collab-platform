@@ -1,0 +1,93 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段仅在发布时由 manifest.json 承载，源资产不伪造 signature。
+schemaVersion: "1.0"
+id: pc.skill.ppt.project-proposal
+name:
+  zh-CN: 项目立项 / 可研汇报
+version: 1.0.0
+summary:
+  zh-CN: 按必要性—方案比选—投资—效益—进度—风险—决策组织立项/可研汇报，缺关键参数时强制“暂不推荐”
+description:
+  zh-CN: 把项目立项或可研材料组织成决策型汇报大纲与逐页文案，按必要性、方案比选、投资估算、效益测算、进度、风险、决策顺序展开；关键参数缺失时不替用户下结论，输出“暂不推荐”与补测清单。
+whenToUse:
+  - 生成项目立项或可研汇报大纲与逐页文案
+  - 比较两到三个建设方案的投资、工期与风险
+  - 把投资估算分项与效益测算整理成决策材料
+  - 为评审会准备必要性、进度与风险页面
+whenNotToUse:
+  - 只做投资估算表计算时转入造价或财务流程
+  - 需要正式评审意见或批复文件时转线下评审
+  - 撰写经营分析或安全宣讲时用对应 Skill
+scope:
+  - market
+defaultScope: market
+tags:
+  - 项目立项
+  - 可研
+  - 方案比选
+  - 投资估算
+  - 电网基建
+  - 决策汇报
+category: office
+classification: L2
+inputs:
+  - name: project
+    type: json
+    required: true
+    desc: 项目名称、类型、建设内容、现状问题与建设必要性
+  - name: options
+    type: json
+    required: false
+    desc: 候选方案的技术参数、投资分项、工期与停电影响
+  - name: benefits
+    type: json
+    required: false
+    desc: 效益测算口径与基础数据，如增供电量、降损、减员
+  - name: constraints
+    type: string
+    required: false
+    desc: 评审要求、页数上限、决策事项与禁用表述
+outputs:
+  - name: outline
+    type: markdown
+    desc: 页序与决策链大纲
+  - name: slides
+    type: markdown
+    desc: 逐页文案，含参数缺失项与补测建议
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: default_slide_cap
+    type: number
+    default: 12
+    desc: 未提供页数上限时的起草基准（页）
+    needsBusinessConfirmation: true
+  - key: estimate_accuracy_pct
+    type: number
+    default: 10
+    desc: 投资估算的参考精度（%），不替代企业现行精度要求
+    needsBusinessConfirmation: true
+  - key: sensitivity_investment_pct
+    type: number
+    default: 10
+    desc: 投资敏感性分析的默认步长（%）
+    needsBusinessConfirmation: true
+  - key: sensitivity_load_pct
+    type: number
+    default: 5
+    desc: 电量或负荷敏感性分析的默认步长（%）
+    needsBusinessConfirmation: true
+  - key: decision_days
+    type: number
+    default: 10
+    desc: 补测或复评的默认时限（工作日）
+    needsBusinessConfirmation: true
+  - key: max_comparison_options
+    type: number
+    default: 3
+    desc: 单页方案比选可容纳的最大方案数（个）
+    needsBusinessConfirmation: false

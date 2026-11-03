@@ -1,0 +1,106 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1（内容层元数据，作者写）
+schemaVersion: "1.0"
+id: pc.template.official.request
+name:
+  zh-CN: 请示模板
+version: 1.0.0
+summary:
+  zh-CN: 向上级请求指示或批准的一文一事请示骨架
+description:
+  zh-CN: 请示类公文骨架，强制一文一事、单一主送、不抄送下级；含事项背景、依据、拟办方案、费用测算与请示事项，结尾固定“妥否，请批示”。
+category:
+  primary: TPL-C-01
+  secondary: [TPL-F-01]
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+inputs:
+  - name: matter
+    type: string
+    required: true
+    desc: 请示事项，须单一
+outputs:
+  - name: document
+    type: markdown
+    desc: 按骨架填写的公文或方案正文
+variables:
+  - key: issuing_org
+    label:
+      zh-CN: 发文机关全称
+    type: text
+    required: true
+    placeholder: "如：XX供电公司"
+    help: "与印章名称一致"
+  - key: matter
+    label:
+      zh-CN: 请示事项
+    type: text
+    required: true
+    placeholder: "单一事项"
+    help: "一文一事"
+  - key: addressee
+    label:
+      zh-CN: 主送机关全称
+    type: text
+    required: true
+    placeholder: "直接上级"
+    help: "只写一个主送机关"
+  - key: background
+    label:
+      zh-CN: 事项背景
+    type: text
+    required: true
+    placeholder: "上级要求、现场问题、检测结论"
+    help: "注明依据名称与时间"
+  - key: necessity
+    label:
+      zh-CN: 必要性与依据
+    type: text
+    required: true
+    placeholder: "不办的影响、办理依据"
+    help: "引用全称与文号"
+  - key: plan_content
+    label:
+      zh-CN: 拟办方案
+    type: text
+    required: true
+    placeholder: "做什么、范围、标准"
+  - key: cost_amount
+    label:
+      zh-CN: 费用测算
+    type: number
+    required: false
+    placeholder: "单位：万元"
+    help: "无测算依据写待补"
+  - key: cost_tax
+    label:
+      zh-CN: 含税口径
+    type: enum
+    required: false
+    options: [含税, 不含税]
+    help: "选项：含税、不含税"
+  - key: schedule
+    label:
+      zh-CN: 实施安排
+    type: text
+    required: true
+    placeholder: "起止时间、关键节点"
+  - key: request_items
+    label:
+      zh-CN: 请示事项
+    type: table
+    required: true
+    columns: [请示内容, 期望批复]
+    help: "列：请示内容、期望批复"
+  - key: attachments
+    label:
+      zh-CN: 附件
+    type: table
+    required: false
+    columns: [附件名称, 份数]
+    help: "列：附件名称、份数"
+renderEngine: md-v1
+tags: [公文, 请示, 上行文]
+changeNote: v1 初始版本，由散装骨架转为正式模板资产
