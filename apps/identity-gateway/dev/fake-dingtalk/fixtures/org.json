@@ -1,0 +1,28 @@
+{
+  "corpId": "ding-demo-corp",
+  "appKey": "mock-app-key",
+  "appSecret": "mock-app-secret",
+  "departments": [
+    { "dept_id": 1, "name": "示例集团", "parent_id": 0 },
+    { "dept_id": 7, "name": "研发部", "parent_id": 1 },
+    { "dept_id": 8, "name": "运维组", "parent_id": 7 }
+  ],
+  "users": [
+    {
+      "userid": "u-1001",
+      "unionid": "un-1001",
+      "name": "张三",
+      "title": "高级工程师",
+      "dept_id_list": [7],
+      "active": true
+    },
+    {
+      "userid": "u-1002",
+      "unionid": "un-1002",
+      "name": "李四",
+      "title": "实习生",
+      "dept_id_list": [8],
+      "active": true
+    }
+  ]
+}
