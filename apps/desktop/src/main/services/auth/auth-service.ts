@@ -156,12 +156,19 @@ export class AuthService {
       });
       const deptPath = this.resolveDeptPath(orgSnapshot, user, orgName);
 
+      // 取消可能发生在换取凭证/同步组织等前置 await 期间：建会话前先判定
+      if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
       const session = await this.options.sessions.establish({
         user,
         orgId,
         deptPath,
         tokens,
       });
+      // 取消落在 establish 落盘 await 期间：丢弃刚建立的会话，避免半成品会话残留
+      if (isAborted(options.signal)) {
+        await this.options.sessions.discard();
+        throw new DomainError('AUTH-2005');
+      }
       this.options.sessions.recordSuccess();
       this.options.logger.log({
         level: 'info',
@@ -222,9 +229,22 @@ export class AuthService {
         result: await this.establishFromGateway(result.identity, orgSnapshot, false, signal),
       };
     } catch (error) {
-      this.recordLoginFailure(error);
-      throw error;
+      // 用户取消时底层抛 AbortError：统一收尾为 AUTH-2005，且不计入失败计数
+      throw this.normalizeCancel(error, signal);
     }
+  }
+
+  /**
+   * 把取消信号/AbortError 归一为领域错误 AUTH-2005，其余错误原样透传（保留网关码）。
+   * 取消不计入失败计数：recordLoginFailure 已对 AUTH-2005 跳过。
+   */
+  private normalizeCancel(error: unknown, signal?: AbortSignal): unknown {
+    const normalized =
+      isAborted(signal) || (error instanceof Error && error.name === 'AbortError')
+        ? new DomainError('AUTH-2005')
+        : error;
+    this.recordLoginFailure(normalized);
+    return normalized;
   }
 
   /**
@@ -354,8 +374,8 @@ export class AuthService {
       const orgSnapshot = await this.resolveOrgSnapshot(identity, false);
       return await this.establishFromGateway(identity, orgSnapshot, false, options.signal);
     } catch (error) {
-      this.recordLoginFailure(error);
-      throw error;
+      // 设备码轮询/等待授权被取消时同为 AUTH-2005，避免把 AbortError 直接冒到 IPC
+      throw this.normalizeCancel(error, options.signal);
     }
   }
 
