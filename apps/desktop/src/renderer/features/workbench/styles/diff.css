@@ -46,10 +46,6 @@
   color: var(--pc-text);
 }
 
-.pc-diff__cp-note {
-  color: #9aa3ad;
-}
-
 .pc-diff__body {
   flex: 1;
   min-height: 0;

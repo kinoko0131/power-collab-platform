@@ -34,6 +34,9 @@ import {
   fsWatch,
   isAgentEventName,
   isAppError,
+  marketInstall,
+  marketInvoke,
+  marketList,
   modelChat,
   modelList,
   projectList,
@@ -140,6 +143,14 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
         diffId: 'diff-1',
         checkpointId: 'ckpt-1',
       };
+    case marketInstall.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello' };
+    case marketInvoke.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        packageId: 'pc.plugin.hello',
+        commandId: 'greet',
+      };
     case modelList.name:
       return { traceId: VALID_TRACE_ID };
     case settingsGet.name:
@@ -171,9 +182,10 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 40 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）= 40
-    expect(IPC_CHANNELS).toHaveLength(40);
+  it('登记 43 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
+    // + 3（M1 市场: market.list/install/invoke）= 43
+    expect(IPC_CHANNELS).toHaveLength(43);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -233,6 +245,56 @@ describe('响应 schema', () => {
   });
 });
 
+describe('市场列表响应 schema（v0.11 可选字段）', () => {
+  /** 既有 6 字段基线：不含两个新增可选字段时也必须能解析 */
+  const baseItem = {
+    packageId: 'pc.plugin.pro',
+    name: 'Pro 插件',
+    version: '1.0.0',
+    summary: '一句话用途',
+    installed: false,
+    installedVersion: null,
+  };
+
+  it('含 requiredLicense 与已安装条目的 commands 时解析通过，且字段不被 strip', () => {
+    const parsed = marketList.response.parse({
+      items: [
+        {
+          ...baseItem,
+          installed: true,
+          installedVersion: '1.0.0',
+          requiredLicense: 'license.pro',
+          commands: [{ id: 'greet', title: '打招呼' }],
+        },
+      ],
+    });
+
+    // parse 是响应唯一校验边界（preload parseIpcResult），此处直接证明字段能活到渲染层
+    expect(parsed.items[0]?.requiredLicense).toBe('license.pro');
+    expect(parsed.items[0]?.commands).toEqual([{ id: 'greet', title: '打招呼' }]);
+  });
+
+  it('不含两个可选字段时解析通过，向后兼容既有 6 字段条目', () => {
+    const parsed = marketList.response.parse({ items: [baseItem] });
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]?.requiredLicense).toBeUndefined();
+    expect(parsed.items[0]?.commands).toBeUndefined();
+  });
+
+  it('commands 只允许出现在已安装条目', () => {
+    const commands = [{ id: 'greet', title: '打招呼' }];
+
+    expect(marketList.response.safeParse({ items: [{ ...baseItem, commands }] }).success).toBe(
+      false,
+    );
+    expect(
+      marketList.response.safeParse({
+        items: [{ ...baseItem, installed: true, installedVersion: '1.0.0', commands }],
+      }).success,
+    ).toBe(true);
+  });
+});
+
 describe('统一结果信封', () => {
   it('createIpcResultSchema 校验成功 value，并拒绝缺 error 的失败分支', () => {
     const schema = createIpcResultSchema(appGetVersion);
@@ -261,6 +323,14 @@ describe('统一结果信封', () => {
 });
 
 describe('错误码注册表', () => {
+  it('基线 129 个码，其中市场域 9 个（spec/47 §6.4 规划 20 的 M1 子集）', () => {
+    // 120（HEAD 基线：ASTER 103 + AUTH 13 + ORG 4）+ 9 个 ASTER-MKT-* = 129
+    expect(ERROR_CODES).toHaveLength(129);
+    expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-MKT-'))).toHaveLength(9);
+    // 元数据与码必须一一对应，零缺口
+    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(129);
+  });
+
   it('每个错误码都有中文文案、恢复动作与布尔可重试标记', () => {
     expect(Object.keys(ERROR_REGISTRY)).toHaveLength(ERROR_CODES.length);
 

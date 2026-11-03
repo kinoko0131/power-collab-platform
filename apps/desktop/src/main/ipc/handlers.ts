@@ -36,6 +36,9 @@ import {
   fsWatch,
   modelChat,
   modelList,
+  marketInstall,
+  marketInvoke,
+  marketList,
   projectList,
   sessionCreate,
   sessionList,
@@ -145,6 +148,12 @@ export interface HostServiceAdapters {
     readonly status?: HostCall<z.infer<typeof updateStatus.request>>;
     readonly download?: HostCall<z.infer<typeof updateDownload.request>>;
     readonly install?: HostCall<z.infer<typeof updateInstall.request>>;
+  };
+  /** M1 市场端口：列表/安装/调用；未注入时三条市场通道返回 UNIMPLEMENTED */
+  readonly market?: {
+    readonly list?: HostCall<z.infer<typeof marketList.request>>;
+    readonly install?: HostCall<z.infer<typeof marketInstall.request>>;
+    readonly invoke?: HostCall<z.infer<typeof marketInvoke.request>>;
   };
 }
 
@@ -424,5 +433,8 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [updateStatus.name, bind(updateStatus, host, (h) => h.update?.status)],
     [updateDownload.name, bind(updateDownload, host, (h) => h.update?.download)],
     [updateInstall.name, bind(updateInstall, host, (h) => h.update?.install)],
+    [marketList.name, bind(marketList, host, (h) => h.market?.list)],
+    [marketInstall.name, bind(marketInstall, host, (h) => h.market?.install)],
+    [marketInvoke.name, bind(marketInvoke, host, (h) => h.market?.invoke)],
   ]);
 }

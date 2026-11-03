@@ -748,11 +748,6 @@
   font-size: 12.5px;
 }
 
-.pc-panel__note {
-  font-size: 11px;
-  color: #9aa3ad;
-}
-
 /* ---------- 页面头（diff / terminal / settings 共用） ---------- */
 .pc-pagehead {
   display: flex;

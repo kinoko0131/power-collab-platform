@@ -9,7 +9,7 @@
  */
 import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
 import type { UpdateCheckRequest, UpdateInstallRequest } from '@aster/contracts';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
@@ -26,10 +26,7 @@ import { registerIpcRouter } from './ipc/router.js';
 import { createRevokeRetryHook } from './services/auth/index.js';
 import type { RevokeRetryHook } from './services/auth/index.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
-import {
-  createApiKeySettings,
-  type ApiKeySettings,
-} from './services/settings/api-key-settings.js';
+import { createApiKeySettings, type ApiKeySettings } from './services/settings/api-key-settings.js';
 import { createElectronSafeStorageBackend } from './services/settings/electron-safe-storage.js';
 import { createSecretStore } from './services/settings/secret-store.js';
 import {
@@ -155,14 +152,18 @@ async function start(): Promise<void> {
   const appRoot = app.getAppPath();
   // dist/main → 仓库根，仅开发态用于向上探测资源
   const repoRootFromDist = path.resolve(entryDir, '..', '..', '..', '..');
-  const configManifestPath = app.isPackaged
+  // 实测 Electron 在 `electron <script>` 直启时也会把 app.isPackaged 置 true（defaultApp 仍为 true），
+  // 若只看 app.isPackaged 会把开发态误判为打包态，身份装配随之 fail-closed。
+  // 打包产物 defaultApp 恒为 false，因此用两者合一判定，既保留生产 fail-closed 又不误伤 dev。
+  const packaged = app.isPackaged && process.defaultApp !== true;
+  const configManifestPath = packaged
     ? path.join(appRoot, 'config', 'external-deps.manifest.json')
     : (firstExisting([
         path.join(appRoot, 'config', 'external-deps.manifest.json'),
         path.join(repoRootFromDist, 'config', 'external-deps.manifest.json'),
         path.resolve(process.cwd(), 'config', 'external-deps.manifest.json'),
       ]) ?? path.join(appRoot, 'config', 'external-deps.manifest.json'));
-  const fixturesRoot = app.isPackaged
+  const fixturesRoot = packaged
     ? undefined
     : firstExisting([
         path.resolve(process.cwd(), 'fixtures', 'mock', 'dingtalk-oidc'),
@@ -174,7 +175,7 @@ async function start(): Promise<void> {
   try {
     // 启动时解析一次，结果直接注入 AuthService；IPC 通道不再重复解析
     const runtime = await assembleAuth({
-      isPackaged: app.isPackaged,
+      isPackaged: packaged,
       configManifestPath,
       ...(fixturesRoot === undefined ? {} : { fixturesRoot }),
       dir: path.join(app.getPath('userData'), 'auth'),
@@ -225,6 +226,32 @@ async function start(): Promise<void> {
   // 预热快照，使同步的 model.list() 启动即可用（失败不阻塞启动，由 settings.get 暴露错误）
   await settingsBridge.prime();
 
+  // M1 市场端口：仅在明确配置网关节点的开发/联调环境接线；
+  // 安装源与信任公钥从 examples/m1-market 读取，生产打包态不注入（后续由市场服务下发）。
+  const gatewayBaseUrl = process.env['ASTER_IDP_GATEWAY_BASE_URL'];
+  // 审计上报必须同时配置后台地址；缺任一项则市场整体不接线，避免出现无中心证据的操作
+  const adminBaseUrl = process.env['ASTER_ADMIN_BASE_URL'];
+  const marketRoot = path.join(repoRootFromDist, 'examples', 'm1-market');
+  const marketKeyPath = path.join(marketRoot, 'keys', 'm1-test-key.pub');
+  const marketCatalogDir = path.join(marketRoot, 'plugins', 'hello-world');
+  const market =
+    gatewayBaseUrl === undefined ||
+    adminBaseUrl === undefined ||
+    !existsSync(marketKeyPath) ||
+    !existsSync(marketCatalogDir)
+      ? undefined
+      : {
+          gatewayBaseUrl,
+          adminBaseUrl,
+          tokenProvider: () => authRuntime?.sessions.currentSession()?.accessToken ?? null,
+          installRoot: path.join(userData, 'market', 'plugins'),
+          catalogSourceDir: marketCatalogDir,
+          auditFile: path.join(userData, 'market', 'audit', 'market.jsonl'),
+          // 只放行 M1 样例包的授权根，不再使用启动目录（process.cwd()）这种全量放行
+          allowedFileRoots: [marketRoot],
+          trustedKeys: { 'm1-test-key': readFileSync(marketKeyPath, 'utf8') },
+        };
+
   const host = createHostAdapters({
     recentStorePath: path.join(userData, 'recent-projects.json'),
     agentStateRoot: path.join(userData, 'agent-state'),
@@ -244,6 +271,7 @@ async function start(): Promise<void> {
     onStoreCorrupt: () => {
       logger.warn('workspace.store_corrupt', { code: 'ASTER-WORKSPACE-STORE-CORRUPT' });
     },
+    ...(market === undefined ? {} : { market }),
   });
   hostAdapters = host;
 

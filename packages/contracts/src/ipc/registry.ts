@@ -19,13 +19,7 @@ import {
   agentUnsubscribeEvents,
 } from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
-import {
-  authLogin,
-  authLoginCancel,
-  authLogout,
-  authMe,
-  authStartupState,
-} from './auth.js';
+import { authLogin, authLoginCancel, authLogout, authMe, authStartupState } from './auth.js';
 import { projectList, sessionCreate, sessionList, sessionLoad, sessionRename } from './product.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
@@ -45,10 +39,12 @@ import {
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
+import { marketInstall, marketInvoke, marketList } from './market.js';
 import { updateCheck, updateDownload, updateInstall, updateStatus } from './update.js';
 
 /**
- * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model → K8 update。
+ * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model → K8 update
+ * → M1 市场最小闭环（list/install/invoke）。
  * 数组内只允许标识符，注释必须放在数组外：`gate:ipc-ledger` 按顶层逗号切分，
  * 行内注释会被当作无法解析的通道定义。
  */
@@ -93,6 +89,9 @@ export const IPC_CHANNELS = [
   updateStatus,
   updateDownload,
   updateInstall,
+  marketList,
+  marketInstall,
+  marketInvoke,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

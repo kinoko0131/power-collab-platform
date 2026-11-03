@@ -49,7 +49,8 @@ export function createDiffView(handlers: DiffViewHandlers): DiffView {
     attrs: { 'aria-label': 'diff 内容' },
   });
   const empty = el('div', { className: 'pc-diff__empty' });
-  empty.append(el('h2', { text: t('diff.title') }), el('p', { text: t('diff.empty') }));
+  // D-01：页面标题已说明主题，空状态只留一句
+  empty.append(el('p', { text: t('diff.empty') }));
   body.append(empty, filePane, diffPane);
   element.append(header, status, checkpoint, body);
 
@@ -180,11 +181,11 @@ function renderStatus(
 }
 
 function renderCheckpoint(slot: HTMLElement, diff: DiffProposal): void {
+  // D-02：只留标签 + id，锚点说明由页头副标题承担
   slot.replaceChildren(
     icon('file'),
     el('span', { className: 'pc-diff__cp-label', text: t('diff.checkpoint') }),
     el('code', { text: diff.checkpointId }),
-    el('span', { className: 'pc-diff__cp-note', text: '应用为原子操作；回退以此回退点为锚。' }),
   );
 }
 
@@ -199,13 +200,8 @@ function renderFileDiff(
     return;
   }
   const head = el('div', { className: 'pc-diffpane__head' });
-  head.append(
-    el('span', { className: 'pc-diffpane__path', text: file.path }),
-    el('span', {
-      className: 'pc-diffpane__stat',
-      text: `${t(`diff.${file.status}`)} · +${String(file.additions)} -${String(file.deletions)}`,
-    }),
-  );
+  // D-03：面板头只留路径，行数由左侧文件列表承担
+  head.append(el('span', { className: 'pc-diffpane__path', text: file.path }));
   slot.appendChild(head);
   if (file.binary) {
     slot.appendChild(el('p', { className: 'pc-diffpane__binary', text: t('diff.binary') }));
@@ -219,13 +215,16 @@ function renderFileDiff(
 function renderHunk(hunk: DiffFile['hunks'][number], handlers: DiffViewHandlers): HTMLElement {
   const hunkBox = el('div', { className: 'pc-hunk' });
   const bar = el('div', { className: 'pc-hunk__bar' });
-  bar.append(
-    el('code', { className: 'pc-hunk__header', text: hunk.header }),
-    el('span', {
-      className: `pc-badge pc-badge--hunk pc-badge--hunk-${hunk.decision}`,
-      text: t(`diff.hunk.${hunk.decision}`),
-    }),
-  );
+  bar.append(el('code', { className: 'pc-hunk__header', text: hunk.header }));
+  // D-04：未决策的块不显示状态徽标，只有接受/拒绝后的结果才值得标注
+  if (hunk.decision !== 'pending') {
+    bar.append(
+      el('span', {
+        className: `pc-badge pc-badge--hunk pc-badge--hunk-${hunk.decision}`,
+        text: t(`diff.hunk.${hunk.decision}`),
+      }),
+    );
+  }
   const accept = el('button', {
     className: 'pc-btn pc-btn--tiny pc-btn--ghost',
     text: t('diff.hunk.accept'),

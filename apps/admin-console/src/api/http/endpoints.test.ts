@@ -34,8 +34,15 @@ describe('前端端点与契约一致性', () => {
     }
   });
 
-  it('契约端点总数与前端使用数一致，没有契约外路径', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(USED.length);
+  it('契约端点共 13 条，前端未使用的只有数据面写入端点 POST /market/audit/events', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(13);
+    // 逐条列出前端未使用的端点名，避免以后只改数字而漏掉新增端点
+    const unused = ADMIN_ENDPOINTS.filter(
+      (endpoint) => !USED.some((used) => used.id === endpoint.id),
+    );
+    expect(unused.map((endpoint) => `${endpoint.id} ${endpoint.method} ${endpoint.path}`)).toEqual([
+      'marketAuditWrite POST /market/audit/events',
+    ]);
   });
 
   it('路径参数按契约模板编码，含斜杠的 id 不会破坏路由', () => {

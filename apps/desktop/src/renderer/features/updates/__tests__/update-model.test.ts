@@ -87,11 +87,16 @@ describe('deriveUpdateDecision 六态', () => {
     expect(viewOf(status('managed', { managed: true }))).toBeNull();
   });
 
-  it('ready 文案与主操作对齐截图形态', () => {
+  it('ready 只留标题与「重启并更新」，正文不再解释', () => {
     const view = viewOf(status('downloaded'));
     expect(view?.title).toBe('更新就绪');
-    expect(view?.body).toBe('点击重启以更新');
-    expect(view?.primary).toMatchObject({ label: '更新', action: 'install', disabled: false });
+    // U-01：下载已完成属于隐性事实，不再用正文复述
+    expect(view?.body).toBe('');
+    expect(view?.primary).toMatchObject({
+      label: '重启并更新',
+      action: 'install',
+      disabled: false,
+    });
     expect(view?.canClose).toBe(true);
   });
 

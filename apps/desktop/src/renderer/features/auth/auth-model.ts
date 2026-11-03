@@ -26,6 +26,8 @@ export interface AuthAction {
   readonly kind: AuthActionKind;
   readonly disabled: boolean;
   readonly disabledReason: string | null;
+  /** 补充说明以 tooltip 形式出现，不占正文行 */
+  readonly tooltip: string | null;
 }
 
 export interface AuthView {
@@ -95,10 +97,15 @@ export function errorCopyOf(code: string | null): ErrorCopy {
 function primary(
   kind: AuthActionKind,
   label: string,
-  disabled = false,
-  reason: string | null = null,
+  options: { disabled?: boolean; reason?: string | null; tooltip?: string | null } = {},
 ): AuthAction {
-  return { kind, label, disabled, disabledReason: reason };
+  return {
+    kind,
+    label,
+    disabled: options.disabled ?? false,
+    disabledReason: options.reason ?? null,
+    tooltip: options.tooltip ?? null,
+  };
 }
 
 /**
@@ -139,8 +146,9 @@ export function deriveAuthView(state: AuthState): AuthView {
         phase: 'unauthenticated',
         title: t('auth.unauth.title'),
         body: t('auth.unauth.body'),
-        hint: degradedHint ?? t('auth.login.hint'),
-        primary: primary('login', t('auth.login')),
+        // L-03：登录方式说明改为按钮 tooltip，正文只留降级提示
+        hint: degradedHint,
+        primary: primary('login', t('auth.login'), { tooltip: t('auth.login.hint') }),
         secondary: null,
         tone: 'brand',
         busy: false,
@@ -151,14 +159,14 @@ export function deriveAuthView(state: AuthState): AuthView {
         phase: 'authorizing',
         title: t('auth.authorizing.title'),
         body: t('auth.authorizing.body'),
-        hint: degradedHint ?? t('auth.authorizing.hint'),
+        // L-06：等待期提示挂在「取消」按钮上
+        hint: degradedHint,
         primary: null,
-        secondary: primary(
-          'cancel',
-          t('auth.cancel'),
-          !state.cancelAvailable,
-          state.cancelAvailable ? null : t('auth.cancel.unavailable'),
-        ),
+        secondary: primary('cancel', t('auth.cancel'), {
+          disabled: !state.cancelAvailable,
+          reason: state.cancelAvailable ? null : t('auth.cancel.unavailable'),
+          tooltip: state.cancelAvailable ? t('auth.authorizing.hint') : null,
+        }),
         tone: 'brand',
         busy: true,
       };

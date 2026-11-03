@@ -21,6 +21,9 @@ import type { HostServiceAdapters } from '../ipc/handlers.js';
 import type { ApprovalGateway } from '../agent/approval-service.js';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { createAgentStateStore, type AgentStateStore } from './agent-state-store.js';
+import { createMarketHost, type MarketHost } from './market-host.js';
+import { createMarketAuditSink } from './market-audit.js';
+import { ExtensionHost } from '@aster/extension-host';
 import {
   createAgentTurnHost,
   type AgentTurnPort,
@@ -57,6 +60,21 @@ export interface HostAdapterOptions {
   readonly proposePatch?: ProposePatchPort;
   /** 测试可注入状态存储；生产使用真实 JSON 存储 */
   readonly agentStore?: AgentStateStore;
+  /** M1 市场端口的装配参数；未配置时市场三条通道保持 UNIMPLEMENTED */
+  readonly market?: MarketAdapterOptions;
+}
+
+export interface MarketAdapterOptions {
+  readonly gatewayBaseUrl: string;
+  /** 管理后台基址：市场三条审计由主进程带当前会话上报 */
+  readonly adminBaseUrl: string;
+  readonly tokenProvider: () => string | null;
+  readonly installRoot: string;
+  /** M1 安装源目录：当前仅支持目录型 hello-world 包 */
+  readonly catalogSourceDir: string;
+  readonly auditFile: string;
+  readonly allowedFileRoots: readonly string[];
+  readonly trustedKeys: Readonly<Record<string, string>>;
 }
 
 export interface HostAdapters extends HostServiceAdapters {
@@ -160,7 +178,32 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     };
   };
 
-  return {
+  const marketExtensionHost =
+    options.market === undefined
+      ? undefined
+      : new ExtensionHost({
+          installRoot: options.market.installRoot,
+          allowedFileRoots: options.market.allowedFileRoots,
+          trustedKeys: options.market.trustedKeys,
+          // 沙箱子进程入口与 main bundle 同目录（构建时复制，见 scripts/build.mjs）
+          sandboxWorkerPath: join(__dirname, 'sandbox-worker.cjs'),
+          auditSink: createMarketAuditSink({
+            auditFile: options.market.auditFile,
+            adminBaseUrl: options.market.adminBaseUrl,
+            tokenProvider: options.market.tokenProvider,
+          }),
+        });
+  const marketHost: MarketHost | undefined =
+    options.market === undefined || marketExtensionHost === undefined
+      ? undefined
+      : createMarketHost({
+          gatewayBaseUrl: options.market.gatewayBaseUrl,
+          tokenProvider: options.market.tokenProvider,
+          catalogSourceDir: options.market.catalogSourceDir,
+          extensionHost: marketExtensionHost,
+        });
+
+  const adapters = {
     project: { list: handleProjectList },
     workspace: workspaceHost.workspace,
     fs: workspaceHost.fs,
@@ -169,7 +212,10 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     sessions,
     turns,
     async dispose() {
-      await workspaceHost.dispose();
+      // 同时回收工作区 watcher 与插件沙箱 worker 池，避免宿主进程退不掉
+      await Promise.all([workspaceHost.dispose(), marketExtensionHost?.dispose()]);
     },
   };
+  // exactOptionalPropertyTypes 下不能把 market: undefined 塞进可选字段，分两支返回
+  return marketHost === undefined ? adapters : { ...adapters, market: marketHost };
 }

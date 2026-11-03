@@ -29,6 +29,7 @@
     "gate:doctor": "node scripts/gates/doctor.mjs",
     "gate:no-skip": "node scripts/gates/no-skip.mjs",
     "gate:tests-lock": "node scripts/gates/tests-lock.mjs",
+    "verify:m1": "node scripts/verify-m1.mjs",
     "gate:ipc-ledger": "node scripts/gates/ipc-ledger.mjs",
     "gate:bridge-shape": "node scripts/gates/bridge-shape.mjs",
     "gate:secrets": "node scripts/gates/secrets.mjs",
@@ -37,10 +38,11 @@
     "gate:coverage-core": "node scripts/gates/coverage-core.mjs",
     "gate:hook-audit": "node scripts/gates/hook-audit.mjs",
     "wt": "node scripts/worktree.mjs",
-    "g0": "prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json && node scripts/gates/no-skip.mjs && node scripts/gates/tests-lock.mjs --verify && node scripts/gates/secrets.mjs && node scripts/gates/hook-audit.mjs",
+    "g0": "prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json && node scripts/gates/no-skip.mjs && node scripts/gates/tests-lock.mjs --verify && node scripts/gates/secrets.mjs && node scripts/gates/hook-audit.mjs && pnpm gate:repo-hygiene",
     "g1": "vitest run --config vitest.config.ts",
     "g1:gateway": "pnpm --filter @powercollab/identity-gateway test",
-    "gate:gates-manifest": "node scripts/gates/gates-manifest.mjs"
+    "gate:gates-manifest": "node scripts/gates/gates-manifest.mjs",
+    "gate:repo-hygiene": "node scripts/gates/repo-hygiene.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",

@@ -69,14 +69,20 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
   const contextIcon = icon('folder', 'pc-icon');
   const contextText = el('span', {
     className: 'pc-prompt__context-text',
-    text: t('empty.context'),
+    text: t('composer.workspace.pick'),
   });
   context.append(contextIcon, contextText, icon('chevron-right', 'pc-icon pc-icon--tiny'));
   context.addEventListener('click', handlers.onWorkspace);
 
   const input = el('textarea', {
     className: 'pc-prompt__input',
-    attrs: { rows: '2', placeholder: t('composer.placeholder'), 'aria-label': t('composer.aria') },
+    attrs: {
+      rows: '2',
+      placeholder: t('composer.placeholder'),
+      'aria-label': t('composer.aria'),
+      // W-02：快捷键说明收进 tooltip，不占占位符
+      title: t('composer.placeholder.title'),
+    },
   });
   input.addEventListener('input', () => {
     handlers.onDraft(input.value);
@@ -311,7 +317,7 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
     contextText.textContent =
       state.composer.attachments.length > 0
         ? `${workspace ?? t('composer.context.local')} · ${t('composer.context.files', { n: state.composer.attachments.length })}`
-        : (workspace ?? t('empty.context'));
+        : (workspace ?? t('composer.workspace.pick'));
     contextIcon.setAttribute('title', workspace ?? t('composer.context.local'));
 
     renderChips(state);

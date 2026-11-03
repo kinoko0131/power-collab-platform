@@ -22,6 +22,7 @@ import type {
 import type { AgentPingResult } from './agent-ping-schema.js';
 import type { AppHealth, AppVersion } from './app.js';
 import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js';
+import type { marketInstall, marketInvoke, marketList } from './market.js';
 import type { sessionCreate, sessionLoad, sessionRename } from './product.js';
 import type { StepOutcome, TaskView } from './task-view.js';
 import type {
@@ -156,6 +157,14 @@ export interface PreloadApi {
     status(): Promise<IpcResult<UpdateStatus>>;
     download(): Promise<IpcResult<UpdateActionResult>>;
     install(input?: RequestInput<typeof updateInstall>): Promise<IpcResult<UpdateInstallResult>>;
+  };
+  /** M1 市场最小闭环：列表 / 验签安装 / 带文件入参调用 */
+  readonly market: {
+    list(): Promise<IpcResult<z.infer<typeof marketList.response>>>;
+    install(packageId: string): Promise<IpcResult<z.infer<typeof marketInstall.response>>>;
+    invoke(
+      input: Omit<RequestInput<typeof marketInvoke>, 'traceId'>,
+    ): Promise<IpcResult<z.infer<typeof marketInvoke.response>>>;
   };
 }
 

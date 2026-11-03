@@ -40,24 +40,13 @@
   margin-bottom: 4px;
 }
 
+/* L-01：品牌位只用图形标记（60px），产品名仅由 H1 承担 */
 .pc-auth__logo {
   position: relative;
   z-index: 1;
-  justify-content: center;
-}
-
-/* 资源槽的默认 14/11px 尺寸在这里放大；文件缺失时文字标即为品牌位 */
-.pc-auth__logo .pc-brandslot__image {
   width: 60px;
   height: 60px;
-}
-
-/* 文字标是「缺失 logo」时的替代品：做字距化的词标，而不是第二行标题 */
-.pc-auth__logo .pc-brandslot__text {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--pc-text-2);
+  object-fit: contain;
 }
 
 .pc-auth__title {
@@ -74,6 +63,11 @@
   font-size: 13px;
   line-height: 1.75;
   color: var(--pc-text-2);
+}
+
+/* L-05：正文为空时隐藏，不留间距 */
+.pc-auth__body[hidden] {
+  display: none;
 }
 
 .pc-auth__actions {

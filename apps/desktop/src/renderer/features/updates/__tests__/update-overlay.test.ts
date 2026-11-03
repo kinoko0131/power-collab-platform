@@ -87,20 +87,25 @@ function makeBridge(initial: UpdateStatus) {
 }
 
 describe('更新浮层六态 DOM', () => {
-  it('ready 形态：标题、副文案、右下「更新」、右上 ×', () => {
+  it('ready 形态：标题、右下「重启并更新」、右上 ×，正文隐藏', () => {
     const { element } = cardFor(status('downloaded'));
     expect(element.getAttribute('role')).toBe('region');
     expect(element.querySelector('.pc-update__title')?.textContent).toBe('更新就绪');
-    expect(element.querySelector('.pc-update__body')?.textContent).toBe('点击重启以更新');
-    expect(element.querySelector('.pc-update__action')?.textContent).toBe('更新');
+    // U-01：正文为空时整段隐藏
+    expect((element.querySelector('.pc-update__body') as HTMLElement).hidden).toBe(true);
+    expect(element.querySelector('.pc-update__action')?.textContent).toBe('重启并更新');
     expect((element.querySelector('.pc-update__close') as HTMLButtonElement).hidden).toBe(false);
   });
 
-  it('forced 无关闭入口，警示色，主操作「更新」', () => {
+  it('forced 无关闭入口，警示色，主操作「升级」', () => {
     const { element } = cardFor(status('required', { required: true }));
     expect(element.dataset['tone']).toBe('warning');
     expect((element.querySelector('.pc-update__close') as HTMLButtonElement).hidden).toBe(true);
-    expect(element.querySelector('.pc-update__action')?.textContent).toBe('更新');
+    // U-05：强制态标题带目标版本，按钮只写动作
+    expect(element.querySelector('.pc-update__title')?.textContent).toBe(
+      '需要升级到 1.9.0 才能继续',
+    );
+    expect(element.querySelector('.pc-update__action')?.textContent).toBe('升级');
   });
 
   it('installing 无关闭入口且主操作禁用', () => {

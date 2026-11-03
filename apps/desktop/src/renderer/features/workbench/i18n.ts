@@ -10,10 +10,13 @@ const MESSAGES = {
 
   /* 登录流程：文案按主进程状态与错误码给出，界面不做「是否需要重扫」判断 */
   'auth.restoring.title': '正在恢复登录状态',
-  'auth.restoring.body': '正在确认本机登录凭证，请稍候。',
+  // L-05：状态标题已表达含义，正文留空，由视图隐藏空段落
+  'auth.restoring.body': '',
   'auth.unauth.title': '登录电力协作平台',
-  'auth.unauth.body': '使用钉钉扫码登录，身份由企业统一管理。',
+  // L-02：删掉取数方式的解释，只留身份归属（登录方式由按钮自身说明）
+  'auth.unauth.body': '身份由企业统一管理。',
   'auth.login': '钉钉扫码登录',
+  // L-03：提示不再占正文行，改为主按钮 tooltip
   'auth.login.hint': '点击后将在系统浏览器中打开钉钉授权页。',
   'auth.authorizing.title': '请在浏览器完成钉钉授权',
   'auth.authorizing.body': '授权完成后会自动返回本窗口，无需关闭页面。',
@@ -21,7 +24,8 @@ const MESSAGES = {
   'auth.cancel': '取消',
   'auth.cancel.unavailable': '宿主尚未提供取消通道',
   'auth.offline.title': '当前离线',
-  'auth.offline.body': '当前离线，稍后重试（无需重新扫码）。',
+  // L-04：标题已说明离线，正文只补出口
+  'auth.offline.body': '稍后重试，无需重新扫码。',
   'auth.retry': '重试',
   'auth.relogin': '重新登录',
   'auth.degraded.hint': '登录服务尚未接通；当前仅展示界面，不会伪造登录状态。',
@@ -29,8 +33,9 @@ const MESSAGES = {
   'auth.error.AUTH-2003.body': '当前尚未登录，请使用钉钉扫码登录。',
   'auth.error.AUTH-2004.title': '会话已过期',
   'auth.error.AUTH-2004.body': '登录状态已过期，请重新登录。',
-  'auth.error.AUTH-2008.title': '凭证已被撤销',
-  'auth.error.AUTH-2008.body': '登录凭证已被安全策略撤销。如非本人操作，请联系管理员。',
+  'auth.error.AUTH-2008.title': '凭证已被安全策略撤销',
+  // L-07：原因并入标题，「如非本人操作请联系管理员」必须保留
+  'auth.error.AUTH-2008.body': '如非本人操作，请联系管理员。',
   'auth.error.AUTH-2002.title': '无法连接身份服务',
   'auth.error.AUTH-2002.body': '网关暂不可达，请稍后重试；无需重新扫码。',
   'auth.error.AUTH-2005.title': '授权被拒绝',
@@ -84,7 +89,6 @@ const MESSAGES = {
   'sidebar.filter.placeholder': '按名称筛选',
 
   'empty.title': '今天想推进什么？',
-  'empty.context': '本地工作区 · 未选择会话',
   'empty.workspace': '本地',
   'empty.workspace.pick': '选择工作区目录',
   'empty.quick': '快捷开始',
@@ -99,7 +103,9 @@ const MESSAGES = {
   'quick.fix.prompt': '排查最近的构建失败，定位根因并给出最小修复方案。',
 
   'composer.aria': '任务输入',
-  'composer.placeholder': '描述要完成的任务，Enter 发送，Shift+Enter 换行',
+  // W-02：占位符只留任务，快捷键改由 tooltip 说明
+  'composer.placeholder': '描述任务',
+  'composer.placeholder.title': 'Enter 发送，Shift+Enter 换行',
   'composer.placeholder.gated': '先处理上方审批，再继续输入',
   'composer.send': '发送',
   'composer.send.blocked': '先输入任务描述才可发送',
@@ -161,16 +167,16 @@ const MESSAGES = {
   'task.steps': '步骤',
   'task.timeline': '工具调用时间线',
   'task.acceptance': '验收',
-  'task.no.plan': '计划尚未生成',
+  // C-03：未生成计划时只留一行等待提示
+  'task.no.plan': '等待计划',
   'task.preauth': '本任务授权',
   'task.preauth.revoke': '撤销授权',
   'task.preauth.remaining': '剩余 {time}',
   'task.preauth.note': '30 分钟内同参数调用不再询问；跨任务不继承。',
-  'timeline.empty': '还没有工具调用',
 
   'plan.title': '执行计划',
-  'plan.note': '批准后自动执行到下一个需要你决策的位置（审批或变更审阅）。',
-  'plan.summary': '共 {n} 步 · {risk}',
+  // C-04：只保留一句执行边界说明
+  'plan.note': '批准后自动执行到下一处需决策的位置。',
   'plan.approve': '批准并执行',
   'plan.reject': '取消计划',
   'plan.approved': '计划已批准',
@@ -217,36 +223,36 @@ const MESSAGES = {
   'diff.deletions': '−{n}',
 
   'terminal.title': '终端',
-  'terminal.subtitle': '命令输出只读呈现；取消会请求运行时终止进程。',
+  // T-03：取消语义移入按钮 tooltip，副标题只留只读事实
+  'terminal.subtitle': '命令输出只读呈现。',
   'terminal.empty': '还没有命令输出。审批通过的命令会显示在这里。',
-  'terminal.readonly': '只读视图 · 不能在此输入命令',
   'terminal.running': '运行中',
   'terminal.cancelled': '已取消',
   'terminal.cancel': '取消命令',
+  'terminal.cancel.hint': '取消会请求运行时终止进程。',
   'terminal.command': '命令',
   'terminal.cwd': '工作目录',
 
   'settings.title': '设置',
-  'settings.subtitle': '模型接入、能力开关与外观偏好。密钥只写入本机密钥存储。',
+  // S-01：页头不再重复分区说明；密钥存储事实移到 API Key 字段提示
   'settings.model': '模型接入',
-  'settings.model.note': 'DeepSeek 官方 API 或私有化端点；密钥不回显。',
   'settings.provider': '服务商',
   'settings.endpoint': '端点 ID',
   'settings.baseurl': 'Base URL',
   'settings.modelname': '模型名',
   'settings.apikey': 'API Key',
+  // 受保护语义：占位符必须说清"留空则不修改"
   'settings.apikey.placeholder': '粘贴新密钥（留空则不修改）',
+  'settings.apikey.hint': '密钥只写入本机密钥存储，不回显。',
   'settings.ctx': '上下文窗口上限',
   'settings.enabled': '启用该模型',
   'settings.save': '保存模型设置',
-  // M1：生产禁止自由填写 baseUrl，仅允许管理员注入的私有端点或开发态云端默认值
-  'settings.baseurlLocked':
-    '地址只读：仅允许开发态官方云端或管理员注入的私有端点，禁止填写任意公网地址',
+  // S-03：策略只出现在字段旁 info 图标的 tooltip 里
+  'settings.baseurlLocked': '地址只读，仅允许管理员注入的私有端点',
   'settings.saving': '正在保存…',
   'settings.saved': '已保存',
   'settings.keyref': '密钥引用 {ref}',
   'settings.capabilities': '插件与 Skills',
-  'settings.capabilities.note': '开关只影响本机呈现；宿主装配后立即生效。',
   'settings.plugin': '插件',
   'settings.skills': 'Skills',
   'settings.appearance': '外观与动效',
@@ -256,7 +262,6 @@ const MESSAGES = {
   'settings.motion': '动效',
   'settings.motion.full': '完整',
   'settings.motion.reduced': '降级',
-  'settings.pref.local': '外观偏好保存在本机，不写入运行时配置。',
   'settings.pref.toast': '外观偏好已更新',
 
   'palette.title': '命令面板',
@@ -271,15 +276,36 @@ const MESSAGES = {
   'palette.hint': '↑↓ 选择 · Enter 执行 · Esc 关闭',
 
   'panel.plugins.title': '插件市场',
-  'panel.plugins.body': '插件清单由宿主通道提供；当前为只读占位。',
   'panel.automations.title': '自动化',
-  'panel.automations.body': '定时任务与触发器需要宿主调度通道；当前为只读占位。',
   'panel.templates.title': '模板库',
+  // 受保护语义：点击只填入输入器，不直接发送
   'panel.templates.body': '选择一个模板会把提示词填入输入器，不会直接发送。',
   'panel.artifacts.title': '我的产物',
-  'panel.artifacts.body': '产物列表来自已完成的会话与变更记录。',
-  'panel.unavailable': '该面板的数据通道尚未接通',
-  'panel.placeholder.note': '面板已切换并保持键盘可达；数据接入后无需改动视图。',
+  // P-01 / P-02：通道未接通时只留一行事实
+  'panel.plugins.unavailable': '插件市场尚未接入',
+  'panel.automations.unavailable': '自动化尚未接入',
+
+  /* 插件市场：只保留字段标签与动作，说明进 title / aria-description */
+  'market.title': '插件市场',
+  'market.empty': '当前组织还没有可用的插件。',
+  'market.loading': '正在加载插件',
+  'market.refresh': '刷新插件列表',
+  'market.install': '安装',
+  'market.installing': '安装中…',
+  'market.installed': '已安装',
+  'market.version': '版本',
+  'market.installedVersion': '已安装版本',
+  'market.license': '许可',
+  'market.command': '命令',
+  'market.file': '文件',
+  'market.filePlaceholder': '插件可读绝对路径',
+  'market.invoke': '调用',
+  'market.invoking': '调用中…',
+  'market.result': '返回',
+  'market.invokeId': 'invokeId',
+  'market.duration': '耗时',
+  'market.retry': '重试',
+  'market.unavailable': '宿主未提供插件市场通道。',
 
   'error.title': '没有完成操作',
   'error.code': '错误码 {code}',
@@ -297,20 +323,20 @@ const MESSAGES = {
   'update.region': '软件更新',
   'update.close': '关闭更新提示',
   'update.checking.title': '正在检查更新',
-  'update.checking.body': '正在确认是否有新版本',
   'update.downloading.title': '正在下载更新',
   'update.downloading.body': '正在下载更新包',
   'update.downloading.body.progress': '{percent}% · {received} / {total}',
   'update.ready.title': '更新就绪',
-  'update.ready.body': '点击重启以更新',
+  // U-01：仅保留动作语义
+  'update.action.restart': '重启并更新',
   'update.installing.title': '正在安装更新',
-  'update.installing.body': '正在安装，请勿退出',
+  // U-03：只保留一条操作约束
+  'update.installing.body': '请勿退出。',
   'update.failed.title': '更新失败',
-  'update.failed.body': '更新未能完成，请重试',
-  'update.forced.title': '需要更新',
-  'update.forced.body': '当前版本必须升级后才能继续使用',
-  'update.forced.body.version': '必须升级到 {version} 后才能继续使用',
-  'update.action.update': '更新',
+  // U-05：强制态标题带目标版本，正文不写解释
+  'update.forced.title': '需要升级才能继续',
+  'update.forced.title.version': '需要升级到 {version} 才能继续',
+  'update.action.upgrade': '升级',
   'update.action.retry': '重试',
   'update.action.cancel': '取消',
   'update.action.installing': '安装中',

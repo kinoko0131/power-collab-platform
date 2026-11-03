@@ -223,6 +223,24 @@ const UPDATE_ERROR_CODES = [
   'ASTER-UPD-INTERNAL',
 ] as const;
 
+/**
+ * 市场域（M1）：全部沿用 spec/47 §6.4 的 20 项码表，不自创码名。
+ * M1 只实现实际触达的 9 个（install/invoke/文件快照链路），
+ * 其余 11 个（网络代理、进程池、降级、吊销、结果体量等）留待后续里程碑，
+ * 因此这里是"已实现 9 / 规划 20"的子集，不代表漏登记。
+ */
+const MARKET_ERROR_CODES = [
+  'ASTER-MKT-NOT-ENTITLED',
+  'ASTER-MKT-UNSIGNED-REJECTED',
+  'ASTER-MKT-INTEGRITY-MISMATCH',
+  'ASTER-MKT-KEY-UNKNOWN',
+  'ASTER-MKT-INSTALL-FAILED',
+  'ASTER-MKT-HOST-START-REJECTED',
+  'ASTER-MKT-FILE-NOT-GRANTED',
+  'ASTER-MKT-FILE-REJECTED',
+  'ASTER-MKT-PLUGIN-ERROR',
+] as const;
+
 export const ERROR_CODES = [
   ...CORE_ERROR_CODES,
   ...IPC_ERROR_CODES,
@@ -240,6 +258,7 @@ export const ERROR_CODES = [
   ...AUTH_ERROR_CODES,
   ...ORG_ERROR_CODES,
   ...UPDATE_ERROR_CODES,
+  ...MARKET_ERROR_CODES,
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -556,6 +575,31 @@ const UPDATE_ERROR_META = [
   ['ASTER-UPD-INTERNAL', '更新流程内部错误', false, ['copy_diagnostics'], true],
 ] as const satisfies readonly ErrorMetaRow[];
 
+/** M1 只登记实际触达的 9 个市场码；顺序与 spec/47 §6.4 保持一致，便于逐项核对 */
+const MARKET_ERROR_META = [
+  ['ASTER-MKT-NOT-ENTITLED', '市场中没有该插件或当前组织无许可', false, ['contact_admin'], false],
+  ['ASTER-MKT-UNSIGNED-REJECTED', '插件包缺少签名文件', false, ['copy_diagnostics'], true],
+  [
+    'ASTER-MKT-INTEGRITY-MISMATCH',
+    '插件摘要或签名与包内容不一致',
+    false,
+    ['copy_diagnostics'],
+    true,
+  ],
+  ['ASTER-MKT-KEY-UNKNOWN', '签名密钥不在当前信任环', false, ['contact_admin'], true],
+  ['ASTER-MKT-INSTALL-FAILED', '插件安装失败', true, ['retry', 'copy_diagnostics'], true],
+  [
+    'ASTER-MKT-HOST-START-REJECTED',
+    '插件未安装、命令未声明或入口非法',
+    false,
+    ['open_settings'],
+    false,
+  ],
+  ['ASTER-MKT-FILE-NOT-GRANTED', '文件不在本次调用的授权范围内', false, ['reduce_scope'], false],
+  ['ASTER-MKT-FILE-REJECTED', '文件超过单次读取上限或不是常规文件', false, ['reduce_scope'], false],
+  ['ASTER-MKT-PLUGIN-ERROR', '插件调用失败或超时', true, ['retry', 'copy_diagnostics'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
 /** 与 `ERROR_CODES` 的分组顺序一一对应，便于逐域核对 */
 const ERROR_META = [
   ...CORE_ERROR_META,
@@ -574,6 +618,7 @@ const ERROR_META = [
   ...AUTH_ERROR_META,
   ...ORG_ERROR_META,
   ...UPDATE_ERROR_META,
+  ...MARKET_ERROR_META,
 ] as const;
 
 /**

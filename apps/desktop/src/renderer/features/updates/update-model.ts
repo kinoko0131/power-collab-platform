@@ -76,8 +76,10 @@ function progressBody(status: UpdateStatus): string {
   });
 }
 
-function forcedBody(status: UpdateStatus, version: string | null): string {
-  return version === null ? t('update.forced.body') : t('update.forced.body.version', { version });
+function forcedTitle(version: string | null): string {
+  return version === null
+    ? t('update.forced.title')
+    : t('update.forced.title.version', { version });
 }
 
 /**
@@ -113,7 +115,8 @@ export function deriveUpdateDecision(
       view = {
         phase: 'checking',
         title: t('update.checking.title'),
-        body: t('update.checking.body'),
+        // U-02：标题已说明状态，不再补一句"请稍候"
+        body: '',
         primary: null,
         canClose: true,
         tone: 'brand',
@@ -144,9 +147,13 @@ export function deriveUpdateDecision(
     case 'restart-required':
       view = {
         phase: required ? 'forced' : 'ready',
-        title: required ? t('update.forced.title') : t('update.ready.title'),
-        body: required ? forcedBody(status, version) : t('update.ready.body'),
-        primary: action(t('update.action.update'), 'install'),
+        // U-01：就绪态不再解释"下载已完成"；版本已由卡片角标给出
+        title: required ? forcedTitle(version) : t('update.ready.title'),
+        body: '',
+        primary: action(
+          required ? t('update.action.upgrade') : t('update.action.restart'),
+          'install',
+        ),
         canClose: !required,
         tone: required ? 'warning' : 'brand',
         version,
@@ -158,6 +165,7 @@ export function deriveUpdateDecision(
       view = {
         phase: 'installing',
         title: t('update.installing.title'),
+        // U-03：只保留一条操作约束
         body: t('update.installing.body'),
         primary: action(t('update.action.installing'), 'install', true),
         canClose: false,
@@ -173,9 +181,10 @@ export function deriveUpdateDecision(
       if (!required) return IDLE;
       view = {
         phase: 'forced',
-        title: t('update.forced.title'),
-        body: forcedBody(status, version),
-        primary: action(t('update.action.update'), 'download'),
+        // U-05：强制态标题直接给出目标版本，去掉正文解释
+        title: forcedTitle(version),
+        body: '',
+        primary: action(t('update.action.upgrade'), 'download'),
         canClose: false,
         tone: 'warning',
         version,
@@ -186,10 +195,9 @@ export function deriveUpdateDecision(
     case 'failed':
       view = {
         phase: required ? 'forced' : 'failed',
-        title: required ? t('update.forced.title') : t('update.failed.title'),
-        body: required
-          ? (status.lastError?.message ?? forcedBody(status, version))
-          : (status.lastError?.message ?? t('update.failed.body')),
+        title: required ? forcedTitle(version) : t('update.failed.title'),
+        // U-04：删掉固定解释，只保留宿主返回的真实错误
+        body: status.lastError?.message ?? '',
         primary: action(t('update.action.retry'), 'retry'),
         canClose: !required,
         tone: 'warning',

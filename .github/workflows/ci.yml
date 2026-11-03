@@ -88,6 +88,11 @@ jobs:
       - name: g0
         run: pnpm g0
 
+      # 仓库整洁度：根目录白名单、临时产物入库、docs 目录索引、文档规模与孤立文档。
+      # 已接入 g0，此步骤保留独立可观测性（失败时可从步骤名直接定位）。
+      - name: repo-hygiene
+        run: pnpm gate:repo-hygiene
+
       - name: g1
         run: pnpm g1
 
