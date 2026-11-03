@@ -154,8 +154,9 @@ const modelledInSource = collectCodes(MODEL_SRC_ROOTS);
 const identityInSource = collectCodes([IDENTITY_SRC_ROOT]);
 
 describe('M3 错误码与 contracts 注册表对齐', () => {
-  it('契约闭集为 80 码，5 个 ASTER-DEP-* 全部登记', () => {
-    expect(ERROR_CODES).toHaveLength(80);
+  // 96 = 既有 80 + K3 登记的 AUTH-2001…2012 / ORG-3001…3004（16 码，集成方范围）
+  it('契约闭集为 96 码，5 个 ASTER-DEP-* 全部登记', () => {
+    expect(ERROR_CODES).toHaveLength(96);
     const depCodes = ERROR_CODES.filter((code) => code.startsWith('ASTER-DEP-'));
     expect(depCodes).toHaveLength(5);
     expect(depCodes).toEqual(
