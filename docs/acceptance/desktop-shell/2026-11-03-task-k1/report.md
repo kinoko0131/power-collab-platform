@@ -59,7 +59,7 @@
 - G0 链在 `tests-lock` 处中断，`secrets` 与 `hook-audit` 已按同一脚本单独执行并追加到 `logs/g0.log` 末尾：`secrets_exit=0`、`hook-audit_exit=0`，即 tests-lock 之外全部通过。
 - G1：83 个测试文件 / **790 个用例全部通过**（新增 `ipc-ledger-count.test.ts` 与 M5 通道用例）。
 - 覆盖率：行 **15896/16979 = 93.62%**；分支 **83.77%**。安全核心：`handlers.ts` 96.41%/95.77%、`router.ts` 98.64%/97.82%、`guard.ts`/`window.ts`/`security.ts` 100%，均 ≥ 90/80。
-- IPC 台账：契约 **31**、preload **31**、main handler **31**，差集 0（`preloadOnly` / `mainOnly` / `contractMissing` 均为空）。**本分支可达上限是 31**：权威目标 35 = 合体树 31（main 16 + K1 12 + K8 `update.*` 4 − 1 条 rename 重叠）+ K2 的 4 条；K8 的 4 条不在本分支（预演报告 §3），故 35/35/35 须在合体树复跑（见 §13.8）。
+- IPC 台账：契约 **31**、preload **31**、main handler **31**，差集 0（`preloadOnly` / `mainOnly` / `contractMissing` 均为空）。**31 = main 16 + K1 早期 11 + 本轮新增 4**；合体后权威目标为 **38 = 31 + K3 `auth.*` 3 + K8 `update.*` 4**（即 16 + 11 + 4 + 3 + 4），须在五线合体树复跑（见 §13.9）。本轮不把本分支的 4 条重复计入目标。
 - 桥形状：契约 31、暴露 31、缺 0、多 0；`--self-test` 反例（少暴露 `app.getVersion`）判红、补齐后判绿，`exit=0`。
 - 错误码审计：基线 `[unknown] count=0` / `problems=0 PASS`；`--self-test` 三段（未登记 RED / **截断码 `ASTER-MODEL-RATE` RED** / 删除后 GREEN）全部符合预期，`exit=0`。
 - 模型专项：缺密钥场景 `model.chat` 返回 `ASTER-SECRET-UNAVAILABLE`（非 `UNIMPLEMENTED`）；mock 传输端到端成功，流式 seq = `[1,2,3]`。
@@ -327,7 +327,7 @@ node scripts/gates/bridge-shape.mjs --self-test
   "positive": { "expected": 0, "actual": 0 } }
 ```
 
-- **需要 K2 配合（明确）**：K2 的 `gateway.ts` 移除 `as unknown as` 强转、直接使用 `AsterBridge` 类型；把订阅调用从 `agent.onEvent(...)` 改为 `agent.subscribeEvents(listener)`（返回取消函数），或改用公开的 `agent.unsubscribeEvents({subscriptionId})`。K1 已不再提供 `onEvent` 别名。
+- **需要 K2 配合（明确）**：K2 的 `gateway.ts` 移除 `as unknown as` 强转、直接使用 `AsterBridge` 类型；把订阅调用从 `agent.onEvent(...)` 改为 `agent.subscribeEvents(listener)`（返回取消函数），或改用公开的 `agent.unsubscribeEvents({subscriptionId})`。K1 已不再提供 `onEvent` 别名。另：K2 曾桩的 4 条通道已由 M5 在本分支补齐（见 R6-M5），K2 侧**无需再补通道**，只做接线。
 
 #### R6-M5 四条缺失通道（阻断）
 
@@ -342,7 +342,7 @@ node scripts/gates/bridge-shape.mjs --self-test
 - **停点语义（未新造）**：写入 [docs/spec/15](../../../spec/15-数据模型与接口清单.md) §7.1，逐条对齐 spec/12 §3.2 迁移（`T04`/`T06`/`T10`/`T19`/`T23`）、§5.6 的 300s 审批窗口、§6.2 的 `step.completed` / `tool.approval_required` / `diff.proposed` / `step.failed`。
 - **不允许“只有类型没 handler”**：4 条均注册进 handlers Map（见上表行号），并由 `host-channels.test.ts` 的成功/参数非法/端口未装配三类用例覆盖；覆盖率门禁复跑 `handlers.ts` 96.41%/95.77%（`exit=0`）。
 - **台账口径**：`ipc-ledger` 契约 31 / preload 31 / 差集 0；新增 [ipc-ledger-count.test.ts](../../../../packages/contracts/test/ipc-ledger-count.test.ts) 断言台账 `contract` 条数与名称集合 == `IPC_CHANNELS` 实际值，反向校验解析器本身。
-- **31 vs 35（如实说明）**：权威目标 35 = 合体树 31（main 16 + K1 12 + K8 `update.*` 4 − 1 条 rename 重叠）+ K2 的四条。K8 的四条不在 `feat/host-assembly`，因此本分支只能做到 31；35/35/35 必须待五线合体后复跑，不在本轮虚报。
+- **31 vs 38（口径更正）**：`31` 已含本轮新增的 4 条，**不能再次叠加**。正确账目：**38 = main 16 + K1 早期 11 + 本轮新增 4 + K3 `auth.login/logout/me` 3 + K8 `update.check/status/download/install` 4**。K3（分支 `535d0e9`，自身台账 19）与 K8 的 7 条不在 `feat/host-assembly`，故本分支只能是 31/31/31；合体后应为 38/38/38，由集成方复跑 `pnpm gate:ipc-ledger` 验证。本轮不虚报 38。
 
 #### R6-B1 错误码前缀放行收紧（阻断）
 
@@ -394,8 +394,8 @@ node scripts/gates/bridge-shape.mjs --self-test
 6. **证据目录忽略规则收口（建议）**：`.gitignore:45`（`logs/`）已第四次导致证据包缺件——B1 缺 24 项、M2 丢 `coverage-summary.json`、K1 第四轮丢 `logs/error-code-sites.log` 与 `logs/lock-diff.log`、第五轮再丢 `logs/bridge-shape.log` 与 `logs/bridge-shape-selftest.log`。建议集成方把 `docs/acceptance/**/logs/` 改为否定规则（或仅忽略仓库根 `logs/`），否则每个任务都需 `git add -f`，干净树校验随时判红。K1 **未改** `.gitignore`。
 7. **契约声明变更知会（M2）**：K1 已从 `packages/contracts/src/ipc/agent.ts` 的 `agent.send` / `agent.cancel` 移除 `ASTER-SESSION-NOT-FOUND`（提交 `a0b19aa`）。**该码是契约债、未清偿**，详见 §12 R6-B3 与下一项。
 8. **契约债（OPEN）：`ASTER-SESSION-NOT-FOUND`（agent.send / agent.cancel）**：归属 `AgentTurnPort` 落地实现方。清偿 = 补回 `errorCodes` 声明 + spec/12 补“会话不存在”条款；清偿前不得视为已解决，K1 也不声称覆盖该分支。
-9. **35/35/35 需合体树复跑**：K8 的 4 条 `aster.v1.update.*` 不在 `feat/host-assembly`，本分支上限 31/31/31。五线合体后应在合体树执行 `pnpm gate:ipc-ledger`，期望契约 35 / preload 35 / 差集 0；若合体后仍为 31，说明 K8 通道未进入契约 registry，属集成缺损。
-10. **K2 侧配合（M4 后续）**：K2 需移除 `gateway.ts` 的 `as unknown as`、直接引用 `AsterBridge`；事件订阅改用 `agent.subscribeEvents(listener)`（返回取消函数）或 `agent.unsubscribeEvents({subscriptionId})`，K1 已移除 `agent.onEvent` 别名。未完成前，合体树前端仍会因方法名不匹配而静默降级。
+9. **38/38/38 需合体树复跑**：K3 的 3 条 `aster.v1.auth.*`（`auth.login`/`auth.logout`/`auth.me`，K3 分支 `535d0e9`，其自身台账 19）与 K8 的 4 条 `aster.v1.update.*` 不在 `feat/host-assembly`，本分支上限 31/31/31。五线合体后应执行 `pnpm gate:ipc-ledger`，期望契约 38 / preload 38 / 差集 0（`ipc-ledger-count.test.ts` 的“台账条数 == `IPC_CHANNELS` 实际条数”断言届时自动成立于 38）；若仍为 31，说明 K3/K8 通道未进入契约 registry，属集成缺损。
+10. **K2 侧配合（M4 后续，仅剩接线）**：K2 原先桩掉的 4 条通道（`session.load`、`agent.runStep`、`agent.applyDiff`、`agent.revertDiff`）**已由本轮 M5 全部补齐**，K2 不需要再补通道。剩余动作只有接线：移除 `gateway.ts` 的 `as unknown as` 并直接引用 `AsterBridge`；事件订阅改用 `agent.subscribeEvents(listener)`（返回取消函数）或 `agent.unsubscribeEvents({subscriptionId})`（K1 已移除 `agent.onEvent` 别名）；路径改写为 `window.aster.v1.<domain>.<method>`。未完成前，合体树前端仍会因方法名/形状不匹配而静默降级。
 
 ## 14. 签名
 

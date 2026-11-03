@@ -446,7 +446,7 @@
     },
     {
       "id": "GATE-IPC-LEDGER",
-      "name": "IPC 台账三面对齐（契约 31 / preload 31 / 差集 0；35 为合并 K8 后的权威目标）",
+      "name": "IPC 台账三面对齐（契约 31 / preload 31 / main handler 31 / 差集 0）；合体后权威目标 38 = 16 + 11 + 4 + 3 + 4",
       "command": "pnpm gate:ipc-ledger",
       "cwd": ".",
       "startedAt": "2026-11-03T12:20:30.000Z",
@@ -762,7 +762,7 @@
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "ceb0739d555233b5597f412b154a9699e817a00bc23bc8da23c6333dfa6e804b"
+    "bundleSelfSha256": "61aa4a5dfe50a050343a66146da3ecba8e8758a058d8c84f16918b78f7116703"
   },
   "signoff": {
     "implementer": {
@@ -888,10 +888,10 @@
     },
     {
       "at": "2026-11-03T12:40:00Z",
-      "reason": "R6-M5 口径事实（35 与 31）：权威目标 35 = 合体树 31（main 16 + K1 12 + K8 update 4 − 1 rename 重叠，预演报告 §3）+ K2 的 4 条。K8 的 4 条 update.* 不在 feat/host-assembly，故本分支 achievable 上限为 31；本轮如实交付 31/31/31 差集 0，不越界实现 K8 通道、不虚报 35。",
+      "reason": "R7-P2 口径更正（35 → 38）：上一版把本分支新增的 4 条重复计入合体目标，算法错误。31 已含这 4 条，正确账目为 38 = main 16 + K1 早期 11 + 本轮新增 4 + K3 auth 3 + K8 update 4。",
       "signedBy": "Sam @sam（implementer）",
-      "originalValue": "按目标 35 汇报易被误读为本分支已达成；实际本分支 27 + 4 = 31",
-      "correctedValue": "本分支 31/31/31 差集 0（logs/ipc-ledger.log）；35/35/35 需在合体树（含 K8 update.* 4 条）复跑，已列为集成方复验项"
+      "originalValue": "权威目标 35 = 合体树 31 + K2 四条（把已计入 31 的 4 条又加一次，重复计数）",
+      "correctedValue": "权威目标 38 = 16 + 11 + 4 + 3 + 4；本分支 31/31/31 差集 0（logs/ipc-ledger.log）；38/38/38 须在五线合体树复跑（K3 3 条 auth.* 在 535d0e9，K8 4 条 update.* 不在本分支）"
     },
     {
       "at": "2026-11-03T12:40:00Z",
@@ -927,6 +927,13 @@
       "signedBy": "Sam @sam（implementer）",
       "originalValue": "gates 5 条、artifacts 12 项、g1 82/770、覆盖率 93.49%/83.73%",
       "correctedValue": "gates 7 条（新增 GATE-BRIDGE-SHAPE、GATE-ERROR-CODE-SITES）、artifacts 15 项、g1 83/790、覆盖率 93.62%/83.77%、cases 12 条（新增 TC-LED/TC-BRG/TC-ERR）"
+    },
+    {
+      "at": "2026-11-03T13:20:00Z",
+      "reason": "R7-P2 口径更正补充：明确 K2 曾桩的 4 条通道已由本轮 M5 补齐，K2 不再需要“补 4 条通道”，只做接线；ipc-ledger-count.test.ts 的“台账条数 == IPC_CHANNELS 实际条数”断言在本分支成立于 31，合体后自动成立于 38。",
+      "signedBy": "Sam @sam（implementer）",
+      "originalValue": "描述为“K2 需要 4 条通道未补，目标 35 待 K2 合入”",
+      "correctedValue": "K2 四条桩已补齐（session.load / agent.runStep / agent.applyDiff / agent.revertDiff）；K2 仅需移除 gateway.ts 强转、改 agent.subscribeEvents、路径改 window.aster.v1.*；目标 38 待 K3+K8 合体，台账断言随 IPC_CHANNELS 自动放宽到 38"
     }
   ]
 }
