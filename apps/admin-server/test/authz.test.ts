@@ -22,10 +22,24 @@ const CONFIG: ServerConfig = {
   port: 0,
   host: '127.0.0.1',
   dbPath: ':memory:',
+  deployment: 'development',
   devLogin: true,
+  devLoginUsers: [
+    'u-super',
+    'u-aud',
+    'u-dept',
+    'u-user',
+    'u-aud-denied',
+    'u-org',
+    'u-rev',
+    'u-tpl',
+    'u-ops',
+    'u-left',
+  ],
   consoleOrigin: 'http://127.0.0.1:5174',
   sessionTtlSeconds: 3600,
   bodyLimitBytes: 64 * 1024,
+  cookieSecure: 'auto',
 };
 
 let running: RunningServer;

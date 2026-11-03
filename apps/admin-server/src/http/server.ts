@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { DatabaseSync } from 'node:sqlite';
-import type { ServerConfig } from '../config.js';
+import { assertDevLoginSafe, type ServerConfig } from '../config.js';
 import { openDatabase } from '../db/database.js';
 import { getOrg } from '../db/repository.js';
 import { recordUnauthenticated } from './audit-writer.js';
@@ -15,7 +15,7 @@ import { HttpProblem } from './errors.js';
 import { readJsonBody, sendJson } from './response.js';
 import { API_PREFIX, assertContractAlignment, buildRoutes, matchRoute } from './router.js';
 import { rootPageHandler } from './routes/auth-routes.js';
-import { loadRequestSession, sessionSidFrom } from './session.js';
+import { loadRequestSession, parseSessionCookie } from './session.js';
 import type { RequestContext, RouteDef } from './types.js';
 
 export interface RunningServer {
@@ -94,8 +94,13 @@ export function createRequestHandler(
     const traceId = randomUUID();
     try {
       const url = new URL(req.url ?? '/', `http://${req.headers.host ?? '127.0.0.1'}`);
-      const sid = sessionSidFrom(req.headers.cookie);
-      const session = sid ? loadRequestSession(db, sid, new Date().toISOString()) : null;
+      const cookie = parseSessionCookie(req.headers.cookie);
+      if (cookie.malformed) {
+        // 只记「码值与端点」：畸形 Cookie 是客户端问题，不该打堆栈，也不该变成 5xx
+        console.error(`[admin-server] invalid-cookie traceId=${traceId} path=${url.pathname}`);
+      }
+      const session =
+        cookie.sid === null ? null : loadRequestSession(db, cookie.sid, new Date().toISOString());
       const base: RequestContext = {
         req,
         res,
@@ -124,6 +129,8 @@ export async function startAdminServer(
   config: ServerConfig,
   existingDb?: DatabaseSync,
 ): Promise<RunningServer> {
+  // 启动前置校验：生产态开启开发登录、或白名单为空，直接失败而不是「启动后禁用」
+  assertDevLoginSafe(config);
   const routes = buildRoutes();
   assertContractAlignment(routes);
   const db = existingDb ?? openDatabase(config.dbPath);

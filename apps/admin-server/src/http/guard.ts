@@ -13,7 +13,7 @@ import type {
   DataScope,
 } from '../domain/policy.js';
 import { authorize, licenseDeniedFor } from '../domain/policy.js';
-import { departmentSubtreeIds } from '../db/repository.js';
+import { departmentSubtreeIds, listMembers, memberDeptIds } from '../db/repository.js';
 import { recordAudit, sessionActor } from './audit-writer.js';
 import { HttpProblem } from './errors.js';
 import type { RequestContext, RequestSession } from './types.js';
@@ -101,4 +101,31 @@ export function visibleDeptIds(
 ): Set<string> | null {
   if (decision.scope !== 'dept') return null;
   return new Set(departmentSubtreeIds(db, session.user.primaryDeptId));
+}
+
+/**
+ * 审计事件的可见归属人集合（null=不裁剪）。
+ * 审计行的 actorId 是「事件发生人」，所以 dept 范围必须按**该人所属部门**判断，
+ * 而不是按查询者部门——否则 ADM-DEPT 会读到兄弟/上级部门的人做过什么。
+ */
+export function visibleActorIds(
+  db: DatabaseSync,
+  session: RequestSession,
+  scope: DataScope,
+): Set<string> | null {
+  if (scope === 'all') return null;
+  if (scope === 'dept') {
+    const subtree = new Set(departmentSubtreeIds(db, session.user.primaryDeptId));
+    if (subtree.size > 0) {
+      const ids = new Set<string>();
+      for (const member of listMembers(db)) {
+        if (memberDeptIds(db, member.userId).some((deptId) => subtree.has(deptId))) {
+          ids.add(member.userId);
+        }
+      }
+      return ids;
+    }
+  }
+  // self 范围（或 dept 但无子树时的降级）：只看本人事件
+  return new Set([session.user.userId]);
 }

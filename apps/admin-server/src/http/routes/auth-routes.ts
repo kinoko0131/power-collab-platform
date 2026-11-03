@@ -1,15 +1,16 @@
 /**
  * 登录入口（解决「前端切 HTTP 后 127.0.0.1:8787 登录前 404」）。
  *
- * 选择的方案：**本机开发登录页 + dev session 端点**，由 `ADMIN_DEV_LOGIN` 门控（默认开）。
- * - `GET /` 返回一张人物选择页，点谁就以谁的身份签发会话；
+ * 选择的方案：**本机开发登录页 + dev session 端点**，由 `ADMIN_DEV_LOGIN` + 非生产部署 + 显式白名单三重门控
+ * （默认关闭；生产态即使开关为真也会拒绝启动，见 config.ts 的 assertDevLoginSafe）。
+ * - `GET /` 只列出白名单内的身份；
  * - `GET /api/v1/auth/dingtalk/start` 是前端 LoginPage 拼出来的 SSO 入口，
  *   开发模式下 302 到选择页；未开启开发登录时返回 503 并明确说明「未配置钉钉 OIDC」——
  *   **绝不伪造一次假的钉钉登录**（那会让 fail-closed 变成 fail-open）。
  * 作者：Sam（@sam）
  */
+import { getMemberRow, rolesOf } from '../../db/repository.js';
 import { revokeSession } from '../../db/session-repository.js';
-import { listMembers, rolesOf } from '../../db/repository.js';
 import { HttpProblem } from '../errors.js';
 import { sendHtml, sendRedirect } from '../response.js';
 import {
@@ -18,6 +19,7 @@ import {
   buildSessionCookie,
   issueSession,
   parseCookies,
+  secureCookieFor,
 } from '../session.js';
 import type { Handler, RequestContext, RouteDef } from '../types.js';
 
@@ -31,12 +33,16 @@ function escapeHtml(value: string): string {
 
 function loginPageHtml(ctx: RequestContext): string {
   const redirect = ctx.url.searchParams.get('redirect') ?? '#/workbench';
-  const rows = listMembers(ctx.db)
-    .map((member) => {
+  // 只渲染白名单身份：不得默认枚举全部成员，尤其不得默认出现超管
+  const rows = ctx.config.devLoginUsers
+    .map((userId) => {
+      const member = getMemberRow(ctx.db, userId);
+      if (!member) return '';
       const roles = rolesOf(ctx.db, member.userId).join(' / ') || '无角色';
       const href = `/api/v1/auth/dev/session?as=${encodeURIComponent(member.userId)}&redirect=${encodeURIComponent(redirect)}`;
       return `<li><a href="${href}"><em>${escapeHtml(roles)}</em><strong>${escapeHtml(member.name)}</strong> <span>${escapeHtml(member.title)}</span></a></li>`;
     })
+    .filter((row) => row.length > 0)
     .join('\n');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>管理后台 · 本机开发登录</title>
@@ -51,7 +57,7 @@ function loginPageHtml(ctx: RequestContext): string {
  code{background:#eef1f4;padding:1px 5px;border-radius:4px}
 </style></head>
 <body><h1>管理后台 · 本机开发登录</h1>
-<p>开发用身份选择页（<code>ADMIN_DEV_LOGIN=1</code>）。真实部署请接钉钉 OIDC，并把该开关置 0。</p>
+<p>仅列白名单身份（<code>ADMIN_DEV_LOGIN_USERS</code>）。真实部署请接钉钉 OIDC，并把开发登录置 0。</p>
 <ul>${rows}</ul></body></html>`;
 }
 
@@ -82,6 +88,10 @@ const devSession: Handler = (ctx) => {
     throw new HttpProblem('SERVICE_BUSY', '本机开发登录已关闭（ADMIN_DEV_LOGIN=0）');
   }
   const userId = ctx.url.searchParams.get('as') ?? '';
+  // 白名单之外一律拒绝：即便开关打开，也不能拿任意成员（尤其是超管）换会话
+  if (!ctx.config.devLoginUsers.includes(userId)) {
+    throw new HttpProblem('SCOPE_DENIED', `开发登录白名单未包含该身份：${userId}`);
+  }
   const issued = issueSession(ctx.db, ctx.config, userId, new Date());
   if (!issued) throw new HttpProblem('NOT_FOUND', `用户不存在或已停用：${userId}`);
   const rawRedirect = ctx.url.searchParams.get('redirect') ?? '';
@@ -91,15 +101,24 @@ const devSession: Handler = (ctx) => {
   const base = sameAsConsole ? '' : ctx.config.consoleOrigin;
   const target = rawRedirect.startsWith('#') ? `${base}/${rawRedirect}` : `${base}/`;
   sendRedirect(ctx.res, target, ctx.traceId, {
-    'Set-Cookie': buildSessionCookie(issued.sid, ctx.config.sessionTtlSeconds),
+    'Set-Cookie': buildSessionCookie(
+      issued.sid,
+      ctx.config.sessionTtlSeconds,
+      secureCookieFor(ctx),
+    ),
   });
   return { status: 302, body: null, written: true };
 };
 
 const logout: Handler = (ctx) => {
+  // 撤销与会话查询都从 sid 出发；畸形 Cookie 已在解析层丢弃，不会抛 5xx
   const sid = parseCookies(ctx.req.headers.cookie)[SESSION_COOKIE];
   if (sid) revokeSession(ctx.db, sid, new Date().toISOString());
-  return { status: 200, body: { ok: true }, headers: { 'Set-Cookie': buildClearedCookie() } };
+  return {
+    status: 200,
+    body: { ok: true },
+    headers: { 'Set-Cookie': buildClearedCookie(secureCookieFor(ctx)) },
+  };
 };
 
 export const authRoutes: RouteDef[] = [

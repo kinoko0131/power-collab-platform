@@ -105,6 +105,25 @@ function matches(row: AuditRow, query: AuditQuery): boolean {
   return true;
 }
 
+/** null=不裁剪（all 范围）；否则只保留这些 actor 的事件（self/dept 范围） */
+export type AuditActorScope = ReadonlySet<string> | null;
+
+function inScope(row: AuditRow, allowedActorIds: AuditActorScope): boolean {
+  return allowedActorIds === null || allowedActorIds.has(row.actorId);
+}
+
+/**
+ * 按 seq **升序**返回全部匹配行（不分页）。
+ * 导出与「只读 CSV 独立复算」都需要升序 + 完整链字段，不能复用列表的倒序分页结果。
+ */
+export function listAuditRows(
+  db: DatabaseSync,
+  query: AuditQuery,
+  allowedActorIds: AuditActorScope = null,
+): AuditChainRow[] {
+  return allAuditRows(db).filter((row) => matches(row, query) && inScope(row, allowedActorIds));
+}
+
 export interface AuditPageRows {
   readonly rows: AuditRow[];
   readonly total: number;
@@ -112,10 +131,14 @@ export interface AuditPageRows {
 }
 
 /** 游标为不透明偏移量；过滤后的总数单独返回，前端不再用当页长度推断 */
-export function queryAuditRows(db: DatabaseSync, query: AuditQuery): AuditPageRows {
+export function queryAuditRows(
+  db: DatabaseSync,
+  query: AuditQuery,
+  allowedActorIds: AuditActorScope = null,
+): AuditPageRows {
   const limit = query.limit ?? 50;
   const offset = query.cursor === undefined ? 0 : Number.parseInt(query.cursor, 10);
-  const filtered = allAuditRows(db).filter((row) => matches(row, query));
+  const filtered = listAuditRows(db, query, allowedActorIds);
   // 审计列表按时间倒序展示；链校验仍按 seq 升序，两者互不影响
   const ordered = [...filtered].reverse();
   const start = Number.isFinite(offset) && offset > 0 ? offset : 0;

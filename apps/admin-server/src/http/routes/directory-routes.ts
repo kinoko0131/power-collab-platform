@@ -8,7 +8,7 @@
  */
 import { MemberQuerySchema, PackageQuerySchema, TemplateQuerySchema } from '@aster/contracts';
 import { queryPackages, queryTemplates } from '../../db/catalog-repository.js';
-import { departmentSubtreeIds, getOrg, listMembers, toMember } from '../../db/repository.js';
+import { departmentSubtreeIds, getOrg } from '../../db/repository.js';
 import { buildDepartmentTree, queryMembers } from '../../domain/directory.js';
 import { recordAudit } from '../audit-writer.js';
 import { HttpProblem } from '../errors.js';
@@ -28,6 +28,34 @@ function visibleDeptIds(ctx: RequestContext, scope: 'all' | 'dept' | 'self'): Se
   return new Set(departmentSubtreeIds(ctx.db, session.user.primaryDeptId));
 }
 
+/**
+ * 成员可见范围（`/admin/members` 与快照必须**同一套**）：
+ * self=仅本人；dept=主部门子树；all=不裁剪。
+ */
+function memberScope(
+  ctx: RequestContext,
+  session: RequestSession,
+  scope: 'all' | 'dept' | 'self',
+): { onlyUserId: string | null; deptIds: Set<string> | null } {
+  if (scope === 'self') return { onlyUserId: session.user.userId, deptIds: null };
+  return {
+    onlyUserId: null,
+    deptIds: visibleDeptIds(ctx, scope),
+  };
+}
+
+/** 快照里的部门同样裁剪：self=本人所属部门；dept=子树；all=全量 */
+function snapshotDeptIds(
+  ctx: RequestContext,
+  session: RequestSession,
+  scope: 'all' | 'dept' | 'self',
+): Set<string> | null {
+  if (scope === 'all') return null;
+  if (scope === 'dept') return visibleDeptIds(ctx, scope);
+  const own = session.user.deptIds.length > 0 ? session.user.deptIds : [session.user.primaryDeptId];
+  return new Set(own);
+}
+
 function handleDepartments(ctx: RequestContext): { status: number; body: unknown } {
   const decision = requireAccess(ctx, 'dept', 'read');
   const scope = scopeOf(ctx.db, requireSession(ctx), decision);
@@ -39,6 +67,7 @@ function handleMembers(ctx: RequestContext): { status: number; body: unknown } {
   const decision = requireAccess(ctx, 'member', 'read');
   const query = parseWith(MemberQuerySchema, queryToObject(ctx.url), '成员查询');
   const scope = scopeOf(ctx.db, session, decision);
+  const visible = memberScope(ctx, session, scope);
   const page = queryMembers(ctx.db, {
     q: query.q,
     deptId: query.deptId,
@@ -46,21 +75,35 @@ function handleMembers(ctx: RequestContext): { status: number; body: unknown } {
     status: query.status,
     cursor: query.cursor,
     limit: query.limit,
-    visibleDeptIds: visibleDeptIds(ctx, scope),
-    onlyUserId: scope === 'self' ? session.user.userId : null,
+    visibleDeptIds: visible.deptIds,
+    onlyUserId: visible.onlyUserId,
   });
   return { status: 200, body: page };
 }
 
 function handleSnapshot(ctx: RequestContext): { status: number; body: unknown } {
-  requireAccess(ctx, 'org', 'read');
+  const session = requireSession(ctx);
+  // 目录结构按 dept 读权判定（组织名等元数据在 /me 已对本人可见）；
+  // 成员明细另由 member:read 判定——ADM-DEPT 对 org 无权限，但本部门快照必须可读
+  requireAccess(ctx, 'dept', 'read');
   const org = getOrg(ctx.db);
   if (!org) throw new HttpProblem('SERVICE_BUSY', '组织数据尚未同步');
-  const members = listMembers(ctx.db).map((row) => toMember(ctx.db, row));
+
+  // 快照与 `/admin/members` 用同一套成员范围，避免「列表 1 人、快照 10 人」的越权
+  const memberDecision = requireAccess(ctx, 'member', 'read');
+  const scope = scopeOf(ctx.db, session, memberDecision);
+  const visible = memberScope(ctx, session, scope);
+  const page = queryMembers(ctx.db, {
+    limit: 100,
+    visibleDeptIds: visible.deptIds,
+    onlyUserId: visible.onlyUserId,
+  });
+  const members = page.items;
+
   recordAudit(ctx.db, ctx.traceId, {
-    actorId: requireSession(ctx).user.userId,
-    actorName: requireSession(ctx).user.name,
-    actorRole: requireSession(ctx).user.roles[0] ?? 'ANON',
+    actorId: session.user.userId,
+    actorName: session.user.name,
+    actorRole: session.user.roles[0] ?? 'ANON',
     orgId: org.orgId,
     action: 'org.snapshot',
     actionLabel: '组织快照读取',
@@ -68,7 +111,7 @@ function handleSnapshot(ctx: RequestContext): { status: number; body: unknown } 
     targetId: org.orgId,
     targetLabel: org.name,
     result: 'allow',
-    detail: `读取钉钉组织快照，成员 ${members.length} 人`,
+    detail: `读取钉钉组织快照，成员 ${members.length} 人（范围 ${scope}）`,
   });
   return {
     status: 200,
@@ -81,7 +124,7 @@ function handleSnapshot(ctx: RequestContext): { status: number; body: unknown } 
         syncedAt: org.syncedAt,
         syncDelaySeconds: org.syncDelaySeconds,
       },
-      departments: buildDepartmentTree(ctx.db, null),
+      departments: buildDepartmentTree(ctx.db, snapshotDeptIds(ctx, session, scope)),
       members,
       syncedAt: org.syncedAt,
     },

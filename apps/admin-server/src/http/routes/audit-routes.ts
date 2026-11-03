@@ -1,7 +1,8 @@
 /**
  * 审计查询 / 导出 / 前端补记。
- * 三个端点都要求服务端权限：查询要 audit 读权，导出要 report 导出权（C/F），
- * 且导出声明的角色必须是当前会话真实持有的角色——否则「用一个高权角色名导出」就是绕过。
+ * - 查询：要 audit 读权；数据范围（all/dept/self）由服务端按 actor 部门子树裁剪；
+ * - 导出：**同时**要 audit 读权与 report 导出权，任一 deny 即 403，且声明角色必须真实持有；
+ * - 补记：属写操作，按 audit:approve（W 及以上）判定，普通成员不能自行灌记录。
  * 作者：Sam（@sam）
  */
 import {
@@ -11,15 +12,21 @@ import {
   type AuditEvent,
   type AuditQuery,
 } from '@aster/contracts';
-import { allAuditRows, queryAuditRows } from '../../db/audit-repository.js';
+import { allAuditRows, listAuditRows, queryAuditRows } from '../../db/audit-repository.js';
 import type { AuditChainRow } from '../../domain/audit-chain.js';
 import { verifyChain } from '../../domain/audit-chain.js';
 import { authorize } from '../../domain/policy.js';
 import { recordAudit } from '../audit-writer.js';
 import { HttpProblem } from '../errors.js';
-import { denyAccess, requireAccess, scopeOf } from '../guard.js';
+import { denyAccess, requireAccess, scopeOf, visibleActorIds } from '../guard.js';
 import { parseWith, queryToObject } from '../query.js';
 import type { HandlerResult, RequestContext, RouteDef } from '../types.js';
+
+/** 未认证不是「没有数据」：与 UNAUTHENTICATED 一起构成 401 的唯一出口 */
+function requireSession(ctx: RequestContext): NonNullable<RequestContext['session']> {
+  if (!ctx.session) throw new HttpProblem('UNAUTHENTICATED', '需要先登录');
+  return ctx.session;
+}
 
 function toEvent(row: AuditChainRow): AuditEvent {
   const event: AuditEvent = {
@@ -47,15 +54,11 @@ function toEvent(row: AuditChainRow): AuditEvent {
 
 function handleList(ctx: RequestContext): HandlerResult {
   const decision = requireAccess(ctx, 'audit', 'read');
-  const session = ctx.session;
-  if (!session) throw new HttpProblem('UNAUTHENTICATED', '需要先登录');
+  const session = requireSession(ctx);
   const query = parseWith(AuditQuerySchema, queryToObject(ctx.url), '审计查询');
-  // self 范围（普通用户）只能看自己的操作；范围收窄由服务端强制注入 actorId，前端无法绕过
-  const effective: AuditQuery =
-    scopeOf(ctx.db, session, decision) === 'self'
-      ? { ...query, actorId: session.user.userId }
-      : query;
-  const page = queryAuditRows(ctx.db, effective);
+  // 范围收窄由服务端按 actor 部门子树强制注入，前端参数无法绕过
+  const scope = scopeOf(ctx.db, session, decision);
+  const page = queryAuditRows(ctx.db, query, visibleActorIds(ctx.db, session, scope));
   const chain = verifyChain(allAuditRows(ctx.db));
   return {
     status: 200,
@@ -69,8 +72,14 @@ function handleList(ctx: RequestContext): HandlerResult {
   };
 }
 
+/**
+ * 导出列 = 独立复算链所需的全部字段：`seq` 定序、`orgId` 参与规范化哈希，
+ * 缺任一列都必须回头查库，导出文件就不再是「可独立验证的证据」。
+ */
 const CSV_HEADER = [
+  'seq',
   'eventId',
+  'orgId',
   'at',
   'actorId',
   'actorName',
@@ -96,7 +105,9 @@ function csvCell(value: string): string {
 function toCsv(rows: readonly AuditChainRow[]): string {
   const lines = rows.map((row) =>
     [
+      String(row.seq),
       row.eventId,
+      row.orgId,
       row.at,
       row.actorId,
       row.actorName,
@@ -120,9 +131,10 @@ function toCsv(rows: readonly AuditChainRow[]): string {
 
 function handleExport(ctx: RequestContext): HandlerResult {
   const query = parseWith(AuditExportQuerySchema, queryToObject(ctx.url), '导出查询');
-  const session = ctx.session;
-  if (!session) throw new HttpProblem('UNAUTHENTICATED', '需要先登录');
+  const session = requireSession(ctx);
 
+  // 导出 = audit 读 + report 导出，两条都要过；任一 deny 都不得出 CSV
+  const auditDecision = requireAccess(ctx, 'audit', 'read');
   // 声明角色必须真实持有；且该角色自身就要够导出权，不能用别的角色「借道」
   if (!session.user.roles.includes(query.role)) {
     denyAccess(
@@ -143,9 +155,13 @@ function handleExport(ctx: RequestContext): HandlerResult {
     actorId: query.actorId,
     action: query.action,
     result: query.result,
-    limit: 500,
   };
-  const rows = queryAuditRows(ctx.db, auditQuery).rows;
+  // 升序 + 全量：导出文件必须能按行序独立复算哈希链
+  const rows = listAuditRows(
+    ctx.db,
+    auditQuery,
+    visibleActorIds(ctx.db, session, scopeOf(ctx.db, session, auditDecision)),
+  );
   const csv = toCsv(rows);
   const filename = `audit-${new Date().toISOString().slice(0, 10)}.csv`;
 
@@ -167,9 +183,19 @@ function handleExport(ctx: RequestContext): HandlerResult {
 }
 
 function handleWrite(ctx: RequestContext): HandlerResult {
+  const session = requireSession(ctx);
+  // 许可 deny(audit) 一票否决；矩阵里 audit 只有读级别，故以「全量审计范围」作为写入门槛：
+  // 写入会污染全组织证据链，ADM-DEPT（dept）与 ADM-USER（self）不得写
+  const decision = requireAccess(ctx, 'audit', 'read');
+  if (decision.scope !== 'all') {
+    denyAccess(
+      ctx,
+      'audit',
+      'approve',
+      `审计写入需要全量审计范围，当前范围 ${decision.scope}（持有 ${session.user.roles.join(',') || '(无)'}）`,
+    );
+  }
   const input = parseWith(AuditEventWriteSchema, ctx.body, '审计补记');
-  const session = ctx.session;
-  if (!session) throw new HttpProblem('UNAUTHENTICATED', '需要先登录');
   recordAudit(ctx.db, ctx.traceId, {
     actorId: session.user.userId,
     actorName: session.user.name,

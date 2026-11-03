@@ -320,7 +320,7 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     path: '/admin/audit/events',
     request: AuditEventWriteSchema,
     response: z.object({ ok: z.boolean() }),
-    errorCodes: ['UNAUTHENTICATED'],
+    errorCodes: ['UNAUTHENTICATED', 'SCOPE_DENIED'],
   },
   {
     id: 'dingtalkSnapshot',

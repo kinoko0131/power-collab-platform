@@ -20,6 +20,16 @@ import type { RequestSession } from './types.js';
 
 export const SESSION_COOKIE = 'pc_admin_session';
 
+function decodeSafely(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    // 畸形百分号编码不是服务端错误：整对丢弃，交由「无有效 sid → 401」处理
+    return null;
+  }
+}
+
+/** 解析 Cookie 头。任何畸形对都只丢弃自身，绝不抛出（否则会变成 5xx） */
 export function parseCookies(header: string | undefined): Record<string, string> {
   const jar: Record<string, string> = {};
   if (!header) return jar;
@@ -27,25 +37,60 @@ export function parseCookies(header: string | undefined): Record<string, string>
     const index = part.indexOf('=');
     if (index < 0) continue;
     const name = part.slice(0, index).trim();
-    const value = part.slice(index + 1).trim();
-    if (name) jar[name] = decodeURIComponent(value);
+    const raw = part.slice(index + 1).trim();
+    const value = decodeSafely(raw);
+    if (name && value !== null) jar[name] = value;
   }
   return jar;
 }
 
+export interface SessionCookieRead {
+  readonly sid: string | null;
+  /** 命中会话 Cookie 但无法解码：用于「只记码值与端点」的日志，不打印堆栈 */
+  readonly malformed: boolean;
+}
+
+export function parseSessionCookie(header: string | undefined): SessionCookieRead {
+  if (!header) return { sid: null, malformed: false };
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=');
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() !== SESSION_COOKIE) continue;
+    const value = decodeSafely(part.slice(index + 1).trim());
+    if (value === null) return { sid: null, malformed: true };
+    return { sid: value.length > 0 ? value : null, malformed: false };
+  }
+  return { sid: null, malformed: false };
+}
+
 export function sessionSidFrom(header: string | undefined): string | null {
-  const jar = parseCookies(header);
-  const sid = jar[SESSION_COOKIE];
-  return sid && sid.length > 0 ? sid : null;
+  return parseSessionCookie(header).sid;
 }
 
-export function buildSessionCookie(sid: string, ttlSeconds: number): string {
-  // Secure 暂不开启：本机为 http 联调；上 TLS 后必须加 Secure（见交付报告的「仍缺」）
-  return `${SESSION_COOKIE}=${encodeURIComponent(sid)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ttlSeconds}`;
+/** auto：请求为 https（含反向代理声明）才加 Secure；本机 http 不加 */
+export function secureCookieFor(ctx: {
+  readonly req: { headers: { [key: string]: string | string[] | undefined }; socket: unknown };
+  readonly config: ServerConfig;
+}): boolean {
+  if (ctx.config.cookieSecure === 'always') return true;
+  if (ctx.config.cookieSecure === 'never') return false;
+  const forwarded = String(ctx.req.headers['x-forwarded-proto'] ?? '')
+    .split(',')[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwarded === 'https') return true;
+  return (ctx.req.socket as { encrypted?: boolean } | null)?.encrypted === true;
 }
 
-export function buildClearedCookie(): string {
-  return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+export function buildSessionCookie(sid: string, ttlSeconds: number, secure: boolean): string {
+  // 本机 http 联调不加 Secure；上 TLS（或 x-forwarded-proto: https）后必须加
+  const secureFlag = secure ? '; Secure' : '';
+  return `${SESSION_COOKIE}=${encodeURIComponent(sid)}; Path=/; HttpOnly${secureFlag}; SameSite=Lax; Max-Age=${ttlSeconds}`;
+}
+
+export function buildClearedCookie(secure: boolean): string {
+  const secureFlag = secure ? '; Secure' : '';
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly${secureFlag}; SameSite=Lax; Max-Age=0`;
 }
 
 function toOrgSummary(db: DatabaseSync): OrgSummary | null {

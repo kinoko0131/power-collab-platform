@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node --import ./src/ts-resolve.mjs src/main.ts",
     "seed": "node --import ./src/ts-resolve.mjs src/seed.ts",
+    "verify:audit-csv": "node scripts/verify-audit-csv.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
