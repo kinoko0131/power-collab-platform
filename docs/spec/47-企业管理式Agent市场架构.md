@@ -268,7 +268,7 @@ Version 1 ── n Install（设备/用户安装记录）
 | `capabilities` | 是 | 否 | 否 | 命令/视图/工具贡献点 |
 | `entry` | 是 | 否 | 否 | `main.js`；skill/template 携带即 `PKG-003` |
 | `commands` | 是（≥1） | 否 | 否 | 仅 plugin 注册；skill/template 携带即 `PKG-003`（§2.1） |
-| `integrity` | 是 | 是 | 是 | `{algorithm:"sha256", hash}`；覆盖除 `manifest.json` 与 `signature.json` 外全部文件（排除 manifest 自身以防哈希自指，`digest` 才是含 manifest 的最终签名对象，见 spec/24 §2.5.2） |
+| `integrity` | 是 | 是 | 是 | `{algorithm:"sha256", hash}`；覆盖除 `manifest.json` 与 `signature.json` 外全部文件（排除 manifest 自身以防哈希自指，`digest` 才是含 manifest 的最终签名对象，见 spec/24 §2.5.2）；`hash` 为**裸 64 位 hex**（不带 `sha256:` 前缀，与 `digest` 格式不同） |
 | `classification` | 是 | 是 | 是 | `L1–L4` |
 | `owner` | 是 | 是 | 是 | `{deptId,userId,contact}` |
 | `review.required` | 是 | 是 | 是 | 模板强制 `content+compliance` |
@@ -342,7 +342,7 @@ Version 1 ── n Install（设备/用户安装记录）
 }
 ```
 
-**必填/可选**：最小可验签集 `schemaVersion / algorithm / keyId / digest / signature`；`signedAt` / `manifestHash` 为审计与分发所需（缺不阻断私有离线安装），`marketSignature` 仅市场/企业通道必填。逐字段后果见 spec/23 §6.2。
+**必填/可选**：最小可验签集 `schemaVersion / algorithm / keyId / digest / signature`；`signedAt` / `manifestHash` **市场分发必填**、私有离线可缺省（缺省不阻断验签）；`marketSignature` 仅市场/企业通道必填。逐字段后果见 spec/23 §6.2。
 
 密钥体系：
 
@@ -1211,7 +1211,7 @@ export async function readWorkbook(relPath: string) {
 | 时机 | 校验内容 | 失败行为 |
 |---|---|---|
 | 下载后（流式） | `digest` 与 `Content-SHA256`；立即写 staging | 丢弃临时文件，不落正式目录 |
-| 安装前 | `signature.json` 对 `manifestHash+digest` 验签；`keyId` 在信任环内 | 拒绝安装，`install.state=failed` |
+| 安装前 | `signature.json` 的 `signature` 对**规范化 JSON 载荷**验签（载荷含 `digest`、`manifestHash` 等，见 spec/23 §6.2）；`keyId` 在信任环内 | 拒绝安装，`install.state=failed` |
 | 每次加载 | 本地包目录重算 `digest`；比对 `install.digest`；核对撤销快照 | 拒绝激活；连续 2 次则标记 `disabled` |
 | 每次启动 | 撤销列表增量；策略（许可）刷新 | 不可达时按 §4.7 降级 |
 
