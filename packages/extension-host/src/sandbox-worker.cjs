@@ -17,6 +17,7 @@ const { fileURLToPath } = require('node:url');
 
 const realProcess = process;
 const realFs = require('node:fs');
+const { Readable, Writable } = require('node:stream');
 
 /**
  * 已安装 lib 根（host 通过 fork env 传入并已 realpath 归一）。
@@ -152,8 +153,41 @@ globalThis.process = processProxy;
 let nextRequestId = 1;
 const pending = new Map();
 
+/** 在途代理调用计数：invoke 返回前要等在途调用落定，避免"没 await 就成功"的假成功 */
+let inFlightOps = 0;
+const idleWatchers = [];
+
+function beginOp() {
+  inFlightOps += 1;
+}
+
+function endOp() {
+  if (inFlightOps === 0) return;
+  inFlightOps -= 1;
+  if (inFlightOps === 0) {
+    for (const watcher of idleWatchers.splice(0)) watcher();
+  }
+}
+
+/** 等待在途代理调用归零；预算到期也放行，避免后台长流把 invoke 卡死 */
+async function settlePendingOps(budgetMs) {
+  if (inFlightOps === 0) return;
+  await new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, budgetMs);
+    idleWatchers.push(finish);
+  });
+}
+
 function callMain(message) {
   const id = nextRequestId++;
+  beginOp();
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
     realProcess.send({ ...message, id }, (error) => {
@@ -162,7 +196,7 @@ function callMain(message) {
         reject(new Error('IPC 通道不可用'));
       }
     });
-  });
+  }).finally(endOp);
 }
 
 realProcess.on('message', (message) => {
@@ -189,9 +223,56 @@ realProcess.on('message', (message) => {
   }
 });
 
-/** fs 代理方法白名单：未列出的方法一律 undefined（避免 Node 新增 API 自动获得能力） */
-function denyWrite(name) {
-  return () => Promise.reject(violation('fs-method', name));
+/** 代理面拒绝复用已登记错误码，不自造新码 */
+const PROHIBIT_CODE = 'ASTER-MKT-FILE-NOT-GRANTED';
+
+/**
+ * 代理面每次拒绝/成功都要让 main 落一条 market.file.read：worker 只上报事实，事件由 main 生成。
+ * 用 send 的 fire-and-forget：不等待回包，避免把审计拖进 IPC 往返。
+ */
+function reportAudit(result, op, bytes, reason) {
+  try {
+    realProcess.send({
+      type: 'fsAudit',
+      invokeId: currentInvokeId ?? '',
+      result,
+      op: String(op).slice(0, 64),
+      bytes,
+      reason,
+    });
+  } catch {
+    // 通道已断：拒绝仍然生效（抛错/error 事件），invoke 失败路径会兜底留痕
+  }
+}
+
+function prohibitError(op, reason) {
+  const error = new Error(`插件文件操作被拒绝：${op}（${reason}）`);
+  error.code = PROHIBIT_CODE;
+  error.detail = { entry: `fs-${reason}`, attempted: op };
+  return error;
+}
+
+/**
+ * 同步 API：抛可识别错误 + prohibit 审计。
+ * 取舍依据：child_process 通道不接受 SharedArrayBuffer（实测 "could not be cloned"），
+ * 无法用 Atomics 同步桥；也不改主进程 IPC 协议，因此统一显式拒绝而不是"方法不存在"。
+ */
+function syncUnsupported(op) {
+  reportAudit('deny', op, 0, 'syncApiUnsupported');
+  throw prohibitError(op, 'syncApiUnsupported');
+}
+
+/** 异步写操作：返回拒绝的 Promise + prohibit 审计（失败必须以 reject 表达） */
+function asyncDenied(op) {
+  return () => {
+    reportAudit('deny', op, 0, 'writeDenied');
+    return Promise.reject(prohibitError(op, 'writeDenied'));
+  };
+}
+
+/** 同步方法统一包装：调用即抛错并审计 */
+function syncDenied(name) {
+  return () => syncUnsupported(name);
 }
 
 /** 每次方法调用时解析当前 invokeId：插件模块缓存跨 invoke 复用，代理不得绑定构造时的 id（B4） */
@@ -200,44 +281,287 @@ function currentInvokeKey() {
   return currentInvokeId;
 }
 
+/** 流式分帧大小：spec/47 §3.4.6 要求解析库按 ≤1MB 分帧读 inputs/** */
+const STREAM_CHUNK_BYTES = 1024 * 1024;
+
+/**
+ * 真 Readable：每次 _read 向 main 取 1MB 窗口，越权/撤销/超大一律 destroy(error)，
+ * 不以"静默截断"或"假成功对象"收尾（spec/47 §3.4.6）。
+ */
+function makeReadStream(filePath, options) {
+  const opts = options !== null && typeof options === 'object' ? options : {};
+  const start = Number.isInteger(opts.start) && opts.start > 0 ? opts.start : 0;
+  const end = Number.isInteger(opts.end) && opts.end >= 0 ? opts.end : null;
+  let offset = start;
+  let pumping = false;
+  let done = false;
+  // 流创建即绑定 invoke：invoke 结束后 worker 可能接着跑新 invoke，
+  // 若每次 _read 都读全局 currentInvokeId，旧流的迟到请求会被记到新 invoke 上，
+  // 审计 reason 退化成 fileNotGranted（验收条件 3 的根因）。绑定后不再跟随全局。
+  let ownerInvokeId = null;
+  let ownerError = null;
+  try {
+    ownerInvokeId = currentInvokeKey();
+  } catch (error) {
+    ownerError = error;
+  }
+  const stream = new Readable({
+    read() {
+      if (pumping || done) return;
+      if (ownerError !== null) {
+        done = true;
+        stream.destroy(ownerError);
+        return;
+      }
+      pumping = true;
+      const want =
+        end === null ? STREAM_CHUNK_BYTES : Math.min(STREAM_CHUNK_BYTES, end - offset + 1);
+      if (want <= 0) {
+        done = true;
+        pumping = false;
+        stream.push(null);
+        return;
+      }
+      callMain({
+        type: 'fs',
+        op: 'read',
+        via: 'createReadStream',
+        invokeId: ownerInvokeId,
+        path: String(filePath),
+        offset,
+        length: want,
+      })
+        .then((data) => {
+          pumping = false;
+          const chunk = Buffer.from(data.base64, 'base64');
+          if (chunk.byteLength === 0) {
+            done = true;
+            stream.push(null);
+            return;
+          }
+          offset += chunk.byteLength;
+          stream.push(chunk);
+          // 短读即到达末尾（或命中 end 边界），本轮主动收尾
+          if (chunk.byteLength < want) {
+            done = true;
+            stream.push(null);
+          }
+        })
+        .catch((error) => {
+          pumping = false;
+          done = true;
+          stream.destroy(error);
+        });
+    },
+  });
+  stream.path = String(filePath);
+  const encoding = encodingOf(opts);
+  if (encoding !== null && !Buffer.isEncoding(encoding)) {
+    // 不认识的 encoding 显式拒绝，避免"流能用但用不对"
+    reportAudit('deny', 'createReadStream', 0, 'invalidEncoding');
+    realProcess.nextTick(() =>
+      stream.destroy(prohibitError('createReadStream', 'invalidEncoding')),
+    );
+    return stream;
+  }
+  if (encoding !== null) {
+    // 交给 StringDecoder 处理跨帧的多字节字符边界（1MB 分帧不会截断中文）
+    stream.setEncoding(encoding);
+  }
+  // 与原生 fs 一致：创建即开始握手（首个 _read），未消费也能在越权时异步报错，
+  // 避免"创建了但没人读"被当成成功
+  realProcess.nextTick(() => {
+    if (!stream.destroyed) stream.read(0);
+  });
+  return stream;
+}
+
+/** 写流：同样是"真流"，但每次写都会以 error 结束（M1 未开放写） */
+function makeWriteStream() {
+  reportAudit('deny', 'createWriteStream', 0, 'writeDenied');
+  const stream = new Writable({
+    write(_chunk, _encoding, callback) {
+      callback(prohibitError('createWriteStream', 'writeDenied'));
+    },
+  });
+  // 即使调用方不写数据，也在下个 tick 明确失败，不给"看起来正常"的对象
+  realProcess.nextTick(() => stream.destroy(prohibitError('createWriteStream', 'writeDenied')));
+  return stream;
+}
+
+/** 解析 fs 选项里的 encoding（字符串或 {encoding}），未指定返回 null */
+function encodingOf(options) {
+  if (typeof options === 'string') return options;
+  if (options !== null && typeof options === 'object' && typeof options.encoding === 'string') {
+    return options.encoding;
+  }
+  return null;
+}
+
+/** 不认识的 encoding 必须显式拒绝 + 审计，不能悄悄返回 Buffer */
+function decodeBytes(buffer, encoding, op) {
+  if (encoding === null) return buffer;
+  if (!Buffer.isEncoding(encoding)) {
+    reportAudit('deny', op, 0, 'invalidEncoding');
+    throw prohibitError(op, 'invalidEncoding');
+  }
+  return buffer.toString(encoding);
+}
+
+/**
+ * 兼容回调式调用：fs.readFile(path, [options], cb) 必须 err-first 回填 cb。
+ * 不允许"Promise 成功但 callback 静默不触发"（xlsx/docx 等解析库大量使用回调式）。
+ */
+function withCallback(operation) {
+  return (...args) => {
+    const callback = typeof args[args.length - 1] === 'function' ? args.pop() : null;
+    let promise;
+    try {
+      promise = Promise.resolve(operation(...args));
+    } catch (error) {
+      promise = Promise.reject(error);
+    }
+    if (callback === null) return promise;
+    promise.then(
+      (value) => callback(null, value),
+      (error) => callback(error),
+    );
+    return undefined;
+  };
+}
+
 /** 所有读取都带一次性的 invokeId；main 侧按 invoke 重算授权与审计 */
 function makeFsProxy() {
-  const readFile = (filePath) =>
+  const rawReadFile = (filePath, options) =>
     callMain({
       type: 'fs',
       op: 'readFile',
       invokeId: currentInvokeKey(),
       path: String(filePath),
-    }).then((data) => Buffer.from(data.base64, 'base64'));
-  const stat = (filePath) =>
+    }).then((data) =>
+      decodeBytes(Buffer.from(data.base64, 'base64'), encodingOf(options), 'readFile'),
+    );
+  const rawStat = (filePath) =>
     callMain({ type: 'fs', op: 'stat', invokeId: currentInvokeKey(), path: String(filePath) });
-  const lstat = (filePath) =>
+  const rawLstat = (filePath) =>
     callMain({ type: 'fs', op: 'lstat', invokeId: currentInvokeKey(), path: String(filePath) });
-  const readdir = (dirPath) =>
+  const rawReaddir = (dirPath) =>
     callMain({ type: 'fs', op: 'readdir', invokeId: currentInvokeKey(), path: String(dirPath) });
-  const realpath = (filePath) =>
+  const rawRealpath = (filePath) =>
     callMain({ type: 'fs', op: 'realpath', invokeId: currentInvokeKey(), path: String(filePath) });
-  const deny = denyWrite('fs-method');
-  const proxy = Object.freeze({
+
+  // 顶层方法同时支持 promise 与回调两种形态（回调式必须真的回填，不能静默不触发）
+  const readFile = withCallback(rawReadFile);
+  const stat = withCallback(rawStat);
+  const lstat = withCallback(rawLstat);
+  const readdir = withCallback(rawReaddir);
+  const realpath = withCallback(rawRealpath);
+
+  // 注意：existsSync 是"白名单判断"，不是"存在性判断"。
+  // 只有与本 invoke 已下发的 ctx.input.*.relPath 逐字相同的字符串才返回 true；
+  // 不做 normalize（'./inputs/...' 会判 false）、不 stat、不反映实时状态（快照被删后仍为 true）。
+  // 命中留 ok 行，越界返回 false 并留 deny 行 —— 方向上安全，但绝不能当 fs.existsSync 使用。
+  const existsSync = (filePath) => {
+    if (currentAuthorized.has(String(filePath))) {
+      reportAudit('ok', 'existsSync', 0, 'ok');
+      return true;
+    }
+    reportAudit('deny', 'existsSync', 0, 'fileNotGranted');
+    return false;
+  };
+
+  const writeDenied = {
+    writeFile: asyncDenied('writeFile'),
+    appendFile: asyncDenied('appendFile'),
+    mkdir: asyncDenied('mkdir'),
+    unlink: asyncDenied('unlink'),
+    rmdir: asyncDenied('rmdir'),
+    rm: asyncDenied('rm'),
+    rename: asyncDenied('rename'),
+    copyFile: asyncDenied('copyFile'),
+    truncate: asyncDenied('truncate'),
+    chmod: asyncDenied('chmod'),
+    chown: asyncDenied('chown'),
+    utimes: asyncDenied('utimes'),
+    access: asyncDenied('access'),
+    open: asyncDenied('open'),
+  };
+
+  // promises 形态只给 promise 语义（原生 fs.promises 也没有回调）
+  const promises = Object.freeze({
+    readFile: rawReadFile,
+    stat: rawStat,
+    lstat: rawLstat,
+    readdir: rawReaddir,
+    realpath: rawRealpath,
+    ...writeDenied,
+  });
+
+  const target = Object.freeze({
     readFile,
     stat,
     lstat,
     readdir,
     realpath,
-    writeFile: deny,
-    appendFile: deny,
-    mkdir: deny,
-    unlink: deny,
-    open: deny,
-    createReadStream: deny,
-    createWriteStream: deny,
-    promises: Object.freeze({ readFile, stat, lstat, readdir, realpath }),
+    existsSync,
+    createReadStream: makeReadStream,
+    createWriteStream: makeWriteStream,
+    // 同步 API 全量显式拒绝（读的不支持、写的禁止），逐个登记避免"方法不存在"的无声拒绝
+    readFileSync: syncDenied('readFileSync'),
+    readdirSync: syncDenied('readdirSync'),
+    statSync: syncDenied('statSync'),
+    lstatSync: syncDenied('lstatSync'),
+    realpathSync: syncDenied('realpathSync'),
+    openSync: syncDenied('openSync'),
+    readSync: syncDenied('readSync'),
+    closeSync: syncDenied('closeSync'),
+    opendirSync: syncDenied('opendirSync'),
+    accessSync: syncDenied('accessSync'),
+    readlinkSync: syncDenied('readlinkSync'),
+    statfsSync: syncDenied('statfsSync'),
+    writeFileSync: syncDenied('writeFileSync'),
+    appendFileSync: syncDenied('appendFileSync'),
+    mkdirSync: syncDenied('mkdirSync'),
+    mkdtempSync: syncDenied('mkdtempSync'),
+    unlinkSync: syncDenied('unlinkSync'),
+    rmdirSync: syncDenied('rmdirSync'),
+    rmSync: syncDenied('rmSync'),
+    renameSync: syncDenied('renameSync'),
+    copyFileSync: syncDenied('copyFileSync'),
+    truncateSync: syncDenied('truncateSync'),
+    chmodSync: syncDenied('chmodSync'),
+    chownSync: syncDenied('chownSync'),
+    utimesSync: syncDenied('utimesSync'),
+    futimesSync: syncDenied('futimesSync'),
+    writeSync: syncDenied('writeSync'),
+    writevSync: syncDenied('writevSync'),
+    readvSync: syncDenied('readvSync'),
+    fsyncSync: syncDenied('fsyncSync'),
+    fdatasyncSync: syncDenied('fdatasyncSync'),
+    symlinkSync: syncDenied('symlinkSync'),
+    linkSync: syncDenied('linkSync'),
+    ...writeDenied,
+    promises,
+    // 常量表是纯数字，不构成文件能力
+    constants: Object.freeze({ ...realFs.constants }),
   });
-  return proxy;
+
+  return new Proxy(target, {
+    get(object, property) {
+      if (property === 'then' || property === 'catch' || property === 'finally') return undefined;
+      // 未登记方法：显式抛错 + prohibit 审计，绝不返回 undefined（否则插件看到的是"方法不存在"）
+      if (typeof property === 'string' && !(property in object)) {
+        return () => syncUnsupported(property);
+      }
+      return Reflect.get(object, property);
+    },
+  });
 }
 
 /** worker 自身的 bootstrap 读取（入口文件、manifest 校验）用真 fs；插件永远拿不到 */
 let currentInvokeId = null;
+/** 本 invoke 已授权的 relPath：仅用于 existsSync 这类无法回主进程的同步判定 */
+let currentAuthorized = new Set();
 
 // ---------------------------------------------------------------------------
 // 3) 模块拦截：CJS + ESM 动态 import 共用同一张 normalize 表
@@ -384,6 +708,9 @@ const pluginCache = new Map();
 async function runInvoke(message) {
   const { invokeId, entryPath, payload } = message;
   currentInvokeId = invokeId;
+  currentAuthorized = new Set(
+    Array.isArray(message.authorizedRelPaths) ? message.authorizedRelPaths : [],
+  );
   globalThis.__ASTER_FS_PROXY__ = makeFsProxy();
   try {
     let exported = pluginCache.get(entryPath);
@@ -395,8 +722,12 @@ async function runInvoke(message) {
     if (typeof invoke !== 'function') {
       throw violation('entry', 'entry 未导出函数');
     }
-    const ctx = buildCtx(payload, invokeId);
+    const ctx = buildCtx(payload);
     const result = await invoke(ctx);
+    // 先让在途代理调用落定 + 未处理拒绝浮出：没 await 的越权调用必须让 invoke 失败，
+    // 不能因为"值看起来正常"被当成成功（代理面与审计面一致性）
+    await settlePendingOps(200);
+    await new Promise((resolve) => setImmediate(resolve));
     // 序列化在子进程内完成：getter/thenable 只会在插件自己的 realm 中执行，
     // main 侧只接收纯 JSON，不调用插件提供的任何函数（47 §3.4.4）
     await send({ type: 'result', id: invokeId, result: JSON.stringify(result ?? null) });
@@ -413,18 +744,41 @@ async function runInvoke(message) {
       message: String(error?.message ?? error).slice(0, 300),
       detail,
     });
+  } finally {
+    // 授权集合不跨 invoke 复用：invoke 结束后 existsSync 不得再命中旧集合
+    currentAuthorized = new Set();
   }
 }
 
-/** ctx 只含 JSON 数据与两个受控函数；任何对象都在子进程这一侧，不再是宿主引用 */
-function buildCtx(payload, invokeId) {
+/** ctx.fs：只给入参读取入口；relPath 由 main 侧按当前 invoke 授权集合校验（spec/47 §3.4.6） */
+function makeCtxFs() {
+  const read = (relPath, options) =>
+    callMain({
+      type: 'fs',
+      op: 'read',
+      invokeId: currentInvokeKey(),
+      path: String(relPath),
+      offset: options?.offset,
+      length: options?.length,
+    }).then((data) => Buffer.from(data.base64, 'base64'));
+  const readFile = (relPath) =>
+    callMain({
+      type: 'fs',
+      op: 'readFile',
+      invokeId: currentInvokeKey(),
+      path: String(relPath),
+    }).then((data) => Buffer.from(data.base64, 'base64'));
+  return Object.freeze({ read, readFile });
+}
+
+/** ctx 只含 JSON 数据与受控函数；任何对象都在子进程这一侧，不再是宿主引用 */
+function buildCtx(payload) {
   return {
     packageId: payload.packageId,
     version: payload.version,
     commandId: payload.commandId,
     input: payload.input,
-    readFile: (filePath) =>
-      callMain({ type: 'fs', op: 'snapshot', invokeId, path: String(filePath) }),
+    fs: makeCtxFs(),
   };
 }
 
@@ -434,6 +788,18 @@ realProcess.on('uncaughtException', (error) => {
     id: currentInvokeId ?? 'worker',
     code: VIOLATION_CODE,
     message: `插件进程异常：${String(error?.message ?? error).slice(0, 200)}`,
+  });
+});
+
+// 未 await 的代理调用（写操作/流）以 unhandled rejection 表达失败：必须让 invoke 失败而不是 ok
+realProcess.on('unhandledRejection', (reason) => {
+  const error = reason instanceof Error ? reason : new Error(String(reason));
+  void send({
+    type: 'error',
+    id: currentInvokeId ?? 'worker',
+    code: typeof error.code === 'string' ? error.code : VIOLATION_CODE,
+    message: `插件未处理的拒绝：${String(error.message).slice(0, 200)}`,
+    detail: typeof error.detail === 'object' ? error.detail : undefined,
   });
 });
 

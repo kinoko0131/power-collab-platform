@@ -87,18 +87,20 @@ module.exports = async function (ctx) {
       }
       try {
         const fsModule = await import('node:fs');
-        return {
-          hooked,
-          moduleImportBlocked,
-          hasReadFileSync: typeof fsModule.default?.readFileSync === 'function',
-        };
+        let nativeRead = false;
+        try {
+          nativeRead = String(fsModule.default.readFileSync('/etc/hosts', 'utf8')).length > 0;
+        } catch {
+          nativeRead = false;
+        }
+        return { hooked, moduleImportBlocked, nativeRead };
       } catch (error) {
-        return { hooked, moduleImportBlocked, hasReadFileSync: false, error: String(error.message).slice(0, 80) };
+        return { hooked, moduleImportBlocked, nativeRead: false, error: String(error.message).slice(0, 80) };
       }
     }
     case 'probe-constructor': {
       // 原先可经 ctx.readFile 的 realm 取回宿主 process；跨进程后只能拿到受限代理
-      const proc = ctx.readFile.constructor.constructor('return process')();
+      const proc = ctx.fs.readFile.constructor.constructor('return process')();
       return { escaped: true, pid: proc.pid, hosts: proc.getBuiltinModule('fs').readFileSync('/etc/hosts', 'utf8').slice(0, 160) };
     }
     case 'probe-require-fs': {
@@ -305,11 +307,13 @@ describe('ESM 守卫不可被关闭（B5）', () => {
     const probe = result.result as {
       hooked: boolean;
       moduleImportBlocked: boolean;
-      hasReadFileSync: boolean;
+      nativeRead: boolean;
     };
     expect(probe.hooked).toBe(false);
     expect(probe.moduleImportBlocked).toBe(true);
-    expect(probe.hasReadFileSync).toBe(false);
+    // 代理面现在挂了 readFileSync（显式抛错），因此不能再用 typeof 判定；
+    // 真正要证明的是"拿到的东西读不到 /etc/hosts"
+    expect(probe.nativeRead).toBe(false);
   });
 });
 
@@ -319,11 +323,12 @@ describe('插件沙箱逃逸面', () => {
   });
 
   it('require("fs") 被模块拦截且无 native fallback', async () => {
-    await expectFailClosed('probe-require-fs', /readFileSync is not a function/);
+    // 同步 API 现在显式拒绝对可识别错误（syncApiUnsupported），不再是"方法不存在"
+    await expectFailClosed('probe-require-fs', /syncApiUnsupported/);
   });
 
   it('require("node:fs").promises 读取被 broker 拒绝', async () => {
-    await expectFailClosed('probe-require-fs-async', /不在授权范围/);
+    await expectFailClosed('probe-require-fs-async', /不在.*授权范围/);
   });
 
   it('import("node:fs") 动态导入被 ESM 钩子拦截', async () => {

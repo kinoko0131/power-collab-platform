@@ -185,10 +185,9 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
             result.snapshot === null
               ? null
               : {
-                  path: result.snapshot.path,
+                  relPath: result.snapshot.relPath,
                   bytes: result.snapshot.bytes,
                   sha256: result.snapshot.sha256,
-                  preview: result.snapshot.preview,
                 },
           auditEventId: result.auditEventId,
           durationMs: result.durationMs,

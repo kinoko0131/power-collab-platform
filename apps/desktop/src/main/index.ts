@@ -234,6 +234,15 @@ async function start(): Promise<void> {
   const marketRoot = path.join(repoRootFromDist, 'examples', 'm1-market');
   const marketKeyPath = path.join(marketRoot, 'keys', 'm1-test-key.pub');
   const marketCatalogDir = path.join(marketRoot, 'plugins', 'hello-world');
+  // 文件入参授权根配置：
+  //   - 配置键：ASTER_MARKET_ALLOWED_FILE_ROOTS（多个根用 path.delimiter 分隔，POSIX ':' / Windows ';'）
+  //   - 默认值：用户「文稿」目录（app.getPath('documents')），不再写死 demo 目录
+  const configuredFileRoots = (process.env['ASTER_MARKET_ALLOWED_FILE_ROOTS'] ?? '')
+    .split(path.delimiter)
+    .map((root) => root.trim())
+    .filter((root) => root !== '');
+  const allowedFileRoots =
+    configuredFileRoots.length > 0 ? configuredFileRoots : [app.getPath('documents')];
   const market =
     gatewayBaseUrl === undefined ||
     adminBaseUrl === undefined ||
@@ -247,8 +256,8 @@ async function start(): Promise<void> {
           installRoot: path.join(userData, 'market', 'plugins'),
           catalogSourceDir: marketCatalogDir,
           auditFile: path.join(userData, 'market', 'audit', 'market.jsonl'),
-          // 只放行 M1 样例包的授权根，不再使用启动目录（process.cwd()）这种全量放行
-          allowedFileRoots: [marketRoot],
+          // 用户可选文件的授权根（配置化，默认文稿目录）
+          allowedFileRoots,
           trustedKeys: { 'm1-test-key': readFileSync(marketKeyPath, 'utf8') },
         };
 
