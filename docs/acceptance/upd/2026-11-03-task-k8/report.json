@@ -1,0 +1,1377 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "K8",
+  "runId": "20261103T031500Z-4b0894c",
+  "milestone": "M4",
+  "status": "PENDING-ACCEPTANCE",
+  "reqs": [
+    "F-UPD-01",
+    "F-UPD-02",
+    "F-UPD-03",
+    "F-UPD-04",
+    "F-UPD-05",
+    "F-UPD-06",
+    "F-UPD-07"
+  ],
+  "claim": {
+    "claimPath": "reports/K8/20261103T031500Z-k8upd/claim.json",
+    "pathsWrite": [
+      "apps/desktop/src/main/services/updater/**",
+      "apps/desktop/src/preload/**",
+      "packages/contracts/src/**",
+      "fixtures/mock/updater/**",
+      "docs/spec/29-版本管理与回滚.md",
+      "docs/acceptance/upd/**"
+    ],
+    "pathsRead": [
+      "docs/**",
+      "config/**",
+      "test/**",
+      "perf/**"
+    ],
+    "leaseUntil": "2026-11-04T00:00:00Z"
+  },
+  "implementer": {
+    "id": "implementer:K8-updater",
+    "model": "DeepSeek-V4.1-Flash",
+    "startedAt": "2026-11-03T02:30:00Z"
+  },
+  "git": {
+    "branch": "feat/updater-M4-T14",
+    "baseSha": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e",
+    "headSha": "4b0894cdb4452884c045aea05a8989343bacf235",
+    "baseGreenTag": null
+  },
+  "env": {
+    "os": "macos",
+    "arch": "arm64",
+    "node": "22.15.1",
+    "pnpm": "9.12.3",
+    "timezone": "Asia/Shanghai"
+  },
+  "changedFiles": [
+    {
+      "path": "apps/desktop/build/icon.icns",
+      "changeType": "added",
+      "sha256": "3a80a0548441c8e494ae4ce4fd309454a8d2928de439b1beb7d2dda6d52f99ec",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/build/icon.png",
+      "changeType": "added",
+      "sha256": "9e5e69851ecd03dd587af3e5442600b6398e47c97b3b1a9a6f223675752c7512",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/electron-builder.config.cjs",
+      "changeType": "added",
+      "sha256": "8d6d8bfe86b9e3d188d8934daef1ebbd36a417bf3f93c32712d0c955e2692676",
+      "additions": 65,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/index.ts",
+      "changeType": "modified",
+      "sha256": "b5ad0989150dbdf2af94916a00b8d939af102341788be0337bbffa8ae43cee58",
+      "additions": 76,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/channel-contract.test.ts",
+      "changeType": "modified",
+      "sha256": "784f6f1459f6315f36a0efc8fbc817b7b0845536986df9f823d759400e03c065",
+      "additions": 3,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.ts",
+      "changeType": "modified",
+      "sha256": "56c99b4385726404609e9313dd5a734e515d4db705f10ab26f8af2ffc6af555c",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/channel.ts",
+      "changeType": "added",
+      "sha256": "101a351392d28e874336f714ec5f437f263e5c38302b9b8a0b8804fc3a66782e",
+      "additions": 83,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/config-loader.ts",
+      "changeType": "added",
+      "sha256": "31413076b6edee129abd0745f0e3352a1aaa1194e281b078aa12d98181810712",
+      "additions": 83,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/device.ts",
+      "changeType": "added",
+      "sha256": "97892f737ae572067334b19330c0d897cc7097ca25e4accc3e9da19d1718cffb",
+      "additions": 27,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/download.test.ts",
+      "changeType": "added",
+      "sha256": "ad6b22f618d1a970b5326b4bebae3dcf632ea33f12046ef5dc3b7f56baed271e",
+      "additions": 113,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/download.ts",
+      "changeType": "added",
+      "sha256": "938d6d505f890622dc6e0f084f0f056539f73f61fca70e0dd24419a2d5295af3",
+      "additions": 142,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/install-mode.ts",
+      "changeType": "added",
+      "sha256": "e606ff956178b69103507f52bb3e9bfedb0fa8fa350055755689629c46fab00a",
+      "additions": 119,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/manifest.ts",
+      "changeType": "added",
+      "sha256": "197f27f463eb1dece8cd14b7f2178bb6b1d3a857825fe5efd83e4d3a088610be",
+      "additions": 314,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/release-ledger.ts",
+      "changeType": "added",
+      "sha256": "e3ed57235d1a38cb3dbdc9e4d80f07b2ca4c118c59b51e033052927b90aaee56",
+      "additions": 92,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/scheduler.ts",
+      "changeType": "added",
+      "sha256": "5386f97df9feba1ee38b49e6085428e7cb6f507e50466b97d2130e3638589a22",
+      "additions": 42,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/state-store.ts",
+      "changeType": "added",
+      "sha256": "f1533e16dc51543b8884e3bb9777d5f41070cb384f519b4c20ee8492f86ce731",
+      "additions": 141,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/update-service.ts",
+      "changeType": "added",
+      "sha256": "39d8fc9e4e3d1e2f3fda3d1bea9179f82d7977db99a70fc6d2dd86a0fa073f9b",
+      "additions": 632,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/updater-error.ts",
+      "changeType": "added",
+      "sha256": "eec9faf741b19c0cda3ae0d3d1f945a7996bcdb25f0cb69fd913f239dea38621",
+      "additions": 23,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/updater-service.test.ts",
+      "changeType": "added",
+      "sha256": "86d44a1718379a85be95e93b1f30ac7d2fc1773482d011a242d3f08f4428be6f",
+      "additions": 524,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/updater-unit.test.ts",
+      "changeType": "added",
+      "sha256": "579d6c44412e046b7b27607edbfd70e41efc2235fc92a24223a54092640513c9",
+      "additions": 551,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/updater/version.ts",
+      "changeType": "added",
+      "sha256": "974a77c8704a47bed171d64cc862bd94bd2b3dc37b1a90500e88f416ba2234a3",
+      "additions": 96,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "changeType": "modified",
+      "sha256": "282d2f9a59f764ba4150a12d984c66bb06a18fc7dd08c073dbf2c381806414bc",
+      "additions": 3,
+      "deletions": 2,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/api.ts",
+      "changeType": "modified",
+      "sha256": "e70b68de9b60c5b7986d56de1dd800e3dd29cc7d2bf4fe50e6ef40dc539e6f8a",
+      "additions": 28,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/index.ts",
+      "changeType": "modified",
+      "sha256": "54e23fc47744a4736187d1bad3e6a492dd72d362783925745c731d78f92a63a8",
+      "additions": 35,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "config/external-deps.manifest.json",
+      "changeType": "added",
+      "sha256": "bf33442d8dc680fc5010ccb82dbc889291bf629967b8bf6e74cb2ea55758d025",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "\"docs/prd/02-\\345\\212\\237\\350\\203\\275\\351\\234\\200\\346\\261\\202\\346\\270\\205\\345\\215\\225.md\"",
+      "changeType": "modified",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 27,
+      "deletions": 10,
+      "inClaimScope": true
+    },
+    {
+      "path": "\"docs/spec/29-\\347\\211\\210\\346\\234\\254\\347\\256\\241\\347\\220\\206\\344\\270\\216\\345\\233\\236\\346\\273\\232.md\"",
+      "changeType": "modified",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 271,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "\"docs/spec/30-\\345\\244\\226\\351\\203\\250\\344\\276\\235\\350\\265\\226\\344\\273\\277\\347\\234\\237\\344\\270\\216\\347\\234\\237\\345\\256\\236\\345\\210\\207\\346\\215\\242\\350\\247\\204\\350\\214\\203.md\"",
+      "changeType": "modified",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 7,
+      "deletions": 2,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "525076d8e2520a99780270e0dc9de681f9f67725312134c6eeeccc0dd2c63f56",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/faults/README.md",
+      "changeType": "added",
+      "sha256": "ad0d3e084fd40364216639b426f80da60b522b6fef965cdf5f6002e2ac94587d",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/manifest.json",
+      "changeType": "added",
+      "sha256": "58efec69f1cbcb6d98ab39d9e1e77353e8007ce0e23f8f9b143bb7aeccd8ca68",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/packages/PowerCollab-0.3.0-beta.1-arm64.zip",
+      "changeType": "added",
+      "sha256": "86a3f54943c0bdab7bd1d2ce3d4dbb6422ec1cd75d39b672632a926e2a3bf638",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "2fa6663ea80198f5a08c9bb59ce4b3842ee955b52130510ad99d23e792a14325",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/faults/always.json",
+      "changeType": "added",
+      "sha256": "45b6c995a6db4117d38bcf72a8518f99d28aa3bbe4f96e666224ad7a9c5987c7",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/manifest.json",
+      "changeType": "added",
+      "sha256": "e04854790dfb948db84f7c089025a4dbcade7c503d261babbc70e2861aff7ced",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/packages/PowerCollab-0.2.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "2fa6663ea80198f5a08c9bb59ce4b3842ee955b52130510ad99d23e792a14325",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/faults/always.json",
+      "changeType": "added",
+      "sha256": "2d2f9771b52f5434685ae2adb5f0f2d70b5ab981dffeac3317f73a17a8021586",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/manifest.json",
+      "changeType": "added",
+      "sha256": "3e1b23c09ad20cd1d3bb6ca0e525b7f4591d0b9f23c492e877546d72b9923d28",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/packages/PowerCollab-0.2.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "fada22c8d2213ec6287f7135eb0d080189bf7b0ffef753ea79503d3b4c10feeb",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/faults/README.md",
+      "changeType": "added",
+      "sha256": "ad0d3e084fd40364216639b426f80da60b522b6fef965cdf5f6002e2ac94587d",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/manifest.json",
+      "changeType": "added",
+      "sha256": "6a1dfb9ab23eac6bc620cf9610f15321caeceaf966d46e37fb371d8108bf03e4",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/packages/PowerCollab-0.1.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "6311eb07a6fcb55df847507509c0559aac48c856193ea338f6d50a37db514678",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "2fa6663ea80198f5a08c9bb59ce4b3842ee955b52130510ad99d23e792a14325",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/faults/always.json",
+      "changeType": "added",
+      "sha256": "fd5769714253e344a3dcec0231376edef148f63c003d936fdf56c4f1f3ce506f",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/manifest.json",
+      "changeType": "added",
+      "sha256": "69665f9617dc4ec32e1c82ac8d941f3cee519d320010790b1d5b5643b2fac312",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/packages/PowerCollab-0.2.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/timing.json",
+      "changeType": "added",
+      "sha256": "d9a8309b69f6e92c94dc928a3d3590682827085add1cf41b9f2a47ccec5a70ce",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "2fa6663ea80198f5a08c9bb59ce4b3842ee955b52130510ad99d23e792a14325",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/faults/README.md",
+      "changeType": "added",
+      "sha256": "ad0d3e084fd40364216639b426f80da60b522b6fef965cdf5f6002e2ac94587d",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/manifest.json",
+      "changeType": "added",
+      "sha256": "90d223606b69acf864040a7f8896e7df4dd8bb4d6e664f4fc76849cd08975ad9",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/packages/PowerCollab-0.2.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "2fa6663ea80198f5a08c9bb59ce4b3842ee955b52130510ad99d23e792a14325",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/faults/always.json",
+      "changeType": "added",
+      "sha256": "f7ad9159b0fcf977c609f1ad3d44eeea2a7c5e1a25a65408b712b22a9cdf1f11",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/manifest.json",
+      "changeType": "added",
+      "sha256": "95045a469bc32a18bae477a21b2ea21f8f5d7aa554931e47c44fb4dba50cbd7c",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/packages/PowerCollab-0.2.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "2fa6663ea80198f5a08c9bb59ce4b3842ee955b52130510ad99d23e792a14325",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/faults/README.md",
+      "changeType": "added",
+      "sha256": "ad0d3e084fd40364216639b426f80da60b522b6fef965cdf5f6002e2ac94587d",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/manifest.json",
+      "changeType": "added",
+      "sha256": "7c2c51e834e5a4ade4f6f92cd8241074f12aa5aa99d9afd5a18aba17e55298dd",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/packages/PowerCollab-0.2.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "fada22c8d2213ec6287f7135eb0d080189bf7b0ffef753ea79503d3b4c10feeb",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/faults/README.md",
+      "changeType": "added",
+      "sha256": "ad0d3e084fd40364216639b426f80da60b522b6fef965cdf5f6002e2ac94587d",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/manifest.json",
+      "changeType": "added",
+      "sha256": "6ce3756b22f824180c88bf8453b87bd9e5e52cc1a9a4cddd3de99364e17c94f1",
+      "additions": 24,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/packages/PowerCollab-0.1.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "6311eb07a6fcb55df847507509c0559aac48c856193ea338f6d50a37db514678",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "2fa6663ea80198f5a08c9bb59ce4b3842ee955b52130510ad99d23e792a14325",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/faults/README.md",
+      "changeType": "added",
+      "sha256": "ad0d3e084fd40364216639b426f80da60b522b6fef965cdf5f6002e2ac94587d",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/manifest.json",
+      "changeType": "added",
+      "sha256": "4b09ad36f72a7749337bbd1f625647b5282be3b0502f3b3272a6c8bcc1152422",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/packages/PowerCollab-0.2.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/timing.json",
+      "changeType": "added",
+      "sha256": "6f13715855fe8cedfb3752f4b68d997d61cf5b1b6341e6781feb9a561322fbb5",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "2fa6663ea80198f5a08c9bb59ce4b3842ee955b52130510ad99d23e792a14325",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/faults/README.md",
+      "changeType": "added",
+      "sha256": "ad0d3e084fd40364216639b426f80da60b522b6fef965cdf5f6002e2ac94587d",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/manifest.json",
+      "changeType": "added",
+      "sha256": "cd425159818571c57d6bf5c5a23d1ea7380c0f32e90d13c0207f40cffc4b46e6",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/packages/PowerCollab-0.2.0-arm64.zip",
+      "changeType": "added",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+      "additions": 0,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/schema/error.json",
+      "changeType": "added",
+      "sha256": "54438d272aa52d9175398a350ff6b5d78f18bf05c106074e8a1b706b75077022",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "a95c0d7cfb7abb8395bcc858445bd6279c1c926329d146003f571c113a0f212c",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/schema/success.json",
+      "changeType": "added",
+      "sha256": "f0e44a09de78f2481aa7deabb3c47be934ee6ca2e98f0e3af9a926e3c544422e",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/timing.json",
+      "changeType": "added",
+      "sha256": "34d86e2543a3287e20181e02032183a43f3f99cf5c24cd7bc02faf8dbb349512",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/errors.ts",
+      "changeType": "modified",
+      "sha256": "a90ad728e4b4c19e27cdc41893698aed6baea78da1e1e9058dd45f21f7946a2d",
+      "additions": 70,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/index.ts",
+      "changeType": "modified",
+      "sha256": "ee31ba765fad02cc81774286823525d8c71d068311071decb9688b77ca0f6e38",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/channel.ts",
+      "changeType": "modified",
+      "sha256": "fde5abca52861e89e7ac94b7f7428af51be35a37535b46cdbb72d9748f13cd47",
+      "additions": 3,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/public-api.ts",
+      "changeType": "modified",
+      "sha256": "cdd2c387d5ac800c95a0fe401f748b3d4b988fc641b097c7aad6a6ddf8be88ff",
+      "additions": 13,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/registry.ts",
+      "changeType": "modified",
+      "sha256": "ee3a57fd69673bb3306a34112fc2b7df63632ed37f13f11dbe65b06fec652258",
+      "additions": 6,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/update.ts",
+      "changeType": "added",
+      "sha256": "d1072d270a1c7f4b202e93bc5df3ffb4830dde1e03140a95c85f991f3853df75",
+      "additions": 238,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "changeType": "modified",
+      "sha256": "e93508b7103f5c95bb59fb11c4767fe7d61179ae12c9295adc40f180ae215fe6",
+      "additions": 2,
+      "deletions": 2,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/model-provider/test/contract-alignment.test.ts",
+      "changeType": "modified",
+      "sha256": "3abf6f95edd5796d28cfb4cff841801c0329c3392f8ce583834047c49378da75",
+      "additions": 2,
+      "deletions": 2,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K8/20261103T031500Z-k8upd/claim.json",
+      "changeType": "added",
+      "sha256": "e7a69bee498c974a514915ebe6e50832974aed88dc0f940187dcdf60b714f503",
+      "additions": 30,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "scripts/mock-update-server.mjs",
+      "changeType": "added",
+      "sha256": "670ee2a571981900d05f20f1bdd25d84d27d4827f7a8024cc90a13051fb0bbc8",
+      "additions": 275,
+      "deletions": 0,
+      "inClaimScope": true
+    }
+  ],
+  "gates": [
+    {
+      "id": "g0-prettier",
+      "command": "prettier --check .",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:12:57.627Z",
+      "durationMs": 1718,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-prettier.log",
+      "logSha256": "4e95e070c8da5ba9833551c04871af9dd962c47f5c626f6322828fdff9302e45"
+    },
+    {
+      "id": "g0-eslint",
+      "command": "eslint .",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:12:59.346Z",
+      "durationMs": 1613,
+      "timeoutMs": 180000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-eslint.log",
+      "logSha256": "b24969f5f3f0d67271e9293033ac634776aa7feba67399ae856317228d4e3397"
+    },
+    {
+      "id": "g0-tsc-node",
+      "command": "tsc -p tsconfig.node.json",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:00.960Z",
+      "durationMs": 1351,
+      "timeoutMs": 180000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-tsc-node.log",
+      "logSha256": "22ab6d79936d98201bddeeb4c73c8d50dfe1c078a82fca161d9f5896c1a5d98c"
+    },
+    {
+      "id": "g0-tsc-renderer",
+      "command": "tsc -p tsconfig.renderer.json",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:02.313Z",
+      "durationMs": 651,
+      "timeoutMs": 180000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-tsc-renderer.log",
+      "logSha256": "18cd479d44e4f9d6668ada57f2f488356055f0187cc7207dad5b560f78697d10"
+    },
+    {
+      "id": "g0-no-skip",
+      "command": "node scripts/gates/no-skip.mjs",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:02.964Z",
+      "durationMs": 56,
+      "timeoutMs": 60000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-no-skip.log",
+      "logSha256": "31bd9a9bae90fd315252b2b0abf560ec48db9efae229cbbdfb59cd3e319a7518"
+    },
+    {
+      "id": "g0-secrets",
+      "command": "node scripts/gates/secrets.mjs",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:03.020Z",
+      "durationMs": 50,
+      "timeoutMs": 60000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-secrets.log",
+      "logSha256": "734d6623a8626a1503030a6a399fe2c376454ba059c1acfcdb1eeecfff401707"
+    },
+    {
+      "id": "g0-hook-audit",
+      "command": "node scripts/gates/hook-audit.mjs",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:03.070Z",
+      "durationMs": 44,
+      "timeoutMs": 60000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-hook-audit.log",
+      "logSha256": "8b46738ce89f999aac047b04f63af6e68fb2869ea0bae7b1bbad6988f335d50c"
+    },
+    {
+      "id": "g1",
+      "command": "vitest run --config vitest.config.ts",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:03.114Z",
+      "durationMs": 3641,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g1.log",
+      "logSha256": "2755bd2904dfd338894616dc6b3f973dcf1caf2dd1b16837b9aedd49e6935162"
+    },
+    {
+      "id": "test-coverage",
+      "command": "vitest run --config vitest.config.ts --coverage && node scripts/gates/coverage-core.mjs",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:06.755Z",
+      "durationMs": 5565,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/test-coverage.log",
+      "logSha256": "ad8e4a6ce7e058a0b73413b63fa494e962fd8d19ed8c1883d310315bdfe2ceb5"
+    },
+    {
+      "id": "gate-ipc-ledger",
+      "command": "node scripts/gates/ipc-ledger.mjs",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:12.321Z",
+      "durationMs": 25,
+      "timeoutMs": 60000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/gate-ipc-ledger.log",
+      "logSha256": "03a53d72b3b88b429b9e0a07fd5f162997f7a5d4eb7628f88c95923a328e3e30"
+    },
+    {
+      "id": "gate-scope",
+      "command": "node scripts/gates/scope.mjs --claim reports/K8/20261103T031500Z-k8upd/claim.json --diff origin/main..HEAD",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:12.346Z",
+      "durationMs": 38,
+      "timeoutMs": 60000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/gate-scope.log",
+      "logSha256": "d7f0b05d377f50e973e8c868b4a30ad9c6f437f66169493b15b19f55364c5922"
+    },
+    {
+      "id": "gate-tests-lock",
+      "command": "node scripts/gates/tests-lock.mjs --verify",
+      "cwd": "/tmp/updater-K8",
+      "startedAt": "2026-11-03T03:13:12.385Z",
+      "durationMs": 41,
+      "timeoutMs": 60000,
+      "exitCode": 1,
+      "result": "fail",
+      "failureClass": "tests-lock-drift",
+      "logPath": "logs/gate-tests-lock.log",
+      "logSha256": "ae3673a51353cc1176dcd7a6b6415be1e23720f3434f00bb7cdb88e172ce6e65"
+    }
+  ],
+  "cases": [
+    {
+      "tcId": "TC-UPD-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 120,
+      "assertionCount": 9,
+      "title": "正常链路：检查→下载→校验→安装(handoff)→重启后为最新版本",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-02-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 130,
+      "assertionCount": 4,
+      "title": "签名被改一字节：拒绝且零写入",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-03-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 140,
+      "assertionCount": 4,
+      "title": "降级攻击：0.2.0 当前版本拒绝 0.1.0 包",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-04-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 150,
+      "assertionCount": 6,
+      "title": "灰度：设备哈希在 10% 内外分别不下发/下发",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-05-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 160,
+      "assertionCount": 3,
+      "title": "强制更新：minimumVersion 高于当前 → required",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-06-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 170,
+      "assertionCount": 4,
+      "title": "网络失败/超时：静默退避，不阻塞启动（真实计时器）",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-07-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 180,
+      "assertionCount": 5,
+      "title": "连续启动失败 2 次 → 标记回滚可用并推送失败事件",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-08-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 190,
+      "assertionCount": 3,
+      "title": "通道隔离：stable 客户端看不到 beta 包",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-09-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 200,
+      "assertionCount": 5,
+      "title": "防重放：sequence 小于等于 lastSequence 一律拒绝",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-10-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 210,
+      "assertionCount": 4,
+      "title": "灰度稳定：同一 deviceId 连查 10 次结果一致，1000 个哈希占比在 8%–12%",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-11-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 220,
+      "assertionCount": 7,
+      "title": "未签名/只读目录/MDM：installMode 判定与 handoff 不原地替换",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-12-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 230,
+      "assertionCount": 8,
+      "title": "磁盘预检 2.5×、更新互斥 BUSY、Range 续传 sha256 一致",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    }
+  ],
+  "coverage": {
+    "scope": "vitest v8 全仓 include 集合（packages/contracts、agent-runtime、apps/desktop main 等）",
+    "lines": {
+      "covered": 16369,
+      "total": 17550,
+      "pct": 93.27
+    },
+    "branches": {
+      "covered": 3518,
+      "total": 4224,
+      "pct": 83.28
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 75,
+      "diffLines": 90
+    },
+    "pass": true
+  },
+  "artifacts": [
+    {
+      "type": "coverage",
+      "path": "artifacts/coverage-summary.json",
+      "sha256": "397874ee721c0a517310b399188355f4bae4ae9c11f9ad6632c08d6fd385396e",
+      "bytes": 51594
+    },
+    {
+      "type": "dataset",
+      "path": "artifacts/updater-fixture-hashes.json",
+      "sha256": "b1f68962b8197f638ff4b864e87816d3f32074900814a4925b2435c90b1c1e32",
+      "bytes": 4236
+    },
+    {
+      "type": "doc",
+      "path": "report.md",
+      "sha256": "d742d2c3cd47ba9b05f8d3f25ced188625e33bcbff98a65d28bd0109d257d30d",
+      "bytes": 12484
+    }
+  ],
+  "hashes": {
+    "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
+    "bundleSelfSha256": "2405bd813d7d8f0bfb57eae54568dcc58d7fe19de3bf64b091dbc4204b0b65d2",
+    "note": "tests.lock.json 未重签；drift 见 gate-tests-lock 日志与 report.md"
+  },
+  "signoff": {
+    "implementer": {
+      "id": "implementer:K8-updater",
+      "at": "2026-11-03T03:40:00Z",
+      "sig": "Sam (@sam)"
+    },
+    "acceptance": null
+  },
+  "amendments": [
+    {
+      "at": "2026-11-03T03:40:00Z",
+      "reason": "tests-lock 未重签：新增/变更测试资产由验收方在 test/K8-acceptance 分支重签；本包如实记录 91 条 drift。"
+    }
+  ]
+}

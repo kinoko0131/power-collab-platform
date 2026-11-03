@@ -1,0 +1,21 @@
+{
+  "files": {
+    "logs/g0-prettier.log": "4e95e070c8da5ba9833551c04871af9dd962c47f5c626f6322828fdff9302e45",
+    "logs/g0-eslint.log": "b24969f5f3f0d67271e9293033ac634776aa7feba67399ae856317228d4e3397",
+    "logs/g0-tsc-node.log": "22ab6d79936d98201bddeeb4c73c8d50dfe1c078a82fca161d9f5896c1a5d98c",
+    "logs/g0-tsc-renderer.log": "18cd479d44e4f9d6668ada57f2f488356055f0187cc7207dad5b560f78697d10",
+    "logs/g0-no-skip.log": "31bd9a9bae90fd315252b2b0abf560ec48db9efae229cbbdfb59cd3e319a7518",
+    "logs/g0-secrets.log": "734d6623a8626a1503030a6a399fe2c376454ba059c1acfcdb1eeecfff401707",
+    "logs/g0-hook-audit.log": "8b46738ce89f999aac047b04f63af6e68fb2869ea0bae7b1bbad6988f335d50c",
+    "logs/g1.log": "2755bd2904dfd338894616dc6b3f973dcf1caf2dd1b16837b9aedd49e6935162",
+    "logs/test-coverage.log": "ad8e4a6ce7e058a0b73413b63fa494e962fd8d19ed8c1883d310315bdfe2ceb5",
+    "logs/gate-ipc-ledger.log": "03a53d72b3b88b429b9e0a07fd5f162997f7a5d4eb7628f88c95923a328e3e30",
+    "logs/gate-scope.log": "d7f0b05d377f50e973e8c868b4a30ad9c6f437f66169493b15b19f55364c5922",
+    "logs/gate-tests-lock.log": "ae3673a51353cc1176dcd7a6b6415be1e23720f3434f00bb7cdb88e172ce6e65",
+    "artifacts/coverage-summary.json": "397874ee721c0a517310b399188355f4bae4ae9c11f9ad6632c08d6fd385396e",
+    "artifacts/updater-fixture-hashes.json": "b1f68962b8197f638ff4b864e87816d3f32074900814a4925b2435c90b1c1e32",
+    "report.md": "d742d2c3cd47ba9b05f8d3f25ced188625e33bcbff98a65d28bd0109d257d30d"
+  },
+  "bundleSelfSha256Algorithm": "sha256",
+  "note": "report.json 自哈希按 spec/33 §5.2 需由验收方签署阶段补入"
+}
