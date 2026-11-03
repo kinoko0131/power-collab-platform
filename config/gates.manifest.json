@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "note": "必须通过的门禁清单（唯一事实源）。凡新增带独立 vitest 配置的应用，必须在此登记一条 test 门禁并同步 CI；否则 gate:gates-manifest 会失败。",
+  "gates": [
+    {
+      "id": "g0",
+      "script": "g0",
+      "kind": "static",
+      "note": "格式 + lint + 类型 + no-skip + tests-lock + secrets + hook-audit"
+    },
+    {
+      "id": "g1",
+      "script": "g1",
+      "kind": "test",
+      "configFile": "vitest.config.ts",
+      "requires": ["postgres"],
+      "note": "全仓单测/契约/安全；含 admin-server 授权与加固用例（需真库）"
+    },
+    {
+      "id": "g1:gateway",
+      "script": "g1:gateway",
+      "kind": "test",
+      "configFile": "apps/identity-gateway/vitest.config.ts",
+      "covers": ["apps/identity-gateway"],
+      "requires": ["postgres"],
+      "note": "4 文件 / 41 用例；共享固定 idp schema，必须串行，故独立于 g1"
+    },
+    {
+      "id": "test:coverage",
+      "script": "test:coverage",
+      "kind": "coverage",
+      "requires": ["postgres"],
+      "note": "覆盖率阈值 + 安全核心逐文件门槛"
+    },
+    {
+      "id": "test:e2e",
+      "script": "test:e2e",
+      "kind": "e2e",
+      "configFile": "vitest.e2e.config.ts",
+      "note": "真实 Electron 端到端"
+    },
+    {
+      "id": "gates-manifest",
+      "script": "gate:gates-manifest",
+      "kind": "meta",
+      "note": "本清单自身的机器校验：脚本存在、CI 执行、独立 vitest 配置全部纳管"
+    }
+  ]
+}

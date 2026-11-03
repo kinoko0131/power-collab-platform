@@ -104,6 +104,8 @@ pnpm test:unit
 pnpm test:contract
 pnpm test:security
 pnpm test:integration
+pnpm g1:gateway                   # 身份网关独立配置（4 文件 / 41 用例，需真库）
+pnpm gate:gates-manifest          # 门禁清单一致性：清单/package.json/CI/独立 vitest 配置四处对账，缺一条即红
 
 # 单包调试
 pnpm --filter @aster/agent-runtime test

@@ -38,7 +38,9 @@
     "gate:hook-audit": "node scripts/gates/hook-audit.mjs",
     "wt": "node scripts/worktree.mjs",
     "g0": "prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json && node scripts/gates/no-skip.mjs && node scripts/gates/tests-lock.mjs --verify && node scripts/gates/secrets.mjs && node scripts/gates/hook-audit.mjs",
-    "g1": "vitest run --config vitest.config.ts"
+    "g1": "vitest run --config vitest.config.ts",
+    "g1:gateway": "pnpm --filter @powercollab/identity-gateway test",
+    "gate:gates-manifest": "node scripts/gates/gates-manifest.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",

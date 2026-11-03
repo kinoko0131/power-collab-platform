@@ -50,6 +50,23 @@ jobs:
     name: quality-and-supply-chain
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # S6：g1 / g1:gateway / coverage 覆盖的服务端用例均以 fail-closed 方式连真库
+    #     （admin-server 与 identity-gateway 的测试都不回落内存库），CI 必须自带数据库。
+    #     连接串与本地约定一致：127.0.0.1:55440，库 powercollab，用户 power。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: power
+          POSTGRES_PASSWORD: power_dev_pw
+          POSTGRES_DB: powercollab
+        ports:
+          - 55440:5432
+        options: >-
+          --health-cmd "pg_isready -U power -d powercollab"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: checkout
         uses: actions/checkout@v4
@@ -65,11 +82,19 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
 
+      - name: gates-manifest
+        run: pnpm gate:gates-manifest
+
       - name: g0
         run: pnpm g0
 
       - name: g1
         run: pnpm g1
+
+      # 身份网关有独立 vitest 配置（共享固定 idp schema，必须串行），根 g1 的 include 不覆盖它。
+      # 缺这一步时网关改坏而 g1 仍旧全绿——该缺口由 config/gates.manifest.json 机器校验兜住。
+      - name: g1:gateway
+        run: pnpm g1:gateway
 
       - name: coverage
         run: pnpm test:coverage
