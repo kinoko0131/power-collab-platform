@@ -3,7 +3,7 @@
  *
  * 覆盖规范要求的最小通路：
  * 1) 无 entry/commands 的 skill 包验签安装并登记；
- * 2) 篡改 SKILL.md 后三段独立失败证据（integrity.hash / digest / Ed25519）；
+ * 2) 篡改 SKILL.md 后 integrity.hash 与 digest 两段失败证据，且 Ed25519 通过；
  * 3) skills.load 返回正文与 config，且审计不含正文；
  * 4) 未安装包加载失败；
  * 5) invoke skill 必须 SKILL-NOT-EXECUTABLE；
@@ -208,7 +208,7 @@ describe('skill 安装', () => {
     }
   });
 
-  it('篡改 SKILL.md 后 integrity.hash / digest / Ed25519 三段独立报错', async () => {
+  it('篡改 SKILL.md 后 integrity.hash / digest 两段报错，Ed25519 通过', async () => {
     const { host, events, root } = await makeHost();
     const source = path.join(root, 'source');
     await writeSkillPackage(source, { tamperBody: true });
@@ -220,8 +220,10 @@ describe('skill 安装', () => {
     const denyReasons = events
       .filter((event) => event.action === 'market.install' && event.result === 'deny')
       .map((event) => event.details?.['reason']);
-    // SKILL.md 改动不影响 manifest，因此 manifestHash 通过；其余三项必须各自留证
-    expect(denyReasons).toEqual(expect.arrayContaining(['integrityHash', 'digest', 'signature']));
+    // 签名只保护 signature.json 的声明值，SKILL.md 被改不会破坏 Ed25519；
+    // 因此只剩完整性两段证据，不能出现 signature 归因。
+    expect(denyReasons).toEqual(['integrityHash', 'digest']);
+    expect(denyReasons).not.toContain('signature');
     expect(denyReasons).not.toContain('manifestHash');
     expect(events.some((event) => event.result === 'allow')).toBe(false);
   });
@@ -291,7 +293,7 @@ describe('signature.json 与整包算序', () => {
     expect(signature.signedAt).toBe(SIGNED_AT);
   });
 
-  it('改 manifest.json 的 summary 会改变 digest 并使验签失败（manifest 在哈希覆盖内）', async () => {
+  it('改 manifest.json 的 summary 会改变 digest 与 manifestHash，但 Ed25519 仍通过', async () => {
     const { host, events, root } = await makeHost();
     const source = path.join(root, 'source');
     const { digest: originalDigest } = await writeSkillPackage(source);
@@ -310,7 +312,33 @@ describe('signature.json 与整包算序', () => {
     const reasons = events
       .filter((event) => event.action === 'market.install' && event.result === 'deny')
       .map((event) => event.details?.['reason']);
-    expect(reasons).toEqual(expect.arrayContaining(['digest', 'manifestHash', 'signature']));
+    // 签名文件未变，Ed25519 保护的是声明值，因此签名通过；失败只来自实算值比对
+    expect(reasons).toEqual(['digest', 'manifestHash']);
+    expect(reasons).not.toContain('signature');
+  });
+
+  it('只改 signature.json 的 digest（形态合法但值错误、不重签）→ Ed25519 失败，且不混入完整性归因', async () => {
+    const { host, events, root } = await makeHost();
+    const source = path.join(root, 'source');
+    await writeSkillPackage(source);
+
+    const signaturePath = path.join(source, 'signature.json');
+    const signature = JSON.parse(await readFile(signaturePath, 'utf8')) as Record<string, unknown>;
+    signature['digest'] = `sha256:${'0'.repeat(64)}`;
+    await writeFile(signaturePath, JSON.stringify(signature, null, 2));
+
+    await expect(host.install(source)).rejects.toMatchObject({
+      code: 'ASTER-MKT-INTEGRITY-MISMATCH',
+    });
+    const reasons = events
+      .filter((event) => event.action === 'market.install' && event.result === 'deny')
+      .map((event) => event.details?.['reason']);
+    // 验签先失败必须终止：不能把"签名被改"和"内容被改"混在一起
+    expect(reasons).toEqual(['signature']);
+    expect(reasons).not.toContain('integrityHash');
+    expect(reasons).not.toContain('digest');
+    expect(reasons).not.toContain('manifestHash');
+    expect(events.some((event) => event.result === 'allow')).toBe(false);
   });
 
   it('规范化载荷对键序不敏感；缺 keyId 验签失败', async () => {
@@ -348,13 +376,9 @@ describe('signature.json 与整包算序', () => {
       signedAt: SIGNED_AT,
       signature: signatureB,
     };
-    expect(
-      verifyPackageSignature(digest, manifestHash, signatureFile, { [KEY_ID]: PUBLIC_PEM }),
-    ).toBe(true);
+    expect(verifyPackageSignature(signatureFile, { [KEY_ID]: PUBLIC_PEM })).toBe(true);
 
     const missingKey = { ...signatureFile, keyId: undefined } as unknown as SignatureFile;
-    expect(verifyPackageSignature(digest, manifestHash, missingKey, { [KEY_ID]: PUBLIC_PEM })).toBe(
-      false,
-    );
+    expect(verifyPackageSignature(missingKey, { [KEY_ID]: PUBLIC_PEM })).toBe(false);
   });
 });

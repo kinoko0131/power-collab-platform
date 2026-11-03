@@ -321,8 +321,9 @@ export class ExtensionHost {
 
   /**
    * 安装目录型资产包（plugin / skill）。
-   * 顺序固定：清单解析 → 整包摘要/integrity/manifestHash → 三条独立校验 → 复制 → 记账；
-   * 任何一步失败都不落地。plugin 与 skill 共用同一算序，不再存在 `manifest + entry` 旧算法。
+   * 顺序固定：清单解析 → 整包摘要/integrity/manifestHash → 先验 Ed25519（声明值）
+   * → 再比对实算值 → 复制 → 记账；任何一步失败都不落地。
+   * plugin 与 skill 共用同一算序，不再存在 `manifest + entry` 旧算法。
    */
   async install(sourceDir: string): Promise<InstallResult> {
     const parsed = await this.readManifest(sourceDir);
@@ -349,7 +350,23 @@ export class ExtensionHost {
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.KEY_UNKNOWN, '签名密钥不在当前信任环');
     }
 
-    // 三项内容校验各自落一条 deny 审计，失败原因必须可分别取证（不合并成一条"摘要不符"）
+    // 第一道：先验 Ed25519。签名只保护 signature.json 的声明字段，验签失败即终止，
+    // 不得继续比对实算值，否则会把"签名被改"和"内容被改"混为一谈。
+    if (!verifyPackageSignature(signature, this.trustedKeys)) {
+      await this.audit({
+        action: 'market.install',
+        result: 'deny',
+        packageId,
+        version,
+        details: { reason: 'signature', keyId: signature.keyId },
+      });
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.INTEGRITY_MISMATCH,
+        `${parsed.kind} 包签名校验失败：signature`,
+      );
+    }
+
+    // 第二道：验签通过后才比对实算值；三项各自落一条 deny 审计，失败原因必须可分别取证。
     const failures: string[] = [];
     if (manifest.integrity.hash !== integrity) {
       failures.push('integrityHash');
@@ -383,16 +400,6 @@ export class ExtensionHost {
           expected: signature.manifestHash,
           actual: manifestHash,
         },
-      });
-    }
-    if (!verifyPackageSignature(digest, manifestHash, signature, this.trustedKeys)) {
-      failures.push('signature');
-      await this.audit({
-        action: 'market.install',
-        result: 'deny',
-        packageId,
-        version,
-        details: { reason: 'signature', keyId: signature.keyId },
       });
     }
     if (failures.length > 0) {

@@ -125,13 +125,13 @@ export function buildSignaturePayload(payload: SignaturePayload): string {
 }
 
 /**
- * 用**重新计算出的** digest/manifestHash 重建载荷后验 Ed25519。
- * 这样内容被篡改时，即使 signature.json 记录值未变，签名校验也会失败，
- * 与 `digest` 比对、`integrity.hash` 比对构成三条独立证据。
+ * 用 signature.json 的**声明字段**重建载荷并验 Ed25519。
+ *
+ * 签名保护的是"签名文件声明的这些值"，因此这里绝不能用实算值顶替：
+ * 否则任何人都可以改 `digest` 而不破坏签名。实算值与声明值的比对
+ * 由调用方在验签**通过之后**执行（spec/23 §6.2.3 的既定顺序）。
  */
 export function verifyPackageSignature(
-  computedDigest: string,
-  computedManifestHash: string,
   signature: SignatureFile,
   trustedKeys: Readonly<Record<string, string>>,
 ): boolean {
@@ -142,9 +142,9 @@ export function verifyPackageSignature(
       schemaVersion: signature.schemaVersion,
       algorithm: signature.algorithm,
       keyId: signature.keyId,
-      digest: computedDigest,
+      digest: signature.digest,
       // 只有 signature.json 声明过 manifestHash 才纳入载荷，保持"缺省键省略"
-      ...(signature.manifestHash === undefined ? {} : { manifestHash: computedManifestHash }),
+      ...(signature.manifestHash === undefined ? {} : { manifestHash: signature.manifestHash }),
       ...(signature.signedAt === undefined ? {} : { signedAt: signature.signedAt }),
     });
     return verify(
