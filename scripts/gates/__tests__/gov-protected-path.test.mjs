@@ -282,3 +282,32 @@ test('6) hook-audit 能报出 env 使用记录', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('7) 信任环已有公钥后再改信任环 → 无票据被拒（bootstrap 只能发生一次）', () => {
+  const dir = createRepo();
+  try {
+    const { publicKeyPem } = newKeyPair();
+    registerKey(dir, 'test-key', publicKeyPem);
+    const extra = newKeyPair();
+    writeFileSync(
+      path.join(dir, RING),
+      `${JSON.stringify(
+        {
+          schemaVersion: 1,
+          keys: [
+            { keyId: 'test-key', algorithm: 'ed25519', publicKeyPem },
+            { keyId: 'extra-key', algorithm: 'ed25519', publicKeyPem: extra.publicKeyPem },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    run(dir, ['add', RING]);
+    const result = commit(dir, 'chore(gov): append second verifier key');
+    assert.equal(result.ok, false);
+    assert.match(result.out, /缺少有效 verifier 票据/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
