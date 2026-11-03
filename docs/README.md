@@ -14,6 +14,7 @@
 | `research/` | 市场与自动化能力对标 |
 | `run/` | 本机验证与验收操作手册 |
 | `acceptance/` | 验收档案与证据包 |
+| `market-content/` | 首批市场内容资产（skill/template）与市场索引 |
 | `incidents/` | 事故复盘与模板 |
 | `规范/` | 仓库治理规范 |
 | `p0-behavior-contract.md` | P0 行为契约（80 条） |
