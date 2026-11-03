@@ -140,6 +140,7 @@ export type AuthErrorCode =
   | 'AUTH-2009'
   | 'AUTH-2010'
   | 'AUTH-2011'
-  | 'AUTH-2012';
+  | 'AUTH-2012'
+  | 'AUTH-2013';
 
 export type OrgErrorCode = 'ORG-3001' | 'ORG-3002' | 'ORG-3003' | 'ORG-3004';

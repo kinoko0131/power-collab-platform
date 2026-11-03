@@ -15,6 +15,7 @@ import {
   DINGTALK_DEP_ID,
   DependencyRegistry,
   isDomainError,
+  resolveCallbackEndpoint,
   SessionManager,
   SessionPersistenceError,
   createJsonOrgStore,
@@ -46,6 +47,8 @@ export interface AuthRuntimeOptions {
   readonly clock?: Clock;
   /** 测试注入；生产使用 Electron safeStorage（macOS Keychain） */
   readonly secretsBackend?: EncryptionBackend;
+  /** 回调端点环境字典（默认 process.env）：固定端口/覆盖地址在装配期解析并校验 */
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 export interface AuthRuntime {
@@ -119,11 +122,28 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
       options.logger[event.level](event.event, fields, event.traceId);
     },
   });
+  // 回调端点：装配期解析 + 校验（非法配置在启动时即抛 AUTH-2013，不等登录）
+  const callback = resolveCallbackEndpoint(
+    options.dependency.adapter.endpoints.redirectPath,
+    options.env ?? process.env,
+  );
+  // 两种模式都明确记录实际 redirect_uri（override / fixed-port）
+  options.logger.info('auth.callback.endpoint', {
+    result: callback.source,
+    redirectUri: callback.effectiveRedirectUri,
+  });
   const authService = new AuthService({
     dependency: options.dependency,
     sessions,
     orgSync,
-    loopback: (redirectPath) => createLoopbackReceiver({ redirectPath, clock }),
+    loopback: (redirectPath) =>
+      createLoopbackReceiver({
+        redirectPath,
+        clock,
+        host: callback.host,
+        port: callback.port,
+        ...(callback.redirectUri === undefined ? {} : { redirectUri: callback.redirectUri }),
+      }),
     clock,
     logger: authLogger,
     deviceId: options.deviceId,
@@ -242,6 +262,7 @@ export async function assembleAuth(options: AssembleAuthOptions): Promise<Assemb
     openExternal: resolved.mode === 'mock' ? createMockBrowserOpener() : options.openBrowser,
     ...(options.secretsBackend === undefined ? {} : { secretsBackend: options.secretsBackend }),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.env === undefined ? {} : { env: options.env }),
   });
   return { ...runtime, resolved };
 }

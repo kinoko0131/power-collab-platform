@@ -25,8 +25,8 @@ import {
 import { systemClock } from './types.js';
 
 describe('AUTH/ORG 错误映射', () => {
-  it('12 个 AUTH 码与 4 个 ORG 码都有稳定 HTTP/可重试语义', () => {
-    expect(Object.keys(AUTH_ERRORS)).toHaveLength(12);
+  it('13 个 AUTH 码与 4 个 ORG 码都有稳定 HTTP/可重试语义', () => {
+    expect(Object.keys(AUTH_ERRORS)).toHaveLength(13);
     expect(Object.keys(ORG_ERRORS)).toHaveLength(4);
     for (const definition of [...Object.values(AUTH_ERRORS), ...Object.values(ORG_ERRORS)]) {
       expect(definition.httpStatus).toBeGreaterThanOrEqual(400);

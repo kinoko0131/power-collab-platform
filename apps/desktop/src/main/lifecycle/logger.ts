@@ -24,6 +24,8 @@ const ALLOWED_LOG_FIELDS: ReadonlySet<string> = new Set([
   'maximized',
   'count',
   'reason',
+  // 回调端点实际取值（K3 固定端口/覆盖地址上线日志）
+  'redirectUri',
 ]);
 
 const LEVEL_WEIGHT: Readonly<Record<LogLevel, number>> = {
