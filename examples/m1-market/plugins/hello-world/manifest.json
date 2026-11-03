@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "packageId": "pc.plugin.hello",
+  "name": "Hello World",
+  "version": "1.0.0",
+  "publisher": "PowerCollab",
+  "summary": "M1 验收用最小插件：读取一个文件并返回内容摘要",
+  "entry": "main.js",
+  "commands": [
+    {
+      "id": "greet",
+      "title": "读取文件并打招呼",
+      "description": "演示 file 入参经 broker 快照后落到审计事件",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "file", "title": "待读取文件" }
+        },
+        "required": ["file"]
+      }
+    }
+  ]
+}

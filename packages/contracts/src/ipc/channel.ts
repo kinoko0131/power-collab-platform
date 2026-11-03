@@ -39,6 +39,10 @@ export const IPC_PERMISSIONS = [
   // K8 客户端更新：检查只读，下载/安装需写权限
   'update.read',
   'update.write',
+  // M1 市场：列表只读；安装与调用写入本地状态，权限分离
+  'market.read',
+  'market.write',
+  'market.invoke',
 ] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 

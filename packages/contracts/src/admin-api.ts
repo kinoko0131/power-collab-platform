@@ -177,11 +177,39 @@ export const AuditExportResponseSchema = z.object({
 });
 
 /** 未认证访问留痕：服务端在 401 分支写入，action 固定为 auth.guard */
-export const AuditEventWriteSchema = z.object({
-  action: z.literal('auth.guard'),
-  result: z.literal('deny'),
-  route: z.string().min(1),
-});
+export const AuditEventWriteSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('auth.guard'),
+    result: z.literal('deny'),
+    route: z.string().min(1),
+  }),
+  // M1 市场：桌面端安装/调用审计由客户端上报，服务端只做落链与可见化
+  z.object({
+    action: z.literal('market.install'),
+    result: z.literal('allow'),
+    packageId: z.string().min(1),
+    version: z.string().min(1),
+    digest: z.string().min(1),
+    keyId: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal('market.file.snapshot'),
+    result: z.literal('allow'),
+    packageId: z.string().min(1),
+    invokeId: z.string().min(1),
+    bytes: z.number().int().nonnegative(),
+    sha256: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal('market.invoke'),
+    // 审计链 DB 约束只接受 allow/deny（0001_init.sql result CHECK），调用成功记为 allow
+    result: z.literal('allow'),
+    packageId: z.string().min(1),
+    invokeId: z.string().min(1),
+    commandId: z.string().min(1),
+    durationMs: z.number().int().nonnegative(),
+  }),
+]);
 
 /* ------------------------------ 钉钉通讯录 ------------------------------ */
 

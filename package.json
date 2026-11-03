@@ -29,6 +29,7 @@
     "gate:doctor": "node scripts/gates/doctor.mjs",
     "gate:no-skip": "node scripts/gates/no-skip.mjs",
     "gate:tests-lock": "node scripts/gates/tests-lock.mjs",
+    "verify:m1": "node scripts/verify-m1.mjs",
     "gate:ipc-ledger": "node scripts/gates/ipc-ledger.mjs",
     "gate:bridge-shape": "node scripts/gates/bridge-shape.mjs",
     "gate:secrets": "node scripts/gates/secrets.mjs",

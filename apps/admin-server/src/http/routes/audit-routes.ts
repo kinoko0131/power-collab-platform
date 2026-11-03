@@ -201,19 +201,62 @@ async function handleWrite(ctx: RequestContext): Promise<HandlerResult> {
     );
   }
   const input = parseWith(AuditEventWriteSchema, ctx.body, '审计补记');
-  await recordAudit(ctx.db, ctx.traceId, {
+  if (input.action === 'auth.guard') {
+    await recordAudit(ctx.db, ctx.traceId, {
+      actorId: session.user.userId,
+      actorName: session.user.name,
+      actorRole: session.user.roles[0] ?? 'ANON',
+      orgId: session.org.orgId,
+      action: input.action,
+      actionLabel: '前端上报的路由拦截',
+      targetType: 'route',
+      targetId: input.route,
+      targetLabel: input.route,
+      result: input.result,
+      detail: `前端路由守卫上报（端点 ${ctx.url.pathname}）`,
+    });
+    return { status: 200, body: { ok: true } };
+  }
+
+  // M1 市场事件：动作、目标与关键摘要写入证据链，管理后台审计页可直接检索
+  const marketTarget = {
     actorId: session.user.userId,
     actorName: session.user.name,
     actorRole: session.user.roles[0] ?? 'ANON',
     orgId: session.org.orgId,
-    action: input.action,
-    actionLabel: '前端上报的路由拦截',
-    targetType: 'route',
-    targetId: input.route,
-    targetLabel: input.route,
     result: input.result,
-    detail: `前端路由守卫上报（端点 ${ctx.url.pathname}）`,
-  });
+  } as const;
+  if (input.action === 'market.install') {
+    await recordAudit(ctx.db, ctx.traceId, {
+      ...marketTarget,
+      action: 'market.install',
+      actionLabel: '插件安装',
+      targetType: 'plugin',
+      targetId: input.packageId,
+      targetLabel: `${input.packageId}@${input.version}`,
+      detail: `验签通过：keyId=${input.keyId}；digest=${input.digest}`,
+    });
+  } else if (input.action === 'market.file.snapshot') {
+    await recordAudit(ctx.db, ctx.traceId, {
+      ...marketTarget,
+      action: 'market.file.snapshot',
+      actionLabel: '插件文件快照',
+      targetType: 'plugin',
+      targetId: input.packageId,
+      targetLabel: `${input.packageId} 文件快照`,
+      detail: `invokeId=${input.invokeId}；sha256=${input.sha256}；bytes=${input.bytes}`,
+    });
+  } else {
+    await recordAudit(ctx.db, ctx.traceId, {
+      ...marketTarget,
+      action: 'market.invoke',
+      actionLabel: '插件调用',
+      targetType: 'plugin',
+      targetId: input.packageId,
+      targetLabel: `${input.packageId}#${input.commandId}`,
+      detail: `invokeId=${input.invokeId}；durationMs=${input.durationMs}`,
+    });
+  }
   return { status: 200, body: { ok: true } };
 }
 

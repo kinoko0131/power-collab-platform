@@ -36,6 +36,9 @@ import {
   fsUnwatch,
   fsWatch,
   isAppError,
+  marketInstall,
+  marketInvoke,
+  marketList,
   modelChat,
   modelList,
   parseIpcResult,
@@ -569,6 +572,32 @@ export function createPreloadApi(
           invoke,
           updateInstall.name,
           updateInstall,
+          { ...input, traceId },
+          traceId,
+        );
+      },
+    }),
+    market: Object.freeze({
+      async list() {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, marketList.name, marketList, { traceId }, traceId);
+      },
+      async install(packageId: string) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          marketInstall.name,
+          marketInstall,
+          { traceId, packageId },
+          traceId,
+        );
+      },
+      async invoke(input: Omit<InputOf<typeof marketInvoke>, 'traceId'>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          marketInvoke.name,
+          marketInvoke,
           { ...input, traceId },
           traceId,
         );
