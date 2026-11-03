@@ -1,5 +1,5 @@
 /**
- * `/admin/*` 契约单测：锁定 8 个接口、错误码映射与关键响应形状。
+ * `/admin/*` 契约单测：锁定 13 个接口、错误码映射与关键响应形状。
  * 作者：Sam（@sam）
  */
 import { describe, expect, it } from 'vitest';
@@ -31,10 +31,10 @@ function omitKey<T extends Record<string, unknown>, K extends keyof T>(
 }
 
 describe('/admin/* 接口清单', () => {
-  it('恰好 12 个接口：8 个治理端点 + 4 个收敛的列表端点，method+path 唯一', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(12);
+  it('恰好 13 个接口：9 个治理端点 + 4 个收敛的列表端点，method+path 唯一', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(13);
     const keys = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
-    expect(new Set(keys).size).toBe(12);
+    expect(new Set(keys).size).toBe(13);
   });
 
   it('每个接口都声明请求/响应 schema 与至少一个已登记错误码', () => {
@@ -48,10 +48,11 @@ describe('/admin/* 接口清单', () => {
     }
   });
 
-  it('包含 grants 与 audit/events 两个新增接口', () => {
+  it('包含 grants、audit/events 与桌面端市场审计上报三个接口', () => {
     const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
     expect(paths).toContain('GET /admin/entitlements/grants');
     expect(paths).toContain('POST /admin/audit/events');
+    expect(paths).toContain('POST /market/audit/events');
   });
 
   it('前端此前直连的 4 条外部路径已收敛进契约', () => {

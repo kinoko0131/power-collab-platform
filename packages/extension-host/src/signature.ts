@@ -4,6 +4,11 @@
  * M1 用 Ed25519：签名对象是 manifest 与入口文件原文的 SHA-256 摘要，
  * 不做 JSON 重排，避免"格式化差异导致签名失效"的隐性约定。
  *
+ * ⚠️ 签名覆盖范围仅限 `manifest.json` 与 `entry` 入口文件：
+ * 包内其他资源（图片、模板、附加 JS/JSON 等）**不在签名覆盖范围**，
+ * 改动这些资源不会被现有 digest 检出。本轮不扩展签名范围（需变更契约），
+ * 阅读审计/验签结论时不得误判为“整包可信”。
+ *
  * 作者：Sam（@sam）
  */
 import { createHash, sign, verify } from 'node:crypto';
@@ -11,7 +16,10 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { SignatureFileSchema, type SignatureFile } from './manifest.js';
 
-/** 摘要覆盖范围：manifest.json 原文 + 换行 + 入口文件原文 */
+/**
+ * 摘要覆盖范围：manifest.json 原文 + 换行 + 入口文件原文。
+ * 注意：包内其他资源不在摘要/签名覆盖范围内（见文件头说明）。
+ */
 export async function computePluginDigest(sourceDir: string, entry: string): Promise<string> {
   const manifestBytes = await readFile(path.join(sourceDir, 'manifest.json'));
   const entryBytes = await readFile(path.join(sourceDir, entry));

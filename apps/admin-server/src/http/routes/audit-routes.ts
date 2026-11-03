@@ -10,6 +10,7 @@ import {
   AuditExportQuerySchema,
   AuditQuerySchema,
   type AuditEvent,
+  type AuditEventWrite,
   type AuditQuery,
 } from '@aster/contracts';
 import { allAuditRows, listAuditRows, queryAuditRows } from '../../db/audit-repository.js';
@@ -50,6 +51,61 @@ function toEvent(row: AuditChainRow): AuditEvent {
     hash: row.hash,
   };
   return event;
+}
+
+/**
+ * 市场审计的字段映射（安装 / 文件快照 / 调用三条）。
+ * 后台 Cookie 会话与桌面端 access token 上报共用这一份实现，避免两条路径写出不同格式。
+ */
+export type MarketAuditWrite = Exclude<AuditEventWrite, { action: 'auth.guard' }>;
+
+export interface MarketAuditActor {
+  readonly actorId: string;
+  readonly actorName: string;
+  readonly actorRole: string;
+  readonly orgId: string;
+}
+
+export async function recordMarketAuditEvent(
+  db: RequestContext['db'],
+  traceId: string,
+  input: MarketAuditWrite,
+  actor: MarketAuditActor,
+): Promise<void> {
+  const target = { ...actor, result: input.result } as const;
+  if (input.action === 'market.install') {
+    await recordAudit(db, traceId, {
+      ...target,
+      action: 'market.install',
+      actionLabel: '插件安装',
+      targetType: 'plugin',
+      targetId: input.packageId,
+      targetLabel: `${input.packageId}@${input.version}`,
+      detail: `验签通过：keyId=${input.keyId}；digest=${input.digest}`,
+    });
+    return;
+  }
+  if (input.action === 'market.file.snapshot') {
+    await recordAudit(db, traceId, {
+      ...target,
+      action: 'market.file.snapshot',
+      actionLabel: '插件文件快照',
+      targetType: 'plugin',
+      targetId: input.packageId,
+      targetLabel: `${input.packageId} 文件快照`,
+      detail: `invokeId=${input.invokeId}；sha256=${input.sha256}；bytes=${input.bytes}`,
+    });
+    return;
+  }
+  await recordAudit(db, traceId, {
+    ...target,
+    action: 'market.invoke',
+    actionLabel: '插件调用',
+    targetType: 'plugin',
+    targetId: input.packageId,
+    targetLabel: `${input.packageId}#${input.commandId}`,
+    detail: `invokeId=${input.invokeId}；durationMs=${input.durationMs}`,
+  });
 }
 
 async function handleList(ctx: RequestContext): Promise<HandlerResult> {
@@ -219,44 +275,12 @@ async function handleWrite(ctx: RequestContext): Promise<HandlerResult> {
   }
 
   // M1 市场事件：动作、目标与关键摘要写入证据链，管理后台审计页可直接检索
-  const marketTarget = {
+  await recordMarketAuditEvent(ctx.db, ctx.traceId, input, {
     actorId: session.user.userId,
     actorName: session.user.name,
     actorRole: session.user.roles[0] ?? 'ANON',
     orgId: session.org.orgId,
-    result: input.result,
-  } as const;
-  if (input.action === 'market.install') {
-    await recordAudit(ctx.db, ctx.traceId, {
-      ...marketTarget,
-      action: 'market.install',
-      actionLabel: '插件安装',
-      targetType: 'plugin',
-      targetId: input.packageId,
-      targetLabel: `${input.packageId}@${input.version}`,
-      detail: `验签通过：keyId=${input.keyId}；digest=${input.digest}`,
-    });
-  } else if (input.action === 'market.file.snapshot') {
-    await recordAudit(ctx.db, ctx.traceId, {
-      ...marketTarget,
-      action: 'market.file.snapshot',
-      actionLabel: '插件文件快照',
-      targetType: 'plugin',
-      targetId: input.packageId,
-      targetLabel: `${input.packageId} 文件快照`,
-      detail: `invokeId=${input.invokeId}；sha256=${input.sha256}；bytes=${input.bytes}`,
-    });
-  } else {
-    await recordAudit(ctx.db, ctx.traceId, {
-      ...marketTarget,
-      action: 'market.invoke',
-      actionLabel: '插件调用',
-      targetType: 'plugin',
-      targetId: input.packageId,
-      targetLabel: `${input.packageId}#${input.commandId}`,
-      detail: `invokeId=${input.invokeId}；durationMs=${input.durationMs}`,
-    });
-  }
+  });
   return { status: 200, body: { ok: true } };
 }
 

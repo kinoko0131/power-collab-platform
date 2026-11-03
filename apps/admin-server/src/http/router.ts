@@ -9,6 +9,7 @@ import { auditRoutes } from './routes/audit-routes.js';
 import { authRoutes } from './routes/auth-routes.js';
 import { directoryRoutes } from './routes/directory-routes.js';
 import { entitlementRoutes } from './routes/entitlement-routes.js';
+import { marketAuditRoutes } from './routes/market-audit-routes.js';
 import { sessionRoutes } from './routes/session-routes.js';
 import type { RouteDef } from './types.js';
 
@@ -20,6 +21,7 @@ export function buildRoutes(): RouteDef[] {
     ...sessionRoutes,
     ...entitlementRoutes,
     ...auditRoutes,
+    ...marketAuditRoutes,
     ...directoryRoutes,
     ...authRoutes,
   ];

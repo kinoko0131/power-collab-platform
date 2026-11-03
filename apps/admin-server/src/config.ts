@@ -40,6 +40,8 @@ export interface ServerConfig {
   readonly sessionTtlSeconds: number;
   readonly bodyLimitBytes: number;
   readonly cookieSecure: CookieSecureMode;
+  /** 身份网关基址：市场审计上报端点用它复核桌面端 access token；未配置时该端点拒绝写入 */
+  readonly idpBaseUrl?: string;
 }
 
 /** 配置非法（启动即失败，进程 exit≠0） */
@@ -143,6 +145,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     sessionTtlSeconds: readInt(env, 'ADMIN_SESSION_TTL_SECONDS', 8 * 3600),
     bodyLimitBytes: readInt(env, 'ADMIN_BODY_LIMIT_BYTES', 64 * 1024),
     cookieSecure: readCookieSecure(env),
+    ...((env['IDP_GATEWAY_BASE_URL'] ?? '').trim().length > 0
+      ? { idpBaseUrl: (env['IDP_GATEWAY_BASE_URL'] ?? '').trim().replace(/\/+$/u, '') }
+      : {}),
   };
   assertDevLoginSafe(config);
   return config;

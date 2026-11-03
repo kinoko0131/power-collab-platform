@@ -229,31 +229,26 @@ async function start(): Promise<void> {
   // M1 市场端口：仅在明确配置网关节点的开发/联调环境接线；
   // 安装源与信任公钥从 examples/m1-market 读取，生产打包态不注入（后续由市场服务下发）。
   const gatewayBaseUrl = process.env['ASTER_IDP_GATEWAY_BASE_URL'];
-  const marketKeyPath = path.join(
-    repoRootFromDist,
-    'examples',
-    'm1-market',
-    'keys',
-    'm1-test-key.pub',
-  );
-  const marketCatalogDir = path.join(
-    repoRootFromDist,
-    'examples',
-    'm1-market',
-    'plugins',
-    'hello-world',
-  );
+  // 审计上报必须同时配置后台地址；缺任一项则市场整体不接线，避免出现无中心证据的操作
+  const adminBaseUrl = process.env['ASTER_ADMIN_BASE_URL'];
+  const marketRoot = path.join(repoRootFromDist, 'examples', 'm1-market');
+  const marketKeyPath = path.join(marketRoot, 'keys', 'm1-test-key.pub');
+  const marketCatalogDir = path.join(marketRoot, 'plugins', 'hello-world');
   const market =
-    gatewayBaseUrl === undefined || !existsSync(marketKeyPath) || !existsSync(marketCatalogDir)
+    gatewayBaseUrl === undefined ||
+    adminBaseUrl === undefined ||
+    !existsSync(marketKeyPath) ||
+    !existsSync(marketCatalogDir)
       ? undefined
       : {
           gatewayBaseUrl,
+          adminBaseUrl,
           tokenProvider: () => authRuntime?.sessions.currentSession()?.accessToken ?? null,
           installRoot: path.join(userData, 'market', 'plugins'),
           catalogSourceDir: marketCatalogDir,
           auditFile: path.join(userData, 'market', 'audit', 'market.jsonl'),
-          // M1 仅放行启动目录；真实产品应按用户显式选择的文件授权逐次收窄
-          allowedFileRoots: [process.cwd()],
+          // 只放行 M1 样例包的授权根，不再使用启动目录（process.cwd()）这种全量放行
+          allowedFileRoots: [marketRoot],
           trustedKeys: { 'm1-test-key': readFileSync(marketKeyPath, 'utf8') },
         };
 

@@ -134,7 +134,9 @@ export const AuditEventSchema = z.object({
   actor: z.object({
     id: z.string().min(1),
     name: z.string().min(1),
-    role: z.union([AdminRoleSchema, z.literal('ANON')]),
+    // 后台自有会话用 AdminRole，市场审计里的真实用户可能来自身份网关（如 analyst），
+    // 该字段只作展示与追溯，不再强行收敛到后台角色枚举
+    role: z.string().min(1),
   }),
   orgId: z.string().min(1),
   action: z.string().min(1),
@@ -176,39 +178,54 @@ export const AuditExportResponseSchema = z.object({
   traceId: z.string().min(1),
 });
 
+const AuthGuardWriteSchema = z.object({
+  action: z.literal('auth.guard'),
+  result: z.literal('deny'),
+  route: z.string().min(1),
+});
+
+// M1 市场：桌面端安装/调用审计由客户端上报，服务端只做落链与可见化
+const MarketInstallWriteSchema = z.object({
+  action: z.literal('market.install'),
+  result: z.literal('allow'),
+  packageId: z.string().min(1),
+  version: z.string().min(1),
+  digest: z.string().min(1),
+  keyId: z.string().min(1),
+});
+
+const MarketSnapshotWriteSchema = z.object({
+  action: z.literal('market.file.snapshot'),
+  result: z.literal('allow'),
+  packageId: z.string().min(1),
+  invokeId: z.string().min(1),
+  bytes: z.number().int().nonnegative(),
+  sha256: z.string().min(1),
+});
+
+const MarketInvokeWriteSchema = z.object({
+  action: z.literal('market.invoke'),
+  // 审计链 DB 约束只接受 allow/deny（0001_init.sql result CHECK），调用成功记为 allow
+  result: z.literal('allow'),
+  packageId: z.string().min(1),
+  invokeId: z.string().min(1),
+  commandId: z.string().min(1),
+  durationMs: z.number().int().nonnegative(),
+});
+
+/** 市场审计只允许三条产品动作；auth.guard 属后台自身拦截留痕，不在此列 */
+export const MarketAuditEventWriteSchema = z.discriminatedUnion('action', [
+  MarketInstallWriteSchema,
+  MarketSnapshotWriteSchema,
+  MarketInvokeWriteSchema,
+]);
+
 /** 未认证访问留痕：服务端在 401 分支写入，action 固定为 auth.guard */
 export const AuditEventWriteSchema = z.discriminatedUnion('action', [
-  z.object({
-    action: z.literal('auth.guard'),
-    result: z.literal('deny'),
-    route: z.string().min(1),
-  }),
-  // M1 市场：桌面端安装/调用审计由客户端上报，服务端只做落链与可见化
-  z.object({
-    action: z.literal('market.install'),
-    result: z.literal('allow'),
-    packageId: z.string().min(1),
-    version: z.string().min(1),
-    digest: z.string().min(1),
-    keyId: z.string().min(1),
-  }),
-  z.object({
-    action: z.literal('market.file.snapshot'),
-    result: z.literal('allow'),
-    packageId: z.string().min(1),
-    invokeId: z.string().min(1),
-    bytes: z.number().int().nonnegative(),
-    sha256: z.string().min(1),
-  }),
-  z.object({
-    action: z.literal('market.invoke'),
-    // 审计链 DB 约束只接受 allow/deny（0001_init.sql result CHECK），调用成功记为 allow
-    result: z.literal('allow'),
-    packageId: z.string().min(1),
-    invokeId: z.string().min(1),
-    commandId: z.string().min(1),
-    durationMs: z.number().int().nonnegative(),
-  }),
+  AuthGuardWriteSchema,
+  MarketInstallWriteSchema,
+  MarketSnapshotWriteSchema,
+  MarketInvokeWriteSchema,
 ]);
 
 /* ------------------------------ 钉钉通讯录 ------------------------------ */
@@ -349,6 +366,15 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     request: AuditEventWriteSchema,
     response: z.object({ ok: z.boolean() }),
     errorCodes: ['UNAUTHENTICATED', 'SCOPE_DENIED'],
+  },
+  {
+    id: 'marketAuditWrite',
+    method: 'POST',
+    path: '/market/audit/events',
+    request: MarketAuditEventWriteSchema,
+    response: z.object({ ok: z.boolean() }),
+    // 该端点以身份网关签发的 access token 鉴权（服务端向网关复核），不依赖后台 Cookie
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SERVICE_BUSY'],
   },
   {
     id: 'dingtalkSnapshot',

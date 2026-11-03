@@ -10,6 +10,7 @@
   },
   "types": "./src/index.ts",
   "scripts": {
+    "test": "pnpm -w test:contract",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

@@ -22,7 +22,8 @@ import type { ApprovalGateway } from '../agent/approval-service.js';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { createAgentStateStore, type AgentStateStore } from './agent-state-store.js';
 import { createMarketHost, type MarketHost } from './market-host.js';
-import { ExtensionHost, createJsonlAuditSink } from '@aster/extension-host';
+import { createMarketAuditSink } from './market-audit.js';
+import { ExtensionHost } from '@aster/extension-host';
 import {
   createAgentTurnHost,
   type AgentTurnPort,
@@ -65,6 +66,8 @@ export interface HostAdapterOptions {
 
 export interface MarketAdapterOptions {
   readonly gatewayBaseUrl: string;
+  /** 管理后台基址：市场三条审计由主进程带当前会话上报 */
+  readonly adminBaseUrl: string;
   readonly tokenProvider: () => string | null;
   readonly installRoot: string;
   /** M1 安装源目录：当前仅支持目录型 hello-world 包 */
@@ -186,7 +189,11 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
             installRoot: options.market.installRoot,
             allowedFileRoots: options.market.allowedFileRoots,
             trustedKeys: options.market.trustedKeys,
-            auditSink: createJsonlAuditSink(options.market.auditFile),
+            auditSink: createMarketAuditSink({
+              auditFile: options.market.auditFile,
+              adminBaseUrl: options.market.adminBaseUrl,
+              tokenProvider: options.market.tokenProvider,
+            }),
           }),
         });
 
