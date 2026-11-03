@@ -1,8 +1,10 @@
+## 命令：pnpm gate:ipc-ledger
+
 
 > powercollab@0.1.0 gate:ipc-ledger /private/tmp/host-assembly
 > node scripts/gates/ipc-ledger.mjs
 
-[ipc-ledger] 契约 27 条，preload 27 条，差集 0 条
+[ipc-ledger] 契约 31 条，preload 31 条，差集 0 条
 {
   "ok": true,
   "contract": [
@@ -13,6 +15,7 @@
     "aster.v1.session.list",
     "aster.v1.session.create",
     "aster.v1.session.rename",
+    "aster.v1.session.load",
     "aster.v1.workspace.open",
     "aster.v1.workspace.create",
     "aster.v1.workspace.listRecent",
@@ -32,9 +35,13 @@
     "aster.v1.agent.cancel",
     "aster.v1.agent.approve",
     "aster.v1.agent.subscribeEvents",
-    "aster.v1.agent.unsubscribeEvents"
+    "aster.v1.agent.unsubscribeEvents",
+    "aster.v1.agent.runStep",
+    "aster.v1.agent.applyDiff",
+    "aster.v1.agent.revertDiff"
   ],
   "preloadOnly": [],
   "mainOnly": [],
   "contractMissing": []
 }
+ipc_ledger_exit=0

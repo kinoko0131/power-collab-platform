@@ -1,0 +1,79 @@
+## 命令：pnpm gate:bridge-shape
+
+
+> powercollab@0.1.0 gate:bridge-shape /private/tmp/host-assembly
+> node scripts/gates/bridge-shape.mjs
+
+[bridge-shape] 契约 31 条，暴露 31 条，缺 0 条，多 0 条
+{
+  "ok": true,
+  "contract": [
+    "agent.applyDiff",
+    "agent.approve",
+    "agent.cancel",
+    "agent.ping",
+    "agent.revertDiff",
+    "agent.runStep",
+    "agent.send",
+    "agent.subscribeEvents",
+    "agent.unsubscribeEvents",
+    "app.getVersion",
+    "app.health",
+    "fs.readDir",
+    "fs.readFile",
+    "fs.save",
+    "fs.unwatch",
+    "fs.watch",
+    "model.chat",
+    "model.list",
+    "project.list",
+    "session.create",
+    "session.list",
+    "session.load",
+    "session.rename",
+    "settings.get",
+    "settings.set",
+    "workspace.create",
+    "workspace.listRecent",
+    "workspace.open",
+    "workspace.pickFolder",
+    "workspace.removeRecent",
+    "workspace.setTrust"
+  ],
+  "exposed": [
+    "agent.applyDiff",
+    "agent.approve",
+    "agent.cancel",
+    "agent.ping",
+    "agent.revertDiff",
+    "agent.runStep",
+    "agent.send",
+    "agent.subscribeEvents",
+    "agent.unsubscribeEvents",
+    "app.getVersion",
+    "app.health",
+    "fs.readDir",
+    "fs.readFile",
+    "fs.save",
+    "fs.unwatch",
+    "fs.watch",
+    "model.chat",
+    "model.list",
+    "project.list",
+    "session.create",
+    "session.list",
+    "session.load",
+    "session.rename",
+    "settings.get",
+    "settings.set",
+    "workspace.create",
+    "workspace.listRecent",
+    "workspace.open",
+    "workspace.pickFolder",
+    "workspace.removeRecent",
+    "workspace.setTrust"
+  ],
+  "missing": [],
+  "extra": []
+}
+bridge_shape_exit=0

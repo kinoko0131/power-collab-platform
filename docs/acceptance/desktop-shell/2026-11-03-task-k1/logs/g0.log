@@ -1,3 +1,5 @@
+## 命令：pnpm g0
+
 
 > powercollab@0.1.0 g0 /private/tmp/host-assembly
 > prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json && node scripts/gates/no-skip.mjs && node scripts/gates/tests-lock.mjs --verify && node scripts/gates/secrets.mjs && node scripts/gates/hook-audit.mjs
@@ -20,7 +22,7 @@ All matched files use Prettier code style!
     "markdown": true
   }
 }
-[tests-lock] locked=23 checked=136 drift=117
+[tests-lock] locked=23 checked=136 drift=118
 [tests-lock] apps/admin-console/src/api/apiConfig.test.ts -> new
 [tests-lock] apps/admin-console/src/api/auditChain.test.ts -> new
 [tests-lock] apps/admin-console/src/api/http/httpApi.test.ts -> new
@@ -34,6 +36,7 @@ All matched files use Prettier code style!
 [tests-lock] apps/desktop/src/main/agent/approval-service.test.ts -> new
 [tests-lock] apps/desktop/src/main/agent/event-hub.test.ts -> new
 [tests-lock] apps/desktop/src/main/host/model-host.test.ts -> new
+[tests-lock] apps/desktop/src/main/ipc/channel-contract.test.ts -> changed
 [tests-lock] apps/desktop/src/main/ipc/handlers.test.ts -> changed
 [tests-lock] apps/desktop/src/main/ipc/host-channels.test.ts -> new
 [tests-lock] apps/desktop/src/main/services/model-gateway/diagnostics.test.ts -> new
@@ -196,6 +199,10 @@ All matched files use Prettier code style!
     {
       "path": "apps/desktop/src/main/host/model-host.test.ts",
       "reason": "new"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/channel-contract.test.ts",
+      "reason": "changed"
     },
     {
       "path": "apps/desktop/src/main/ipc/handlers.test.ts",
@@ -616,15 +623,9 @@ All matched files use Prettier code style!
   ]
 }
  ELIFECYCLE  Command failed with exit code 1.
+g0_exit=1
 
-# 续跑（G0 链在 tests-lock 中断后，按同一脚本单独执行 tests-lock 之后两项）
-secrets_exit=0
-hook-audit_exit=0
---- gate:secrets 输出 ---
-
-> powercollab@0.1.0 gate:secrets /private/tmp/host-assembly
-> node scripts/gates/secrets.mjs
-
+## 命令：node scripts/gates/secrets.mjs（g0 链在 tests-lock 中断后单独执行）
 [secrets] 扫描文件 424 个，命中 0 处，豁免 0 处
 {
   "ok": true,
@@ -632,12 +633,10 @@ hook-audit_exit=0
   "hits": [],
   "allowed": 0
 }
---- gate:hook-audit 输出 ---
+secrets_exit=0
 
-> powercollab@0.1.0 gate:hook-audit /private/tmp/host-assembly
-> node scripts/gates/hook-audit.mjs
-
-[hook-audit] checked=20 recorded=11 warnings=9
+## 命令：node scripts/gates/hook-audit.mjs
+[hook-audit] checked=20 recorded=12 warnings=8
 [hook-audit] 7a4a6aa2 -> no-audit-record
 [hook-audit] 9b862b95 -> no-audit-record
 [hook-audit] 99f5e28f -> no-audit-record
@@ -646,12 +645,11 @@ hook-audit_exit=0
 [hook-audit] 65570d11 -> no-audit-record
 [hook-audit] a1b7ca2d -> no-audit-record
 [hook-audit] 2f1b49c1 -> no-audit-record
-[hook-audit] 49c02a82 -> no-audit-record
 {
   "ok": true,
   "mode": "check",
   "checked": 20,
-  "recorded": 11,
+  "recorded": 12,
   "warnings": [
     {
       "sha": "7a4a6aa241b505e73d22e4365b6bbf8a0fe515f3",
@@ -684,11 +682,8 @@ hook-audit_exit=0
     {
       "sha": "2f1b49c10b64e04051a342f93e0d47126747b110",
       "reason": "no-audit-record"
-    },
-    {
-      "sha": "49c02a822cd568ddbe7feef12c1b3a9d82541a70",
-      "reason": "no-audit-record"
     }
   ],
   "strict": false
 }
+hook_audit_exit=0
