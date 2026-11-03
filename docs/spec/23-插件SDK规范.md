@@ -307,7 +307,7 @@
 | 层级 | 机制 |
 |---|---|
 | 发布者密钥 | Ed25519；私钥离线保存；公钥注册到市场（`keyId`） |
-| 包签名 | 对整包 `digest`（`sha256:<hex>`，覆盖除 `signature.json` 外全部文件）签名，写入 `signature.json` |
+| 包签名 | 对**规范化 JSON 载荷**（含 `schemaVersion` / `algorithm` / `keyId` / `digest` 等，见 §6.2）签名，写入 `signature.json`；**不直接签 `digest` 字符串** |
 | 市场签名 | 市场对“包哈希 + 版本 + 审核状态”再签名 |
 | 企业信任根 | 企业配置可信市场公钥/发布者白名单 |
 | 撤销 | 撤销列表按 `packageId + version + hash` 命中即拒绝 |
@@ -318,18 +318,20 @@
 |---|---|---|---|
 | `schemaVersion` | number | **必填**，当前固定 `1` | 缺或非 1 → `PKG-003`，结构非法，拒绝安装 |
 | `algorithm` | string | **必填**，固定 `ed25519` | 缺或其他值 → `PKG-006` |
-| `keyId` | string | **必填** | 缺 → `PKG-006`（无法在信任环定位公钥，等于无法验签） |
+| `keyId` | string | **必填** | 缺或**不在信任环中** → `PKG-006`（无法定位公钥，等于无法验签） |
 | `digest` | string | **必填**，`sha256:<hex>` | 缺或格式错 → `PKG-005` |
 | `signature` | string | **必填**，base64 | 缺 → `PKG-006` |
-| `signedAt` | string | 可选，ISO-8601 UTC | 缺 → 客户端验签照常，审计缺签署时间；**市场分发时要求存在**，缺则市场侧拒收（不阻断私有离线安装） |
-| `manifestHash` | string | 可选，`sha256:<hex>` | 缺 → 客户端验签不受影响（`digest` 已覆盖 manifest 原文）；市场 `package_version` 需要它，**发布脚本必须注入** |
+| `signedAt` | string | **市场分发必填；私有离线安装可缺省** | 缺省 → 载荷省略该键，私有离线验签照常、审计缺签署时间；市场分发时市场侧拒收（`PKG-003`） |
+| `manifestHash` | string | **市场分发必填；私有离线安装可缺省** | 缺省 → 载荷省略该键，客户端验签不受影响（`digest` 已覆盖 manifest 原文）；市场 `package_version` 需要它，缺则市场侧拒收 |
 | `marketSignature` | object | **条件必填**：市场/企业通道必填 | 缺 → `PKG-007`；仅私有离线包可缺 |
 
 **最小可验签集 = `schemaVersion / algorithm / keyId / digest / signature`**（与 `packages/extension-host/src/signature.ts` 的 `SignatureFileSchema` 一致）；其余三项是审计与分发所需，不参与客户端最小验签判定。
 
+**签名对象 = 规范化 JSON 载荷，不是 `digest` 原串（v0.3 写死）**：验签方按下述固定字段重建载荷，再用 `keyId` 对应公钥验 `signature`。理由：只签 `digest` 字符串会让 `keyId`、`algorithm`、`schemaVersion` 游离在签名之外——攻击者可把 `keyId` 换成自己的公钥、或降级 `algorithm`，而签名仍“通过”。这五个字段必须全部进入载荷，签名才真正与元数据绑定。
+
 **两套规范化口径必须分开（v0.13 写死）**：
 
-1. **签名载荷 JSON**（`{kind, packageId, version, manifestHash, digest, keyId, signedAt}`）按键递归排序、去空白、数字不加引号、UTF-8、换行统一 `\n` 后再签——它由签名方临时构造，规范化是为了跨语言可复现。
+1. **签名载荷 JSON**（字段固定为 `{schemaVersion, algorithm, keyId, digest, manifestHash, signedAt}`，**不得增删**）按键按字典序排序、去空白、数字不加引号、UTF-8、换行统一 `\n` 后再签——它由签名方临时构造，规范化是为了跨语言可复现。私有离线包缺省 `manifestHash` / `signedAt` 时，载荷中**省略该键**（不得写空串、`null` 或 0）。
 2. **进入 `digest` / `integrity` 的文件**（含 `manifest.json`）一律用 **zip 内原始字节**，**不做任何 JSON 规范化**。`digest` 必须是“交付物字节”的纯函数：验签只看 zip 内容，不依赖解析器；若对 manifest 先规范化，安装器解析出的对象与签名时构造的对象一旦在重复键、数字格式、Unicode 转义上有差异，就会出现“哈希相同、语义不同”。
 3. `manifestHash` = `"sha256:" + hex(sha256(manifest 原始字节))`，同样不规范化。
 
@@ -353,6 +355,38 @@
 
 **为什么 `keys/` 不放行**：包内公钥/证书若免签，攻击者可同时替换信任材料与签名，使校验自洽；发布者公钥必须来自宿主信任库（`config-loader.ts`），不得随包分发。若业务确需随包证书，应把证书作为**被签对象**参与 `digest`，而不是列入免签。
 
+#### 6.2.2 信任环文件结构（v0.3 写死）
+
+打包器 `--trust-ring <path>` 与客户端 `config-loader.ts` 读的是**同一个 JSON**：
+
+```json
+{ "pc-market-pack-test": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n" }
+```
+
+| 规则 | 内容 |
+|---|---|
+| 顶层形态 | **平铺映射**：顶层对象，键 = `keyId`，值 = SPKI 格式 PEM 公钥字符串。**不得**使用 `keys: [...]` 数组或 `{keys:{...}}` 嵌套——两套形态必然导致“打包器能读、客户端读不到”的解析分裂 |
+| `keyId` 约束 | 与 `signature.json.keyId` **同一口径**：非空字符串、大小写敏感、不含空白（`signature.ts` 的 `SignatureFileSchema` 只要求非空）。本规范**不另立正则**；若后续为 `keyId` 立正则，只在 §6.2 一处定义，信任环直接复用 |
+| 公钥格式 | SPKI（`-----BEGIN PUBLIC KEY-----`），不得用 PKCS#1（`BEGIN RSA PUBLIC KEY`）或裸 base64 |
+| 只读性 | **只读**：打包器、安装器、CLI 均不得回写；仓库内信任环是**离线登记的历史公钥**，追加新公钥须走变更流程，不得由工具自动写入 |
+| 校验规则 | `signature.keyId` 在信任环中查不到 → `PKG-006`（`signature.ts:27-33` 按 `trustedKeys[keyId]` 直接取，缺失即拒绝） |
+| 轮换 | 旧 `keyId` 保留至其签发的包全部过期；吊销走撤销列表（§6.3 步骤 7），**不得从信任环物理删除**（删除会让历史包的验签结论不可复现） |
+
+#### 6.2.3 验签与完整性比对的顺序（v0.3 写死）
+
+1. 用 `signature.json` 中**声明的** `schemaVersion / algorithm / keyId / digest / manifestHash / signedAt` 重建规范化载荷，用 `keyId` 对应公钥验 Ed25519。
+2. **验签通过后**，才拿**实算**的 `digest` 与 `integrity.hash` 与声明值比对；不一致 → `PKG-005`。
+3. 因此篡改包内容时，**正确结果是两段报错**（`integrity.hash` 不符 + `digest` 不符），**Ed25519 通过是正确行为**，不是漏检。
+
+**职责分开**：签名保护的是**声明字段本身**（谁签了哪个 `digest`、用哪把钥匙、什么算法），不是内容的实算值；“内容 ↔ 声明值”的绑定由完整性比对完成。两者职责分开，不得合并为一次判定。
+
+**禁止用实算值重建载荷验签**。理由有两条：
+
+- 会掩盖“声明值未被签名”这类攻击——改了 `signature.json.digest` 而实算值恰好被替换成新内容时，用实算值重建载荷会让签名“自洽通过”；
+- 篡改内容时会误报成“签名损坏”，把**完整性问题**（`PKG-005`）和**密钥/签名问题**（`PKG-006`）混为一谈，排障方向被带偏。
+
+排障对照：篡改内容 → 验签 PASS + `PKG-005`；`keyId` 不在环 → `PKG-006`；改动 `signature.json` 声明字段 → 验签 FAIL（`PKG-006`）。
+
 ### 6.3 安装校验步骤（缺一即拒绝）
 
 | 步骤 | 校验 | 失败码 | 失败处理 |
@@ -360,13 +394,15 @@
 | 1 | zip 完整性、路径安全、大小限制 | `PKG-001/002` | 拒绝，不落盘 |
 | 2 | `manifest.json` schema 校验 | `PKG-003` | 拒绝 |
 | 3 | `engine.client` 与客户端版本兼容 | `PKG-004` | 拒绝（提示版本） |
-| 4 | 重新计算 `digest` 与 `integrity` 一致 | `PKG-005` | 拒绝（疑似篡改） |
-| 5 | 发布者签名验证（Ed25519 + 公钥 + keyId） | `PKG-006` | 拒绝 |
+| 4 | 发布者签名验证：用**声明字段**重建规范化载荷，Ed25519 + 公钥 + keyId | `PKG-006` | 拒绝 |
+| 5 | 验签通过后，重算 `digest` 与 `integrity.hash` 并比对**声明值** | `PKG-005` | 拒绝（疑似篡改） |
 | 6 | 市场签名验证（审核状态必须 `approved/published`） | `PKG-007` | 拒绝 |
 | 7 | 撤销列表检查（在线拉取或离线快照） | `PKG-008` | 拒绝（fail-closed） |
 | 8 | 权限与企业策略比对 | `PKG-009` | 拒绝或降权安装 |
 | 9 | 依赖解析（版本、循环） | `PKG-010` | 拒绝 |
 | 10 | 扫描结果（病毒/危险 API）必须为 `pass` | `PKG-011` | 拒绝 |
+
+**步骤 4 必须早于步骤 5**：先按声明值验签，再比对实算值。篡改包内容时步骤 4 通过、步骤 5 报 `PKG-005`，**这是正确行为**（见 §6.2.3）。
 
 离线包（`.trplug` 导入）：步骤 1–7、9、10 完全相同；撤销列表使用最近一次成功同步的离线快照，快照超过 7 天则提示“撤销信息过期”，企业策略可要求强制在线校验。
 
@@ -438,7 +474,7 @@
 | AC-23-01 | manifest 全部必填字段缺失均有唯一错误码，且安装被拒 |
 | AC-23-02 | 插件内 `require('fs'/'net'/'child_process')` 100% 抛 `BR-001` |
 | AC-23-03 | 未声明权限的代理调用 100% 返回 `BR-403` 并产生审计 |
-| AC-23-04 | 篡改任一字节的包 100% 拒绝（步骤 4/5） |
+| AC-23-04 | 篡改任一字节的包 100% 拒绝：步骤 5 的 `integrity.hash` / `digest` 比对报 `PKG-005`，步骤 4 验签**应通过**（两段报错，不得要求 Ed25519 失败） |
 | AC-23-05 | 撤销列表不可达时 fail-closed（拒绝安装/停止加载） |
 | AC-23-06 | 升级失败自动回滚旧版本，功能不中断 |
 | AC-23-07 | 新版本新增权限未确认时保持旧版，不出现“半升级” |
