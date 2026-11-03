@@ -8,7 +8,7 @@
   "amendments": [
     {
       "reason": "REQ-EXEMPT：合体验收无对应 F 编号需求，按 spec/33 E-01 豁免",
-      "at": "2026-11-03T07:16:48.837Z",
+      "at": "2026-11-03T07:28:51.160Z",
       "by": "sam"
     }
   ],
@@ -35,7 +35,7 @@
   "git": {
     "branch": "integration/real-merge-20261103",
     "baseSha": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e",
-    "headSha": "ca00b3e178d9e9654d8d39c9b06bb4afb6b28b37",
+    "headSha": "950482e8851ffe4680956a19634bf3af4dae6269",
     "baseGreenTag": "n/a"
   },
   "env": {
@@ -48,6 +48,14 @@
     "environmentId": "local-mac"
   },
   "changedFiles": [
+    {
+      "path": ".gitignore",
+      "changeType": "modified",
+      "sha256": "a747bb9abe32363fb4a14ec74faaf5832b39ae0764d617467f1182181bcc0506",
+      "additions": 2,
+      "deletions": 0,
+      "inClaimScope": true
+    },
     {
       "path": "apps/desktop/build/icon.icns",
       "changeType": "modified",
@@ -185,6 +193,14 @@
       "inClaimScope": true
     },
     {
+      "path": "apps/desktop/src/main/host/model-egress.ts",
+      "changeType": "modified",
+      "sha256": "ac1e5603b24e7afe3c9cb42c052bde043a5002b5ec6c96c486f252a07d4284b7",
+      "additions": 82,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
       "path": "apps/desktop/src/main/host/model-gateway-bridge.ts",
       "changeType": "modified",
       "sha256": "af71a2b2a2e47db303740335c1bb353c9f9c4f54b313ff8800e8439ff2511fb8",
@@ -195,16 +211,16 @@
     {
       "path": "apps/desktop/src/main/host/model-host.test.ts",
       "changeType": "modified",
-      "sha256": "525df310cbab0eab42c8482ae89cbd4ba021c87b2d21ebb80a56988ac27ec07e",
-      "additions": 353,
+      "sha256": "f6d27958d679dbd52df9a20a823c633d83c2762e7a97f0274b1a7343fa66da40",
+      "additions": 384,
       "deletions": 0,
       "inClaimScope": true
     },
     {
       "path": "apps/desktop/src/main/host/model-host.ts",
       "changeType": "modified",
-      "sha256": "ff7e2023ae30812952934b193edf623eec0b41ef964ea6317659c0de17b57d61",
-      "additions": 360,
+      "sha256": "955120937bff6688d33bb6e9c595d6300970875a26463fdb7af14bad8444640b",
+      "additions": 428,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -251,8 +267,8 @@
     {
       "path": "apps/desktop/src/main/index.ts",
       "changeType": "modified",
-      "sha256": "63a373252c30ff0a9db4ea6fc5cad0a4485e5fc6815046115c4b800be94d3506",
-      "additions": 232,
+      "sha256": "3a5335eca645e2071ea27d9f4aa91fb83bc04df1c858713bd12489d397f4f748",
+      "additions": 235,
       "deletions": 1,
       "inClaimScope": true
     },
@@ -915,8 +931,8 @@
     {
       "path": "apps/desktop/src/renderer/features/workbench/i18n.ts",
       "changeType": "modified",
-      "sha256": "1dd2cc132ae812efc9f697921568bdb0f2b8520a589a59f689fda68ecf41dd2d",
-      "additions": 277,
+      "sha256": "34bb2d35a5d656710d1aedf03af47aec30565170a74b44bb9130751063a6a81f",
+      "additions": 279,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -1131,8 +1147,8 @@
     {
       "path": "apps/desktop/src/renderer/features/workbench/views/settings-view.ts",
       "changeType": "modified",
-      "sha256": "dfdd81dcb4c0358b0966c8070ae657aa55c5bfe74b065df3361f8ea4586012ac",
-      "additions": 387,
+      "sha256": "3f6309e634380d49ae0e4dc5dafff0a79ad480c8331bbda5ebe538b799efb29f",
+      "additions": 396,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -1452,7 +1468,7 @@
       "path": "\"docs/spec/17-ADR\\350\\256\\260\\345\\275\\225.md\"",
       "changeType": "deleted",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "additions": 27,
+      "additions": 63,
       "deletions": 2,
       "inClaimScope": true
     },
@@ -2347,8 +2363,8 @@
     {
       "path": "packages/contracts/src/errors.ts",
       "changeType": "modified",
-      "sha256": "706911fdab31efd682393153cce58d35da9ff3452fe5af90cd19978872ba2652",
-      "additions": 170,
+      "sha256": "defb525554a50bbcc8dfcf1ac63654080a14300d18a8e8c6ac211f7a16dfa3fa",
+      "additions": 180,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -2459,8 +2475,8 @@
     {
       "path": "packages/model-provider/test/contract-alignment.test.ts",
       "changeType": "modified",
-      "sha256": "d361e427b8182c027cdcbe49dd785c5356a6027a0a29465994117aeb47d96124",
-      "additions": 157,
+      "sha256": "5479d03def6b00b39beaa236ef03dfa3a39b074fa14af1c1d38b3ac3a4999985",
+      "additions": 161,
       "deletions": 17,
       "inClaimScope": true
     },
@@ -3713,6 +3729,94 @@
       "inClaimScope": true
     },
     {
+      "path": "reports/merge/evidence-package/hashes.json",
+      "changeType": "deleted",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 13,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/auth-callback-evidence.log",
+      "changeType": "modified",
+      "sha256": "52091e3639070cbdc9ffb4480d434df28b91d47729a6dc0d2205aeed1c9a685d",
+      "additions": 62,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/error-code-derivation.log",
+      "changeType": "modified",
+      "sha256": "9267088235b1617f7e83550c8aee8a97a55a6bf34db770b3ca235b47f7eaa48f",
+      "additions": 318,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/model-chain-evidence.log",
+      "changeType": "modified",
+      "sha256": "c8559b0d0b37aafa1cbc8ca33f9b1d722de197bdadea0fc3d9bfc77b571d69cb",
+      "additions": 107,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/node6-bridge-shape.log",
+      "changeType": "deleted",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 90,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/node6-g1.log",
+      "changeType": "deleted",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 158,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/node6-ipc-ledger.log",
+      "changeType": "deleted",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 51,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/node6-lint.log",
+      "changeType": "deleted",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/node6-secrets.log",
+      "changeType": "deleted",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 11,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/logs/node6-typecheck.log",
+      "changeType": "deleted",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence-package/report.json",
+      "changeType": "deleted",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "additions": 4278,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
       "path": "reports/merge/evidence/auth-callback-evidence.test.ts",
       "changeType": "modified",
       "sha256": "1ddef2d20243568c3fd4c0e739afcac2591c9d2a4bd426b57918206af3b56803",
@@ -3733,6 +3837,14 @@
       "changeType": "modified",
       "sha256": "7bd5e8ec4347c9a10f8c145bc37468e4d7cfa244fe85cb9dd250286911893568",
       "additions": 323,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/evidence/model-egress-evidence.test.ts",
+      "changeType": "modified",
+      "sha256": "385df99396aa12296a0b5664b4fbb032e5ff0ad792850fc550edba7ec4c9574c",
+      "additions": 179,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -3763,8 +3875,72 @@
     {
       "path": "reports/merge/logs/error-code-derivation.log",
       "changeType": "modified",
-      "sha256": "ca41466d2ec2ba0ba303d7827581bf1149e3a5e74a27969c9b4679c0d64298f6",
-      "additions": 318,
+      "sha256": "9267088235b1617f7e83550c8aee8a97a55a6bf34db770b3ca235b47f7eaa48f",
+      "additions": 320,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/final-bridge-shape.log",
+      "changeType": "modified",
+      "sha256": "fa5882c46562311fa0c0964ec27d62db09b1f1d5a3d998c969bde69f6fdc53fa",
+      "additions": 90,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/final-desktop-build.log",
+      "changeType": "modified",
+      "sha256": "061bd855ac71998aca759f2053959fb517c2c768d3089514010c22fd1553c0a0",
+      "additions": 11,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/final-g1.log",
+      "changeType": "modified",
+      "sha256": "e8bf61f6ad3652a93c75e0cebd2261675b01b16cbf60c79dbb6d5c099f40e3a3",
+      "additions": 158,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/final-install.log",
+      "changeType": "modified",
+      "sha256": "5e485df4de4b9eda4b8768b414f8041efc3052e351e503a5e22a1d8b1fd56f31",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/final-ipc-ledger.log",
+      "changeType": "modified",
+      "sha256": "5d077640c9c413a09480197c0a3506d25a8cca41c4e41f9e5b71cb61443ef72c",
+      "additions": 51,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/final-lint.log",
+      "changeType": "modified",
+      "sha256": "c8d9514754a6080b17cf0bd54e18e459fc674ea6a08764af1874e6ba93f94508",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/final-secrets.log",
+      "changeType": "modified",
+      "sha256": "59b5992fbe92d09b7d24971390a6f40095703ef124458cb645cead4927a26da4",
+      "additions": 11,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/final-typecheck.log",
+      "changeType": "modified",
+      "sha256": "f89f3d0724289c813fdec5551307e8d552ffd34824e02515ea23633a5abde916",
+      "additions": 4,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -3773,6 +3949,14 @@
       "changeType": "modified",
       "sha256": "c8559b0d0b37aafa1cbc8ca33f9b1d722de197bdadea0fc3d9bfc77b571d69cb",
       "additions": 107,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/merge/logs/model-egress-evidence.log",
+      "changeType": "modified",
+      "sha256": "93f2aced1f3f185f867e51fefbab6f22cc8843086ed9c4de96a16550fc22588f",
+      "additions": 80,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -3932,7 +4116,7 @@
       "path": "reports/merge/logs/node6-evidence-verify.log",
       "changeType": "modified",
       "sha256": "a40e6d61ff2b9ddc7ebbe0b1c1657a45af73d24b950aa391ceb2e43a70199d52",
-      "additions": 29,
+      "additions": 21,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -4023,25 +4207,25 @@
       "name": "G1",
       "command": "pnpm g1",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.770Z",
+      "startedAt": "2026-11-03T07:28:51.056Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
-      "logPath": "logs/node6-g1.log",
-      "logSha256": "358328065c0df193831887c6d1568d4fa07f808688b0badafaaa321679f0c378"
+      "logPath": "logs/final-g1.log",
+      "logSha256": "e8bf61f6ad3652a93c75e0cebd2261675b01b16cbf60c79dbb6d5c099f40e3a3"
     },
     {
       "id": "G0-TYPE",
       "name": "G0-TYPE",
       "command": "pnpm typecheck",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.771Z",
+      "startedAt": "2026-11-03T07:28:51.057Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
-      "logPath": "logs/node6-typecheck.log",
+      "logPath": "logs/final-typecheck.log",
       "logSha256": "f89f3d0724289c813fdec5551307e8d552ffd34824e02515ea23633a5abde916"
     },
     {
@@ -4049,12 +4233,12 @@
       "name": "G0-LINT",
       "command": "pnpm lint",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.771Z",
+      "startedAt": "2026-11-03T07:28:51.057Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
-      "logPath": "logs/node6-lint.log",
+      "logPath": "logs/final-lint.log",
       "logSha256": "c8d9514754a6080b17cf0bd54e18e459fc674ea6a08764af1874e6ba93f94508"
     },
     {
@@ -4062,12 +4246,12 @@
       "name": "G-LEDGER",
       "command": "pnpm gate:ipc-ledger",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.771Z",
+      "startedAt": "2026-11-03T07:28:51.057Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
-      "logPath": "logs/node6-ipc-ledger.log",
+      "logPath": "logs/final-ipc-ledger.log",
       "logSha256": "5d077640c9c413a09480197c0a3506d25a8cca41c4e41f9e5b71cb61443ef72c"
     },
     {
@@ -4075,12 +4259,12 @@
       "name": "G-BRIDGE",
       "command": "pnpm gate:bridge-shape",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.771Z",
+      "startedAt": "2026-11-03T07:28:51.058Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
-      "logPath": "logs/node6-bridge-shape.log",
+      "logPath": "logs/final-bridge-shape.log",
       "logSha256": "fa5882c46562311fa0c0964ec27d62db09b1f1d5a3d998c969bde69f6fdc53fa"
     },
     {
@@ -4088,20 +4272,33 @@
       "name": "G-SECRETS",
       "command": "pnpm gate:secrets",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.771Z",
+      "startedAt": "2026-11-03T07:28:51.058Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
-      "logPath": "logs/node6-secrets.log",
-      "logSha256": "1609778a04d5a9d56a24bc10995de233477e1e7fcaf1018c80cedaef70b309a7"
+      "logPath": "logs/final-secrets.log",
+      "logSha256": "59b5992fbe92d09b7d24971390a6f40095703ef124458cb645cead4927a26da4"
+    },
+    {
+      "id": "G-BUILD",
+      "name": "G-BUILD",
+      "command": "pnpm --filter @aster/desktop build",
+      "cwd": ".",
+      "startedAt": "2026-11-03T07:28:51.058Z",
+      "durationMs": 1000,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/final-desktop-build.log",
+      "logSha256": "061bd855ac71998aca759f2053959fb517c2c768d3089514010c22fd1553c0a0"
     },
     {
       "id": "EV-MODEL",
       "name": "EV-MODEL",
       "command": "npx vitest run --config reports/merge/evidence/vitest.evidence.config.ts model-chain-evidence",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.771Z",
+      "startedAt": "2026-11-03T07:28:51.058Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
@@ -4114,32 +4311,45 @@
       "name": "EV-ERRCODE",
       "command": "npx vitest run --config reports/merge/evidence/vitest.evidence.config.ts error-code-derivation",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.772Z",
+      "startedAt": "2026-11-03T07:28:51.058Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/error-code-derivation.log",
-      "logSha256": "ca41466d2ec2ba0ba303d7827581bf1149e3a5e74a27969c9b4679c0d64298f6"
+      "logSha256": "9267088235b1617f7e83550c8aee8a97a55a6bf34db770b3ca235b47f7eaa48f"
     },
     {
       "id": "EV-AUTH",
       "name": "EV-AUTH",
       "command": "npx vitest run --config reports/merge/evidence/vitest.evidence.config.ts auth-callback-evidence",
       "cwd": ".",
-      "startedAt": "2026-11-03T07:16:48.772Z",
+      "startedAt": "2026-11-03T07:28:51.059Z",
       "durationMs": 1000,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/auth-callback-evidence.log",
       "logSha256": "52091e3639070cbdc9ffb4480d434df28b91d47729a6dc0d2205aeed1c9a685d"
+    },
+    {
+      "id": "EV-EGRESS",
+      "name": "EV-EGRESS",
+      "command": "npx vitest run --config reports/merge/evidence/vitest.evidence.config.ts model-egress-evidence",
+      "cwd": ".",
+      "startedAt": "2026-11-03T07:28:51.059Z",
+      "durationMs": 1000,
+      "timeoutMs": 900000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/model-egress-evidence.log",
+      "logSha256": "93f2aced1f3f185f867e51fefbab6f22cc8843086ed9c4de96a16550fc22588f"
     }
   ],
   "cases": [
     {
       "tcId": "TC-ERR-01-A",
-      "gate": "G1",
+      "gate": "EV-ERRCODE",
       "status": "pass",
       "durationMs": 12,
       "assertionCount": 5,
@@ -4168,6 +4378,14 @@
       "durationMs": 8,
       "assertionCount": 3,
       "evidencePath": "logs/auth-callback-evidence.log"
+    },
+    {
+      "tcId": "TC-EGR-01-A",
+      "gate": "EV-EGRESS",
+      "status": "pass",
+      "durationMs": 20,
+      "assertionCount": 3,
+      "evidencePath": "logs/model-egress-evidence.log"
     }
   ],
   "coverage": {
@@ -4192,39 +4410,45 @@
   "artifacts": [
     {
       "type": "log",
-      "path": "logs/node6-g1.log",
-      "sha256": "358328065c0df193831887c6d1568d4fa07f808688b0badafaaa321679f0c378",
-      "bytes": 19322
+      "path": "logs/final-g1.log",
+      "sha256": "e8bf61f6ad3652a93c75e0cebd2261675b01b16cbf60c79dbb6d5c099f40e3a3",
+      "bytes": 19314
     },
     {
       "type": "log",
-      "path": "logs/node6-typecheck.log",
+      "path": "logs/final-typecheck.log",
       "sha256": "f89f3d0724289c813fdec5551307e8d552ffd34824e02515ea23633a5abde916",
       "bytes": 128
     },
     {
       "type": "log",
-      "path": "logs/node6-lint.log",
+      "path": "logs/final-lint.log",
       "sha256": "c8d9514754a6080b17cf0bd54e18e459fc674ea6a08764af1874e6ba93f94508",
       "bytes": 73
     },
     {
       "type": "log",
-      "path": "logs/node6-ipc-ledger.log",
+      "path": "logs/final-ipc-ledger.log",
       "sha256": "5d077640c9c413a09480197c0a3506d25a8cca41c4e41f9e5b71cb61443ef72c",
       "bytes": 1418
     },
     {
       "type": "log",
-      "path": "logs/node6-bridge-shape.log",
+      "path": "logs/final-bridge-shape.log",
       "sha256": "fa5882c46562311fa0c0964ec27d62db09b1f1d5a3d998c969bde69f6fdc53fa",
       "bytes": 1884
     },
     {
       "type": "log",
-      "path": "logs/node6-secrets.log",
-      "sha256": "1609778a04d5a9d56a24bc10995de233477e1e7fcaf1018c80cedaef70b309a7",
+      "path": "logs/final-secrets.log",
+      "sha256": "59b5992fbe92d09b7d24971390a6f40095703ef124458cb645cead4927a26da4",
       "bytes": 229
+    },
+    {
+      "type": "log",
+      "path": "logs/final-desktop-build.log",
+      "sha256": "061bd855ac71998aca759f2053959fb517c2c768d3089514010c22fd1553c0a0",
+      "bytes": 375
     },
     {
       "type": "log",
@@ -4235,14 +4459,20 @@
     {
       "type": "log",
       "path": "logs/error-code-derivation.log",
-      "sha256": "ca41466d2ec2ba0ba303d7827581bf1149e3a5e74a27969c9b4679c0d64298f6",
-      "bytes": 9338
+      "sha256": "9267088235b1617f7e83550c8aee8a97a55a6bf34db770b3ca235b47f7eaa48f",
+      "bytes": 9436
     },
     {
       "type": "log",
       "path": "logs/auth-callback-evidence.log",
       "sha256": "52091e3639070cbdc9ffb4480d434df28b91d47729a6dc0d2205aeed1c9a685d",
       "bytes": 2240
+    },
+    {
+      "type": "log",
+      "path": "logs/model-egress-evidence.log",
+      "sha256": "93f2aced1f3f185f867e51fefbab6f22cc8843086ed9c4de96a16550fc22588f",
+      "bytes": 2187
     },
     {
       "type": "file",
@@ -4261,16 +4491,22 @@
       "path": "../evidence/auth-callback-evidence.test.ts",
       "sha256": "1ddef2d20243568c3fd4c0e739afcac2591c9d2a4bd426b57918206af3b56803",
       "bytes": 4201
+    },
+    {
+      "type": "file",
+      "path": "../evidence/model-egress-evidence.test.ts",
+      "sha256": "385df99396aa12296a0b5664b4fbb032e5ff0ad792850fc550edba7ec4c9574c",
+      "bytes": 7831
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "e2421f2514d5663d51ecea4fb1555a8a6885de8eea48324c04f24ba1ba1dc03a"
+    "bundleSelfSha256": "4a26bcb8cde9fd0d8b20ed3645d2309177d494d8fec886730f157acd2af62bb0"
   },
   "signoff": {
     "implementer": {
       "id": "sam",
-      "at": "2026-11-03T07:16:48.837Z",
+      "at": "2026-11-03T07:28:51.160Z",
       "sig": "0123456789abcdef0123456789abcdef"
     },
     "acceptance": null

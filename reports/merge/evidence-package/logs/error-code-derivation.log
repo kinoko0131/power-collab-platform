@@ -5,28 +5,28 @@
 [22m[39m{
   "registered": {
     "errorCodes": {
-      "count": 119,
+      "count": 120,
       "duplicates": []
     },
     "errorMeta": {
-      "count": 119,
+      "count": 120,
       "duplicates": []
     },
     "errorRegistry": {
-      "count": 119
+      "count": 120
     }
   },
   "derived": {
-    "count": 119,
+    "count": 120,
     "byDomain": {
-      "ASTER-*": 80,
+      "ASTER-*": 81,
       "AUTH-*": 13,
       "ORG-*": 4,
       "SETTINGS-*": 5,
       "UPD-*": 17
     }
   },
-  "upperBound": 119,
+  "upperBound": 120,
   "bidirectional": {
     "missingInRegistry": [],
     "zombieRegistered": [],
@@ -82,6 +82,7 @@
         "ASTER-MODEL-EGRESS-DENIED",
         "ASTER-MODEL-ENDPOINT-UNKNOWN",
         "ASTER-MODEL-NETWORK",
+        "ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED",
         "ASTER-MODEL-QUOTA",
         "ASTER-MODEL-RATE-LIMIT",
         "ASTER-MODEL-SERVER",
@@ -164,6 +165,7 @@
         "ASTER-MODEL-EGRESS-DENIED",
         "ASTER-MODEL-ENDPOINT-UNKNOWN",
         "ASTER-MODEL-NETWORK",
+        "ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED",
         "ASTER-MODEL-QUOTA",
         "ASTER-MODEL-RATE-LIMIT",
         "ASTER-MODEL-SERVER",
@@ -313,6 +315,6 @@
 
 [2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
 [2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
-[2m   Start at [22m 15:08:42
-[2m   Duration [22m 242ms[2m (transform 32ms, setup 0ms, collect 68ms, tests 1ms, environment 0ms, prepare 26ms)[22m
+[2m   Start at [22m 15:26:40
+[2m   Duration [22m 242ms[2m (transform 29ms, setup 0ms, collect 69ms, tests 1ms, environment 0ms, prepare 35ms)[22m
 
