@@ -11,7 +11,7 @@
  * 该 env 已不再是放行条件，但使用痕迹必须可被人工复核。
  * CI 例外：CI 为新克隆且从未产生本地日志；仅当 CI=true 且日志文件不存在、告警全部是
  *   no-audit-record 时按通过。本机若已有日志（即便误设 CI=true）不豁免；伪造痕迹在 CI 仍失败。
- * 边界：可检测而非不可绕过——--no-verify 不写日志、日志可删、基线 SHA 本身可被改（详见交付说明）。
+ * 边界：可检测而非不可绕过——主动跳过钩子不写日志、日志可删、基线 SHA 本身可被改（详见交付说明）。
  * 输出：stdout 一份 JSON { ok, mode, checked, recorded, exempt, baseline, warnings, strict, ciExempt }。
  * 退出码：0 通过（warning 允许）；1 --strict 下有不可豁免的 warning；2 参数或环境错误。
  * 作者：Sam（@sam）

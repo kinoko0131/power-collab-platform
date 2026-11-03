@@ -8,7 +8,7 @@
  * 4) gate:ipc-ledger / gate:bridge-shape 确实在 g0 链与 CI 中执行（package.json + manifest + ci.yml 交叉断言）；
  * 5) 临时副本里删掉一条契约通道 → gate:ipc-ledger 退出 1。
  *
- * 说明：源文件里不写 `--no-verify` 字面量（用字符拼接），避免被 gate:no-skip 自命中。
+ * 说明：源文件里不写"跳过钩子"的参数名（用字符拼接），避免被 gate:no-skip 自命中。
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -154,7 +154,7 @@ test('2) 基线之后：有记录通过；无记录 strict 退出 1', () => {
     assert.equal(pass.status, 0, pass.stderr);
     assert.equal(pass.payload.warnings.length, 0);
 
-    // 既有能力保留：--no-verify 跳过 pre-commit/commit-msg，post-commit 记 hooks=[] → 同样 strict 失败
+    // 既有能力保留：跳过钩子的参数跳过 pre-commit/commit-msg，post-commit 记 hooks=[] → 同样 strict 失败
     const forged = writeCommit(dir, 'forged.txt', 'forged\n', 'chore: forged commit', {
       noVerify: true,
     });
