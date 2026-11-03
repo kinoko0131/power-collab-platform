@@ -68,6 +68,9 @@ const RECORD = {
   updatedAt: 1_000,
 };
 
+/** settings.get/set 的偏好返回值（K1 超集形状，三个键齐全） */
+const PREFERENCES = { modelId: null, permissionTier: 'standard', theme: 'light' } as const;
+
 /** 每个通道的最小合法请求与适配器返回值，值必须能通过通道 response schema */
 const CASES: readonly {
   readonly channel: AnyIpcChannel;
@@ -156,7 +159,7 @@ const CASES: readonly {
   {
     channel: settingsGet,
     request: { traceId: TRACE_ID },
-    value: { records: [RECORD] },
+    value: { preferences: PREFERENCES, records: [RECORD] },
   },
   {
     channel: settingsSet,
@@ -172,7 +175,12 @@ const CASES: readonly {
         enabled: true,
       },
     },
-    value: { record: RECORD, changedFields: ['label'], auditId: 'audit-1' },
+    value: {
+      preferences: PREFERENCES,
+      record: RECORD,
+      changedFields: ['label'],
+      auditId: 'audit-1',
+    },
   },
   {
     channel: modelChat,

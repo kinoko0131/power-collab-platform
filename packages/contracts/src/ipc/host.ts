@@ -275,14 +275,43 @@ const ModelSettingsRecordSchema = z.object({
   updatedAt: z.number().int().min(0),
 });
 
-const SETTINGS_ERRORS = [...IPC_ERRORS, 'ASTER-SETTINGS-INVALID', 'ASTER-SETTINGS-STORE'] as const;
+/**
+ * 应用级偏好（K2 设置面板读取/写入）：
+ * - `modelId`：当前选择的模型端点（null 表示未选择）；
+ * - `permissionTier`：权限档位闭集 `standard`（标准）/ `trusted`（信任）；
+ * - `theme`：与 spec/21 §1.9 的 `data-theme` 取值一致（light/dark/auto）。
+ */
+const AppThemeSchema = z.enum(['light', 'dark', 'auto']);
+/**
+ * 权限档位闭集（K1 与 K2 约定）：`standard` 标准档、`trusted` 信任档。
+ * 不再允许自由字符串，避免前端各自发明取值。
+ */
+export const PermissionTierSchema = z.enum(['standard', 'trusted']);
+export const AppPreferencesSchema = z.object({
+  modelId: z.string().min(1).max(128).nullable(),
+  permissionTier: PermissionTierSchema,
+  theme: AppThemeSchema,
+});
+export const AppPreferencesPatchSchema = AppPreferencesSchema.partial();
+export type AppPreferences = z.infer<typeof AppPreferencesSchema>;
+
+const SETTINGS_ERRORS = [
+  ...IPC_ERRORS,
+  'ASTER-SETTINGS-INVALID',
+  'ASTER-SETTINGS-STORE',
+  // K1：设置端口未注入（K3 合入前），与 UNIMPLEMENTED 区分
+  'ASTER-SETTINGS-UNAVAILABLE',
+] as const;
 const SECRET_ERRORS = ['ASTER-SECRET-UNAVAILABLE', 'ASTER-SECRET-DECRYPT'] as const;
 
 export const settingsGet = defineIpcChannel({
   name: 'aster.v1.settings.get',
   version: 1,
   request: z.object({ traceId: TraceIdSchema }),
-  response: z.object({ records: z.array(ModelSettingsRecordSchema) }),
+  response: z.object({
+    preferences: AppPreferencesSchema,
+    records: z.array(ModelSettingsRecordSchema),
+  }),
   errorCodes: [...SETTINGS_ERRORS, ...SECRET_ERRORS],
   timeoutMs: 10_000,
   permission: 'settings.read',
@@ -294,21 +323,41 @@ export const settingsSet = defineIpcChannel({
   version: 1,
   request: z.object({
     traceId: TraceIdSchema,
-    input: z.object({
-      endpointId: z.string().min(1).max(64),
-      label: z.string().min(1).max(64),
-      provider: z.enum(['deepseek', 'openai-compatible']),
-      baseUrl: z.string().url().max(2048),
-      model: z.string().min(1).max(128),
-      /** 仅写入时使用，主进程直接进钥匙串，不落库、不入审计 */
-      apiKey: z.string().min(1).max(4096).optional(),
-      contextWindowLimit: z.number().int().positive(),
-      maxOutputTokens: z.number().int().positive().optional(),
-      enabled: z.boolean(),
-    }),
+    /**
+     * 支持两类写入：应用偏好（模型选择/权限档位/主题）与模型端点配置。
+     * 端点字段保持扁平，避免 K2 现有调用形状改动；两者至少提供一类。
+     */
+    input: z
+      .object({
+        preferences: AppPreferencesPatchSchema.optional(),
+        endpointId: z.string().min(1).max(64).optional(),
+        label: z.string().min(1).max(64).optional(),
+        provider: z.enum(['deepseek', 'openai-compatible']).optional(),
+        baseUrl: z.string().url().max(2048).optional(),
+        model: z.string().min(1).max(128).optional(),
+        /** 仅写入时使用，主进程直接进钥匙串，不落库、不入审计 */
+        apiKey: z.string().min(1).max(4096).optional(),
+        contextWindowLimit: z.number().int().positive().optional(),
+        maxOutputTokens: z.number().int().positive().optional(),
+        enabled: z.boolean().optional(),
+      })
+      .refine(
+        (value) =>
+          value.preferences !== undefined ||
+          (value.endpointId !== undefined &&
+            value.label !== undefined &&
+            value.provider !== undefined &&
+            value.baseUrl !== undefined &&
+            value.model !== undefined &&
+            value.contextWindowLimit !== undefined &&
+            value.enabled !== undefined),
+        '必须提供 preferences 或完整的模型端点字段',
+      ),
   }),
   response: z.object({
-    record: ModelSettingsRecordSchema,
+    preferences: AppPreferencesSchema,
+    /** 只写偏好时没有端点记录，返回 null 而不是伪记录 */
+    record: ModelSettingsRecordSchema.nullable(),
     changedFields: z.array(z.string().min(1).max(128)),
     auditId: z.string().min(1).max(128),
   }),
@@ -446,5 +495,7 @@ export type OpenedTextFileResult = z.infer<typeof fsReadFile.response>;
 export type SavedTextFileResult = z.infer<typeof fsSave.response>;
 export type WatchSubscriptionResult = z.infer<typeof fsWatch.response>;
 export type SettingsSnapshot = z.infer<typeof settingsGet.response>;
-export type SettingsSetResult = z.infer<typeof settingsSet.response>;
+/** 名称沿用 K1 权威定义（类型名保留 Save，通道名已是 settings.set），避免合体时同名类型冲突 */
+export type SettingsSaveResult = z.infer<typeof settingsSet.response>;
+export type SettingsSetInput = z.infer<typeof settingsSet.request>['input'];
 export type ModelChatResult = z.infer<typeof modelChat.response>;

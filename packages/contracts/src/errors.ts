@@ -160,6 +160,8 @@ const MODEL_ERROR_CODES = [
 const SETTINGS_ERROR_CODES = [
   'ASTER-SETTINGS-INVALID',
   'ASTER-SETTINGS-STORE',
+  // K1 权威契约：设置存储端口未注入时使用，与 UNIMPLEMENTED 区分
+  'ASTER-SETTINGS-UNAVAILABLE',
   'ASTER-SECRET-UNAVAILABLE',
   'ASTER-SECRET-DECRYPT',
 ] as const;
@@ -401,6 +403,7 @@ const MODEL_ERROR_META = [
 const SETTINGS_ERROR_META = [
   ['ASTER-SETTINGS-INVALID', '设置参数不合法', false, ['open_settings'], false],
   ['ASTER-SETTINGS-STORE', '设置读写失败', true, ['retry', 'open_settings'], true],
+  ['ASTER-SETTINGS-UNAVAILABLE', '设置存储端口尚未注入', false, ['contact_admin'], true],
   ['ASTER-SECRET-UNAVAILABLE', '系统密钥存储不可用', false, ['open_settings'], true],
   ['ASTER-SECRET-DECRYPT', '密钥解密失败', false, ['reconfigure_key'], true],
 ] as const satisfies readonly ErrorMetaRow[];

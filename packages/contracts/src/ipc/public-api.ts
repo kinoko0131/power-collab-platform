@@ -18,7 +18,7 @@ import type {
   OpenedTextFileResult,
   RecentProjectsResult,
   SavedTextFileResult,
-  SettingsSetResult,
+  SettingsSaveResult,
   SettingsSnapshot,
   WatchSubscriptionResult,
   WorkspaceCreateResult,
@@ -83,7 +83,7 @@ export interface PreloadApi {
   };
   readonly settings: {
     get(): Promise<IpcResult<SettingsSnapshot>>;
-    set(input: RequestInput<typeof settingsSet>): Promise<IpcResult<SettingsSetResult>>;
+    set(input: RequestInput<typeof settingsSet>): Promise<IpcResult<SettingsSaveResult>>;
   };
   readonly model: {
     chat(input: RequestInput<typeof modelChat>): Promise<IpcResult<ModelChatResult>>;

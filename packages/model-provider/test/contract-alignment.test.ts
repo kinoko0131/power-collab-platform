@@ -90,6 +90,11 @@ const RESERVED_REGISTERED_CODES = [
   // （NON_CONTRACT，表单内联提示），不抛该码。归属：M3 settings。到期：M3 设置模块下一次
   // 契约对齐评审——要么在通道边界补抛出点，要么删除登记。
   'ASTER-SETTINGS-INVALID',
+  // K1 权威契约（settings.set 超集）新增的宿主兜底码：设置存储端口未注入时抛出，
+  // 抛出点在 K1 的 `apps/desktop/src/main/host/settings-host.ts`，不在本分支。
+  // 本分支 settings 适配器恒由组合根注入，故运行时无抛出点。归属：K1 host-assembly。
+  // 到期：合体树合并 K1 后由 settings-host.ts 派生，届时移出本清单。
+  'ASTER-SETTINGS-UNAVAILABLE',
   // `workspace.create` 声明的冲突码；workspace-fs 本包错误表尚无此码，创建路径未把
   // 「已存在」映射成码。归属：M1 workspace-fs。到期：create 冲突分支落抛出点后移出预留。
   'ASTER-WORKSPACE-EXISTS',
