@@ -29,6 +29,7 @@ import {
   createLoopbackReceiver,
   createOrgSyncService,
   createRedactingLogger,
+  createStartupAuth,
   createTaskGate,
   systemClock,
 } from '../services/auth/index.js';
@@ -37,6 +38,7 @@ import type {
   DepMode,
   ResolvedIdentityDependency,
   Session,
+  StartupAuth,
   TaskGate,
 } from '../services/auth/index.js';
 import { createElectronSafeStorageBackend } from '../services/settings/electron-safe-storage.js';
@@ -68,6 +70,8 @@ export interface AuthRuntime {
   /** 同一个实例既用于 IPC 端口，也保留给后续会话恢复/诊断使用 */
   readonly authService: AuthService;
   readonly sessions: SessionManager;
+  /** 启动期恢复状态机：入口负责异步调用 restore()，不得阻塞界面 */
+  readonly startupAuth: StartupAuth;
   /** 发起 agent 任务前的统一鉴权门禁（未登录/过期/锁定直接拒绝） */
   readonly taskGate: TaskGate;
   readonly host: NonNullable<HostServiceAdapters['auth']>;
@@ -142,6 +146,7 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
           transport: createFetchTransport(),
           baseUrl: gatewayBaseUrl,
           clock,
+          logger: options.logger,
         });
 
   const secrets = createSecretStore({
@@ -224,7 +229,8 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
     deviceId: options.deviceId,
   });
 
-  const taskGate = createTaskGate({ sessions, clock });
+  const startupAuth = createStartupAuth({ auth: authService });
+  const taskGate = createTaskGate({ sessions, clock, startup: startupAuth });
 
   const mode = modeOf(options.dependency);
   const host: NonNullable<HostServiceAdapters['auth']> = {
@@ -254,7 +260,7 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
     },
   };
 
-  return { authService, sessions, taskGate, host };
+  return { authService, sessions, startupAuth, taskGate, host };
 }
 
 /**
@@ -342,21 +348,6 @@ export async function assembleAuth(options: AssembleAuthOptions): Promise<Assemb
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.env === undefined ? {} : { env: options.env }),
   });
-
-  // 启动补吊销：上次登出时网关不可达会留下待吊销条目，这里补一次；
-  // 失败不阻断启动，保留下次再试。
-  try {
-    const retried = await runtime.sessions.retryPendingRevocations();
-    if (retried === 'revoked') {
-      options.logger.info('auth.logout.revoke_retry', { result: 'revoked' });
-    } else if (retried === 'pending') {
-      options.logger.warn('auth.logout.revoke_retry', { code: 'AUTH-2002' });
-    }
-  } catch (error) {
-    options.logger.warn('auth.logout.revoke_retry', {
-      code: isDomainError(error) ? error.code : 'ASTER-SECRET-UNAVAILABLE',
-    });
-  }
 
   return { ...runtime, resolved };
 }

@@ -7,7 +7,7 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, shell, type BrowserWindow } from 'electron';
+import { app, powerMonitor, shell, type BrowserWindow } from 'electron';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +17,8 @@ import { createLogger } from './lifecycle/logger.js';
 import { assembleAuth } from './ipc/auth-host.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
+import { createRevokeRetryHook } from './services/auth/index.js';
+import type { RevokeRetryHook } from './services/auth/index.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
 import { createMainWindow } from './window.js';
 
@@ -37,6 +39,7 @@ const allowedUrlPrefixes = createAllowedUrlPrefixes(rendererHtmlPath);
 
 let mainWindow: BrowserWindow | null = null;
 let supervisor: AgentSupervisor | null = null;
+let revokeHook: RevokeRetryHook | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -61,6 +64,8 @@ function registerQuitHandlers(): void {
       return;
     }
     logger.info('app.quit');
+    // 退出先停调度，避免退出流程里继续发起网络请求
+    revokeHook?.stop();
     const current = supervisor;
     stopPromise =
       current === null
@@ -138,8 +143,7 @@ async function start(): Promise<void> {
         path.join(repoRootFromDist, 'fixtures', 'mock', 'dingtalk-oidc'),
       ]);
 
-  let authHost: Awaited<ReturnType<typeof assembleAuth>>['host'] | undefined;
-  let taskGate: Awaited<ReturnType<typeof assembleAuth>>['taskGate'] | undefined;
+  let authRuntime: Awaited<ReturnType<typeof assembleAuth>> | undefined;
   try {
     // 启动时解析一次，结果直接注入 AuthService；IPC 通道不再重复解析
     const runtime = await assembleAuth({
@@ -151,8 +155,7 @@ async function start(): Promise<void> {
       logger,
       openBrowser: (url) => shell.openExternal(url),
     });
-    authHost = runtime.host;
-    taskGate = runtime.taskGate;
+    authRuntime = runtime;
     logger.info('deps.idp.dingtalk', { result: runtime.resolved.mode });
     logger.info('auth.service_assembled', { result: runtime.resolved.mode });
   } catch (error: unknown) {
@@ -183,12 +186,35 @@ async function start(): Promise<void> {
       buildId,
       startedAt,
       agent: agentSupervisor,
-      ...(authHost === undefined ? {} : { host: { auth: authHost } }),
-      ...(taskGate === undefined ? {} : { taskGate }),
+      ...(authRuntime === undefined
+        ? {}
+        : { host: { auth: authRuntime.host }, taskGate: authRuntime.taskGate }),
     }),
   });
 
+  // 先渲染界面，再在后台启动恢复：恢复慢不得拖住首屏（门禁由 startup 状态拦截任务）
   await window.loadFile(rendererHtmlPath);
+
+  if (authRuntime !== undefined) {
+    const runtime = authRuntime;
+    // 后台恢复会话：restored 进可用态 / unauthenticated 静默回登录 / offline 保留凭证
+    void runtime.startupAuth.restore();
+    // 吊销补偿：启动立即补一次，之后定时补；系统从睡眠恢复时也立即补
+    const hook = createRevokeRetryHook({
+      sessions: runtime.sessions,
+      logger,
+      intervalMs: 30_000,
+    });
+    revokeHook = hook;
+    hook.start();
+    powerMonitor.on('resume', () => {
+      // 休眠/唤醒常伴随网络恢复：离线态再试一次恢复，已有凭证无需重扫
+      if (runtime.startupAuth.state() === 'offline') {
+        void runtime.startupAuth.restore();
+      }
+      void hook.checkNow();
+    });
+  }
 }
 
 registerQuitHandlers();

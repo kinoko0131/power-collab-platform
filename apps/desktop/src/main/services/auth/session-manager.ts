@@ -90,6 +90,15 @@ export class SessionManager {
     return this.lastFailure;
   }
 
+  /** 本地是否存有 refresh 密文：启动恢复前先判断，避免无凭证时的无效网络请求 */
+  async hasStoredSession(): Promise<boolean> {
+    const stored: SecretResult<string | null> = await this.options.secrets.get(
+      refreshSecretId(this.options.deviceId),
+    );
+    if (!stored.ok) throw new SessionPersistenceError(stored.code);
+    return stored.value !== null;
+  }
+
   async establish(input: EstablishInput): Promise<Session> {
     const saved = await this.options.secrets.put(
       refreshSecretId(this.options.deviceId),

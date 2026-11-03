@@ -16,6 +16,7 @@
  */
 import { DomainError } from './auth-errors.js';
 import type { SessionManager } from './session-manager.js';
+import type { StartupAuthState } from './startup-auth.js';
 import type { Clock } from './types.js';
 
 export interface TaskGate {
@@ -29,13 +30,22 @@ export function createTaskGate(options: {
     'currentSession' | 'assertNotLocked' | 'lastRefreshFailure'
   >;
   readonly clock: Clock;
+  /** 启动恢复状态：restoring/offline 期间拒绝任务并提示稍后重试 */
+  readonly startup?: { state(): StartupAuthState };
 }): TaskGate {
   return {
     assertCanStartTask(): void {
-      const session = options.sessions.currentSession();
-      // 未登录/已登出：本地没有任何会话，属于"没有身份"而不是"网络问题"
-      if (session === null) throw new DomainError('AUTH-2003');
       options.sessions.assertNotLocked();
+      const session = options.sessions.currentSession();
+      if (session === null) {
+        // 启动恢复未完成或离线：用可重试的 AUTH-2002，避免把用户当成"未登录"而要求重扫
+        const startupState = options.startup?.state() ?? 'idle';
+        if (startupState === 'restoring' || startupState === 'offline') {
+          throw new DomainError('AUTH-2002');
+        }
+        // 未登录/已登出：本地没有任何会话，属于"没有身份"而不是"网络问题"
+        throw new DomainError('AUTH-2003');
+      }
       if (session.expiresAt <= options.clock.now()) {
         // 刷新已被网关拒绝（不可达）时保留 AUTH-2002 的可重试语义，避免误导为凭证失效
         const rejected =

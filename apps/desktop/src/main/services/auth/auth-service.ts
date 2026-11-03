@@ -350,6 +350,10 @@ export class AuthService {
    */
   async restore(): Promise<RestoreResult> {
     this.options.sessions.assertNotLocked();
+    // 没有任何本地凭证时直接判定未登录，既不发无用请求，也不产生错误噪声
+    if (!(await this.options.sessions.hasStoredSession())) {
+      return { status: 'unauthenticated' };
+    }
     const gateway = this.options.gateway;
     if (gateway === undefined) {
       return { status: 'restored', result: await this.restoreViaAdapter() };
@@ -383,7 +387,7 @@ export class AuthService {
         this.options.logger.log({
           level: 'warn',
           event: 'auth.session.restore.offline',
-          message: '网关不可达，保留本地会话',
+          message: '离线，稍后重试（本地凭证已保留，无需重新扫码）',
           fields: { code: 'AUTH-2002', mode: this.dependency.mode },
         });
         return { status: 'offline' };

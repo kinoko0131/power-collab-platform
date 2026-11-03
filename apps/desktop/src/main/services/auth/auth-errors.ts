@@ -174,6 +174,20 @@ export interface HttpFailureInput {
   readonly errcode?: number;
 }
 
+/** 401 是否属于令牌家族撤销：只认完整错误码或 details.reason，禁止子串猜测 */
+function isRevokedFailure(body: unknown): boolean {
+  const code = readErrorCode(body);
+  if (typeof code === 'string') {
+    const normalized = code.toLowerCase();
+    // AUTH-2008 为网关标准码；session_revoked 是旧适配器/detail 的既有字面量（精确匹配）
+    if (normalized === 'auth-2008' || normalized === 'session_revoked') return true;
+  }
+  if (typeof body !== 'object' || body === null) return false;
+  const details = (body as Record<string, unknown>)['details'];
+  if (typeof details !== 'object' || details === null) return false;
+  return (details as Record<string, unknown>)['reason'] === 'refresh-replay';
+}
+
 /** HTTP 状态 → 领域码；仅做确定性映射，未知一律按上游不可达处理（AUTH-2002） */
 export function classifyHttpFailure(input: HttpFailureInput): DomainError {
   const upstreamCode = (readErrorCode(input.body) ?? '').toLowerCase();
@@ -185,11 +199,12 @@ export function classifyHttpFailure(input: HttpFailureInput): DomainError {
     return new DomainError(input.phase === 'org' ? 'ORG-3004' : 'AUTH-2006');
   }
   if (input.status === 401) {
-    if (upstreamCode.includes('revoked')) return new DomainError('AUTH-2008');
+    if (isRevokedFailure(input.body)) return new DomainError('AUTH-2008');
     return new DomainError('AUTH-2003');
   }
   if (input.status === 400) {
-    if (upstreamCode.includes('invalid_grant')) return new DomainError('AUTH-2004');
+    // invalid_grant 是 RFC 6749 的固定错误字面量，按完整值匹配而非子串
+    if (upstreamCode === 'invalid_grant') return new DomainError('AUTH-2004');
     return new DomainError('AUTH-2001');
   }
   if (input.errcode !== undefined && input.errcode !== 0) {
