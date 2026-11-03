@@ -6,7 +6,13 @@
       "id": "g0",
       "script": "g0",
       "kind": "static",
-      "note": "格式 + lint + 类型 + no-skip + tests-lock + secrets + hook-audit"
+      "note": "格式 + lint + 类型 + no-skip + tests-lock + secrets + hook-audit + repo-hygiene"
+    },
+    {
+      "id": "repo-hygiene",
+      "script": "gate:repo-hygiene",
+      "kind": "static",
+      "note": "根目录白名单 + 临时产物入库 + 目录索引 + 文档规模与孤立文档"
     },
     {
       "id": "g1",
