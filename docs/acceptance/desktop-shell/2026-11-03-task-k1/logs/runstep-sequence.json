@@ -1,0 +1,239 @@
+[
+  {
+    "eventId": "01M6FZTBY64E4HVQN318FD8AZP",
+    "type": "step.started",
+    "seq": 1,
+    "sessionId": "sess_2a646baa-a631-406c-85f1-3bf6ab7ad71b",
+    "turnId": "turn_791a8890-5bc6-40f8-9f1c-73a53b855f98",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532614,
+    "payload": {
+      "stepId": "s1",
+      "title": "s1"
+    }
+  },
+  {
+    "eventId": "01M6FZTBY7NNNKCN423HWY7SAS",
+    "type": "step.finished",
+    "seq": 2,
+    "sessionId": "sess_2a646baa-a631-406c-85f1-3bf6ab7ad71b",
+    "turnId": "turn_791a8890-5bc6-40f8-9f1c-73a53b855f98",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532615,
+    "payload": {
+      "stepId": "s1",
+      "status": "done",
+      "summary": "s1",
+      "acceptance": "s1"
+    }
+  },
+  {
+    "eventId": "01M6FZTBZVFZNS2A62CZR5A6G4",
+    "type": "step.started",
+    "seq": 3,
+    "sessionId": "sess_2a646baa-a631-406c-85f1-3bf6ab7ad71b",
+    "turnId": "turn_791a8890-5bc6-40f8-9f1c-73a53b855f98",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532667,
+    "payload": {
+      "stepId": "s2",
+      "title": "s2"
+    }
+  },
+  {
+    "eventId": "01M6FZTBZWVADMZ1865NBJQXZH",
+    "type": "step.finished",
+    "seq": 4,
+    "sessionId": "sess_2a646baa-a631-406c-85f1-3bf6ab7ad71b",
+    "turnId": "turn_791a8890-5bc6-40f8-9f1c-73a53b855f98",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532668,
+    "payload": {
+      "stepId": "s2",
+      "status": "done",
+      "summary": "s2",
+      "acceptance": "s2"
+    }
+  },
+  {
+    "eventId": "01M6FZTBZW0HZNHK9HNJC8YQ7G",
+    "type": "task.settled",
+    "seq": 5,
+    "sessionId": "sess_2a646baa-a631-406c-85f1-3bf6ab7ad71b",
+    "turnId": "turn_791a8890-5bc6-40f8-9f1c-73a53b855f98",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532668,
+    "payload": {
+      "taskId": "sess_2a646baa-a631-406c-85f1-3bf6ab7ad71b",
+      "summary": "s2"
+    }
+  },
+  {
+    "eventId": "01M6FZTBZWE8R5FGJC18HN3KYX",
+    "type": "turn.done",
+    "seq": 6,
+    "sessionId": "sess_2a646baa-a631-406c-85f1-3bf6ab7ad71b",
+    "turnId": "turn_791a8890-5bc6-40f8-9f1c-73a53b855f98",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532668,
+    "payload": {
+      "finishReason": "stop"
+    }
+  },
+  {
+    "eventId": "01M6FZTC1PSZM6JY7GVC68A8W0",
+    "type": "step.started",
+    "seq": 1,
+    "sessionId": "sess_803e3102-2583-4339-b552-d2d66c130459",
+    "turnId": "turn_5dce9f70-f74d-449c-a9c4-a33c38177099",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532726,
+    "payload": {
+      "stepId": "s1",
+      "title": "s1"
+    }
+  },
+  {
+    "eventId": "01M6FZTC1R33BWR0Q1JQ7QMB4F",
+    "type": "approval.requested",
+    "seq": 2,
+    "sessionId": "sess_803e3102-2583-4339-b552-d2d66c130459",
+    "turnId": "turn_5dce9f70-f74d-449c-a9c4-a33c38177099",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532728,
+    "payload": {
+      "approvalId": "appr_db33b81b-d22f-45c9-b999-1ec61d65bc89",
+      "scope": "once",
+      "scopes": [
+        "once",
+        "task"
+      ],
+      "deadlineMs": 300000,
+      "risk": "R1",
+      "preview": "s1"
+    }
+  },
+  {
+    "eventId": "01M6FZTC58YATMV501TAV8DK3P",
+    "type": "step.started",
+    "seq": 1,
+    "sessionId": "sess_87e3a89a-bee3-4387-b62d-3662af3bd5ee",
+    "turnId": "turn_e166cc06-daec-4766-b7da-0c52fb01fc49",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532840,
+    "payload": {
+      "stepId": "s1",
+      "title": "s1"
+    }
+  },
+  {
+    "eventId": "01M6FZTC5JHE0ECNDR5GY6DANB",
+    "type": "tool.result",
+    "seq": 2,
+    "sessionId": "sess_87e3a89a-bee3-4387-b62d-3662af3bd5ee",
+    "turnId": "turn_e166cc06-daec-4766-b7da-0c52fb01fc49",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532850,
+    "payload": {
+      "toolName": "fs.propose_patch",
+      "status": "success",
+      "diffId": "diff_f82ec3ba-2d72-4f8a-9370-15d46be82ad4",
+      "checkpointId": "ckpt_1793685532845_d65d2811",
+      "files": [
+        {
+          "path": "a.txt",
+          "status": "modified",
+          "additions": 2,
+          "deletions": 2
+        }
+      ]
+    }
+  },
+  {
+    "eventId": "01M6FZTC7H101SNXJHE5GJEGTJ",
+    "type": "tool.result",
+    "seq": 3,
+    "sessionId": "sess_87e3a89a-bee3-4387-b62d-3662af3bd5ee",
+    "turnId": "turn_e166cc06-daec-4766-b7da-0c52fb01fc49",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532913,
+    "payload": {
+      "diffId": "diff_f82ec3ba-2d72-4f8a-9370-15d46be82ad4",
+      "checkpointId": "ckpt_1793685532845_d65d2811",
+      "files": [
+        "a.txt"
+      ]
+    }
+  },
+  {
+    "eventId": "01M6FZTC7HP0F989C85GWC88B0",
+    "type": "task.settled",
+    "seq": 4,
+    "sessionId": "sess_87e3a89a-bee3-4387-b62d-3662af3bd5ee",
+    "turnId": "turn_e166cc06-daec-4766-b7da-0c52fb01fc49",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532913,
+    "payload": {
+      "taskId": "sess_87e3a89a-bee3-4387-b62d-3662af3bd5ee",
+      "summary": ""
+    }
+  },
+  {
+    "eventId": "01M6FZTC7HMZFA8SJRKYJEEEYD",
+    "type": "turn.done",
+    "seq": 5,
+    "sessionId": "sess_87e3a89a-bee3-4387-b62d-3662af3bd5ee",
+    "turnId": "turn_e166cc06-daec-4766-b7da-0c52fb01fc49",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532913,
+    "payload": {
+      "finishReason": "stop"
+    }
+  },
+  {
+    "eventId": "01M6FZTC9X753F68Q6TFFVNKPC",
+    "type": "tool.result",
+    "seq": 6,
+    "sessionId": "sess_87e3a89a-bee3-4387-b62d-3662af3bd5ee",
+    "turnId": "turn_e166cc06-daec-4766-b7da-0c52fb01fc49",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685532989,
+    "payload": {
+      "checkpointId": "ckpt_1793685532845_d65d2811",
+      "files": [
+        "a.txt"
+      ]
+    }
+  },
+  {
+    "eventId": "01M6FZTCBY4BJXXT7P55JK1H78",
+    "type": "step.started",
+    "seq": 1,
+    "sessionId": "sess_b657e34d-1cb8-4285-b6cc-e39e6ccff21c",
+    "turnId": "turn_51e79abc-1812-4a6b-a990-8f2ea2796d11",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685533054,
+    "payload": {
+      "stepId": "s1",
+      "title": "s1"
+    }
+  },
+  {
+    "eventId": "01M6FZTCBZTGDF4V7ENX0N45Q3",
+    "type": "step.finished",
+    "seq": 2,
+    "sessionId": "sess_b657e34d-1cb8-4285-b6cc-e39e6ccff21c",
+    "turnId": "turn_51e79abc-1812-4a6b-a990-8f2ea2796d11",
+    "traceId": "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    "ts": 1793685533055,
+    "payload": {
+      "stepId": "s1",
+      "status": "failed",
+      "error": {
+        "code": "ASTER-FS-OUTSIDE-WORKSPACE",
+        "message": "路径超出工作区范围",
+        "recoverAction": "fix_workspace"
+      }
+    }
+  }
+]

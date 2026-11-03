@@ -251,7 +251,7 @@ M5 四条通道的链路用例（[apps/desktop/src/main/ipc/host-channels.test.t
 - **M3 强制入库**：`logs/error-code-sites.log`、`logs/error-code-sites-selftest.log`、`logs/lock-diff.log` 命中 `.gitignore:45`（`logs/`）被忽略，干净树曾因此 `evidence-verify` exit 1、artifacts 缺 2/11；本轮用 `git add -f` 强制入库，未改 `.gitignore`。第五轮新增的 `logs/bridge-shape*.log` 同样以 `git add -f` 入库。
 - `hashes.json` 覆盖除自身、`report.json`、`bundle.sig` 外的全部文件；`hashes.bundleSelfSha256` 记录 `hashes.json` 自身的 sha256（具体值以 `report.json` 为准）。
 - `tests.lock.json` 哈希记录在 `report.json.hashes.testsLockSha256`，文件本身未改动。
-- 自引用说明：`logs/evidence-verify.log` 记录的是“尚未纳入该日志自身与 `GATE-EVIDENCE-VERIFY`”时同一棵树的校验结果；finalize 追加该日志与门禁记录并重签后，再复跑一次确认 `ok=true`（干净树）。最终包内计数以 `report.json.counts` 为准（本轮新增 `logs/coverage-2.log` 与 `logs/runstep-sequence.json`）。复跑输出不纳入哈希，避免自引用环。
+- 自引用说明：`logs/evidence-verify.log` 记录的是“尚未纳入该日志自身与 `GATE-EVIDENCE-VERIFY`”时同一棵树的校验结果；finalize 追加该日志与门禁记录并重签后，再复跑一次确认 `ok=true`（干净树）。最终包内计数以 `report.json.gates` / `cases` / `artifacts` 数组长度为准（本轮新增 `logs/coverage-2.log`、`logs/runstep-sequence.json`，门禁新增 `GATE-COVERAGE-2`，并把 `GATE-SECRETSSCAN`/`GATE-HOOK-AUDIT` 显式登记）。复跑输出不纳入哈希，避免自引用环。
 
 ## 10. 降级与偏离（如实登记）
 

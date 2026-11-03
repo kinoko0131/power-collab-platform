@@ -1,5 +1,3 @@
-## 命令：pnpm gate:bridge-shape
-
 
 > powercollab@0.1.0 gate:bridge-shape /private/tmp/host-assembly
 > node scripts/gates/bridge-shape.mjs
@@ -76,4 +74,3 @@
   "missing": [],
   "extra": []
 }
-bridge_shape_exit=0

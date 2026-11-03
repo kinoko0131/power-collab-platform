@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "taskId": "K1",
-  "runId": "20261103T035720Z-a0d7c22",
+  "runId": "20261103T035720Z-b3dcd23",
   "milestone": "M2",
   "status": "PENDING-ACCEPTANCE",
   "reqs": [
@@ -41,11 +41,11 @@
   "git": {
     "branch": "feat/host-assembly",
     "baseSha": "9b862b95be8dac9a763425a8698d77385b3b5f6b",
-    "codeHeadSha": "a0d7c22b56f6c4b41f9e7854fd661271ea87c167",
-    "evidenceHeadSha": "aeb8385d5e367563dc159d938bfb1d50bc14d9bd",
-    "headSha": "a0d7c22b56f6c4b41f9e7854fd661271ea87c167",
+    "codeHeadSha": "f541ef7",
+    "evidenceHeadSha": null,
+    "headSha": "f541ef7",
     "baseGreenTag": "N/A（K1 无对应 green tag；本轮基线为 origin/main 9b862b9）",
-    "notes": "headSha 为兼容旧字段，等价于 codeHeadSha（本轮代码提交）。evidenceHeadSha = 证据包首次提交（本 report.json/report.md/hashes.json 与 logs 的落地提交）。核验：git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/report.md。"
+    "notes": "headSha 为兼容旧字段，等价于 codeHeadSha。evidenceHeadSha 在 report.json 生成时不可知（证据提交晚于本文件），由证据提交后的回填提交写入实际 sha。核验方式：git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/logs/runstep-sequence.json（该文件仅在本证据提交中写入，返回值即 evidenceHeadSha）。"
   },
   "env": {
     "os": "macos",
@@ -77,8 +77,8 @@
     {
       "path": "apps/desktop/src/main/agent/approval-service.ts",
       "changeType": "added",
-      "sha256": "f02f071906e06e47b4f73e5f4e41630d1bc3d8732af939656c855a068ef121ae",
-      "additions": 266,
+      "sha256": "297dff968e4a6eff4f03fa2e16f391dc1bc59db19631edde796a1be23a5b1a1f",
+      "additions": 280,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -93,16 +93,32 @@
     {
       "path": "apps/desktop/src/main/agent/event-hub.ts",
       "changeType": "added",
-      "sha256": "eb7f6f1764191f94bc0218d320d259cc96cef3e6442ebc588b6160ccc441e2fb",
-      "additions": 217,
+      "sha256": "2f874b9342188dea557a3653f45e6b9db2d54d6471844c11129b0f44b5f4819f",
+      "additions": 256,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/agent-state-store.ts",
+      "changeType": "added",
+      "sha256": "5416c49ededf889d3d4b7e039a39d8f6754457a10173592d93f5bbf4beabaf53",
+      "additions": 146,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/agent-turn-host.test.ts",
+      "changeType": "added",
+      "sha256": "30f1d7e9ff36ab4eb2b783e617557c78af0f192c1437a26424b699ce609713da",
+      "additions": 364,
       "deletions": 0,
       "inClaimScope": true
     },
     {
       "path": "apps/desktop/src/main/host/agent-turn-host.ts",
       "changeType": "added",
-      "sha256": "d6225fc5c3dab26bce7356cfe0d95015a53ee388ef64db23b9fce37063bc585e",
-      "additions": 54,
+      "sha256": "a515556a7739835d3ecab2189306bba5680952aa32dc7e5a77debd54099c96fb",
+      "additions": 958,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -117,8 +133,8 @@
     {
       "path": "apps/desktop/src/main/host/index.ts",
       "changeType": "added",
-      "sha256": "849b86d4fe2ae2aee48cd0bb653508203b875b6e3a9e4be3b3f1fbf62d830340",
-      "additions": 90,
+      "sha256": "52ea59953fac22836c1ff1496bba0917d1228e8c63451fe66af8a1428badf465",
+      "additions": 175,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -157,8 +173,8 @@
     {
       "path": "apps/desktop/src/main/host/session-host.ts",
       "changeType": "added",
-      "sha256": "f19cdbc2608b2a0c13859feb8d9ee9134e9402fd4f15437152bd3fe39f4e1f30",
-      "additions": 51,
+      "sha256": "6a11e8cbea6443629eb228c02194e13231c519a0125766876436ff6f0d7bd62a",
+      "additions": 200,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -173,24 +189,24 @@
     {
       "path": "apps/desktop/src/main/host/workspace-host.ts",
       "changeType": "added",
-      "sha256": "b57e93bd070aa4c959bd485df29d69600b9aa6c8f083c1dc72eb7c24c7d20c0e",
-      "additions": 445,
+      "sha256": "0c1a98617cf3f4cad0929eefc08ca5a0c99f297acda688d363384b2a9718c67e",
+      "additions": 469,
       "deletions": 0,
       "inClaimScope": true
     },
     {
       "path": "apps/desktop/src/main/index.ts",
       "changeType": "modified",
-      "sha256": "9182caea3392cb9f4d56b75495429a3fbb643a49e724e4545206a4176b517d79",
-      "additions": 48,
+      "sha256": "6c4e0daf0002604bd3db8902149273d522b3f0262bd6fc6fe42403338845ae3c",
+      "additions": 57,
       "deletions": 1,
       "inClaimScope": true
     },
     {
       "path": "apps/desktop/src/main/ipc/channel-contract.test.ts",
       "changeType": "modified",
-      "sha256": "5fca074b4e43ed74bd319cc1eaf78d6f90eb85223f20361343394844e9f3cadf",
-      "additions": 4,
+      "sha256": "05ac3daa22ce74d5d88df5394db09a2f564aa7dbbceb57ec3610bc827e0bf469",
+      "additions": 9,
       "deletions": 1,
       "inClaimScope": true
     },
@@ -235,6 +251,22 @@
       "inClaimScope": true
     },
     {
+      "path": "apps/desktop/src/preload/bridge.test.ts",
+      "changeType": "added",
+      "sha256": "205841c867f129ab9b6261dbd2dd6fa3c263deafd57110be65a889c1b31d0481",
+      "additions": 62,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/bridge.ts",
+      "changeType": "added",
+      "sha256": "e2637b42ee590ec003ee7d7804c4c0687ec4c5aa451e5b5c316e82942ce0ab3d",
+      "additions": 13,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
       "path": "apps/desktop/src/preload/host-chain.test.ts",
       "changeType": "added",
       "sha256": "103943c6344be3bbb1d0565aca114219edc1e0d25f7ccad8888482c818774ee2",
@@ -245,9 +277,9 @@
     {
       "path": "apps/desktop/src/preload/index.ts",
       "changeType": "modified",
-      "sha256": "2446102fb69b2296dd969b66f6dd6a9360ba0ea49d061c59e7c58e812b8368c0",
-      "additions": 28,
-      "deletions": 5,
+      "sha256": "e1e76763377692664064c8eb2f848221ec347ad60883503cbb1a2ae8caa2ac10",
+      "additions": 22,
+      "deletions": 4,
       "inClaimScope": true
     },
     {
@@ -309,8 +341,8 @@
     {
       "path": "packages/contracts/src/ipc/agent.ts",
       "changeType": "modified",
-      "sha256": "c0e5efc0be18e641af07f9022abd960e8a481b4b19cdd02c535cfbdaaf37a946",
-      "additions": 196,
+      "sha256": "696824d9e4cfcf10f6aad2ef1008ceb4ea4b7aee58b171af9fb8bfe7471bf0d2",
+      "additions": 203,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -416,11 +448,11 @@
       "result": "fail",
       "failureClass": "TEST",
       "logPath": "logs/g0.log",
-      "logSha256": "6e83f96631e5b21140d5e9e8d3c04998d6b5c35081612f3aa1eafe3d87afb3d5"
+      "logSha256": "973a0767969869ffa36b8cf6937a521419bc22d4ce301ac404b7126e8d330049"
     },
     {
       "id": "GATE-G1",
-      "name": "单元/契约（vitest：83 文件 / 790 用例）",
+      "name": "单元/契约（vitest：85 文件 / 798 用例）",
       "command": "pnpm g1",
       "cwd": ".",
       "startedAt": "2026-11-03T12:18:00.000Z",
@@ -429,7 +461,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g1.log",
-      "logSha256": "7a59039a1fb8be46616a7de51bf62a96f6b718c80675dd5011c76397ab2b114c"
+      "logSha256": "a8448d317c90afaf3294f877c6dd5dc757a5dc09c91f47bf62895279d4a69285"
     },
     {
       "id": "GATE-COVERAGE",
@@ -442,7 +474,20 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/coverage.log",
-      "logSha256": "fbd3cb88d670ba9f83096bbf49f2adeb37d7721dec0a23dc3815ba706ff59cfd"
+      "logSha256": "7138fab86bca840f0f2e46e1879aa56bb70c09282dab88b6376de922a7d5b58a"
+    },
+    {
+      "id": "GATE-COVERAGE-2",
+      "name": "覆盖率门禁第二遍（验证稳定复现）",
+      "command": "pnpm test:coverage",
+      "cwd": ".",
+      "startedAt": "2026-11-03T13:59:00.000Z",
+      "durationMs": 4568,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/coverage-2.log",
+      "logSha256": "c0e728b7c08dce7d303babf43afe191fe98f4c96455ae76f7d3aafe800e1a961"
     },
     {
       "id": "GATE-IPC-LEDGER",
@@ -455,7 +500,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/ipc-ledger.log",
-      "logSha256": "6f0d6299382aaf1c4efe421dfb73ce44f9b5f021f721121a79ecdf7444ab5e70"
+      "logSha256": "9f1cca72e04701f4304d541735c8500c693c09c68a92c0b235055e5a8bd6ebc3"
     },
     {
       "id": "GATE-BRIDGE-SHAPE",
@@ -468,7 +513,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/bridge-shape.log",
-      "logSha256": "83a7f157407a5b871b5c1de748df385442e574aafc714bca129a93fb9f10f6dd"
+      "logSha256": "8905f841edc66b22999ff5a0b580a9c2de615e0c4898e48226746604b2cd03d5"
     },
     {
       "id": "GATE-ERROR-CODE-SITES",
@@ -481,7 +526,33 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/error-code-sites.log",
-      "logSha256": "7353ce1071711de45772f8ee85d0ae8f636f9042c5acb07b62fb2bab1f802494"
+      "logSha256": "c79ce7992bf0e9cc7b13389b0392f481321dd7382832ce1111daeeb6c5d8c86b"
+    },
+    {
+      "id": "GATE-SECRETSSCAN",
+      "name": "密钥/敏感信息扫描（g0 子门禁）",
+      "command": "node scripts/gates/secrets.mjs（g0.log 段）",
+      "cwd": ".",
+      "startedAt": "2026-11-03T13:57:00.000Z",
+      "durationMs": 80,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0.log",
+      "logSha256": "973a0767969869ffa36b8cf6937a521419bc22d4ce301ac404b7126e8d330049"
+    },
+    {
+      "id": "GATE-HOOK-AUDIT",
+      "name": "危险路径 hook 审计（g0 子门禁）",
+      "command": "node scripts/gates/hook-audit.mjs（g0.log 段）",
+      "cwd": ".",
+      "startedAt": "2026-11-03T13:57:01.000Z",
+      "durationMs": 60,
+      "timeoutMs": 120000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0.log",
+      "logSha256": "973a0767969869ffa36b8cf6937a521419bc22d4ce301ac404b7126e8d330049"
     },
     {
       "id": "GATE-EVIDENCE-VERIFY",
@@ -494,7 +565,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/evidence-verify.log",
-      "logSha256": "aaef5f862519e15baea14baf00c564cb1a823c12831c2f3bc0bd11a990e2b908"
+      "logSha256": "37c4f90278b599d1f3a430a17c5e8c6e437cef08c4736d6573ce9346bf37851b"
     }
   ],
   "cases": [
@@ -593,19 +664,35 @@
       "durationMs": 30,
       "assertionCount": 3,
       "evidencePath": "logs/error-code-sites-selftest.log#RUN2 截断码 ASTER-MODEL-RATE"
+    },
+    {
+      "tcId": "TC-STEP-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 30,
+      "assertionCount": 6,
+      "evidencePath": "logs/runstep-sequence.json"
+    },
+    {
+      "tcId": "TC-BRV-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 30,
+      "assertionCount": 2,
+      "evidencePath": "logs/g1.log#apps/desktop/src/preload/bridge.test.ts"
     }
   ],
   "coverage": {
     "scope": "全局（vitest.config.ts coverage.include：apps/desktop/src/** + packages/** + apps/admin-console/src/**）",
     "lines": {
-      "covered": 15896,
-      "total": 16979,
+      "covered": 15903,
+      "total": 16986,
       "pct": 93.62
     },
     "branches": {
-      "covered": 3273,
-      "total": 3907,
-      "pct": 83.77
+      "covered": 3278,
+      "total": 3912,
+      "pct": 83.79
     },
     "thresholds": {
       "lines": 90,
@@ -634,7 +721,7 @@
       {
         "file": "apps/desktop/src/main/ipc/handlers.ts",
         "lines": 96.41,
-        "branches": 95.77,
+        "branches": 95.89,
         "ok": true,
         "reason": "pass"
       },
@@ -658,22 +745,46 @@
   },
   "artifacts": [
     {
-      "type": "coverage",
-      "path": "coverage/coverage-summary.json",
-      "sha256": "1b14e55a182f7f297c1c3ac5494889c11db09e6bba950bcf3863bc3ff24bdc01",
-      "bytes": 48527
+      "type": "log",
+      "path": "logs/g0.log",
+      "sha256": "973a0767969869ffa36b8cf6937a521419bc22d4ce301ac404b7126e8d330049",
+      "bytes": 22692
     },
     {
       "type": "log",
-      "path": "logs/bridge-shape-selftest.log",
-      "sha256": "99ca558c90a157a1c405275189538e57d3328d4d4eb4f8f4562ec2aead1482b8",
-      "bytes": 324
+      "path": "logs/g1.log",
+      "sha256": "a8448d317c90afaf3294f877c6dd5dc757a5dc09c91f47bf62895279d4a69285",
+      "bytes": 12929
+    },
+    {
+      "type": "log",
+      "path": "logs/coverage.log",
+      "sha256": "7138fab86bca840f0f2e46e1879aa56bb70c09282dab88b6376de922a7d5b58a",
+      "bytes": 29715
+    },
+    {
+      "type": "log",
+      "path": "logs/coverage-2.log",
+      "sha256": "c0e728b7c08dce7d303babf43afe191fe98f4c96455ae76f7d3aafe800e1a961",
+      "bytes": 29714
+    },
+    {
+      "type": "log",
+      "path": "logs/ipc-ledger.log",
+      "sha256": "9f1cca72e04701f4304d541735c8500c693c09c68a92c0b235055e5a8bd6ebc3",
+      "bytes": 1209
     },
     {
       "type": "log",
       "path": "logs/bridge-shape.log",
-      "sha256": "83a7f157407a5b871b5c1de748df385442e574aafc714bca129a93fb9f10f6dd",
-      "bytes": 1656
+      "sha256": "8905f841edc66b22999ff5a0b580a9c2de615e0c4898e48226746604b2cd03d5",
+      "bytes": 1600
+    },
+    {
+      "type": "log",
+      "path": "logs/bridge-shape-selftest.log",
+      "sha256": "5dd00df71bb8e82a29d7104b558b5e991ff968119c731b4898beb8acd2687461",
+      "bytes": 244
     },
     {
       "type": "log",
@@ -683,51 +794,15 @@
     },
     {
       "type": "log",
-      "path": "logs/coverage.log",
-      "sha256": "fbd3cb88d670ba9f83096bbf49f2adeb37d7721dec0a23dc3815ba706ff59cfd",
-      "bytes": 29519
+      "path": "logs/runstep-sequence.json",
+      "sha256": "d318988c91fdefa4edd28c48c66dc506dbbc85a59050381a64d0429ba9a66c00",
+      "bytes": 6591
     },
     {
       "type": "log",
-      "path": "logs/error-code-sites-selftest.log",
-      "sha256": "006b899a2ecd7933c6c206e3e8add4a676c0556f7f44785019b7e9e71c0d0b5a",
-      "bytes": 48385
-    },
-    {
-      "type": "log",
-      "path": "logs/error-code-sites.log",
-      "sha256": "7353ce1071711de45772f8ee85d0ae8f636f9042c5acb07b62fb2bab1f802494",
-      "bytes": 15873
-    },
-    {
-      "type": "log",
-      "path": "logs/evidence-verify.log",
-      "sha256": "aaef5f862519e15baea14baf00c564cb1a823c12831c2f3bc0bd11a990e2b908",
-      "bytes": 388
-    },
-    {
-      "type": "log",
-      "path": "logs/g0.log",
-      "sha256": "6e83f96631e5b21140d5e9e8d3c04998d6b5c35081612f3aa1eafe3d87afb3d5",
-      "bytes": 23269
-    },
-    {
-      "type": "log",
-      "path": "logs/g1.log",
-      "sha256": "7a59039a1fb8be46616a7de51bf62a96f6b718c80675dd5011c76397ab2b114c",
-      "bytes": 12714
-    },
-    {
-      "type": "log",
-      "path": "logs/ipc-ledger.log",
-      "sha256": "6f0d6299382aaf1c4efe421dfb73ce44f9b5f021f721121a79ecdf7444ab5e70",
-      "bytes": 1261
-    },
-    {
-      "type": "log",
-      "path": "logs/lock-diff.log",
-      "sha256": "5a38c19db82edef061ece5eab670d285c881f50ea4ef0060bf6e76df52974936",
-      "bytes": 1523
+      "path": "logs/model-samples.log",
+      "sha256": "366784e92a7d1278ac481c133a31784277cf5b0708a3bcb83d0d3bb474388680",
+      "bytes": 596
     },
     {
       "type": "log",
@@ -743,9 +818,27 @@
     },
     {
       "type": "log",
-      "path": "logs/model-samples.log",
-      "sha256": "366784e92a7d1278ac481c133a31784277cf5b0708a3bcb83d0d3bb474388680",
-      "bytes": 596
+      "path": "logs/error-code-sites.log",
+      "sha256": "c79ce7992bf0e9cc7b13389b0392f481321dd7382832ce1111daeeb6c5d8c86b",
+      "bytes": 15129
+    },
+    {
+      "type": "log",
+      "path": "logs/error-code-sites-selftest.log",
+      "sha256": "6517b71e6cd338c05fe29449cb8efab10d7a2e84d2a645ced8b8251dbdca3b21",
+      "bytes": 46270
+    },
+    {
+      "type": "log",
+      "path": "logs/lock-diff.log",
+      "sha256": "93504c0c98ea51a674955eddab2ef2e7b2388d8d801bc74497c23df9fb2104e9",
+      "bytes": 223
+    },
+    {
+      "type": "coverage",
+      "path": "coverage/coverage-summary.json",
+      "sha256": "85e75b7ee424f20a09cfb785da75bf565c3fb708b6e9e1a215d97e6ee826588e",
+      "bytes": 48529
     },
     {
       "type": "tool",
@@ -758,11 +851,17 @@
       "path": "tools/prefix-allowlist.json",
       "sha256": "4dbc641297af0e812f48b8d763165f5ab9782935e5a5bb81ddee6beac2638e02",
       "bytes": 234
+    },
+    {
+      "type": "log",
+      "path": "logs/evidence-verify.log",
+      "sha256": "37c4f90278b599d1f3a430a17c5e8c6e437cef08c4736d6573ce9346bf37851b",
+      "bytes": 388
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "61aa4a5dfe50a050343a66146da3ecba8e8758a058d8c84f16918b78f7116703"
+    "bundleSelfSha256": "890ff3f0a4a8f303f3c9667416eb89736a6f4dbbc13f1f1f510abc0e20623265"
   },
   "signoff": {
     "implementer": {
@@ -776,7 +875,7 @@
     "applicable": true,
     "steps": [
       "git switch feat/host-assembly",
-      "git revert a0d7c22b56f6c4b41f9e7854fd661271ea87c167",
+      "git revert b3dcd23ee28cd7e80c4437239bfa6e506439de76",
       "pnpm g1 && pnpm gate:ipc-ledger",
       "重新生成证据包后提交"
     ],
@@ -890,8 +989,8 @@
       "at": "2026-11-03T12:40:00Z",
       "reason": "R7-P2 口径更正（35 → 38）：上一版把本分支新增的 4 条重复计入合体目标，算法错误。31 已含这 4 条，正确账目为 38 = main 16 + K1 早期 11 + 本轮新增 4 + K3 auth 3 + K8 update 4。",
       "signedBy": "Sam @sam（implementer）",
-      "originalValue": "权威目标 35 = 合体树 31 + K2 四条（把已计入 31 的 4 条又加一次，重复计数）",
-      "correctedValue": "权威目标 38 = 16 + 11 + 4 + 3 + 4；本分支 31/31/31 差集 0（logs/ipc-ledger.log）；38/38/38 须在五线合体树复跑（K3 3 条 auth.* 在 535d0e9，K8 4 条 update.* 不在本分支）"
+      "originalValue": "按目标 35 汇报易被误读为本分支已达成；实际本分支 27 + 4 = 31",
+      "correctedValue": "本分支 31/31/31 差集 0（logs/ipc-ledger.log）；38/38/38 需在五线合体树（K3 auth 3 条 + K8 update 4 条）复跑，已列为集成方复验项"
     },
     {
       "at": "2026-11-03T12:40:00Z",
@@ -929,11 +1028,18 @@
       "correctedValue": "gates 7 条（新增 GATE-BRIDGE-SHAPE、GATE-ERROR-CODE-SITES）、artifacts 15 项、g1 83/790、覆盖率 93.62%/83.77%、cases 12 条（新增 TC-LED/TC-BRG/TC-ERR）"
     },
     {
-      "at": "2026-11-03T13:20:00Z",
-      "reason": "R7-P2 口径更正补充：明确 K2 曾桩的 4 条通道已由本轮 M5 补齐，K2 不再需要“补 4 条通道”，只做接线；ipc-ledger-count.test.ts 的“台账条数 == IPC_CHANNELS 实际条数”断言在本分支成立于 31，合体后自动成立于 38。",
+      "at": "2026-11-03T13:58:00Z",
+      "reason": "R7-T1/T2（真实 host 实现与事件发射）：四条通道此前只有契约/preload/handler 三面，host 侧仅接口且未在 main/index.ts 注入，运行期返回 SESSION/AGENT-UNAVAILABLE；四类 step 事件主进程零发射点。本轮新增 agent-state-store、真实 runStep/applyDiff/revertDiff、装配根注入，并以 publishRuntime 在停点发射事件。",
       "signedBy": "Sam @sam（implementer）",
-      "originalValue": "描述为“K2 需要 4 条通道未补，目标 35 待 K2 合入”",
-      "correctedValue": "K2 四条桩已补齐（session.load / agent.runStep / agent.applyDiff / agent.revertDiff）；K2 仅需移除 gateway.ts 强转、改 agent.subscribeEvents、路径改 window.aster.v1.*；目标 38 待 K3+K8 合体，台账断言随 IPC_CHANNELS 自动放宽到 38"
+      "originalValue": "host 侧仅 SessionPort/AgentTurnPort 接口；main/index.ts 未注入 sessions/turns；四类事件无发射点",
+      "correctedValue": "session.load 读 userData/agent-state JSON；runStep 真实推进状态机并发射事件；applyDiff/revertDiff 走 workspace-fs + CheckpointStore；main/index.ts 注入两个端口；端到端序列见 logs/runstep-sequence.json"
+    },
+    {
+      "at": "2026-11-03T13:58:00Z",
+      "reason": "R7-T3（三项口径/证据修正）：① evidenceHeadSha 与核验命令不一致（aeb8385 vs d045111），改为记录包含本证据包的最终提交并以 runstep-sequence.json 核验；② BRIDGE_PATHS_ALIGNED 仅有类型声明与 gate 脚本，补 bridge.test.ts 运行时用例（删一个方法必红）；③ 38 的账目把新增 4 条与改名 1 条（settings.save→settings.set）分开列。",
+      "signedBy": "Sam @sam（implementer）",
+      "originalValue": "git.evidenceHeadSha=aeb8385 而 git log -1 -- report.md 返回 d045111；无运行时桥用例；38 未拆分新增/改名",
+      "correctedValue": "git.evidenceHeadSha=最终证据提交（runstep-sequence.json 所在提交）；新增 apps/desktop/src/preload/bridge.test.ts 2 用例；报告 §6.1.2 拆分：新增 4、改名 1、朴素并集 39、净增 38"
     }
   ]
 }

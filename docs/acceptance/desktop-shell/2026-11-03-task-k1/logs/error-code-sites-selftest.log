@@ -1,5 +1,3 @@
-## 命令：node tools/error-code-sites.mjs --self-test
-
 # self-test：夹具 apps/desktop/src/__error-code-orphan.fixture.ts
 # RUN 1 = 未登记码 'ASTER-NOT-IN-REGISTRY'（期望 RED）；RUN 2 = 截断码 'ASTER-MODEL-RATE'（期望 RED）；RUN 3 = 删除夹具（期望 GREEN）
 
@@ -9,14 +7,14 @@
 [source] ERROR_CODES=85 ERROR_META=85 DEPRECATED=ASTER-FS-NOT-DIRECTORY
 [legend] refSites=全仓（apps/packages/services，含测试）字面量引用（与反向扫描同口径）；contract=契约声明；tests=测试引用（refSites 子集）
 [legend] deprecated 单列规则：仅统计 apps/desktop 生产源码（非测试）引用，用于旧码泄漏回归
-[code] ASTER-INTERNAL refSites=88 contract=16 tests=17
+[code] ASTER-INTERNAL refSites=96 contract=16 tests=17
 [code] ASTER-TIMEOUT refSites=23 contract=13 tests=5
 [code] ASTER-CANCELLED refSites=9 contract=1 tests=5
 [code] ASTER-INTERNAL-EVENT-SCHEMA refSites=1 contract=0 tests=0
-  - ref@ apps/desktop/src/main/agent/event-hub.ts:129
-[code] ASTER-IPC-INVALID-ARGS refSites=24 contract=13 tests=8
+  - ref@ apps/desktop/src/main/agent/event-hub.ts:168
+[code] ASTER-IPC-INVALID-ARGS refSites=27 contract=13 tests=8
 [code] ASTER-IPC-UNKNOWN-CHANNEL refSites=1 contract=0 tests=0
-  - ref@ apps/desktop/src/preload/index.ts:21
+  - ref@ apps/desktop/src/preload/index.ts:17
 [code] ASTER-IPC-DENIED refSites=8 contract=3 tests=3
 [code] ASTER-IPC-UNIMPLEMENTED refSites=5 contract=0 tests=1
   - ref@ apps/desktop/src/main/ipc/handlers.ts:126
@@ -24,30 +22,29 @@
   - ref@ apps/desktop/src/main/ipc/handlers.ts:140
   - ref@ apps/desktop/src/main/ipc/handlers.ts:140
   - ref@ apps/desktop/src/main/ipc/host-channels.test.ts:379
-[code] ASTER-AGENT-UNAVAILABLE refSites=30 contract=6 tests=15
+[code] ASTER-AGENT-UNAVAILABLE refSites=33 contract=6 tests=15
 [code] ASTER-AGENT-SEQ-INVALID refSites=5 contract=1 tests=2
-  - ref@ apps/desktop/src/main/agent/event-hub.ts:135
+  - ref@ apps/desktop/src/main/agent/event-hub.ts:174
   - ref@ packages/agent-runtime/src/agent-worker.test.ts:102
   - ref@ packages/agent-runtime/src/agent-worker.test.ts:109
   - ref@ packages/agent-runtime/src/agent-worker.ts:99
   - ref@ packages/contracts/src/ipc/agent.ts:26
-[code] ASTER-SESSION-NOT-FOUND refSites=2 contract=2 tests=0
-  - ref@ packages/contracts/src/ipc/product.ts:74
-  - ref@ packages/contracts/src/ipc/product.ts:109
+[code] ASTER-SESSION-NOT-FOUND refSites=10 contract=4 tests=2
 [code] ASTER-SESSION-UNAVAILABLE refSites=10 contract=4 tests=5
-[code] ASTER-TASK-STATE-INVALID refSites=13 contract=1 tests=2
+[code] ASTER-TASK-STATE-INVALID refSites=19 contract=1 tests=2
 [code] ASTER-TASK-QUOTA-EXCEEDED refSites=9 contract=0 tests=5
 [code] ASTER-PLAN-INVALID refSites=4 contract=0 tests=1
   - ref@ packages/agent-runtime/src/errors.ts:14
   - ref@ packages/agent-runtime/src/state/plan.ts:54
   - ref@ packages/agent-runtime/src/state/plan.ts:83
   - ref@ packages/agent-runtime/src/state/rules.test.ts:163
-[code] ASTER-PLAN-STEP-NOT-FOUND refSites=5 contract=1 tests=0
+[code] ASTER-PLAN-STEP-NOT-FOUND refSites=6 contract=1 tests=0
+  - ref@ apps/desktop/src/main/host/agent-turn-host.ts:754
   - ref@ packages/agent-runtime/src/errors.ts:15
   - ref@ packages/agent-runtime/src/state/plan.ts:73
   - ref@ packages/agent-runtime/src/tool-bus/bus.ts:147
   - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:29
-  - ref@ packages/contracts/src/ipc/agent.ts:164
+  - ref@ packages/contracts/src/ipc/agent.ts:166
 [code] ASTER-USER-CANCELLED refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:46
   - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:20
@@ -73,34 +70,29 @@
 [code] ASTER-ASK-EXPIRED refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:45
   - ref@ packages/agent-runtime/src/tools/ask-user.ts:61
-[code] ASTER-WORKSPACE-UNTRUSTED refSites=6 contract=3 tests=2
-  - ref@ apps/desktop/src/main/host/workspace-host.ts:287
-  - ref@ apps/desktop/src/preload/host-chain.test.ts:208
-  - ref@ apps/desktop/src/preload/host-chain.test.ts:215
-  - ref@ packages/contracts/src/ipc/host.ts:90
-  - ref@ packages/contracts/src/ipc/host.ts:259
-  - ref@ packages/contracts/src/ipc/host.ts:298
+[code] ASTER-WORKSPACE-UNTRUSTED refSites=9 contract=5 tests=2
 [code] ASTER-WORKSPACE-EXISTS refSites=4 contract=1 tests=2
-  - ref@ apps/desktop/src/main/host/workspace-host.ts:208
+  - ref@ apps/desktop/src/main/host/workspace-host.ts:218
   - ref@ apps/desktop/src/preload/host-chain.test.ts:275
   - ref@ apps/desktop/src/preload/host-chain.test.ts:283
   - ref@ packages/contracts/src/ipc/host.ts:115
 [code] ASTER-WORKSPACE-STORE-CORRUPT refSites=3 contract=2 tests=0
-  - ref@ apps/desktop/src/main/index.ts:133
+  - ref@ apps/desktop/src/main/index.ts:145
   - ref@ packages/contracts/src/ipc/host.ts:131
   - ref@ packages/contracts/src/ipc/product.ts:30
 [code] ASTER-WORKSPACE-PICKER-UNAVAILABLE refSites=3 contract=1 tests=1
   - ref@ apps/desktop/src/main/ipc/handlers.ts:201
   - ref@ apps/desktop/src/preload/host-chain.test.ts:416
   - ref@ packages/contracts/src/ipc/host.ts:157
-[code] ASTER-FS-NOT-FOUND refSites=22 contract=4 tests=4
+[code] ASTER-FS-NOT-FOUND refSites=23 contract=4 tests=4
 [code] ASTER-FS-PERMISSION refSites=20 contract=4 tests=4
 [code] ASTER-FS-NOT-DIRECTORY refSites=1 contract=1 tests=0
   - ref@ packages/contracts/src/ipc/host.ts:89
 [code] ASTER-FS-NOT-A-DIRECTORY refSites=13 contract=0 tests=3
 [code] ASTER-FS-OUTSIDE-WORKSPACE refSites=22 contract=2 tests=7
-[code] ASTER-FS-READ-ONLY refSites=17 contract=2 tests=7
-[code] ASTER-FS-TOO-LARGE refSites=5 contract=1 tests=0
+[code] ASTER-FS-READ-ONLY refSites=20 contract=4 tests=7
+[code] ASTER-FS-TOO-LARGE refSites=6 contract=1 tests=0
+  - ref@ apps/desktop/src/main/host/agent-turn-host.ts:531
   - ref@ packages/agent-runtime/src/errors.ts:30
   - ref@ packages/agent-runtime/src/fs/io.ts:49
   - ref@ packages/contracts/src/ipc/host.ts:223
@@ -120,7 +112,7 @@
   - ref@ packages/workspace-fs/src/atomic-save.ts:132
   - ref@ packages/workspace-fs/src/errors.ts:18
   - ref@ packages/workspace-fs/src/errors.ts:54
-[code] ASTER-FS-CHANGED refSites=21 contract=3 tests=10
+[code] ASTER-FS-CHANGED refSites=22 contract=3 tests=10
 [code] ASTER-FS-DISK-FULL refSites=6 contract=1 tests=2
   - ref@ packages/contracts/src/ipc/host.ts:252
   - ref@ packages/editor-host/src/save-flow.test.ts:94
@@ -140,10 +132,7 @@
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:106
   - ref@ packages/agent-runtime/src/errors.ts:31
   - ref@ packages/agent-runtime/src/fs/io.ts:105
-[code] ASTER-FS-PATCH-CONFLICT refSites=3 contract=0 tests=0
-  - ref@ packages/agent-runtime/src/errors.ts:35
-  - ref@ packages/agent-runtime/src/tools/patch-engine.ts:62
-  - ref@ packages/agent-runtime/src/tools/patch-engine.ts:68
+[code] ASTER-FS-PATCH-CONFLICT refSites=7 contract=1 tests=0
 [code] ASTER-SEARCH-REGEX-INVALID refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:36
   - ref@ packages/agent-runtime/src/tools/grep-search.ts:69
@@ -170,12 +159,8 @@
 [code] ASTER-TERM-OUTPUT-LIMIT refSites=1 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:41
 [code] ASTER-UI-NO-ACTIVE-WINDOW refSites=7 contract=0 tests=3
-[code] ASTER-CKPT-NOT-FOUND refSites=10 contract=2 tests=2
-[code] ASTER-CKPT-CONFLICT refSites=4 contract=2 tests=0
-  - ref@ packages/agent-runtime/src/errors.ts:24
-  - ref@ packages/agent-runtime/src/tools/apply-patch.ts:93
-  - ref@ packages/contracts/src/ipc/agent.ts:192
-  - ref@ packages/contracts/src/ipc/agent.ts:218
+[code] ASTER-CKPT-NOT-FOUND refSites=11 contract=2 tests=2
+[code] ASTER-CKPT-CONFLICT refSites=7 contract=2 tests=0
 [code] ASTER-CKPT-CORRUPT refSites=10 contract=0 tests=2
 [code] ASTER-CKPT-ROLLBACK-FAILED refSites=6 contract=1 tests=0
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:263
@@ -183,7 +168,7 @@
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:359
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:441
   - ref@ packages/agent-runtime/src/errors.ts:25
-  - ref@ packages/contracts/src/ipc/agent.ts:217
+  - ref@ packages/contracts/src/ipc/agent.ts:224
 [code] ASTER-MODEL-BAD-REQUEST refSites=11 contract=2 tests=5
 [code] ASTER-MODEL-AUTH refSites=14 contract=2 tests=10
 [code] ASTER-MODEL-QUOTA refSites=6 contract=2 tests=3
@@ -256,7 +241,7 @@
   - ref@ apps/desktop/src/preload/host-chain.test.ts:351
   - ref@ apps/desktop/src/preload/host-chain.test.ts:364
   - ref@ packages/contracts/src/ipc/host.ts:344
-[code] ASTER-SECRET-UNAVAILABLE refSites=10 contract=2 tests=6
+[code] ASTER-SECRET-UNAVAILABLE refSites=12 contract=2 tests=8
 [code] ASTER-SECRET-DECRYPT refSites=1 contract=1 tests=0
   - ref@ packages/contracts/src/ipc/host.ts:346
 
@@ -287,14 +272,14 @@
 [source] ERROR_CODES=85 ERROR_META=85 DEPRECATED=ASTER-FS-NOT-DIRECTORY
 [legend] refSites=全仓（apps/packages/services，含测试）字面量引用（与反向扫描同口径）；contract=契约声明；tests=测试引用（refSites 子集）
 [legend] deprecated 单列规则：仅统计 apps/desktop 生产源码（非测试）引用，用于旧码泄漏回归
-[code] ASTER-INTERNAL refSites=88 contract=16 tests=17
+[code] ASTER-INTERNAL refSites=96 contract=16 tests=17
 [code] ASTER-TIMEOUT refSites=23 contract=13 tests=5
 [code] ASTER-CANCELLED refSites=9 contract=1 tests=5
 [code] ASTER-INTERNAL-EVENT-SCHEMA refSites=1 contract=0 tests=0
-  - ref@ apps/desktop/src/main/agent/event-hub.ts:129
-[code] ASTER-IPC-INVALID-ARGS refSites=24 contract=13 tests=8
+  - ref@ apps/desktop/src/main/agent/event-hub.ts:168
+[code] ASTER-IPC-INVALID-ARGS refSites=27 contract=13 tests=8
 [code] ASTER-IPC-UNKNOWN-CHANNEL refSites=1 contract=0 tests=0
-  - ref@ apps/desktop/src/preload/index.ts:21
+  - ref@ apps/desktop/src/preload/index.ts:17
 [code] ASTER-IPC-DENIED refSites=8 contract=3 tests=3
 [code] ASTER-IPC-UNIMPLEMENTED refSites=5 contract=0 tests=1
   - ref@ apps/desktop/src/main/ipc/handlers.ts:126
@@ -302,30 +287,29 @@
   - ref@ apps/desktop/src/main/ipc/handlers.ts:140
   - ref@ apps/desktop/src/main/ipc/handlers.ts:140
   - ref@ apps/desktop/src/main/ipc/host-channels.test.ts:379
-[code] ASTER-AGENT-UNAVAILABLE refSites=30 contract=6 tests=15
+[code] ASTER-AGENT-UNAVAILABLE refSites=33 contract=6 tests=15
 [code] ASTER-AGENT-SEQ-INVALID refSites=5 contract=1 tests=2
-  - ref@ apps/desktop/src/main/agent/event-hub.ts:135
+  - ref@ apps/desktop/src/main/agent/event-hub.ts:174
   - ref@ packages/agent-runtime/src/agent-worker.test.ts:102
   - ref@ packages/agent-runtime/src/agent-worker.test.ts:109
   - ref@ packages/agent-runtime/src/agent-worker.ts:99
   - ref@ packages/contracts/src/ipc/agent.ts:26
-[code] ASTER-SESSION-NOT-FOUND refSites=2 contract=2 tests=0
-  - ref@ packages/contracts/src/ipc/product.ts:74
-  - ref@ packages/contracts/src/ipc/product.ts:109
+[code] ASTER-SESSION-NOT-FOUND refSites=10 contract=4 tests=2
 [code] ASTER-SESSION-UNAVAILABLE refSites=10 contract=4 tests=5
-[code] ASTER-TASK-STATE-INVALID refSites=13 contract=1 tests=2
+[code] ASTER-TASK-STATE-INVALID refSites=19 contract=1 tests=2
 [code] ASTER-TASK-QUOTA-EXCEEDED refSites=9 contract=0 tests=5
 [code] ASTER-PLAN-INVALID refSites=4 contract=0 tests=1
   - ref@ packages/agent-runtime/src/errors.ts:14
   - ref@ packages/agent-runtime/src/state/plan.ts:54
   - ref@ packages/agent-runtime/src/state/plan.ts:83
   - ref@ packages/agent-runtime/src/state/rules.test.ts:163
-[code] ASTER-PLAN-STEP-NOT-FOUND refSites=5 contract=1 tests=0
+[code] ASTER-PLAN-STEP-NOT-FOUND refSites=6 contract=1 tests=0
+  - ref@ apps/desktop/src/main/host/agent-turn-host.ts:754
   - ref@ packages/agent-runtime/src/errors.ts:15
   - ref@ packages/agent-runtime/src/state/plan.ts:73
   - ref@ packages/agent-runtime/src/tool-bus/bus.ts:147
   - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:29
-  - ref@ packages/contracts/src/ipc/agent.ts:164
+  - ref@ packages/contracts/src/ipc/agent.ts:166
 [code] ASTER-USER-CANCELLED refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:46
   - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:20
@@ -351,34 +335,29 @@
 [code] ASTER-ASK-EXPIRED refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:45
   - ref@ packages/agent-runtime/src/tools/ask-user.ts:61
-[code] ASTER-WORKSPACE-UNTRUSTED refSites=6 contract=3 tests=2
-  - ref@ apps/desktop/src/main/host/workspace-host.ts:287
-  - ref@ apps/desktop/src/preload/host-chain.test.ts:208
-  - ref@ apps/desktop/src/preload/host-chain.test.ts:215
-  - ref@ packages/contracts/src/ipc/host.ts:90
-  - ref@ packages/contracts/src/ipc/host.ts:259
-  - ref@ packages/contracts/src/ipc/host.ts:298
+[code] ASTER-WORKSPACE-UNTRUSTED refSites=9 contract=5 tests=2
 [code] ASTER-WORKSPACE-EXISTS refSites=4 contract=1 tests=2
-  - ref@ apps/desktop/src/main/host/workspace-host.ts:208
+  - ref@ apps/desktop/src/main/host/workspace-host.ts:218
   - ref@ apps/desktop/src/preload/host-chain.test.ts:275
   - ref@ apps/desktop/src/preload/host-chain.test.ts:283
   - ref@ packages/contracts/src/ipc/host.ts:115
 [code] ASTER-WORKSPACE-STORE-CORRUPT refSites=3 contract=2 tests=0
-  - ref@ apps/desktop/src/main/index.ts:133
+  - ref@ apps/desktop/src/main/index.ts:145
   - ref@ packages/contracts/src/ipc/host.ts:131
   - ref@ packages/contracts/src/ipc/product.ts:30
 [code] ASTER-WORKSPACE-PICKER-UNAVAILABLE refSites=3 contract=1 tests=1
   - ref@ apps/desktop/src/main/ipc/handlers.ts:201
   - ref@ apps/desktop/src/preload/host-chain.test.ts:416
   - ref@ packages/contracts/src/ipc/host.ts:157
-[code] ASTER-FS-NOT-FOUND refSites=22 contract=4 tests=4
+[code] ASTER-FS-NOT-FOUND refSites=23 contract=4 tests=4
 [code] ASTER-FS-PERMISSION refSites=20 contract=4 tests=4
 [code] ASTER-FS-NOT-DIRECTORY refSites=1 contract=1 tests=0
   - ref@ packages/contracts/src/ipc/host.ts:89
 [code] ASTER-FS-NOT-A-DIRECTORY refSites=13 contract=0 tests=3
 [code] ASTER-FS-OUTSIDE-WORKSPACE refSites=22 contract=2 tests=7
-[code] ASTER-FS-READ-ONLY refSites=17 contract=2 tests=7
-[code] ASTER-FS-TOO-LARGE refSites=5 contract=1 tests=0
+[code] ASTER-FS-READ-ONLY refSites=20 contract=4 tests=7
+[code] ASTER-FS-TOO-LARGE refSites=6 contract=1 tests=0
+  - ref@ apps/desktop/src/main/host/agent-turn-host.ts:531
   - ref@ packages/agent-runtime/src/errors.ts:30
   - ref@ packages/agent-runtime/src/fs/io.ts:49
   - ref@ packages/contracts/src/ipc/host.ts:223
@@ -398,7 +377,7 @@
   - ref@ packages/workspace-fs/src/atomic-save.ts:132
   - ref@ packages/workspace-fs/src/errors.ts:18
   - ref@ packages/workspace-fs/src/errors.ts:54
-[code] ASTER-FS-CHANGED refSites=21 contract=3 tests=10
+[code] ASTER-FS-CHANGED refSites=22 contract=3 tests=10
 [code] ASTER-FS-DISK-FULL refSites=6 contract=1 tests=2
   - ref@ packages/contracts/src/ipc/host.ts:252
   - ref@ packages/editor-host/src/save-flow.test.ts:94
@@ -418,10 +397,7 @@
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:106
   - ref@ packages/agent-runtime/src/errors.ts:31
   - ref@ packages/agent-runtime/src/fs/io.ts:105
-[code] ASTER-FS-PATCH-CONFLICT refSites=3 contract=0 tests=0
-  - ref@ packages/agent-runtime/src/errors.ts:35
-  - ref@ packages/agent-runtime/src/tools/patch-engine.ts:62
-  - ref@ packages/agent-runtime/src/tools/patch-engine.ts:68
+[code] ASTER-FS-PATCH-CONFLICT refSites=7 contract=1 tests=0
 [code] ASTER-SEARCH-REGEX-INVALID refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:36
   - ref@ packages/agent-runtime/src/tools/grep-search.ts:69
@@ -448,12 +424,8 @@
 [code] ASTER-TERM-OUTPUT-LIMIT refSites=1 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:41
 [code] ASTER-UI-NO-ACTIVE-WINDOW refSites=7 contract=0 tests=3
-[code] ASTER-CKPT-NOT-FOUND refSites=10 contract=2 tests=2
-[code] ASTER-CKPT-CONFLICT refSites=4 contract=2 tests=0
-  - ref@ packages/agent-runtime/src/errors.ts:24
-  - ref@ packages/agent-runtime/src/tools/apply-patch.ts:93
-  - ref@ packages/contracts/src/ipc/agent.ts:192
-  - ref@ packages/contracts/src/ipc/agent.ts:218
+[code] ASTER-CKPT-NOT-FOUND refSites=11 contract=2 tests=2
+[code] ASTER-CKPT-CONFLICT refSites=7 contract=2 tests=0
 [code] ASTER-CKPT-CORRUPT refSites=10 contract=0 tests=2
 [code] ASTER-CKPT-ROLLBACK-FAILED refSites=6 contract=1 tests=0
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:263
@@ -461,7 +433,7 @@
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:359
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:441
   - ref@ packages/agent-runtime/src/errors.ts:25
-  - ref@ packages/contracts/src/ipc/agent.ts:217
+  - ref@ packages/contracts/src/ipc/agent.ts:224
 [code] ASTER-MODEL-BAD-REQUEST refSites=11 contract=2 tests=5
 [code] ASTER-MODEL-AUTH refSites=14 contract=2 tests=10
 [code] ASTER-MODEL-QUOTA refSites=6 contract=2 tests=3
@@ -534,7 +506,7 @@
   - ref@ apps/desktop/src/preload/host-chain.test.ts:351
   - ref@ apps/desktop/src/preload/host-chain.test.ts:364
   - ref@ packages/contracts/src/ipc/host.ts:344
-[code] ASTER-SECRET-UNAVAILABLE refSites=10 contract=2 tests=6
+[code] ASTER-SECRET-UNAVAILABLE refSites=12 contract=2 tests=8
 [code] ASTER-SECRET-DECRYPT refSites=1 contract=1 tests=0
   - ref@ packages/contracts/src/ipc/host.ts:346
 
@@ -565,14 +537,14 @@
 [source] ERROR_CODES=85 ERROR_META=85 DEPRECATED=ASTER-FS-NOT-DIRECTORY
 [legend] refSites=全仓（apps/packages/services，含测试）字面量引用（与反向扫描同口径）；contract=契约声明；tests=测试引用（refSites 子集）
 [legend] deprecated 单列规则：仅统计 apps/desktop 生产源码（非测试）引用，用于旧码泄漏回归
-[code] ASTER-INTERNAL refSites=88 contract=16 tests=17
+[code] ASTER-INTERNAL refSites=96 contract=16 tests=17
 [code] ASTER-TIMEOUT refSites=23 contract=13 tests=5
 [code] ASTER-CANCELLED refSites=9 contract=1 tests=5
 [code] ASTER-INTERNAL-EVENT-SCHEMA refSites=1 contract=0 tests=0
-  - ref@ apps/desktop/src/main/agent/event-hub.ts:129
-[code] ASTER-IPC-INVALID-ARGS refSites=24 contract=13 tests=8
+  - ref@ apps/desktop/src/main/agent/event-hub.ts:168
+[code] ASTER-IPC-INVALID-ARGS refSites=27 contract=13 tests=8
 [code] ASTER-IPC-UNKNOWN-CHANNEL refSites=1 contract=0 tests=0
-  - ref@ apps/desktop/src/preload/index.ts:21
+  - ref@ apps/desktop/src/preload/index.ts:17
 [code] ASTER-IPC-DENIED refSites=8 contract=3 tests=3
 [code] ASTER-IPC-UNIMPLEMENTED refSites=5 contract=0 tests=1
   - ref@ apps/desktop/src/main/ipc/handlers.ts:126
@@ -580,30 +552,29 @@
   - ref@ apps/desktop/src/main/ipc/handlers.ts:140
   - ref@ apps/desktop/src/main/ipc/handlers.ts:140
   - ref@ apps/desktop/src/main/ipc/host-channels.test.ts:379
-[code] ASTER-AGENT-UNAVAILABLE refSites=30 contract=6 tests=15
+[code] ASTER-AGENT-UNAVAILABLE refSites=33 contract=6 tests=15
 [code] ASTER-AGENT-SEQ-INVALID refSites=5 contract=1 tests=2
-  - ref@ apps/desktop/src/main/agent/event-hub.ts:135
+  - ref@ apps/desktop/src/main/agent/event-hub.ts:174
   - ref@ packages/agent-runtime/src/agent-worker.test.ts:102
   - ref@ packages/agent-runtime/src/agent-worker.test.ts:109
   - ref@ packages/agent-runtime/src/agent-worker.ts:99
   - ref@ packages/contracts/src/ipc/agent.ts:26
-[code] ASTER-SESSION-NOT-FOUND refSites=2 contract=2 tests=0
-  - ref@ packages/contracts/src/ipc/product.ts:74
-  - ref@ packages/contracts/src/ipc/product.ts:109
+[code] ASTER-SESSION-NOT-FOUND refSites=10 contract=4 tests=2
 [code] ASTER-SESSION-UNAVAILABLE refSites=10 contract=4 tests=5
-[code] ASTER-TASK-STATE-INVALID refSites=13 contract=1 tests=2
+[code] ASTER-TASK-STATE-INVALID refSites=19 contract=1 tests=2
 [code] ASTER-TASK-QUOTA-EXCEEDED refSites=9 contract=0 tests=5
 [code] ASTER-PLAN-INVALID refSites=4 contract=0 tests=1
   - ref@ packages/agent-runtime/src/errors.ts:14
   - ref@ packages/agent-runtime/src/state/plan.ts:54
   - ref@ packages/agent-runtime/src/state/plan.ts:83
   - ref@ packages/agent-runtime/src/state/rules.test.ts:163
-[code] ASTER-PLAN-STEP-NOT-FOUND refSites=5 contract=1 tests=0
+[code] ASTER-PLAN-STEP-NOT-FOUND refSites=6 contract=1 tests=0
+  - ref@ apps/desktop/src/main/host/agent-turn-host.ts:754
   - ref@ packages/agent-runtime/src/errors.ts:15
   - ref@ packages/agent-runtime/src/state/plan.ts:73
   - ref@ packages/agent-runtime/src/tool-bus/bus.ts:147
   - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:29
-  - ref@ packages/contracts/src/ipc/agent.ts:164
+  - ref@ packages/contracts/src/ipc/agent.ts:166
 [code] ASTER-USER-CANCELLED refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:46
   - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:20
@@ -629,34 +600,29 @@
 [code] ASTER-ASK-EXPIRED refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:45
   - ref@ packages/agent-runtime/src/tools/ask-user.ts:61
-[code] ASTER-WORKSPACE-UNTRUSTED refSites=6 contract=3 tests=2
-  - ref@ apps/desktop/src/main/host/workspace-host.ts:287
-  - ref@ apps/desktop/src/preload/host-chain.test.ts:208
-  - ref@ apps/desktop/src/preload/host-chain.test.ts:215
-  - ref@ packages/contracts/src/ipc/host.ts:90
-  - ref@ packages/contracts/src/ipc/host.ts:259
-  - ref@ packages/contracts/src/ipc/host.ts:298
+[code] ASTER-WORKSPACE-UNTRUSTED refSites=9 contract=5 tests=2
 [code] ASTER-WORKSPACE-EXISTS refSites=4 contract=1 tests=2
-  - ref@ apps/desktop/src/main/host/workspace-host.ts:208
+  - ref@ apps/desktop/src/main/host/workspace-host.ts:218
   - ref@ apps/desktop/src/preload/host-chain.test.ts:275
   - ref@ apps/desktop/src/preload/host-chain.test.ts:283
   - ref@ packages/contracts/src/ipc/host.ts:115
 [code] ASTER-WORKSPACE-STORE-CORRUPT refSites=3 contract=2 tests=0
-  - ref@ apps/desktop/src/main/index.ts:133
+  - ref@ apps/desktop/src/main/index.ts:145
   - ref@ packages/contracts/src/ipc/host.ts:131
   - ref@ packages/contracts/src/ipc/product.ts:30
 [code] ASTER-WORKSPACE-PICKER-UNAVAILABLE refSites=3 contract=1 tests=1
   - ref@ apps/desktop/src/main/ipc/handlers.ts:201
   - ref@ apps/desktop/src/preload/host-chain.test.ts:416
   - ref@ packages/contracts/src/ipc/host.ts:157
-[code] ASTER-FS-NOT-FOUND refSites=22 contract=4 tests=4
+[code] ASTER-FS-NOT-FOUND refSites=23 contract=4 tests=4
 [code] ASTER-FS-PERMISSION refSites=20 contract=4 tests=4
 [code] ASTER-FS-NOT-DIRECTORY refSites=1 contract=1 tests=0
   - ref@ packages/contracts/src/ipc/host.ts:89
 [code] ASTER-FS-NOT-A-DIRECTORY refSites=13 contract=0 tests=3
 [code] ASTER-FS-OUTSIDE-WORKSPACE refSites=22 contract=2 tests=7
-[code] ASTER-FS-READ-ONLY refSites=17 contract=2 tests=7
-[code] ASTER-FS-TOO-LARGE refSites=5 contract=1 tests=0
+[code] ASTER-FS-READ-ONLY refSites=20 contract=4 tests=7
+[code] ASTER-FS-TOO-LARGE refSites=6 contract=1 tests=0
+  - ref@ apps/desktop/src/main/host/agent-turn-host.ts:531
   - ref@ packages/agent-runtime/src/errors.ts:30
   - ref@ packages/agent-runtime/src/fs/io.ts:49
   - ref@ packages/contracts/src/ipc/host.ts:223
@@ -676,7 +642,7 @@
   - ref@ packages/workspace-fs/src/atomic-save.ts:132
   - ref@ packages/workspace-fs/src/errors.ts:18
   - ref@ packages/workspace-fs/src/errors.ts:54
-[code] ASTER-FS-CHANGED refSites=21 contract=3 tests=10
+[code] ASTER-FS-CHANGED refSites=22 contract=3 tests=10
 [code] ASTER-FS-DISK-FULL refSites=6 contract=1 tests=2
   - ref@ packages/contracts/src/ipc/host.ts:252
   - ref@ packages/editor-host/src/save-flow.test.ts:94
@@ -696,10 +662,7 @@
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:106
   - ref@ packages/agent-runtime/src/errors.ts:31
   - ref@ packages/agent-runtime/src/fs/io.ts:105
-[code] ASTER-FS-PATCH-CONFLICT refSites=3 contract=0 tests=0
-  - ref@ packages/agent-runtime/src/errors.ts:35
-  - ref@ packages/agent-runtime/src/tools/patch-engine.ts:62
-  - ref@ packages/agent-runtime/src/tools/patch-engine.ts:68
+[code] ASTER-FS-PATCH-CONFLICT refSites=7 contract=1 tests=0
 [code] ASTER-SEARCH-REGEX-INVALID refSites=2 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:36
   - ref@ packages/agent-runtime/src/tools/grep-search.ts:69
@@ -726,12 +689,8 @@
 [code] ASTER-TERM-OUTPUT-LIMIT refSites=1 contract=0 tests=0
   - ref@ packages/agent-runtime/src/errors.ts:41
 [code] ASTER-UI-NO-ACTIVE-WINDOW refSites=7 contract=0 tests=3
-[code] ASTER-CKPT-NOT-FOUND refSites=10 contract=2 tests=2
-[code] ASTER-CKPT-CONFLICT refSites=4 contract=2 tests=0
-  - ref@ packages/agent-runtime/src/errors.ts:24
-  - ref@ packages/agent-runtime/src/tools/apply-patch.ts:93
-  - ref@ packages/contracts/src/ipc/agent.ts:192
-  - ref@ packages/contracts/src/ipc/agent.ts:218
+[code] ASTER-CKPT-NOT-FOUND refSites=11 contract=2 tests=2
+[code] ASTER-CKPT-CONFLICT refSites=7 contract=2 tests=0
 [code] ASTER-CKPT-CORRUPT refSites=10 contract=0 tests=2
 [code] ASTER-CKPT-ROLLBACK-FAILED refSites=6 contract=1 tests=0
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:263
@@ -739,7 +698,7 @@
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:359
   - ref@ packages/agent-runtime/src/checkpoint/store.ts:441
   - ref@ packages/agent-runtime/src/errors.ts:25
-  - ref@ packages/contracts/src/ipc/agent.ts:217
+  - ref@ packages/contracts/src/ipc/agent.ts:224
 [code] ASTER-MODEL-BAD-REQUEST refSites=11 contract=2 tests=5
 [code] ASTER-MODEL-AUTH refSites=14 contract=2 tests=10
 [code] ASTER-MODEL-QUOTA refSites=6 contract=2 tests=3
@@ -812,7 +771,7 @@
   - ref@ apps/desktop/src/preload/host-chain.test.ts:351
   - ref@ apps/desktop/src/preload/host-chain.test.ts:364
   - ref@ packages/contracts/src/ipc/host.ts:344
-[code] ASTER-SECRET-UNAVAILABLE refSites=10 contract=2 tests=6
+[code] ASTER-SECRET-UNAVAILABLE refSites=12 contract=2 tests=8
 [code] ASTER-SECRET-DECRYPT refSites=1 contract=1 tests=0
   - ref@ packages/contracts/src/ipc/host.ts:346
 
@@ -836,4 +795,3 @@
 [result] problems=0 PASS
 
 [self-test] run1_unregistered_red=true run2_truncated_red=true run3_green=true PASS
-error_code_sites_selftest_exit=0
