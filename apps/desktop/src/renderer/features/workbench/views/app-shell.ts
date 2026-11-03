@@ -5,6 +5,9 @@
  */
 import { t } from '../i18n.js';
 import type { WorkbenchController } from '../controller.js';
+import { MarketController } from '../market/market-controller.js';
+import { readMarketBridge } from '../market/market-bridge.js';
+import { createMarketView } from '../market/market-view.js';
 import { activeTask } from '../machine.js';
 import type { WorkbenchState } from '../types.js';
 import { createDiffView } from './diff-view.js';
@@ -145,12 +148,24 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onRefresh: () => void controller.refreshProjects(),
     onSelectSession: (taskId: string) => void controller.selectSession(taskId),
   };
-  const pluginPanel = createPanelPage('plugins', panelHandlers);
+  // 插件市场走真实通道；其余占位面板保持原状
+  const marketController = new MarketController(readMarketBridge());
+  const marketView = createMarketView({
+    onRefresh: () => void marketController.load(),
+    onSelect: (packageId) => marketController.select(packageId),
+    onInstall: (packageId) => void marketController.install(packageId),
+    onInvoke: (packageId, commandId, filePath) => {
+      void marketController.invoke(packageId, commandId, filePath);
+    },
+  });
+  marketController.subscribe((marketState) => marketView.update(marketState));
+  marketView.update(marketController.getState());
+  let marketLoaded = false;
+
   const automationPanel = createPanelPage('automations', panelHandlers);
   const templatePanel = createPanelPage('templates', panelHandlers);
   const artifactPanel = createPanelPage('artifacts', panelHandlers);
-  const panels: Record<'plugins' | 'automations' | 'templates' | 'artifacts', PanelView> = {
-    plugins: pluginPanel,
+  const panels: Record<'automations' | 'templates' | 'artifacts', PanelView> = {
     automations: automationPanel,
     templates: templatePanel,
     artifacts: artifactPanel,
@@ -162,7 +177,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     diff.element,
     terminal.element,
     settingsView.element,
-    pluginPanel.element,
+    marketView.element,
     automationPanel.element,
     templatePanel.element,
     artifactPanel.element,
@@ -255,8 +270,15 @@ export function createAppShell(options: AppShellOptions): AppShell {
       diff.element.hidden = state.page !== 'diff';
       terminal.element.hidden = state.page !== 'terminal';
       settingsView.element.hidden = state.page !== 'settings';
+      marketView.element.hidden = state.page !== 'plugins';
       for (const [page, panel] of Object.entries(panels)) {
         panel.element.hidden = state.page !== page;
+      }
+
+      // 首次进入市场页才拉取；之后由刷新按钮与安装/调用回包驱动
+      if (state.page === 'plugins' && !marketLoaded) {
+        marketLoaded = true;
+        void marketController.load();
       }
 
       if (showWorkbench) workbench.update(state);
@@ -269,7 +291,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
       const panelKey = `${state.page}|${String(state.sessions.length)}|${String(state.tasks.length)}`;
       if (state.page in panels && panelKey !== lastPanelKey) {
         lastPanelKey = panelKey;
-        const page = state.page as 'plugins' | 'automations' | 'templates' | 'artifacts';
+        const page = state.page as 'automations' | 'templates' | 'artifacts';
         panels[page].update(state);
       }
 

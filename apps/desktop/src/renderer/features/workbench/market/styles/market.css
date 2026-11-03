@@ -1,0 +1,213 @@
+/* 插件市场：列表与详情两栏，窄窗叠加。层级由排版表达，不写说明句。
+   作者：Sam（@sam） */
+.pc-market {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pc-bg);
+}
+
+.pc-market .pc-pagehead {
+  flex: none;
+}
+
+.pc-market__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 28px 40px;
+}
+
+.pc-market__layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 360px) minmax(320px, 1fr);
+  gap: 28px;
+  align-items: start;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.pc-market__list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--pc-border-soft);
+}
+
+.pc-market__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--pc-border-soft);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.pc-market__row:hover {
+  background: var(--pc-bg-hover);
+}
+
+.pc-market__row.is-selected {
+  background: var(--pc-bg-hover);
+  box-shadow: inset 2px 0 0 var(--pc-brand);
+}
+
+.pc-market__rowmain {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pc-market__rowmain strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pc-market__rowmain span {
+  overflow: hidden;
+  color: var(--pc-text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-market__tags {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.pc-market__tag {
+  padding: 1px 7px;
+  border: 1px solid var(--pc-border);
+  border-radius: 999px;
+  color: var(--pc-text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.pc-market__tag--installed {
+  border-color: #cfe5d9;
+  background: var(--pc-add-bg);
+  color: var(--pc-add);
+}
+
+.pc-market__detail {
+  position: sticky;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--pc-border-soft);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-bg-soft);
+}
+
+.pc-market__name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pc-market__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.pc-market__facts dt {
+  color: var(--pc-text-3);
+  font-size: 12px;
+}
+
+.pc-market__facts dd {
+  margin: 0;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.pc-market__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pc-market__field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pc-market__label {
+  color: var(--pc-text-3);
+  font-size: 12px;
+}
+
+.pc-market__error {
+  margin: 0;
+  color: var(--pc-danger);
+  font-size: 12px;
+}
+
+.pc-market__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pc-border-soft);
+}
+
+.pc-market__subtitle {
+  margin: 0;
+  color: var(--pc-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pc-market__json {
+  max-height: 220px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--pc-border-soft);
+  border-radius: 6px;
+  background: #fff;
+  font-family: var(--pc-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.pc-market__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 32px 0;
+  color: var(--pc-text-3);
+}
+
+.pc-market__empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .pc-market__layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .pc-market__detail {
+    position: static;
+  }
+}
