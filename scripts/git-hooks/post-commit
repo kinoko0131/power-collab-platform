@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# post-commit：把钩子执行留痕转成带 sha 的审计记录（O-6），写入 $GIT_DIR/hook-audit.log
+# post-commit：把钩子执行留痕转成带 sha 的审计记录（O-6），写入 $GIT_COMMON_DIR/hook-audit.log
+# 共享日志：同一克隆的所有 worktree 共用一份，避免各 worktree 只看到自己的记录。
 # 边界：可检测而非不可绕过——跳过钩子只会留下缺失记录。作者：Sam（@sam）
 #
 # F-01 加固：pending 记录了 pre-commit 执行时的暂存树 hash。
@@ -10,12 +11,14 @@ set -uo pipefail
 
 git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
 [ -z "$git_dir" ] && exit 0
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+[ -z "$common_dir" ] && common_dir="$git_dir"
 
 sha="$(git rev-parse HEAD 2>/dev/null || true)"
 [ -z "$sha" ] && exit 0
 
-audit_dir="$git_dir/hook-audit"
-log="$git_dir/hook-audit.log"
+audit_dir="$common_dir/hook-audit"
+log="$common_dir/hook-audit.log"
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
 ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 head_tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"
