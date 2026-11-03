@@ -7,12 +7,7 @@
 import type { GatewayLoggerPort, GatewayLogEvent } from './types.js';
 import { redactLogEvent } from '../shared/redaction.js';
 
-export {
-  containsAnySecret,
-  redactDeep,
-  redactSecrets,
-  redactText,
-} from '../shared/redaction.js';
+export { containsAnySecret, redactDeep, redactSecrets, redactText } from '../shared/redaction.js';
 
 /** 日志出口：交给采集器前强制脱敏 */
 export function createRedactingLogger(logger: GatewayLoggerPort): GatewayLoggerPort {
