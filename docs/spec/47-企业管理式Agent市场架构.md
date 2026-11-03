@@ -1128,6 +1128,46 @@ type ViolationEvent = AuditBase & {
 
 **明确不做**：目录授权、任意路径字符串参数、插件自选路径、跨 invoke 复用快照。
 
+##### 3.4.6.1 插件侧文件 API 能力面（同步读不可用为设计约束）
+
+**结论：规范必须正面回答这件事——沙箱内没有同步文件 API，这是设计约束，不是待补缺陷。** 插件子进程经 `child_process.fork` 启动（§3.4.3.1 机制 2），`SharedArrayBuffer` 无法跨进程传递（实测 "could not be cloned"），任何依赖同步阻塞读的实现路径都无法建立：`readFileSync` / `openSync` / `readSync` / `existsSync` / `statSync` / `readdirSync` 一律回 `syncApiUnsupported` 并记 deny 审计。**不得**以"补一个同步桥"绕过——数据面必须保持异步单向（broker → IPC → main）；需要同步语义的能力应改由 buffer 入口适配。
+
+| 能力 | 状态 | 口径 |
+|---|---|---|
+| `ctx.fs.read(relPath,{offset?,length?})` | 可用 | 单次 ≤20MB；按 `relPath` 精确授权（§3.4.6 "2)"） |
+| `ctx.fs.readFile(relPath)` | 可用 | 整文件 ≤50MB；>50MB 在 `stat` 后、读取前拒绝 |
+| `fs.readFile` / `fs.promises.readFile`（代理，异步） | 可用 | 与 `ctx.fs.readFile` 同口径，返回 `Buffer` |
+| `fs.createReadStream`（代理） | 可用 | 真 `Readable`，`highWaterMark ≤1MB` 分帧，生命周期绑定 invoke |
+| `fs.*Sync` 全族 | **不可用** | `syncApiUnsupported` + deny 审计；不得回落原生 `fs`（P0b-AC-23） |
+| `ctx.fs.existsSync(relPath)` | 语义受限 | **白名单判断**，非存在性判断；只支持与 `ctx.input.*.relPath` 逐字相同的字符串，不 normalize、不反映实时文件状态 |
+| 原生 fd / OS 句柄 | 不可用 | `open` 返回 broker 代理句柄，底层读写仍由 main 执行并登记 |
+
+**`ctx.fs.existsSync` 的语义（与上一条同一根因）**：它**两向都与真实文件系统不一致**——传 `'./inputs/<invokeId>/<param>/input.txt'`（文件真实存在但未 normalize）返回 `false` 并记 deny（只做字符串精确匹配）；反之，检查通过后快照副本已被删除，仍返回 `true`（判断依据是授权集合，不是磁盘）。方向上安全（`false` 不会放行读），但**不可当作 `fs.existsSync` 使用**：只支持与 `ctx.input.*.relPath` 逐字相同的字符串，不反映实时文件状态，**不可用于存在性探测**；需要判断可读性时以 `ctx.fs.readFile` 的实际结果（成功 / `ASTER-MKT-FILE-NOT-GRANTED` / `ASTER-MKT-FILE-UNAVAILABLE`）为准。
+
+**路径选择（三条，含代价）**
+
+| 路径 | 做法 | 代价 | 结论 |
+|---|---|---|---|
+| A. 插件自行 buffer 化 | 用 `ctx.fs.readFile` / `await fs.readFile` 取整文件 `Buffer`，调用库的 buffer 入口（`xlsx.read(buf,{type:'buffer'})`、`mammoth`/`pdf-lib` 的 buffer 重载） | 整文件入内存（≤50MB，受 §3.4.3.2 在途预算与 RSS 阈值约束）；库无 buffer 入口时需自写薄适配层 | **推荐**：不改契约、不改沙箱、不新增错误码 |
+| B. 宿主受限预读 `ctx.fs.readAll(relPath, maxBytes)` | 新增"一次返回完整 Buffer"的受限接口，上限内直接交给库 | 新增契约与错误码；上限需与 50MB 单帧 / 150MB 在途预算再对账；本质是 A 的语法糖 | **P0 不采用**，仅登记为待实现项（见下） |
+| C. 放开同步桥 | 改 `worker_threads` 传 `SharedArrayBuffer` 建同步读 | **拆掉 `--permission` 进程级沙箱**（§3.4.3.1 机制 2、P0b-AC-21 全部失效），用安全边界换 API 便利 | **否决** |
+
+**为什么推荐 A**：① 零新增契约，`readFile`（异步）与 `createReadStream` 已在能力面内；② 主流 Office/PDF 解析库均有 buffer 或 stream 入口，缺的是三行适配而不是宿主能力；③ 超大文件已在快照阶段按 `maxBytes ≤ 50MB` 拦下，整文件入内存的成本由既有预算与 RSS 阈值覆盖（§3.4.3.2）。
+
+标准适配片段（作者照抄，不调用任何 `*Sync`）：
+
+```ts
+import * as fs from 'node:fs';   // 加载器已替换为 broker 代理，仅异步方法可用
+import * as XLSX from 'xlsx';
+
+export async function readWorkbook(relPath: string) {
+  const buf: Buffer = await fs.readFile(relPath); // ≤50MB，超限抛 ASTER-MKT-FILE-REJECTED
+  return XLSX.read(buf, { type: 'buffer' });      // 用 buffer 入口，回避 readFileSync
+}
+```
+
+**路径 B 的登记口径（待实现，不在 P0 交付范围）**：`ctx.fs.readAll(relPath, maxBytes)` 一次返回完整 `Buffer`；`maxBytes` 默认 20MB、硬上限 50MB，越界在 schema 期拒绝；超限返回 `ASTER-MKT-FILE-REJECTED reason=tooLarge`；仍需按 §3.4.3.2 发起预算申请，审计记单行 `market.file.read action=allow`（含 `bytes`，不记内容）。启用条件：出现"库只接受同步文件路径且无法改造"的真实样本；未启用前作者一律按路径 A 适配。
+
 #### 3.4.7 错误回传
 
 | 插件侧写法 | 宿主行为 | 回传 renderer |
