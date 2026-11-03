@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "note": "verifier Ed25519 公钥信任环（只存公钥）。首次登记由验收方一次性 bootstrap 提交（scripts/gates/verifier-ticket.mjs 的 isKeyBootstrap）；此后任何变更都需已签名且已进入历史的票据。",
+  "keys": []
+}
