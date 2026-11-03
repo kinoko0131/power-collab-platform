@@ -17,7 +17,13 @@ export const DEFAULT_UPDATER_TIMING: UpdaterTiming = {
   initialDelayMs: 30_000,
   jitterRatio: 0.2,
   intervalMs: 4 * 60 * 60 * 1000,
-  backoffMs: [60 * 60 * 1000, 2 * 60 * 60 * 1000, 4 * 60 * 60 * 1000, 8 * 60 * 60 * 1000, 24 * 60 * 60 * 1000],
+  backoffMs: [
+    60 * 60 * 1000,
+    2 * 60 * 60 * 1000,
+    4 * 60 * 60 * 1000,
+    8 * 60 * 60 * 1000,
+    24 * 60 * 60 * 1000,
+  ],
 };
 
 /** 首次检查延迟：base × (1 + (random×2-1) × jitterRatio)，random ∈ [0,1) */

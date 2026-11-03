@@ -25,7 +25,11 @@ import {
   parseManifest,
   verifyKeyring,
 } from './manifest.js';
-import { applyReleaseTransition, assertImmutableArtifact, type ReleaseRecord } from './release-ledger.js';
+import {
+  applyReleaseTransition,
+  assertImmutableArtifact,
+  type ReleaseRecord,
+} from './release-ledger.js';
 import { backoffDelay, initialDelay, DEFAULT_UPDATER_TIMING } from './scheduler.js';
 import { acquireLock, loadUpdaterState, releaseLock, saveUpdaterState } from './state-store.js';
 import { compareRelease, compareVersions, isPrerelease, parseVersion } from './version.js';
@@ -66,13 +70,20 @@ function makeManifest(overrides: Record<string, unknown> = {}): Record<string, u
     artifactName: 'PowerCollab-0.2.0-arm64.zip',
     ...overrides,
   };
-  const signature = sign(null, Buffer.from(canonicalJson(payload), 'utf8'), privateKey).toString('base64');
+  const signature = sign(null, Buffer.from(canonicalJson(payload), 'utf8'), privateKey).toString(
+    'base64',
+  );
   return { ...payload, signature };
 }
 
 describe('version', () => {
   it('解析合法版本并拒绝非法版本', () => {
-    expect(parseVersion('1.2.3-beta.2')).toEqual({ major: 1, minor: 2, patch: 3, prerelease: ['beta', '2'] });
+    expect(parseVersion('1.2.3-beta.2')).toEqual({
+      major: 1,
+      minor: 2,
+      patch: 3,
+      prerelease: ['beta', '2'],
+    });
     expect(parseVersion('v1.2.3')).toBeNull();
     expect(parseVersion('1.2')).toBeNull();
     expect(isPrerelease('0.2.0')).toBe(false);
@@ -89,9 +100,15 @@ describe('version', () => {
   });
 
   it('同版本用构建号决定升级方向', () => {
-    expect(compareRelease({ version: '0.2.0', build: 12 }, { version: '0.2.0', build: 12 })).toBe('same');
-    expect(compareRelease({ version: '0.2.0', build: 12 }, { version: '0.2.0', build: 13 })).toBe('newer');
-    expect(compareRelease({ version: '0.2.0', build: 12 }, { version: '0.1.0', build: 99 })).toBe('older');
+    expect(compareRelease({ version: '0.2.0', build: 12 }, { version: '0.2.0', build: 12 })).toBe(
+      'same',
+    );
+    expect(compareRelease({ version: '0.2.0', build: 12 }, { version: '0.2.0', build: 13 })).toBe(
+      'newer',
+    );
+    expect(compareRelease({ version: '0.2.0', build: 12 }, { version: '0.1.0', build: 99 })).toBe(
+      'older',
+    );
   });
 });
 
@@ -110,7 +127,9 @@ describe('channel 与灰度', () => {
     const device = 'device-stability-001';
     const buckets = Array.from({ length: 10 }, () => rolloutBucket(device, '0.2.0'));
     expect(new Set(buckets).size).toBe(1);
-    const decisions = Array.from({ length: 10 }, () => isInRollout(device, '0.2.0', { percent: 10 }));
+    const decisions = Array.from({ length: 10 }, () =>
+      isInRollout(device, '0.2.0', { percent: 10 }),
+    );
     expect(new Set(decisions).size).toBe(1);
   });
 
@@ -130,8 +149,12 @@ describe('channel 与灰度', () => {
     expect(isInRollout(device, '0.2.0', rule, { departmentId: 'dept-b' })).toBe(false);
     expect(isInRollout(device, '0.2.0', rule)).toBe(false);
     const prefix = deviceHashPrefix(device);
-    expect(isInRollout(device, '0.2.0', { percent: bucket + 1, devicePrefixes: [prefix] }, {})).toBe(true);
-    expect(isInRollout(device, '0.2.0', { percent: bucket + 1, devicePrefixes: ['deadbeef'] })).toBe(false);
+    expect(
+      isInRollout(device, '0.2.0', { percent: bucket + 1, devicePrefixes: [prefix] }, {}),
+    ).toBe(true);
+    expect(
+      isInRollout(device, '0.2.0', { percent: bucket + 1, devicePrefixes: ['deadbeef'] }),
+    ).toBe(false);
     expect(isInRollout(device, '0.2.0', { percent: 0 })).toBe(false);
     expect(isInRollout(device, '0.2.0', { percent: 101 })).toBe(false);
   });
@@ -165,7 +188,12 @@ describe('state-store', () => {
     saveUpdaterState(path, {
       lastSequenceByChannel: { stable: 12, beta: 3 },
       etagByChannel: { stable: 'W/"x"' },
-      pendingInstall: { fromVersion: '0.1.0', toVersion: '0.2.0', toBuild: 12, packagePath: '/tmp/a.zip' },
+      pendingInstall: {
+        fromVersion: '0.1.0',
+        toVersion: '0.2.0',
+        toBuild: 12,
+        packagePath: '/tmp/a.zip',
+      },
       bootAttempts: 1,
       rollbackAvailable: true,
     });
@@ -199,12 +227,32 @@ describe('config-loader / device', () => {
   it('读取 updater 条目与公钥环，缺失/损坏返回空', () => {
     const dir = tempDir();
     const path = join(dir, 'external.json');
-    writeFileSync(path, JSON.stringify({ deps: [{ depId: 'updater', kind: 'update-feed', baseUrl: 'http://127.0.0.1:4319', channel: 'stable', installSizeBytes: 100, keyring: 'keys.json' }] }));
-    expect(loadUpdaterConfig(path)).toMatchObject({ baseUrl: 'http://127.0.0.1:4319', channel: 'stable' });
+    writeFileSync(
+      path,
+      JSON.stringify({
+        deps: [
+          {
+            depId: 'updater',
+            kind: 'update-feed',
+            baseUrl: 'http://127.0.0.1:4319',
+            channel: 'stable',
+            installSizeBytes: 100,
+            keyring: 'keys.json',
+          },
+        ],
+      }),
+    );
+    expect(loadUpdaterConfig(path)).toMatchObject({
+      baseUrl: 'http://127.0.0.1:4319',
+      channel: 'stable',
+    });
     expect(loadUpdaterConfig(join(dir, 'missing.json'))).toBeNull();
     writeFileSync(path, '{oops');
     expect(loadUpdaterConfig(path)).toBeNull();
-    writeFileSync(path, JSON.stringify({ deps: [{ depId: 'updater', kind: 'model-endpoint', baseUrl: 'x' }] }));
+    writeFileSync(
+      path,
+      JSON.stringify({ deps: [{ depId: 'updater', kind: 'model-endpoint', baseUrl: 'x' }] }),
+    );
     expect(loadUpdaterConfig(path)).toBeNull();
 
     const keyPath = join(dir, 'keys.json');
@@ -235,7 +283,10 @@ describe('install-mode', () => {
       platform: 'darwin',
       appPath: '/Applications/PowerCollab.app',
       managed: false,
-      codesign: async () => ({ ok: true, output: 'Authority=Developer ID Application: X\nAuthority=Apple' }),
+      codesign: async () => ({
+        ok: true,
+        output: 'Authority=Developer ID Application: X\nAuthority=Apple',
+      }),
       isWritable: () => true,
     });
     expect(signed.mode).toBe('signed-managed');
@@ -341,7 +392,8 @@ describe('manifest 信任链', () => {
   it('签名被改一个字节即拒绝', () => {
     const manifest = makeManifest();
     const signature = String(manifest['signature']);
-    manifest['signature'] = `${signature.slice(0, 5)}${signature[5] === 'A' ? 'B' : 'A'}${signature.slice(6)}`;
+    manifest['signature'] =
+      `${signature.slice(0, 5)}${signature[5] === 'A' ? 'B' : 'A'}${signature.slice(6)}`;
     expect(() =>
       evaluateManifest(manifest, trustedKeys, {
         expectedChannel: 'stable',
@@ -363,11 +415,21 @@ describe('manifest 信任链', () => {
       currentBuild: 10,
       lastSequence: 1,
     };
-    expect(() => evaluateManifest(makeManifest({ keyId: 'other' }), trustedKeys, base)).toThrow(/未受信任/);
-    expect(() => evaluateManifest(makeManifest({ sequence: 1 }), trustedKeys, base)).toThrow(/拒绝重放/);
-    expect(() => evaluateManifest(makeManifest({ channel: 'beta' }), trustedKeys, base)).toThrow(/通道/);
-    expect(() => evaluateManifest(makeManifest({ platform: 'win32' }), trustedKeys, base)).toThrow(/平台/);
-    expect(() => evaluateManifest(makeManifest({ version: '0.3.0-beta.1' }), trustedKeys, base)).toThrow(/预发布/);
+    expect(() => evaluateManifest(makeManifest({ keyId: 'other' }), trustedKeys, base)).toThrow(
+      /未受信任/,
+    );
+    expect(() => evaluateManifest(makeManifest({ sequence: 1 }), trustedKeys, base)).toThrow(
+      /拒绝重放/,
+    );
+    expect(() => evaluateManifest(makeManifest({ channel: 'beta' }), trustedKeys, base)).toThrow(
+      /通道/,
+    );
+    expect(() => evaluateManifest(makeManifest({ platform: 'win32' }), trustedKeys, base)).toThrow(
+      /平台/,
+    );
+    expect(() =>
+      evaluateManifest(makeManifest({ version: '0.3.0-beta.1' }), trustedKeys, base),
+    ).toThrow(/预发布/);
   });
 
   it('降级被拒；显式签名回滚指令是唯一例外', () => {
@@ -381,7 +443,11 @@ describe('manifest 信任链', () => {
       lastSequence: 20,
     };
     expect(() =>
-      evaluateManifest(makeManifest({ version: '0.1.0', build: 10, sequence: 21 }), trustedKeys, context),
+      evaluateManifest(
+        makeManifest({ version: '0.1.0', build: 10, sequence: 21 }),
+        trustedKeys,
+        context,
+      ),
     ).toThrow(/拒绝降级/);
     const rollback = evaluateManifest(
       makeManifest({
@@ -410,21 +476,31 @@ describe('manifest 信任链', () => {
     for (const item of invalid) {
       expect(() => parseManifest(item), JSON.stringify(item)).toThrow();
     }
-    expect(() => parseManifest(makeManifest({ rollback: { toVersion: 'bad', sequence: 1 } }))).toThrow();
+    expect(() =>
+      parseManifest(makeManifest({ rollback: { toVersion: 'bad', sequence: 1 } })),
+    ).toThrow();
   });
 
   it('旧钥签新钥的链式轮换通过，无效签名失败', () => {
     const { privateKey: nextPrivate, publicKey: nextPublic } = generateKeyPairSync('ed25519');
     const nextPem = nextPublic.export({ type: 'spki', format: 'pem' }).toString();
     const payload = { keyId: 'test-2026-b', publicKeyPem: nextPem, sequence: 2 };
-    const signature = sign(null, Buffer.from(canonicalJson(payload), 'utf8'), privateKey).toString('base64');
+    const signature = sign(null, Buffer.from(canonicalJson(payload), 'utf8'), privateKey).toString(
+      'base64',
+    );
     const merged = verifyKeyring({ ...payload, signature }, trustedKeys);
     expect(merged.map((key) => key.keyId)).toContain('test-2026-b');
-    expect(() => verifyKeyring({ ...payload, signature: 'A'.repeat(24) }, trustedKeys)).toThrow(/旧钥验签/);
+    expect(() => verifyKeyring({ ...payload, signature: 'A'.repeat(24) }, trustedKeys)).toThrow(
+      /旧钥验签/,
+    );
     expect(() => verifyKeyring({ keyId: 'x' }, trustedKeys)).toThrow();
     // 新钥签的字也无效：它不在信任环里
-    const outsider = sign(null, Buffer.from(canonicalJson(payload), 'utf8'), nextPrivate).toString('base64');
-    expect(() => verifyKeyring({ ...payload, signature: outsider }, trustedKeys)).toThrow(/旧钥验签/);
+    const outsider = sign(null, Buffer.from(canonicalJson(payload), 'utf8'), nextPrivate).toString(
+      'base64',
+    );
+    expect(() => verifyKeyring({ ...payload, signature: outsider }, trustedKeys)).toThrow(
+      /旧钥验签/,
+    );
   });
 });
 
@@ -445,14 +521,26 @@ describe('release-ledger', () => {
 
   it('双人复核、四状态迁移与审计', () => {
     const submitted = applyReleaseTransition(base, { action: 'submit', actor: 'sam', at: 1 });
-    expect(() => applyReleaseTransition(submitted, { action: 'approve', actor: 'sam', at: 2 })).toThrow(/同一人/);
-    const approved = applyReleaseTransition(submitted, { action: 'approve', actor: 'reviewer', at: 2 });
+    expect(() =>
+      applyReleaseTransition(submitted, { action: 'approve', actor: 'sam', at: 2 }),
+    ).toThrow(/同一人/);
+    const approved = applyReleaseTransition(submitted, {
+      action: 'approve',
+      actor: 'reviewer',
+      at: 2,
+    });
     const published = applyReleaseTransition(approved, { action: 'publish', actor: 'sam', at: 3 });
     expect(published.state).toBe('published');
     expect(published.publishedAt).toBe(3);
-    const rolledBack = applyReleaseTransition(published, { action: 'rollback', actor: 'reviewer', at: 4 });
+    const rolledBack = applyReleaseTransition(published, {
+      action: 'rollback',
+      actor: 'reviewer',
+      at: 4,
+    });
     expect(rolledBack.state).toBe('rolled_back');
-    expect(() => applyReleaseTransition(base, { action: 'publish', actor: 'x', at: 1 })).toThrow(/非法状态迁移/);
+    expect(() => applyReleaseTransition(base, { action: 'publish', actor: 'x', at: 1 })).toThrow(
+      /非法状态迁移/,
+    );
   });
 
   it('制品哈希锁定，禁止覆盖同名包', () => {

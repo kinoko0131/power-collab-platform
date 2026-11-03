@@ -236,7 +236,12 @@ export class UpdateService {
     const partPath = join(this.deps.workDir, `${artifactName}.part`);
     const targetPath = join(this.deps.workDir, artifactName);
     try {
-      this.status = { ...this.status, state: 'downloading', lastError: null, progress: { receivedBytes: 0, totalBytes: update.sizeBytes, percent: 0 } };
+      this.status = {
+        ...this.status,
+        state: 'downloading',
+        lastError: null,
+        progress: { receivedBytes: 0, totalBytes: update.sizeBytes, percent: 0 },
+      };
       this.lastProgressPercent = -1;
       this.artifactPath = await downloadArtifact({
         url: `${this.deps.baseUrl.replace(/\/$/, '')}/${this.status.channel}/${artifactName}`,
@@ -246,7 +251,9 @@ export class UpdateService {
         expectedSha256: update.sha256,
         headers: this.requestHeaders(),
         ...(this.deps.fetchImpl === undefined ? {} : { fetchImpl: this.deps.fetchImpl }),
-        ...(this.deps.downloadIdleTimeoutMs === undefined ? {} : { idleTimeoutMs: this.deps.downloadIdleTimeoutMs }),
+        ...(this.deps.downloadIdleTimeoutMs === undefined
+          ? {}
+          : { idleTimeoutMs: this.deps.downloadIdleTimeoutMs }),
         onProgress: (received, total) => {
           const percent = total === 0 ? 0 : Math.min(100, Math.round((received / total) * 100));
           this.status = {
@@ -275,7 +282,11 @@ export class UpdateService {
       return this.getStatus();
     } catch (error) {
       const mapped = this.toUpdaterError(error, 'ASTER-UPD-NETWORK', '更新包下载失败');
-      this.status = { ...this.status, state: 'failed', lastError: { code: mapped.code, message: mapped.message } };
+      this.status = {
+        ...this.status,
+        state: 'failed',
+        lastError: { code: mapped.code, message: mapped.message },
+      };
       this.emitFailure(mapped);
       throw mapped;
     } finally {
@@ -298,7 +309,10 @@ export class UpdateService {
     }
     const sourcePath = this.artifactPath;
 
-    if (this.status.installMode === 'unsigned-handoff' || this.status.installMode === 'unverified') {
+    if (
+      this.status.installMode === 'unsigned-handoff' ||
+      this.status.installMode === 'unverified'
+    ) {
       this.markRestartRequired(update.version, update.build);
       return {
         status: this.getStatus(),
@@ -557,7 +571,7 @@ export class UpdateService {
   }
 
   private isIdle(): boolean {
-    const work = (this.deps.getWorkState ?? (() => ({ state: 'W-SETTLED', dirty: false })) )();
+    const work = (this.deps.getWorkState ?? (() => ({ state: 'W-SETTLED', dirty: false })))();
     return !work.dirty && IDLE_WORK_STATES.has(work.state);
   }
 
@@ -587,7 +601,11 @@ export class UpdateService {
     });
   }
 
-  private toUpdaterError(error: unknown, fallback: 'ASTER-UPD-NETWORK' | 'ASTER-UPD-INTERNAL', message: string): UpdaterError {
+  private toUpdaterError(
+    error: unknown,
+    fallback: 'ASTER-UPD-NETWORK' | 'ASTER-UPD-INTERNAL',
+    message: string,
+  ): UpdaterError {
     if (isUpdaterError(error)) {
       return error;
     }

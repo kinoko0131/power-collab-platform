@@ -121,8 +121,8 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 16 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    expect(IPC_CHANNELS).toHaveLength(16);
+  it('登记 20 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    expect(IPC_CHANNELS).toHaveLength(20);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);

@@ -34,7 +34,10 @@ export interface ReleaseTransition {
   readonly sha256?: string;
 }
 
-const TRANSITIONS: Record<ReleaseTransition['action'], { readonly from: ReleaseState; readonly to: ReleaseState }> = {
+const TRANSITIONS: Record<
+  ReleaseTransition['action'],
+  { readonly from: ReleaseState; readonly to: ReleaseState }
+> = {
   submit: { from: 'draft', to: 'draft' },
   approve: { from: 'draft', to: 'approved' },
   publish: { from: 'approved', to: 'published' },
@@ -63,7 +66,10 @@ export function assertAuditComplete(record: ReleaseRecord): void {
 }
 
 /** 状态迁移 + 双人复核 + 审计；返回新记录，不原地修改 */
-export function applyReleaseTransition(record: ReleaseRecord, transition: ReleaseTransition): ReleaseRecord {
+export function applyReleaseTransition(
+  record: ReleaseRecord,
+  transition: ReleaseTransition,
+): ReleaseRecord {
   const rule = TRANSITIONS[transition.action];
   if (record.state !== rule.from) {
     throw new Error(`非法状态迁移：${record.state} --${transition.action}--> ${rule.to}`);

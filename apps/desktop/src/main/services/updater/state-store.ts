@@ -6,7 +6,16 @@
  *
  * 作者：Sam（@sam）
  */
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname } from 'node:path';
 
 export interface PendingInstall {
@@ -59,7 +68,10 @@ function stringMap(value: unknown): Record<string, string> {
 }
 
 /** 读取状态；文件缺失或损坏都回退到空状态并记录一次告警（不阻塞启动） */
-export function loadUpdaterState(path: string, warn?: (message: string) => void): PersistedUpdaterState {
+export function loadUpdaterState(
+  path: string,
+  warn?: (message: string) => void,
+): PersistedUpdaterState {
   if (!existsSync(path)) {
     return EMPTY_UPDATER_STATE;
   }
@@ -86,7 +98,8 @@ export function loadUpdaterState(path: string, warn?: (message: string) => void)
       lastSequenceByChannel: numberMap(source['lastSequenceByChannel']),
       etagByChannel: stringMap(source['etagByChannel']),
       pendingInstall,
-      bootAttempts: typeof source['bootAttempts'] === 'number' ? (source['bootAttempts'] as number) : 0,
+      bootAttempts:
+        typeof source['bootAttempts'] === 'number' ? (source['bootAttempts'] as number) : 0,
       rollbackAvailable: source['rollbackAvailable'] === true,
     };
   } catch {

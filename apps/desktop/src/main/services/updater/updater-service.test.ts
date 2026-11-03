@@ -7,7 +7,7 @@
  * 作者：Sam（@sam）
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -257,7 +257,10 @@ describe('A：两种安装模式', () => {
     const server = await startServer('stable-normal');
     const installer = vi.fn(async () => undefined);
     const { service, workDir } = makeService(server, {
-      codesign: async () => ({ ok: true, output: 'Authority=Developer ID Application: PowerCollab' }),
+      codesign: async () => ({
+        ok: true,
+        output: 'Authority=Developer ID Application: PowerCollab',
+      }),
       isWritable: () => true,
       installer: { apply: installer },
     });
@@ -280,7 +283,10 @@ describe('A：两种安装模式', () => {
     const server = await startServer('stable-normal');
     const installer = vi.fn(async () => undefined);
     const { service } = makeService(server, {
-      codesign: async () => ({ ok: true, output: 'Authority=Developer ID Application: PowerCollab' }),
+      codesign: async () => ({
+        ok: true,
+        output: 'Authority=Developer ID Application: PowerCollab',
+      }),
       isWritable: () => true,
       installer: { apply: installer },
     });
@@ -325,7 +331,10 @@ describe('B：MDM/managed 与只读目录', () => {
   it('只读安装目录在 status 中如实降级并给出可读原因', async () => {
     const server = await startServer('stable-normal');
     const { service } = makeService(server, {
-      codesign: async () => ({ ok: true, output: 'Authority=Developer ID Application: PowerCollab' }),
+      codesign: async () => ({
+        ok: true,
+        output: 'Authority=Developer ID Application: PowerCollab',
+      }),
       isWritable: () => false,
     });
     await service.start();
@@ -341,7 +350,12 @@ describe('C：更新后密钥可用性自检', () => {
     const server = await startServer('stable-normal');
     const { service, events } = makeService(server, {
       secretsProbe: async () => false,
-      timing: { initialDelayMs: 600_000, jitterRatio: 0, intervalMs: 600_000, backoffMs: [600_000] },
+      timing: {
+        initialDelayMs: 600_000,
+        jitterRatio: 0,
+        intervalMs: 600_000,
+        backoffMs: [600_000],
+      },
     });
     await service.start();
     service.stop();
@@ -398,7 +412,9 @@ describe('F：不打断正在进行的工作', () => {
 
   it('存在未应用 diff 时同样不提示', async () => {
     const server = await startServer('stable-normal');
-    const { service, events } = makeService(server, { getWorkState: () => ({ state: 'W-SETTLED', dirty: true }) });
+    const { service, events } = makeService(server, {
+      getWorkState: () => ({ state: 'W-SETTLED', dirty: true }),
+    });
     const status = await service.check();
     expect(status.pendingPrompt).toBe(true);
     expect(events.some((event) => event.name === 'update.available')).toBe(false);
@@ -426,19 +442,47 @@ describe('G：磁盘预检、互斥与 Range 续传', () => {
     releaseLock(lockPath, held);
   });
 
-  it('中断后 Range 续传，最终 sha256 仍与清单一致', async () => {
+  it('中断后保留半包，再次下载完成后 sha256 与清单一致', async () => {
     const server = await startServer('stable-interrupted');
     const { service, workDir } = makeService(server);
     const status = await service.check();
     await expect(service.download()).rejects.toMatchObject({ code: 'ASTER-UPD-NETWORK' });
     const part = join(workDir, 'PowerCollab-0.2.0-arm64.zip.part');
+    // 断流时已写入磁盘的字节数取决于网络时序，这里只断言"半包被保留"（续传的前提）
     expect(existsSync(part)).toBe(true);
-    expect(statSync(part).size).toBeGreaterThan(0);
 
     await service.download();
     const artifact = join(workDir, 'PowerCollab-0.2.0-arm64.zip');
     expect(existsSync(artifact)).toBe(true);
-    expect(createHash('sha256').update(readFileSync(artifact)).digest('hex')).toBe(status.update?.sha256);
+    expect(createHash('sha256').update(readFileSync(artifact)).digest('hex')).toBe(
+      status.update?.sha256,
+    );
+  });
+
+  it('已有半包时发出 Range 请求，续传后 sha256 仍与清单一致', async () => {
+    const server = await startServer('stable-normal');
+    let rangeHeader: string | undefined;
+    const spyFetch: typeof fetch = (input, init) => {
+      rangeHeader = (init?.headers as Record<string, string>)['Range'];
+      return fetch(input, init);
+    };
+    const { service, workDir } = makeService(server, { fetchImpl: spyFetch });
+    const status = await service.check();
+
+    // 用夹具包前 128 字节预置半包，模拟"上次下载到一半"，避免依赖断流时序
+    const fixture = new URL(
+      'fixtures/mock/updater/stable-normal/packages/PowerCollab-0.2.0-arm64.zip',
+      REPO_ROOT,
+    );
+    const bytes = readFileSync(fixture);
+    writeFileSync(join(workDir, 'PowerCollab-0.2.0-arm64.zip.part'), bytes.subarray(0, 128));
+
+    await service.download();
+    expect(rangeHeader).toBe('bytes=128-');
+    const artifact = join(workDir, 'PowerCollab-0.2.0-arm64.zip');
+    expect(createHash('sha256').update(readFileSync(artifact)).digest('hex')).toBe(
+      status.update?.sha256,
+    );
   });
 });
 

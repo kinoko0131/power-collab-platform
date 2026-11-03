@@ -204,7 +204,11 @@ function resolveExternalDepsPath(): string | null {
     path.join(process.resourcesPath, 'config', 'external-deps.manifest.json'),
     path.join(app.getAppPath(), 'config', 'external-deps.manifest.json'),
   ];
-  return candidates.find((candidate): candidate is string => candidate !== undefined && existsSync(candidate)) ?? null;
+  return (
+    candidates.find(
+      (candidate): candidate is string => candidate !== undefined && existsSync(candidate),
+    ) ?? null
+  );
 }
 
 registerQuitHandlers();

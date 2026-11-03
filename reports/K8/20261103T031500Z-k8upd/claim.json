@@ -1,0 +1,30 @@
+{
+  "taskId": "K8",
+  "claimPath": "reports/K8/20261103T031500Z-k8upd/claim.json",
+  "owner": "implementer:K8-updater",
+  "paths": {
+    "write": [
+      "docs/spec/29-版本管理与回滚.md",
+      "docs/spec/30-外部依赖仿真与真实切换规范.md",
+      "docs/prd/02-功能需求清单.md",
+      "docs/acceptance/upd/**",
+      "apps/desktop/src/main/services/updater/**",
+      "apps/desktop/src/main/ipc/handlers.ts",
+      "apps/desktop/src/main/ipc/channel-contract.test.ts",
+      "apps/desktop/src/main/index.ts",
+      "apps/desktop/src/preload/**",
+      "apps/desktop/electron-builder.config.cjs",
+      "apps/desktop/build/**",
+      "packages/contracts/src/**",
+      "packages/contracts/test/contracts.test.ts",
+      "packages/model-provider/test/contract-alignment.test.ts",
+      "config/external-deps.manifest.json",
+      "fixtures/mock/updater/**",
+      "scripts/mock-update-server.mjs",
+      "reports/K8/**"
+    ],
+    "read": ["docs/**", "config/**", "test/**", "perf/**"]
+  },
+  "note": "K8 版本管理与客户端自动更新。写路径只覆盖：updater 服务目录、4 个 IPC 通道的三面台账、publish 配置、spec/30 五件套夹具与 mock 源。为对齐全局计数更新了 3 个既有断言（契约通道数 16→20、错误码闭集 80→97、preload 命名空间 6→7）并记录为 tests-lock drift（未重签锁）。",
+  "leaseUntil": "2026-11-04T00:00:00Z"
+}

@@ -28,7 +28,7 @@ import {
 import { updateCheck, updateDownload, updateInstall, updateStatus } from './update.js';
 
 /**
- * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model。
+ * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model → K8 update。
  * 数组内只允许标识符，注释必须放在数组外：`gate:ipc-ledger` 按顶层逗号切分，
  * 行内注释会被当作无法解析的通道定义。
  */
@@ -49,7 +49,6 @@ export const IPC_CHANNELS = [
   settingsGet,
   settingsSave,
   modelChat,
-  // K8 客户端更新：顺序与 handlers 的 Map 一致
   updateCheck,
   updateStatus,
   updateDownload,

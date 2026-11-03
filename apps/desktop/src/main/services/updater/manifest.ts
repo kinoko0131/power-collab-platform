@@ -173,7 +173,8 @@ export function canonicalJson(value: unknown): string {
 
 /** 待签名载荷：去掉 signature 字段，保留其余全部字段 */
 export function manifestSigningPayload(manifest: UpdateManifest): string {
-  const { signature: _signature, ...rest } = manifest;
+  const rest: Record<string, unknown> = { ...manifest };
+  delete rest['signature'];
   return canonicalJson(rest);
 }
 
@@ -215,10 +216,7 @@ export function verifyManifestSignature(
  * `{ sequence, keyId, publicKeyPem, signature }`，签名载荷为 `{sequence,keyId,publicKeyPem}`。
  * 通过后把新钥加入内存信任环；旧钥必须仍在环内。
  */
-export function verifyKeyring(
-  raw: unknown,
-  keys: readonly TrustedKey[],
-): TrustedKey[] {
+export function verifyKeyring(raw: unknown, keys: readonly TrustedKey[]): TrustedKey[] {
   if (!isRecord(raw)) {
     throw new UpdaterError('ASTER-UPD-KEY-UNKNOWN', '密钥轮换文件格式非法');
   }

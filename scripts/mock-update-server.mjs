@@ -25,7 +25,9 @@ const KEY_ID = 'test-2026-a';
 export function canonicalJson(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
-  const keys = Object.keys(value).sort().filter((key) => value[key] !== undefined);
+  const keys = Object.keys(value)
+    .sort()
+    .filter((key) => value[key] !== undefined);
   return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
 }
 
@@ -72,7 +74,9 @@ function buildManifest(profile, privateKey) {
     artifactName: template.artifactName,
     ...(template.rollback === undefined ? {} : { rollback: template.rollback }),
   };
-  let signature = sign(null, Buffer.from(canonicalJson(payload), 'utf8'), privateKey).toString('base64');
+  let signature = sign(null, Buffer.from(canonicalJson(payload), 'utf8'), privateKey).toString(
+    'base64',
+  );
   if (profile.faults.signatureTamper === true) {
     // 改一个字节：保持 base64 形态，但验签必然失败
     const index = 10;
@@ -126,7 +130,10 @@ export async function startMockUpdateServer(options = {}) {
   const profileId = options.profile ?? 'stable-normal';
   const port = options.port ?? 0;
   const profile = loadProfile(root, profileId);
-  const privateKey = readFileSync(options.keyPath ?? join(root, 'keys', 'test-ed25519.pem'), 'utf8');
+  const privateKey = readFileSync(
+    options.keyPath ?? join(root, 'keys', 'test-ed25519.pem'),
+    'utf8',
+  );
   const dynamicFaults = {};
   let disconnectUsed = false;
   let requestCount = 0;
@@ -251,11 +258,15 @@ export async function startMockUpdateServer(options = {}) {
   };
 }
 
-const isCli = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isCli =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isCli) {
   const args = process.argv.slice(2);
-  const profile = args.find((arg) => arg.startsWith('--profile='))?.slice('--profile='.length) ?? 'stable-normal';
-  const port = Number(args.find((arg) => arg.startsWith('--port='))?.slice('--port='.length) ?? 4319);
+  const profile =
+    args.find((arg) => arg.startsWith('--profile='))?.slice('--profile='.length) ?? 'stable-normal';
+  const port = Number(
+    args.find((arg) => arg.startsWith('--port='))?.slice('--port='.length) ?? 4319,
+  );
   const handle = await startMockUpdateServer({ profile, port });
   process.stdout.write(`mock updater ready: ${handle.url} profile=${profile}\n`);
   process.on('SIGTERM', () => {

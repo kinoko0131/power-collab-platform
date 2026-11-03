@@ -42,8 +42,10 @@ describe('preload 静态暴露面', () => {
     expect(apiSource).not.toMatch(/\bProxy\b/);
     expect(indexSource).not.toMatch(/\bProxy\b/);
 
-    expect(indexSource.match(/exposeInMainWorld\(/g) ?? []).toHaveLength(1);
+    // 更新事件桥只订阅契约登记的 5 个事件名，仍是独立的只读桥，不暴露 ipcRenderer
+    expect(indexSource.match(/exposeInMainWorld\(/g) ?? []).toHaveLength(2);
     expect(indexSource).toMatch(/contextBridge\.exposeInMainWorld\('aster',\s*api\)/);
+    expect(indexSource).toMatch(/contextBridge\.exposeInMainWorld\('asterUpdates',/);
     expect(indexSource).not.toMatch(/exposeInMainWorld\(\s*'ipcRenderer'/);
     expect(indexSource).not.toMatch(/exposeInMainWorld\('aster',\s*ipcRenderer/);
   });

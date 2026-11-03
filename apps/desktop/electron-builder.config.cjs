@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports, no-undef -- CJS 配置文件必须用 require/__dirname */
 /* global process, module */
 /**
  * electron-builder 打包配置（K5：可安装产物）。
