@@ -1,0 +1,26 @@
+{
+  "algorithm": "sha256",
+  "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
+  "note": "report.json 不列入 files：其字段 hashes.bundleSelfSha256 依赖本文件，列入会形成自引用环",
+  "files": {
+    "coverage/coverage-summary.json": "fcbee752fb7d1ded5229829d3aac248d062688a7484b8e9e53ac7f4720811555",
+    "logs/coverage.duration": "1cc6b0cda47c90e62c360fb742b5227e44d56735158c007e18ee153581b17a43",
+    "logs/coverage.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "logs/coverage.log": "2513159171f06d1e2c344521f4dc8023524b7ed28e0ee272e8b2cc39ac63d3d5",
+    "logs/coverage.started": "9066cbb71987f0d891756a92d16edbae4edab592b8727ad7f9bf36175e9958e1",
+    "logs/evidence-verify.log": "4773ce926413c9f8344e10830b9b49869ab16d90560e6a2942ca02691502ec6a",
+    "logs/g0.duration": "fa8c0fbe04214f4a838e2664c03995882385b8a8949c6d46bf35416fd1660898",
+    "logs/g0.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "logs/g0.log": "e5ee668b4d94a7be9fe6fb05dc061f54c37e6588099f3c14138367e7d9301aa8",
+    "logs/g0.started": "ad587749c5ab80f40fcb4b159e9ff42c5cd4d4090a1b67c69fd485c939ced409",
+    "logs/g1.duration": "11de9d71f9fb0b941bb7a867ab4dd40f392ab71019d97ea392f76b8602fbd7fd",
+    "logs/g1.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "logs/g1.log": "d6aefc46b042108b6d217a8d5ee8e747b416a54f26f78bc745e5f97bfae21723",
+    "logs/g1.started": "9bcf2ae4e2a95b41ce367aa7904fe09c2625b6837f6e8e625d97b95e5218d3e9",
+    "logs/ipc-ledger.duration": "02dc668144d5bceea63129dbf78d853aafbadddf8c4b1e7909965e62422f2ebf",
+    "logs/ipc-ledger.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "logs/ipc-ledger.log": "c04116961a322a16fab94f33cdba2e5462a7588126e437b07794372f15639bb5",
+    "logs/ipc-ledger.started": "18b5d89be757a31be9d7c5ebddd51b7a381003a13e27cfe53c96d8be08a05208",
+    "report.md": "77dfbfc11ba47f23b92251ef626a9042357f39dec61ac57a5e8f3214012ca5b4"
+  }
+}

@@ -1,0 +1,562 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "K1",
+  "runId": "20261103T020033Z-e1f6352",
+  "milestone": "M2",
+  "status": "PENDING-ACCEPTANCE",
+  "reqs": [
+    "F-WKS-02",
+    "F-WKS-03",
+    "F-WKS-04",
+    "F-WKS-08",
+    "F-AGT-03",
+    "F-AGT-08",
+    "F-SET-02"
+  ],
+  "claim": {
+    "claimPath": "N/A（仓库未落地 ops/claims 台账；按用户指定 worktree /tmp/host-assembly 执行）",
+    "pathsWrite": [
+      "apps/desktop/src/main/**（services/** 除外）",
+      "apps/desktop/src/preload/**",
+      "packages/contracts/**",
+      "apps/desktop/package.json",
+      "tsconfig.base.json"
+    ],
+    "pathsRead": [
+      "docs/spec/10、11、12、15、33、35",
+      "packages/workspace-fs/**",
+      "packages/editor-host/**",
+      "apps/desktop/src/main/services/**",
+      "apps/desktop/src/renderer/**"
+    ],
+    "leaseUntil": "2026-11-03T12:00:00Z"
+  },
+  "implementer": {
+    "id": "impl-k1-sam",
+    "model": "DeepSeek-V4.1-Flash",
+    "startedAt": "2026-11-03T00:00:00Z"
+  },
+  "git": {
+    "branch": "feat/host-assembly",
+    "baseSha": "15d8f2095fd14031c69684fe9d5d3c0809d63992",
+    "headSha": "e1f63524bb8b23a15d2051602f91ec82735054a7",
+    "baseGreenTag": "N/A（K1 无对应 green tag；基线为 origin/main 15d8f20，按用户指定）"
+  },
+  "env": {
+    "os": "macos",
+    "arch": "arm64",
+    "node": "22.23.2",
+    "pnpm": "9.12.3",
+    "electron": "35.7.5",
+    "vitest": "2.1.9",
+    "playwright": "1.48.2",
+    "environmentId": "macos-27-arm64"
+  },
+  "changedFiles": [
+    {
+      "path": "apps/desktop/package.json",
+      "changeType": "modified",
+      "sha256": "b685c4dc4fccbcdd1236b6a5483e3feee763212170c5f8ba33f580ce33875aca",
+      "additions": 2,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/agent/approval-service.test.ts",
+      "changeType": "added",
+      "sha256": "381426519a6f49735987058c2ecaacefb9a2c39fb3977b9b2ee7278a3ceb5e71",
+      "additions": 240,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/agent/approval-service.ts",
+      "changeType": "added",
+      "sha256": "f02f071906e06e47b4f73e5f4e41630d1bc3d8732af939656c855a068ef121ae",
+      "additions": 266,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/agent/event-hub.test.ts",
+      "changeType": "added",
+      "sha256": "747302b9c446f0cf9367894a6c97714113c6df3e88a7f8bae0b6fc96e9d3cbb8",
+      "additions": 171,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/agent/event-hub.ts",
+      "changeType": "added",
+      "sha256": "eb7f6f1764191f94bc0218d320d259cc96cef3e6442ebc588b6160ccc441e2fb",
+      "additions": 217,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/agent-turn-host.ts",
+      "changeType": "added",
+      "sha256": "15dc73248c482b581ebab5422364c6cd3a82d64c1337bfa70e5371f8bdd16e49",
+      "additions": 34,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/fs-errors.ts",
+      "changeType": "added",
+      "sha256": "0e13e37e577504c77765a98a8c55d7eecb1b85cb0d30a831686e3ca05b776ac3",
+      "additions": 52,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/index.ts",
+      "changeType": "added",
+      "sha256": "25af6471997d6efb87703d47bf7cf837153e1cb024bc56a5c43e740c6a9e95d8",
+      "additions": 86,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/model-host.ts",
+      "changeType": "added",
+      "sha256": "7263edec35f4aec0f223e44fce673ab4b201d39527a8c00b9d2efbcd0aeddf53",
+      "additions": 54,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/recent-store.ts",
+      "changeType": "added",
+      "sha256": "657782f72e6544d7e6ed2dc71396a0034dea2247b2cee225dbddae517f703afb",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/session-host.ts",
+      "changeType": "added",
+      "sha256": "1caf90e4ba2c92cb63b334f13a74fe069e9807d0eb80a01f9443db77f53248be",
+      "additions": 44,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/settings-host.ts",
+      "changeType": "added",
+      "sha256": "3f8dd23e40f384acb91ba8477b72b6872bd26536d311b922d3b1fef5928216aa",
+      "additions": 62,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/host/workspace-host.ts",
+      "changeType": "added",
+      "sha256": "d8ac4700c87f274bfe35ec91a45045423c7ff1451c9b9341fee1075b5e0d6c5d",
+      "additions": 443,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/index.ts",
+      "changeType": "modified",
+      "sha256": "a6c3625afbfc1889ec510af99f97b36464599a6f0478c795a52e2f35aab4a8a7",
+      "additions": 41,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.ts",
+      "changeType": "modified",
+      "sha256": "b4378da225a7bc1101ab8ea452f4f840a39fb2453adc7b882d5ee5dce370a95c",
+      "additions": 155,
+      "deletions": 5,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "changeType": "modified",
+      "sha256": "59c08a95443401d5d3e693e89ec86fd298a391c963ec48134ce7a57b6fac1c77",
+      "additions": 39,
+      "deletions": 7,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/router.ts",
+      "changeType": "modified",
+      "sha256": "e5c1db9793f99740cf23a13beec45b4d9ea4d678af591318edeb223c69cbe5b8",
+      "additions": 11,
+      "deletions": 1,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "changeType": "modified",
+      "sha256": "a4ef22b0deb02e88608815d5e44cd34a7c2967c77246af42e69455f4cbf97716",
+      "additions": 121,
+      "deletions": 9,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/api.ts",
+      "changeType": "modified",
+      "sha256": "5d25a3000de48b95fee83679a118d9322469ffe8dc0c942e175efb331da1197b",
+      "additions": 281,
+      "deletions": 27,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/host-chain.test.ts",
+      "changeType": "added",
+      "sha256": "358f5cdd36d40bd115cd63b9aed29ed949753b7e169bf86bd81b7c89357cc0f3",
+      "additions": 538,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/preload/index.ts",
+      "changeType": "modified",
+      "sha256": "34cb0cb44aaa1d27b5abfff35de29b7d56e79e628966b5fc4b83e8d3b0c57ab9",
+      "additions": 14,
+      "deletions": 3,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/errors.ts",
+      "changeType": "modified",
+      "sha256": "d7b42247542ae20fcd0380fa56000b9872659bbca796befa83083051f4d76879",
+      "additions": 44,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/events.ts",
+      "changeType": "modified",
+      "sha256": "5360b637c8ad57bed2dbbb3f57fce4244a4262fa6ad28b120f0331527c972bb5",
+      "additions": 62,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/index.ts",
+      "changeType": "modified",
+      "sha256": "4b0f01a10d5ad93202b449d464932a8025cef6a90d4abb66dbea76da4d5a3e6b",
+      "additions": 1,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/agent.ts",
+      "changeType": "modified",
+      "sha256": "e2c40ea98fb408c1a866bbedf24205f117954f3e434b1fce8851be67f9ddb2e1",
+      "additions": 114,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/channel.ts",
+      "changeType": "modified",
+      "sha256": "128011713e3123ec65c3f888df5423bc1f8943ea2cfde2986d1bfa9cd542ddc6",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/host.ts",
+      "changeType": "modified",
+      "sha256": "52f10a2e983334fae44f9f07bcb1500c2c6da8a4ce521ac8bbb87703e884dd8d",
+      "additions": 128,
+      "deletions": 21,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/product.ts",
+      "changeType": "added",
+      "sha256": "d51c387f3692b4a0697f601e65d0decf73af21db6f902199ecb3b570822aca2d",
+      "additions": 98,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/public-api.ts",
+      "changeType": "modified",
+      "sha256": "40b8534f9e8da99cdbb18550cce79ca34d42ff91c6a0139f36194b04cea24739",
+      "additions": 34,
+      "deletions": 2,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/ipc/registry.ts",
+      "changeType": "modified",
+      "sha256": "74e49bf5816b64c02e6aff7598e80f32ea9cf6613cf17b9e870cea0fcc26caf6",
+      "additions": 24,
+      "deletions": 3,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "changeType": "modified",
+      "sha256": "253609e6b79a42d9444bfecb1194180a11ca5c2a48c1637fc9107ef714c4fef5",
+      "additions": 90,
+      "deletions": 4,
+      "inClaimScope": true
+    },
+    {
+      "path": "tsconfig.base.json",
+      "changeType": "modified",
+      "sha256": "244b0763231ccc1f266090b00a98d0010f7494e02b2053ff34cd9a7276c1dffb",
+      "additions": 3,
+      "deletions": 1,
+      "inClaimScope": true
+    }
+  ],
+  "gates": [
+    {
+      "id": "G0",
+      "name": "静态（prettier/eslint/tsc/no-skip/tests-lock/secrets/hook-audit）",
+      "command": "pnpm g0",
+      "cwd": ".",
+      "startedAt": "2026-11-03T02:01:44.261Z",
+      "durationMs": 4759,
+      "timeoutMs": 600000,
+      "exitCode": 1,
+      "result": "fail",
+      "failureClass": "TEST",
+      "logPath": "logs/g0.log",
+      "logSha256": "e5ee668b4d94a7be9fe6fb05dc061f54c37e6588099f3c14138367e7d9301aa8"
+    },
+    {
+      "id": "G1",
+      "name": "单元/契约（vitest）",
+      "command": "pnpm g1",
+      "cwd": ".",
+      "startedAt": "2026-11-03T01:58:53.698Z",
+      "durationMs": 1923,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g1.log",
+      "logSha256": "d6aefc46b042108b6d217a8d5ee8e747b416a54f26f78bc745e5f97bfae21723"
+    },
+    {
+      "id": "G1",
+      "name": "覆盖率门禁（vitest --coverage + core 阈值）",
+      "command": "pnpm test:coverage",
+      "cwd": ".",
+      "startedAt": "2026-11-03T01:58:59.901Z",
+      "durationMs": 2324,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/coverage.log",
+      "logSha256": "2513159171f06d1e2c344521f4dc8023524b7ed28e0ee272e8b2cc39ac63d3d5"
+    },
+    {
+      "id": "G0",
+      "name": "IPC 台账三面对齐",
+      "command": "pnpm gate:ipc-ledger",
+      "cwd": ".",
+      "startedAt": "2026-11-03T01:59:02.152Z",
+      "durationMs": 183,
+      "timeoutMs": 300000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/ipc-ledger.log",
+      "logSha256": "c04116961a322a16fab94f33cdba2e5462a7588126e437b07794372f15639bb5"
+    }
+  ],
+  "cases": [
+    {
+      "tcId": "TC-CHN-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 63,
+      "assertionCount": 56,
+      "evidencePath": "logs/g1.log#apps/desktop/src/preload/host-chain.test.ts"
+    },
+    {
+      "tcId": "TC-API-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 15,
+      "assertionCount": 42,
+      "evidencePath": "logs/g1.log#apps/desktop/src/preload/api.test.ts"
+    },
+    {
+      "tcId": "TC-HUB-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 19,
+      "assertionCount": 23,
+      "evidencePath": "logs/g1.log#apps/desktop/src/main/agent/event-hub.test.ts"
+    },
+    {
+      "tcId": "TC-APR-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 20,
+      "assertionCount": 17,
+      "evidencePath": "logs/g1.log#apps/desktop/src/main/agent/approval-service.test.ts"
+    },
+    {
+      "tcId": "TC-HDL-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 5,
+      "assertionCount": 24,
+      "evidencePath": "logs/g1.log#apps/desktop/src/main/ipc/handlers.test.ts"
+    },
+    {
+      "tcId": "TC-HCH-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 13,
+      "assertionCount": 12,
+      "evidencePath": "logs/g1.log#apps/desktop/src/main/ipc/host-channels.test.ts"
+    },
+    {
+      "tcId": "TC-CTR-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 16,
+      "assertionCount": 75,
+      "evidencePath": "logs/g1.log#packages/contracts/test/contracts.test.ts"
+    },
+    {
+      "tcId": "TC-ICC-01-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 3,
+      "assertionCount": 16,
+      "evidencePath": "logs/g1.log#apps/desktop/src/main/ipc/channel-contract.test.ts"
+    }
+  ],
+  "coverage": {
+    "scope": "全局（vitest.config.ts coverage.include：apps/desktop/src/** + packages/**）",
+    "lines": {
+      "covered": 7564,
+      "total": 8068,
+      "pct": 93.75
+    },
+    "branches": {
+      "covered": 1657,
+      "total": 1934,
+      "pct": 85.67
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 75,
+      "diffLines": 0
+    },
+    "coreThresholds": {
+      "lines": 90,
+      "branches": 80
+    },
+    "core": [
+      {
+        "file": "apps/desktop/src/main/ipc/guard.ts",
+        "lines": 100,
+        "branches": 100,
+        "ok": true,
+        "reason": "pass"
+      },
+      {
+        "file": "apps/desktop/src/main/ipc/router.ts",
+        "lines": 98.64,
+        "branches": 97.82,
+        "ok": true,
+        "reason": "pass"
+      },
+      {
+        "file": "apps/desktop/src/main/ipc/handlers.ts",
+        "lines": 95.45,
+        "branches": 95.52,
+        "ok": true,
+        "reason": "pass"
+      },
+      {
+        "file": "apps/desktop/src/main/window.ts",
+        "lines": 100,
+        "branches": 100,
+        "ok": true,
+        "reason": "pass"
+      },
+      {
+        "file": "apps/desktop/src/main/security.ts",
+        "lines": 100,
+        "branches": 100,
+        "ok": true,
+        "reason": "pass"
+      }
+    ],
+    "pass": true,
+    "reportPath": "coverage/coverage-summary.json"
+  },
+  "artifacts": [
+    {
+      "type": "log",
+      "path": "logs/g0.log",
+      "sha256": "e5ee668b4d94a7be9fe6fb05dc061f54c37e6588099f3c14138367e7d9301aa8",
+      "bytes": 9334
+    },
+    {
+      "type": "log",
+      "path": "logs/g1.log",
+      "sha256": "d6aefc46b042108b6d217a8d5ee8e747b416a54f26f78bc745e5f97bfae21723",
+      "bytes": 6196
+    },
+    {
+      "type": "log",
+      "path": "logs/coverage.log",
+      "sha256": "2513159171f06d1e2c344521f4dc8023524b7ed28e0ee272e8b2cc39ac63d3d5",
+      "bytes": 14805
+    },
+    {
+      "type": "log",
+      "path": "logs/ipc-ledger.log",
+      "sha256": "c04116961a322a16fab94f33cdba2e5462a7588126e437b07794372f15639bb5",
+      "bytes": 1085
+    },
+    {
+      "type": "coverage",
+      "path": "coverage/coverage-summary.json",
+      "sha256": "fcbee752fb7d1ded5229829d3aac248d062688a7484b8e9e53ac7f4720811555",
+      "bytes": 22920
+    }
+  ],
+  "hashes": {
+    "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
+    "bundleSelfSha256": "53dc10a3827bd11a9f2d53d5f5beda74863ed8744498f7bde5276facf2e72871"
+  },
+  "signoff": {
+    "implementer": {
+      "id": "impl-k1-sam",
+      "at": "2026-11-03T01:50:00Z",
+      "sig": "2c4df3a60298a02040d43539a5c314f511520ac9a9f1d7993085c1035ebc1a54"
+    },
+    "acceptance": null
+  },
+  "rollback": {
+    "applicable": true,
+    "steps": [
+      "git switch feat/host-assembly",
+      "git revert e1f63524bb8b23a15d2051602f91ec82735054a7",
+      "pnpm g1 && pnpm gate:ipc-ledger",
+      "重新生成证据包后提交"
+    ],
+    "lastGreenTag": "N/A（基线 origin/main 15d8f20 无 green tag）",
+    "reason": "host 装配与 IPC 契约扩展可整体回退；不触碰 renderer/services/锁文件"
+  },
+  "amendments": [
+    {
+      "at": "2026-11-03T01:50:00Z",
+      "reason": "K1 不在 spec/33 的 M0–M4 任务编号体系内（用户指定 K1 / feat/host-assembly），taskId、git.branch、baseGreenTag 形态偏离 schema；按“如实登记偏离”要求原样保留并在 report.md 说明。",
+      "signedBy": "Sam @sam（implementer）"
+    },
+    {
+      "at": "2026-11-03T01:50:00Z",
+      "reason": "tests.lock.json 未签：本任务改动 6 个测试资产（4 新增 + 2 修改），g0 因 tests-lock drift 红；按约束不修改、不签署锁文件，由验收方复核漂移。",
+      "signedBy": "Sam @sam（implementer）"
+    }
+  ]
+}
