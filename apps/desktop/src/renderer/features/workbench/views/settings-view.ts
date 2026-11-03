@@ -111,6 +111,15 @@ export function createSettingsView(
   );
   const label = textField('label', '名称', state.form.label, 'DeepSeek Chat');
   const baseUrl = textField('baseUrl', t('settings.baseurl'), state.form.baseUrl, 'https://api.deepseek.com');
+  // M1：baseUrl 不允许自由填写（防止数据外流），只读展示部署注入值或开发态云端默认值
+  baseUrl.input.readOnly = true;
+  baseUrl.input.setAttribute('aria-describedby', 'pc-baseurl-hint');
+  const baseUrlHint = el('small', {
+    className: 'pc-settings-hint',
+    text: t('settings.baseurlLocked'),
+    attrs: { id: 'pc-baseurl-hint' },
+  });
+  baseUrl.wrap.appendChild(baseUrlHint);
   const model = textField('model', t('settings.modelname'), state.form.model, 'deepseek-chat');
   // 内置两个官方模型作为建议项：既便于选择，也允许自定义端点手填模型名
   const modelOptions = el('datalist', { attrs: { id: 'pc-model-options' } });

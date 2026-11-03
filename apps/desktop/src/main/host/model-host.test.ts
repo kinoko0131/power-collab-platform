@@ -184,6 +184,37 @@ describe('model.chat：鉴权 fail-closed', () => {
     expect(isAppError(error)).toBe(true);
     if (isAppError(error)) expect(error.code).toBe('ASTER-MODEL-ENDPOINT-UNKNOWN');
   });
+
+  it('生产 profile 拒绝公网端点（ASTER-MODEL-EGRESS-DENIED）且不发起网络请求', async () => {
+    let transportCalls = 0;
+    const host = createModelHost({
+      settings: settingsStub({ records: [recordOf({ endpointId: 'cloud' })], keys: { cloud: KEY } }),
+      profile: 'production',
+      transport: {
+        open: () => {
+          transportCalls += 1;
+          throw new Error('生产 profile 不得出网');
+        },
+      } as unknown as Transport,
+    });
+    const listed = await host.list();
+    expect(listed.models).toEqual([]);
+    const error = await host
+      .chat({ traceId: TRACE_ID, modelId: 'cloud', messages: MESSAGES }, new AbortController().signal)
+      .catch((value: unknown) => value);
+    expect(isAppError(error)).toBe(true);
+    if (isAppError(error)) expect(error.code).toBe('ASTER-MODEL-EGRESS-DENIED');
+    expect(transportCalls).toBe(0);
+  });
+
+  it('生产 profile 无私有端点时 fail-closed（ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED）', async () => {
+    const host = createModelHost({ settings: settingsStub({}), profile: 'production' });
+    const error = await host
+      .chat({ traceId: TRACE_ID, messages: MESSAGES }, new AbortController().signal)
+      .catch((value: unknown) => value);
+    expect(isAppError(error)).toBe(true);
+    if (isAppError(error)) expect(error.code).toBe('ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED');
+  });
 });
 
 describe('model.chat：真实 streamChat 聚合与流式投影', () => {

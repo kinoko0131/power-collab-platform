@@ -210,6 +210,8 @@ const MESSAGES = {
   'settings.ctx': '上下文窗口上限',
   'settings.enabled': '启用该模型',
   'settings.save': '保存模型设置',
+  // M1：生产禁止自由填写 baseUrl，仅允许管理员注入的私有端点或开发态云端默认值
+  'settings.baseurlLocked': '地址只读：仅允许开发态官方云端或管理员注入的私有端点，禁止填写任意公网地址',
   'settings.saving': '正在保存…',
   'settings.saved': '已保存',
   'settings.keyref': '密钥引用 {ref}',

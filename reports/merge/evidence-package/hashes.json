@@ -1,0 +1,13 @@
+{
+  "files": {
+    "logs/node6-g1.log": "358328065c0df193831887c6d1568d4fa07f808688b0badafaaa321679f0c378",
+    "logs/node6-typecheck.log": "f89f3d0724289c813fdec5551307e8d552ffd34824e02515ea23633a5abde916",
+    "logs/node6-lint.log": "c8d9514754a6080b17cf0bd54e18e459fc674ea6a08764af1874e6ba93f94508",
+    "logs/node6-ipc-ledger.log": "5d077640c9c413a09480197c0a3506d25a8cca41c4e41f9e5b71cb61443ef72c",
+    "logs/node6-bridge-shape.log": "fa5882c46562311fa0c0964ec27d62db09b1f1d5a3d998c969bde69f6fdc53fa",
+    "logs/node6-secrets.log": "1609778a04d5a9d56a24bc10995de233477e1e7fcaf1018c80cedaef70b309a7",
+    "logs/model-chain-evidence.log": "c8559b0d0b37aafa1cbc8ca33f9b1d722de197bdadea0fc3d9bfc77b571d69cb",
+    "logs/error-code-derivation.log": "ca41466d2ec2ba0ba303d7827581bf1149e3a5e74a27969c9b4679c0d64298f6",
+    "logs/auth-callback-evidence.log": "52091e3639070cbdc9ffb4480d434df28b91d47729a6dc0d2205aeed1c9a685d"
+  }
+}

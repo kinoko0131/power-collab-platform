@@ -15,6 +15,7 @@ import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
+import { resolveModelProfile } from './host/model-egress.js';
 import { createSettingsBridge } from './host/settings-bridge.js';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
@@ -227,6 +228,8 @@ async function start(): Promise<void> {
     settings: settingsBridge.settings,
     model: {
       settings: settingsBridge.model,
+      // M1：打包态 fail-closed，只允许内网/白名单私有端点；开发态放行官方云端
+      profile: resolveModelProfile(app.isPackaged),
       emit: (input) => {
         events.publish(input);
       },

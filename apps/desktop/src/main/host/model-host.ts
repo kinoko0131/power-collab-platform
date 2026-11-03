@@ -33,6 +33,12 @@ import type {
   StreamTimers,
 } from '../services/model-gateway/types.js';
 import { adaptTransport, createAdapterFactory } from './model-gateway-bridge.js';
+import {
+  ALLOWED_HOSTS_ENV,
+  isHostAllowed,
+  parseAllowlist,
+  type ModelProfile,
+} from './model-egress.js';
 
 export type ModelChatRequest = z.infer<typeof modelChat.request>;
 
@@ -68,6 +74,13 @@ export interface ModelHostOptions {
   /** 事件出口：主进程注入 AgentEventHub.publish；缺省时不推送 */
   readonly emit?: (input: AgentEventInput) => void;
   readonly now?: () => number;
+  /**
+   * 出网 profile：生产（打包态）fail-closed，dev 允许官方云端。
+   * 缺省按 dev 处理以兼容单测；主进程必须显式传入。
+   */
+  readonly profile?: ModelProfile;
+  /** 管理端显式白名单（生产下追加放行；缺省读 ASTER_MODEL_ALLOWED_HOSTS） */
+  readonly allowedHosts?: readonly string[];
 }
 
 export interface ModelHost {
@@ -76,10 +89,10 @@ export interface ModelHost {
 }
 
 /**
- * 内置 DeepSeek 官方端点（OpenAI 兼容协议）：
+ * 内置 DeepSeek 官方端点（OpenAI 兼容协议）——**仅 dev/test profile 可见**：
  * - 两个可选模型共享同一把 Key（用户只需填一次，secretId 落在 `deepseek`）；
  * - baseUrl 取官方推荐值 `https://api.deepseek.com`，provider 只拼 `/chat/completions`；
- * - 用户设置记录若使用同 id 则覆盖内置项（自定义 baseUrl 时以记录为准）。
+ * - 生产打包态不注入任何云端内置项，只使用部署注入的私有端点（M1 fail-closed）。
  */
 const BUILTIN_ENDPOINTS: readonly EndpointConfig[] = [
   {
@@ -169,10 +182,25 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
   const adapters = createAdapterFactory(transport);
   const gatewayTransport = adaptTransport(transport);
   const now = options.now ?? Date.now;
+  const profile: ModelProfile = options.profile ?? 'dev';
+  const allowlist = new Set(
+    options.allowedHosts !== undefined
+      ? options.allowedHosts.map((host) => host.trim().toLowerCase())
+      : parseAllowlist(process.env[ALLOWED_HOSTS_ENV]),
+  );
+
+  function hostOf(baseUrl: string): string | null {
+    try {
+      return new URL(baseUrl).hostname;
+    } catch {
+      return null;
+    }
+  }
 
   async function catalog(): Promise<{
     readonly endpoints: readonly EndpointConfig[];
-    readonly defaultId: string;
+    readonly deniedHosts: ReadonlyMap<string, string | null>;
+    readonly defaultId: string | null;
   }> {
     let records: readonly ModelSettingsRecordView[] = [];
     try {
@@ -181,11 +209,25 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
       records = []; // 设置仓库不可读时退回内置项，避免打开应用就不可用
     }
     const enabled = records.filter((record) => record.enabled).map(toEndpoint);
-    // 内置项始终可用；同 id 的已存记录优先（允许用户改 baseUrl / 模型名）
-    const builtins = BUILTIN_ENDPOINTS.filter(
-      (builtin) => !enabled.some((endpoint) => endpoint.id === builtin.id),
-    );
-    const endpoints = [...builtins, ...enabled];
+    // 出网策略在派发前先过滤：生产下公网端点既不进列表，也不进网关白名单
+    const allowed: EndpointConfig[] = [];
+    const deniedHosts = new Map<string, string | null>();
+    for (const endpoint of enabled) {
+      const host = hostOf(endpoint.baseUrl);
+      if (profile === 'production' && (host === null || !isHostAllowed(profile, host, allowlist))) {
+        deniedHosts.set(endpoint.id, host);
+        continue;
+      }
+      allowed.push(endpoint);
+    }
+    // 内置云端项只在 dev/test 出现；生产缺私有端点时列表为空，由 chat 拒绝
+    const builtins =
+      profile === 'dev'
+        ? BUILTIN_ENDPOINTS.filter(
+            (builtin) => !allowed.some((endpoint) => endpoint.id === builtin.id),
+          )
+        : [];
+    const endpoints = [...builtins, ...allowed];
     let preferred: string | null = null;
     try {
       const preferences = await settings?.getPreferences?.();
@@ -193,23 +235,49 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
     } catch {
       preferred = null;
     }
-    const fallbackId = enabled[0]?.id ?? BUILTIN_ENDPOINTS[0]?.id ?? 'deepseek';
     const preferredId =
       preferred !== null && endpoints.some((endpoint) => endpoint.id === preferred)
         ? preferred
         : null;
-    const defaultId = preferredId ?? fallbackId;
-    return { endpoints, defaultId };
+    const defaultId = preferredId ?? endpoints[0]?.id ?? null;
+    return { endpoints, deniedHosts, defaultId };
+  }
+
+  function egressDenied(traceId: string, modelId: string, host: string | null): never {
+    throw createAppError('ASTER-MODEL-EGRESS-DENIED', traceId, {
+      channel: 'aster.v1.model.chat',
+      modelId,
+      ...(host !== null ? { host } : {}),
+      profile,
+    });
+  }
+
+  function privateEndpointRequired(traceId: string, modelId: string | null): never {
+    throw createAppError('ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED', traceId, {
+      channel: 'aster.v1.model.chat',
+      ...(modelId !== null ? { modelId } : {}),
+      profile,
+    });
   }
 
   async function resolveEndpoint(
     request: ModelChatRequest,
   ): Promise<{ endpoint: EndpointConfig; endpoints: readonly EndpointConfig[] }> {
     // 单次快照：列表与默认项来自同一次设置读取，避免调用过程中设置变化导致不一致
-    const { endpoints, defaultId } = await catalog();
+    const { endpoints, deniedHosts, defaultId } = await catalog();
     const requested = request.modelId ?? defaultId;
+    if (requested === null) {
+      // 生产未注入私有端点：直接拒绝，不回落云端、不回落任意默认值
+      privateEndpointRequired(request.traceId, null);
+    }
     const endpoint = endpoints.find((candidate) => candidate.id === requested);
     if (endpoint === undefined) {
+      if (deniedHosts.has(requested)) {
+        egressDenied(request.traceId, requested, deniedHosts.get(requested) ?? null);
+      }
+      if (profile === 'production' && endpoints.length === 0) {
+        privateEndpointRequired(request.traceId, requested);
+      }
       throw createAppError('ASTER-MODEL-ENDPOINT-UNKNOWN', request.traceId, {
         channel: 'aster.v1.model.chat',
         modelId: requested,

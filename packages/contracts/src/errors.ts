@@ -150,6 +150,8 @@ const MODEL_ERROR_CODES = [
   'ASTER-MODEL-TOKEN-DRIFT',
   // K1：M3 未合入前的宿主级不可用码，禁止用 UNIMPLEMENTED 伪装
   'ASTER-MODEL-UNAVAILABLE',
+  // M1：生产 profile 缺少私有端点时必须拒绝（fail-closed，不回落云端）
+  'ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED',
   'ASTER-DEP-CREDENTIAL-MISSING',
   // spec/30 §2.4 统一错误码表：5 个 ASTER-DEP-* 必须集中登记，禁止各模块自造
   'ASTER-DEP-CONTRACT-MISMATCH',
@@ -426,6 +428,14 @@ const MODEL_ERROR_META = [
   [
     'ASTER-MODEL-UNAVAILABLE',
     '模型网关尚未装配（M3 合入前不可用）',
+    false,
+    ['contact_admin'],
+    true,
+  ],
+  // M1：生产 profile 未注入私有模型端点时必须拒绝，不得回落云端
+  [
+    'ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED',
+    '生产环境未配置私有模型端点',
     false,
     ['contact_admin'],
     true,
