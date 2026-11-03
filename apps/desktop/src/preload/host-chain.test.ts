@@ -237,9 +237,10 @@ describe('K1 真实调用链（workspace / fs → workspace-fs + editor-host）'
     expectFailure(missing, 'ASTER-FS-NOT-FOUND');
   });
 
-  it('workspace.open 指向文件时映射为过渡码 ASTER-FS-NOT-DIRECTORY', async () => {
+  it('workspace.open 指向文件时抛出 M1 保留码 ASTER-FS-NOT-A-DIRECTORY', async () => {
     const result = await harness.api.workspace.open({ path: path.join(projectDir, 'a.txt') });
-    expectFailure(result, 'ASTER-FS-NOT-DIRECTORY');
+    // 旧过渡码 ASTER-FS-NOT-DIRECTORY 不得在 K1 源码中新增引用
+    expectFailure(result, 'ASTER-FS-NOT-A-DIRECTORY');
   });
 
   it('workspace.create 重名返回 ASTER-WORKSPACE-EXISTS，成功后写入最近项目', async () => {

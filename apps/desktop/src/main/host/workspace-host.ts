@@ -178,10 +178,9 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
           path: request.path,
           ...(options.now === undefined ? {} : { now: options.now }),
         });
-        const descriptor = assertFsOk(result, request.traceId, workspaceOpen.name, {
-          // workspace.open 仍保留过渡码，避免破坏既有前端分支
-          'ASTER-FS-NOT-A-DIRECTORY': 'ASTER-FS-NOT-DIRECTORY',
-        });
+        // 不再把 M1 新码降级为过渡码；旧码引用仅允许存在于契约声明，
+        // 通道声明的迁移由集成方在 M1 合入后的契约批次执行（见 errors.ts 弃用计划第 3 条）
+        const descriptor = assertFsOk(result, request.traceId, workspaceOpen.name);
         descriptors.set(descriptor.workspaceId, descriptor);
         await remember(descriptor);
         return {

@@ -116,24 +116,30 @@ export interface HostServiceAdapters {
 }
 
 /** 已登记但模块尚未装配：抛出已登记错误码，由 router 映射成失败信封 */
-function unbound(channelName: string, traceId: string): never {
-  throw createAppError('ASTER-IPC-UNIMPLEMENTED', traceId, { channel: channelName });
+function unbound(
+  channelName: string,
+  traceId: string,
+  code: 'ASTER-IPC-UNIMPLEMENTED' | 'ASTER-MODEL-UNAVAILABLE' = 'ASTER-IPC-UNIMPLEMENTED',
+): never {
+  throw createAppError(code, traceId, { channel: channelName });
 }
 
 /**
  * 生成「解析请求 → 取适配器 → 调用」的接线函数。
- * 适配器缺失时不执行任何业务动作，直接以 UNIMPLEMENTED 失败。
+ * 适配器缺失时不执行任何业务动作，直接以对应错误码失败：
+ * 模型通道缺端口 = 网关未装配（ASTER-MODEL-UNAVAILABLE），其余通道仍为 UNIMPLEMENTED。
  */
 function bindHostChannel<C extends { readonly name: string; readonly request: z.ZodTypeAny }>(
   channel: C,
   host: HostServiceAdapters,
   pick: (host: HostServiceAdapters) => HostCall<z.infer<C['request']>> | undefined,
+  missingCode: 'ASTER-IPC-UNIMPLEMENTED' | 'ASTER-MODEL-UNAVAILABLE' = 'ASTER-IPC-UNIMPLEMENTED',
 ): IpcChannelHandler {
   return async (rawRequest, context) => {
     const request = channel.request.parse(rawRequest);
     const call = pick(host);
     if (call === undefined) {
-      return unbound(channel.name, context.traceId);
+      return unbound(channel.name, context.traceId, missingCode);
     }
     return call(request, context.signal);
   };
@@ -289,6 +295,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
 
   // 顺序与 IPC_CHANNELS 一致。
   // 注释不得写进 Map 条目之间，否则 gate:ipc-ledger 会把注释并进相邻条目而漏判。
+  // 模型通道缺端口 = M3 网关未装配，必须与“通道未实现”区分；该码在两通道契约中已声明。
   return new Map<string, IpcChannelHandler>([
     [appGetVersion.name, handleGetVersion],
     [appHealth.name, handleHealth],
@@ -313,8 +320,8 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [fsUnwatch.name, bind(fsUnwatch, host, (h) => h.fs?.unwatch)],
     [settingsGet.name, bind(settingsGet, host, (h) => h.settings?.get)],
     [settingsSet.name, bind(settingsSet, host, (h) => h.settings?.set)],
-    [modelChat.name, bind(modelChat, host, (h) => h.model?.chat)],
-    [modelList.name, bind(modelList, host, (h) => h.model?.list)],
+    [modelChat.name, bind(modelChat, host, (h) => h.model?.chat, 'ASTER-MODEL-UNAVAILABLE')],
+    [modelList.name, bind(modelList, host, (h) => h.model?.list, 'ASTER-MODEL-UNAVAILABLE')],
     [agentSend.name, handleAgentSend],
     [agentCancel.name, handleAgentCancel],
     [agentApprove.name, handleApprove],

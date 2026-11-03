@@ -354,7 +354,7 @@ describe.each(CASES)('通道 $channel.name', ({ channel, request, value }) => {
     expect(result.error.details?.['channel']).toBe(channel.name);
   });
 
-  it('适配器未装配时返回 ASTER-IPC-UNIMPLEMENTED', async () => {
+  it('适配器未装配时返回对应不可用码（模型通道与通道未实现区分）', async () => {
     const harness = createHarness({});
     const result = await harness.invoke(channel.name, request);
 
@@ -362,6 +362,9 @@ describe.each(CASES)('通道 $channel.name', ({ channel, request, value }) => {
     if (result.ok) {
       throw new Error('期望失败信封');
     }
-    expect(result.error.code).toBe('ASTER-IPC-UNIMPLEMENTED');
+    const modelChannel = channel.name === modelChat.name || channel.name === modelList.name;
+    expect(result.error.code).toBe(
+      modelChannel ? 'ASTER-MODEL-UNAVAILABLE' : 'ASTER-IPC-UNIMPLEMENTED',
+    );
   });
 });
