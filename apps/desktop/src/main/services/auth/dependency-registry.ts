@@ -166,7 +166,9 @@ async function resolveMode(options: ResolveIdentityOptions, envName: string): Pr
   const env = options.env ?? process.env;
   const envMode = parseMode(env[MODE_ENV_KEY], MODE_ENV_KEY);
   const configMode = await readManifestMode(options.configManifestPath, envName);
-  // fail-closed：整条链末端兜底 real，永不落到 mock
+  // 兜底按环境区分：production 兜底 real（fail-closed，生产绝不静默用假身份源）；
+  // 非生产（development/test）兜底 mock，保证无 manifest、无凭证的裸开发也能跑通登录
+  const fallbackMode: DepMode = envName === 'production' ? 'real' : 'mock';
   return (
     options.mode ??
     envMode ??
@@ -175,7 +177,7 @@ async function resolveMode(options: ResolveIdentityOptions, envName: string): Pr
     configMode ??
     options.manifestMode ??
     options.defaultMode ??
-    'real'
+    fallbackMode
   );
 }
 

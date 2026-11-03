@@ -15,6 +15,7 @@ import { createLogger } from './lifecycle/logger.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
+import { DependencyRegistry } from './services/auth/index.js';
 import { createMainWindow } from './window.js';
 
 /**
@@ -108,6 +109,27 @@ async function start(): Promise<void> {
   });
   supervisor = agentSupervisor;
   agentSupervisor.start();
+
+  // 依赖清单的真实路径接线：随应用根目录交付，运行形态由 Electron app.isPackaged 判定。
+  // 启动即解析一次并把结果写入日志——生产必须为 real；失败只记录码值，不阻断启动（登录时再面向用户报错）。
+  const identityRegistry = new DependencyRegistry({
+    isPackaged: app.isPackaged,
+    configManifestPath: path.join(app.getAppPath(), 'config', 'external-deps.manifest.json'),
+  });
+  void identityRegistry
+    .resolve('idp.dingtalk')
+    .then((resolved) => {
+      logger.info('deps.idp.dingtalk', {
+        mode: resolved.mode,
+        profileId: resolved.profileId ?? '',
+      });
+    })
+    .catch((error: unknown) => {
+      const code = (error as { code?: unknown }).code;
+      logger.error('deps.idp.dingtalk_failed', {
+        code: typeof code === 'string' ? code : 'unknown',
+      });
+    });
 
   const window = createMainWindow({
     preloadPath,

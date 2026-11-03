@@ -1,0 +1,20 @@
+{
+  "task": "K3-auth-identity",
+  "paths": {
+    "write": [
+      "apps/desktop/src/main/services/auth/",
+      "apps/desktop/src/main/services/settings/",
+      "apps/desktop/src/main/services/shared/",
+      "apps/desktop/src/main/services/model-gateway/redaction.ts",
+      "apps/desktop/src/main/index.ts",
+      "fixtures/mock/dingtalk-oidc/",
+      "config/external-deps.manifest.json",
+      "packages/contracts/src/errors.ts",
+      "reports/K3-auth/"
+    ]
+  },
+  "notes": [
+    "packages/contracts/src/errors.ts 与 config/external-deps.manifest.json 属集成方所有权范围：本分支仅按契约请求登记 AUTH-2001…2012 / ORG-3001…3004，需合并时复核，且不得改动 K1 在动的 ASTER-MODEL-UNAVAILABLE",
+    "本 claim 随仓交付，干净克隆可直接复现 scope 门禁"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "dependencies": {
+    "idp.dingtalk": {
+      "modes": {
+        "development": "mock",
+        "test": "mock",
+        "production": "real",
+        "default": "real"
+      },
+      "profile": "dingtalk-v1",
+      "contractVersion": "2026-11-03.1",
+      "requiredEnv": ["ASTER_DEP_IDP_DINGTALK_APP_ID", "ASTER_DEP_IDP_DINGTALK_APP_SECRET"]
+    }
+  }
+}

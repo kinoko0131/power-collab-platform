@@ -7,7 +7,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DependencyRegistry, resolveIdentityDependency } from './dependency-registry.js';
 import type { DepEnvWarnEvent } from './dependency-registry.js';
@@ -89,7 +89,7 @@ describe('mode 解析优先级', () => {
     });
     expect(manifestWins.mode).toBe('mock');
 
-    // 无任何配置时 fail-closed：兜底 real（不再默认 mock）
+    // 未注入运行形态 → 不可判定 → production → 兜底 real（fail-closed，不默认 mock）
     const fallback = await resolveIdentityDependency({ env: DEV, ...REAL_CREDS, clock });
     expect(fallback.mode).toBe('real');
 
@@ -344,6 +344,39 @@ describe('运行形态决定环境（fail-closed）', () => {
     await expect(resolveIdentityDependency({ mode: 'mock', env: {}, clock })).rejects.toMatchObject(
       { code: 'ASTER-DEP-MODE-ILLEGAL' },
     );
+  });
+
+  it('显式 isPackaged:false + 无 manifest + 无 ASTER_DEP_IDP_DINGTALK_MODE → development/mock（裸开发可跑通）', async () => {
+    // 回归：末端兜底曾无条件 real，导致未落 manifest 的开发环境被堵成 production 并抛缺凭证
+    const resolved = await resolveIdentityDependency({ isPackaged: false, env: {}, clock });
+    expect(resolved.mode).toBe('mock');
+    expect(resolved.profileId).toBe('dingtalk-v1');
+    expect(resolved.credentials.appKey).toBe('synthetic-dingtalk-v1-app-key');
+  });
+
+  it('运行形态替身给出非布尔值（null / 字符串 / 数字）→ 仍 production + real + 恰好 1 条 warn', async () => {
+    for (const value of [null, 'true', 1] as const) {
+      vi.resetModules();
+      vi.doMock('electron', () => ({ app: { isPackaged: value } }));
+      const fresh = await import('./dependency-registry.js');
+      const warns: DepEnvWarnEvent[] = [];
+      const resolved = await fresh.resolveIdentityDependency({
+        env: {},
+        onWarn: (event) => warns.push(event),
+        ...REAL_CREDS,
+        clock,
+      });
+      expect(resolved.mode, String(value)).toBe('real');
+      expect(warns, String(value)).toHaveLength(1);
+      expect(warns[0]).toMatchObject({
+        code: 'ASTER-DEP-PACKAGED-UNKNOWN',
+        envName: 'production',
+      });
+    }
+
+    // 恢复静态导入所用的模块实例，避免污染同文件后续用例
+    vi.doUnmock('electron');
+    vi.resetModules();
   });
 
   it('任何来源下 production + mock 均抛 ASTER-DEP-MODE-ILLEGAL', async () => {
