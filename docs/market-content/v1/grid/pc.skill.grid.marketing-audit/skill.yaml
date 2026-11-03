@@ -1,0 +1,134 @@
+# 依据 docs/spec/24-Skills规范.md §2；signature 待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.grid.marketing-audit
+name:
+  zh-CN: 营销稽查线索分析
+version: 1.0.0
+summary:
+  zh-CN: 筛查电量、计量、超容量与电价异常，按证据链定风险等级并生成稽查工单要点
+description:
+  zh-CN: 依据电量、需量、功率因数、计量事件与合同容量筛查用电异常，按证据链完整性判定风险等级并生成稽查工单与现场核查要点。阈值与评分分级统一从 config 读取，未配置时使用示例默认值并标注“示例值，需业务确认”。
+whenToUse:
+  - 核查客户电量、计量与容量异常
+  - 按证据链完整性判定稽查线索风险等级
+  - 生成营销稽查工单与现场核查要点
+  - 校验电价执行与违约用电嫌疑
+whenNotToUse:
+  - 只汇总工单台账时改用稽查工单模板
+  - 分析停电影响与时户数时改用停电计划编排
+  - 分析设备缺陷时改用缺陷定级
+scope:
+  - market
+defaultScope: market
+tags:
+  - 营销稽查
+  - 用电检查
+  - 证据链
+  - 风险分级
+  - 工单
+category: data
+classification: L2
+inputs:
+  - name: work_order_id
+    type: string
+    required: false
+    desc: 稽查或检查工单号
+  - name: customer_id
+    type: string
+    required: true
+    desc: 客户编号与户名（须脱敏）
+  - name: industry
+    type: string
+    required: true
+    desc: 行业与用电类别
+  - name: tariff_code
+    type: string
+    required: false
+    desc: 执行电价代码
+  - name: contract_capacity
+    type: number
+    required: true
+    desc: 合同容量及单位（kW/kVA）
+  - name: actual_demand
+    type: number
+    required: false
+    desc: 实际最大需量及单位
+  - name: monthly_energy
+    type: json
+    required: false
+    desc: 近 6–12 期电量、需量与功率因数
+  - name: meter_events
+    type: json
+    required: false
+    desc: 失压、失流、断相、开盖、编程、清零等事件
+  - name: screening_rule
+    type: string
+    required: false
+    desc: 命中的筛查规则编号与阈值
+  - name: risk_score
+    type: number
+    required: false
+    desc: 规则加权风险分
+  - name: onsite_record
+    type: json
+    required: false
+    desc: 现场检查时间、人员、笔录、照片与封印
+  - name: evidence_list
+    type: json
+    required: false
+    desc: 已取得的证据类型与编号
+outputs:
+  - name: clue
+    type: markdown
+    desc: 线索摘要、命中规则与证据链完整性
+  - name: work_order
+    type: markdown
+    desc: 风险等级、处理建议与工单要素
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: capacity_deviation_pct
+    type: number
+    default: 20
+    desc: 需量超合同容量的偏差阈值（百分比）
+    needsBusinessConfirmation: true
+  - key: energy_deviation_pct
+    type: number
+    default: 30
+    desc: 电量环比或同比偏差阈值（百分比）
+    needsBusinessConfirmation: true
+  - key: power_factor_min
+    type: number
+    default: 0.9
+    desc: 功率因数下限
+    needsBusinessConfirmation: true
+  - key: risk_high
+    type: number
+    default: 80
+    desc: 判定高风险的分数下限
+    needsBusinessConfirmation: true
+  - key: risk_mid
+    type: number
+    default: 60
+    desc: 判定中风险的分数下限
+    needsBusinessConfirmation: true
+  - key: evidence_required
+    type: number
+    default: 5
+    desc: 证据链必备类别数
+    needsBusinessConfirmation: true
+  - key: work_order_days
+    type: number
+    default: 30
+    desc: 稽查工单处理时限（天）
+    needsBusinessConfirmation: true
+  - key: penalty_multiple
+    type: number
+    default: 1.0
+    desc: 追补电费倍数占位值，不代表任何法定倍数
+    needsBusinessConfirmation: true

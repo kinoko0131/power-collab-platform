@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.template.grid.audit-work-order",
+  "id": "pc.template.grid.audit-work-order",
+  "kind": "template",
+  "name": "稽查工单数据模板",
+  "version": "1.0.0",
+  "summary": "稽查工单字段定义、容量与电量偏差公式、判定阈值与脏数据清洗规则"
+}

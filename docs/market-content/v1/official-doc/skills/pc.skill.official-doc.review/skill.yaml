@@ -1,0 +1,50 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.official-doc.review
+name:
+  zh-CN: 公文校核
+version: 1.0.0
+summary:
+  zh-CN: 校核文种、称谓、序号、数字、附件与主送抄送，输出分级问题清单
+description:
+  zh-CN: 对国企公文做校核，检查文种误用、称谓、层次序号、数字用法、附件与主送抄送、密级与紧急程度，输出分级问题清单，不改写全文。
+whenToUse:
+  - 校核已写好公文的文种、称谓与层次序号
+  - 检查数字用法、附件说明与主送抄送
+  - 发文前做格式与要素的逐项核对
+  - 输出分级问题清单而不改写全文
+whenNotToUse:
+  - 从零起草公文时用公文起草
+  - 需要改写正文措辞而非列问题时转人工编辑
+  - 把会议记录整理成纪要时用会议纪要
+scope:
+  - market
+defaultScope: market
+tags:
+  - 公文
+  - 校核
+  - 核稿
+  - 格式
+  - 数字用法
+category: doc
+classification: internal
+inputs:
+  - name: document
+    type: string
+    required: true
+    desc: 待校核公文全文
+  - name: checklist
+    type: string
+    required: false
+    desc: 本单位校核要点或历史问题清单
+outputs:
+  - name: issues
+    type: markdown
+    desc: 分级问题清单，分必改、建议、提示三级
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example

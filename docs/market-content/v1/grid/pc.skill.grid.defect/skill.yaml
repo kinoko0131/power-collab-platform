@@ -1,0 +1,120 @@
+# 依据 docs/spec/24-Skills规范.md §2；signature 待发布密钥注入，源资产不伪造。
+# 配置项事实源：本文件 config[]。SKILL.md 中的表格仅保留键名与用途，默认值仅作未配置示例。
+schemaVersion: "1.0"
+id: pc.skill.grid.defect
+name:
+  zh-CN: 设备缺陷与隐患分析
+version: 1.0.0
+summary:
+  zh-CN: 对供电设备缺陷做危急/严重/一般三级定级，给出消缺时限引用、处置建议与闭环复验要求
+description:
+  zh-CN: 依据设备类型、电压等级、可测现象与历史记录对供电设备缺陷做危急/严重/一般三级定级，同时输出处置建议、闭环与复验要求。时限等业务参数统一从 config 读取，未配置时使用示例默认值并标注“示例值，需业务确认”，不表述为法定时限。
+whenToUse:
+  - 对设备缺陷做危急、严重、一般三级定级
+  - 判断缺陷是否需立即管控与临时处置
+  - 给出消缺时限、闭环与复验要求
+  - 复核存量缺陷台账的定级一致性
+whenNotToUse:
+  - 只做缺陷数量汇总时改用缺陷台账模板
+  - 涉及工作票与现场安全措施时改用安规核对
+  - 需要停电影响与时户数分析时改用停电计划编排
+scope:
+  - market
+defaultScope: market
+tags:
+  - 缺陷
+  - 定级
+  - 消缺
+  - 闭环
+  - 复验
+  - 设备
+  - 台账
+category: data
+classification: L2
+inputs:
+  - name: defect_id
+    type: string
+    required: false
+    desc: 缺陷单号，新建时可空
+  - name: device_id
+    type: string
+    required: true
+    desc: 设备唯一标识与调度/台账名称
+  - name: voltage_level
+    type: string
+    required: true
+    desc: 电压等级，如 110kV/35kV/10kV/0.4kV
+  - name: device_type
+    type: string
+    required: true
+    desc: 设备类型，如变压器/断路器/隔离开关/线路/电缆/避雷器/保护装置
+  - name: phenomenon
+    type: string
+    required: true
+    desc: 现场可见、可测的现象，如渗漏、放电、过热、越限、拒动
+  - name: measured_values
+    type: json
+    required: false
+    desc: 油位、压力、温度、绝缘电阻、直阻、局放等实测值及单位
+  - name: discover_time
+    type: string
+    required: true
+    desc: 发现时间（含时区）
+  - name: load_state
+    type: string
+    required: false
+    desc: 当前负荷、是否带病运行、是否已停运
+  - name: history
+    type: json
+    required: false
+    desc: 同设备历史缺陷、处理记录与复役时间
+outputs:
+  - name: grading
+    type: markdown
+    desc: 定级结论、命中条件、风险与处置建议
+  - name: closure
+    type: markdown
+    desc: 消缺时限引用、闭环与复验要求
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: t_critical_h
+    type: number
+    default: 24
+    desc: 危急缺陷消缺时限（小时）
+    needsBusinessConfirmation: true
+  - key: t_serious_d
+    type: number
+    default: 7
+    desc: 严重缺陷消缺时限（天）
+    needsBusinessConfirmation: true
+  - key: t_general_d
+    type: number
+    default: 30
+    desc: 一般缺陷消缺时限（天）
+    needsBusinessConfirmation: true
+  - key: t_overdue_warn_h
+    type: number
+    default: 12
+    desc: 超期预警提前时长（小时）
+    needsBusinessConfirmation: true
+  - key: repeat_window_months
+    type: number
+    default: 12
+    desc: 重复缺陷统计窗口（月）
+    needsBusinessConfirmation: true
+  - key: repeat_limit
+    type: number
+    default: 2
+    desc: 窗口内允许的重复缺陷次数
+    needsBusinessConfirmation: true
+  - key: data_completeness_min
+    type: number
+    default: 95
+    desc: 关键字段完整率下限（百分比）
+    needsBusinessConfirmation: true

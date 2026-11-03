@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.template.grid.outage-stats",
+  "id": "pc.template.grid.outage-stats",
+  "kind": "template",
+  "name": "停电统计数据分析模板",
+  "version": "1.0.0",
+  "summary": "停电记录字段定义、时户数与计划刚性公式、判定阈值与脏数据清洗规则"
+}

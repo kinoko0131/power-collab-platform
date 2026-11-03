@@ -1,0 +1,8 @@
+{
+  "id": "pc.skill.scheme",
+  "packageId": "pc.skill.scheme",
+  "name": "专项/技术方案",
+  "version": "1.0.0",
+  "summary": "按现状、问题、目标、措施、里程碑、风险、预算七段起草方案底稿",
+  "kind": "skill"
+}

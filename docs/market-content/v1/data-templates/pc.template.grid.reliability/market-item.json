@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.template.grid.reliability",
+  "id": "pc.template.grid.reliability",
+  "kind": "template",
+  "name": "可靠性指标数据模板",
+  "version": "1.0.0",
+  "summary": "可靠性事件字段定义、SAIDI/SAIFI/CAIDI/ASAI 公式、口径校验与脏数据清洗规则"
+}

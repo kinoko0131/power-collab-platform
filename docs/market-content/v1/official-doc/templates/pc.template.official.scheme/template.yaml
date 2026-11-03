@@ -1,0 +1,121 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1（内容层元数据，作者写）
+schemaVersion: "1.0"
+id: pc.template.official.scheme
+name:
+  zh-CN: 专项/技术方案模板
+version: 1.0.0
+summary:
+  zh-CN: 按现状、问题、目标、措施、里程碑、风险、预算七段展开的方案骨架
+description:
+  zh-CN: 专项或技术方案骨架，按现状、问题、目标、措施、里程碑、风险、预算七段展开；问题区分已证实与待核实，预算缺依据一律标待补。
+category:
+  primary: TPL-C-03
+  secondary: [TPL-F-01]
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+inputs:
+  - name: scheme_name
+    type: string
+    required: true
+    desc: 方案名称与适用专项
+outputs:
+  - name: document
+    type: markdown
+    desc: 按骨架填写的公文或方案正文
+variables:
+  - key: scheme_name
+    label:
+      zh-CN: 方案名称
+    type: text
+    required: true
+    placeholder: "如：迎峰度夏专项方案"
+  - key: dept
+    label:
+      zh-CN: 编制单位
+    type: dept
+    required: true
+  - key: prepare_date
+    label:
+      zh-CN: 编制日期
+    type: date
+    required: true
+    help: "格式 YYYY-MM-DD"
+  - key: version
+    label:
+      zh-CN: 版本
+    type: text
+    required: true
+    placeholder: "如：V0.1 底稿"
+  - key: summary
+    label:
+      zh-CN: 方案摘要
+    type: text
+    required: true
+    placeholder: "问题、范围、措施、目标、投资、周期"
+  - key: current_state
+    label:
+      zh-CN: 现状
+    type: text
+    required: true
+    placeholder: "设备/系统现状与管理现状"
+    help: "注明数据来源与时点"
+  - key: problems
+    label:
+      zh-CN: 存在问题
+    type: table
+    required: true
+    columns: [问题, 状态（已证实/待核实）, 依据]
+    help: "列：问题、状态（已证实/待核实）、依据"
+  - key: targets
+    label:
+      zh-CN: 目标与指标
+    type: table
+    required: true
+    columns: [指标, 基线, 目标值, 统计口径, 完成时限]
+    help: "列：指标、基线、目标值、统计口径、完成时限"
+  - key: measures
+    label:
+      zh-CN: 措施与责任
+    type: table
+    required: true
+    columns: [措施, 对应问题, 责任部门, 完成标准]
+    help: "列：措施、对应问题、责任部门、完成标准"
+  - key: milestones
+    label:
+      zh-CN: 里程碑
+    type: table
+    required: true
+    columns: [阶段, 起止, 交付物, 检查方式]
+    help: "列：阶段、起止、交付物、检查方式"
+  - key: risks
+    label:
+      zh-CN: 风险与应对
+    type: table
+    required: true
+    columns: [风险, 触发条件, 影响, 应对, 责任人]
+    help: "列：风险、触发条件、影响、应对、责任人"
+  - key: budget
+    label:
+      zh-CN: 预算与资源
+    type: table
+    required: true
+    columns: [费用项, 金额, 含税口径, 资金来源, 测算依据]
+    help: "列：费用项、金额、含税口径、资金来源、测算依据"
+  - key: acceptance
+    label:
+      zh-CN: 验收标准
+    type: text
+    required: true
+    placeholder: "指标类、资料类、现场类"
+  - key: approvals
+    label:
+      zh-CN: 审批前置条件
+    type: text
+    required: true
+    placeholder: "停电、并网、消防、环保、网络安全、采购"
+renderEngine: md-v1
+tags: [专项方案, 技术方案, 里程碑, 风险]
+changeNote: v1 初始版本，由散装骨架转为正式模板资产

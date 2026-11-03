@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.grid.outage-plan",
+  "id": "pc.skill.grid.outage-plan",
+  "kind": "skill",
+  "name": "停电计划编制与影响分析",
+  "version": "1.0.0",
+  "summary": "计算时户数、识别重复停电、校核用户告知与计划刚性，输出停电计划的影响分析与发布前结论"
+}

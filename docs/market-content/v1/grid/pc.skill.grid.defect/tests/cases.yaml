@@ -1,0 +1,71 @@
+# 触发用例：依据 docs/spec/24-Skills规范.md §2.4。
+# 共 8 条，trigger 4 / no-trigger 4；judge 由 §3.3 打分器输出比对，no-trigger 要求 score < 0.6。
+# no-trigger 中 N-02、N-03 针对同批次其它 skill（safety / outage-plan）的领域。
+cases:
+  - id: "T-01"
+    kind: trigger
+    input: "二号主变本体渗油，油位掉到下限以下了，你看这是大毛病还是小毛病？"
+    expect:
+      skill: pc.skill.grid.defect
+      matchedRule: whenToUse[0]
+    judge: "score>=0.6 && matchedRule=='whenToUse[0]'"
+
+  - id: "T-02"
+    kind: trigger
+    input: "这台断路器分闸时间比上次慢了二十毫秒，要不要马上停电处理、先做临时管控？"
+    expect:
+      skill: pc.skill.grid.defect
+      matchedRule: whenToUse[1]
+    judge: "score>=0.6 && matchedRule=='whenToUse[1]'"
+
+  - id: "T-03"
+    kind: trigger
+    input: "避雷器计数器动作三次了，消缺时间怎么定，修完谁来复验？"
+    expect:
+      skill: pc.skill.grid.defect
+      matchedRule: whenToUse[2]
+    judge: "score>=0.6 && matchedRule=='whenToUse[2]'"
+
+  - id: "T-04"
+    kind: trigger
+    input: "去年所里的缺陷台账，同一个毛病有的写严重有的写一般，帮我按规矩重新过一遍。"
+    expect:
+      skill: pc.skill.grid.defect
+      matchedRule: whenToUse[3]
+    judge: "score>=0.6 && matchedRule=='whenToUse[3]'"
+
+  - id: "N-01"
+    kind: no-trigger
+    input: "把这个月全所缺陷条数按台区统计出来，做个表就行。"
+    expect:
+      skill: pc.skill.grid.defect
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "只要数量汇总，不涉及定级、消缺时限与复验判定，属缺陷台账统计。"
+
+  - id: "N-02"
+    kind: no-trigger
+    input: "明天换柱上开关，第一种工作票帮我看看缺哪几项、能不能开工。"
+    expect:
+      skill: pc.skill.grid.defect
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "对象是工作票票面与安全措施，属两票三制核对，不是设备缺陷定级。"
+
+  - id: "N-03"
+    kind: no-trigger
+    input: "下周三这条线停电检修，帮我把停电范围和时户数算一下，提前几天通知客户。"
+    expect:
+      skill: pc.skill.grid.defect
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "要的是停电影响、时户数与告知合规，属停电计划编排，不产出缺陷结论。"
+
+  - id: "N-04"
+    kind: no-trigger
+    input: "这些缺陷我要写个情况说明报领导，帮我按公文格式排一下。"
+    expect:
+      skill: pc.skill.grid.defect
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "只涉及文书排版与措辞，不做等级判定与时限引用。"

@@ -1,0 +1,8 @@
+{
+  "id": "pc.template.official.report",
+  "packageId": "pc.template.official.report",
+  "name": "报告模板",
+  "version": "1.0.0",
+  "summary": "向上级汇报工作或答复询问的报告骨架",
+  "kind": "template"
+}

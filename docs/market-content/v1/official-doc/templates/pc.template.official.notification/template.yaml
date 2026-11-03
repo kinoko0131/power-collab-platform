@@ -1,0 +1,111 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1（内容层元数据，作者写）
+schemaVersion: "1.0"
+id: pc.template.official.notification
+name:
+  zh-CN: 通知模板
+version: 1.0.0
+summary:
+  zh-CN: 发布事项、传达要求或安排事务的通知骨架
+description:
+  zh-CN: 通知类公文骨架，含版头要素、正文层次、报送要求与执行要求；文号、签发人、印发日期保持待填，不由起草人自编。
+category:
+  primary: TPL-C-01
+  secondary: [TPL-F-01]
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+inputs:
+  - name: matter
+    type: string
+    required: true
+    desc: 通知事由
+outputs:
+  - name: document
+    type: markdown
+    desc: 按骨架填写的公文或方案正文
+variables:
+  - key: issuing_org
+    label:
+      zh-CN: 发文机关全称
+    type: text
+    required: true
+    placeholder: "如：XX供电公司"
+    help: "与印章名称一致"
+  - key: matter
+    label:
+      zh-CN: 事由
+    type: text
+    required: true
+    placeholder: "单一事项"
+    help: "标题只写一个事由"
+  - key: addressee
+    label:
+      zh-CN: 主送机关全称
+    type: text
+    required: true
+    placeholder: "多个用顿号分隔"
+    help: "写全称或规范化简称"
+  - key: purpose
+    label:
+      zh-CN: 目的
+    type: text
+    required: true
+    placeholder: "为什么发这份通知"
+    help: "不超过 3 句"
+  - key: basis
+    label:
+      zh-CN: 依据
+    type: text
+    required: true
+    placeholder: "依据文件或会议决定全称"
+    help: "写全称与文号"
+  - key: time_range
+    label:
+      zh-CN: 起止时间
+    type: text
+    required: true
+    placeholder: "如：2026-06-01 至 2026-06-30"
+    help: "精确到日"
+  - key: scope
+    label:
+      zh-CN: 范围与对象
+    type: text
+    required: true
+    placeholder: "单位、部门、班组、站点"
+    help: "是否含外协单位"
+  - key: actions
+    label:
+      zh-CN: 具体动作
+    type: table
+    required: true
+    columns: [动作, 完成标准]
+    help: "列：动作、完成标准"
+  - key: report_requirement
+    label:
+      zh-CN: 报送要求
+    type: text
+    required: true
+    placeholder: "报什么、报给谁、何时截止"
+  - key: lead_dept
+    label:
+      zh-CN: 牵头部门
+    type: dept
+    required: true
+    help: "落实责任"
+  - key: contact_person
+    label:
+      zh-CN: 联系人
+    type: person
+    required: true
+  - key: attachments
+    label:
+      zh-CN: 附件
+    type: table
+    required: false
+    columns: [附件名称, 份数]
+    help: "列：附件名称、份数"
+renderEngine: md-v1
+tags: [公文, 通知, 下行文]
+changeNote: v1 初始版本，由散装骨架转为正式模板资产

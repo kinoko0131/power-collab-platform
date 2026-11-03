@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.ppt.training",
+  "id": "pc.skill.ppt.training",
+  "kind": "skill",
+  "name": "业务培训课件（班组/供电所）",
+  "version": "1.0.0",
+  "summary": "按目标—核心方法—关键数字—易混对比—流程—易错—演练—考核组织班组/供电所培训课件与讲师脚本"
+}

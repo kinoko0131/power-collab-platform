@@ -1,0 +1,54 @@
+# 触发用例：4 应触发 + 4 不应触发；input 为真实业务口语，不含技能名与元指令
+cases:
+  - id: "P-01"
+    kind: trigger
+    input: "省公司下了个安全专项整治通知，全文在这，看看我们单位要干哪些事"
+    expect:
+      skill: pc.skill.policy-brief
+      matchedRule: whenToUse[0]
+  - id: "P-02"
+    kind: trigger
+    input: "这份文件里哪些是必须做的、哪些只是鼓励，帮我们分一下"
+    expect:
+      skill: pc.skill.policy-brief
+      matchedRule: whenToUse[1]
+  - id: "P-03"
+    kind: trigger
+    input: "上级要求6月底前完成排查，帮我们落实到部门和时限"
+    expect:
+      skill: pc.skill.policy-brief
+      matchedRule: whenToUse[2]
+  - id: "P-04"
+    kind: trigger
+    input: "这个文件跟我们单位关系不大，你帮我们看看哪几条不用执行"
+    expect:
+      skill: pc.skill.policy-brief
+      matchedRule: whenToUse[3]
+  - id: "P-05"
+    kind: no-trigger
+    input: "把这份上级文件改写成我们单位的通知发下去"
+    expect:
+      skill: pc.skill.policy-brief
+      matchedRule: null
+    reason: "诉求是起草下发通知，不是解读与任务拆解"
+  - id: "P-06"
+    kind: no-trigger
+    input: "把这份文件翻成英文给外方看"
+    expect:
+      skill: pc.skill.policy-brief
+      matchedRule: null
+    reason: "诉求是翻译，不涉及条款适用判断"
+  - id: "P-07"
+    kind: no-trigger
+    input: "根据这份文件写个总结，汇报我们落实情况"
+    expect:
+      skill: pc.skill.policy-brief
+      matchedRule: null
+    reason: "产出是工作总结，不是落实清单"
+  - id: "P-08"
+    kind: no-trigger
+    input: "把这份文件的要点摘成三条发群里"
+    expect:
+      skill: pc.skill.policy-brief
+      matchedRule: null
+    reason: "只要求摘要，不要求区分强制/倡导或落实责任"

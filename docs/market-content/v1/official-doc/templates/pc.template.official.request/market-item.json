@@ -1,0 +1,8 @@
+{
+  "id": "pc.template.official.request",
+  "packageId": "pc.template.official.request",
+  "name": "请示模板",
+  "version": "1.0.0",
+  "summary": "向上级请求指示或批准的一文一事请示骨架",
+  "kind": "template"
+}

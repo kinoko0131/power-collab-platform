@@ -1,0 +1,8 @@
+{
+  "id": "pc.skill.official-doc.review",
+  "packageId": "pc.skill.official-doc.review",
+  "name": "公文校核",
+  "version": "1.0.0",
+  "summary": "校核文种、称谓、序号、数字、附件与主送抄送，输出分级问题清单",
+  "kind": "skill"
+}

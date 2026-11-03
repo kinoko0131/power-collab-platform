@@ -1,0 +1,127 @@
+# 依据 docs/spec/24-Skills规范.md §2；signature 待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.grid.outage-plan
+name:
+  zh-CN: 停电计划编排与合规校验
+version: 1.0.0
+summary:
+  zh-CN: 按时段累计时户数，识别重复停电与计划刚性风险，校验提前告知与告知内容完整性
+description:
+  zh-CN: 对计划检修、临时停电与故障停电按分段累计时户数，识别重复停电、计划变更与临时停电占比风险，校验提前告知天数与告知内容完整性。业务阈值统一从 config 读取，未配置时使用示例默认值并标注“示例值，需业务确认”。
+whenToUse:
+  - 编排计划停电并按时段计算时户数
+  - 识别重复停电与计划刚性风险
+  - 核对停电提前告知与告知内容完整性
+  - 评估停电计划变更与临时停电占比
+whenNotToUse:
+  - 只统计停电次数与时户数时改用停电统计模板
+  - 分析设备缺陷时改用缺陷定级
+  - 核对工作票与现场安全措施时改用安规核对
+scope:
+  - market
+defaultScope: market
+tags:
+  - 停电
+  - 时户数
+  - 重复停电
+  - 告知
+  - 计划刚性
+  - 供电服务
+category: other
+classification: L2
+inputs:
+  - name: plan_type
+    type: string
+    required: true
+    desc: 计划检修/临时停电/故障停电/限电/带电作业
+  - name: outage_object
+    type: string
+    required: true
+    desc: 线路、台区、变电站、母线等停电对象
+  - name: voltage_level
+    type: string
+    required: true
+    desc: 电压等级
+  - name: segments
+    type: json
+    required: true
+    desc: 每段起止时间、户数与户数口径
+  - name: affected_users
+    type: number
+    required: true
+    desc: 停电户数，须注明口径
+  - name: user_unit
+    type: string
+    required: true
+    desc: 低压用户/计量点/户表/重要用户
+  - name: important_users
+    type: json
+    required: false
+    desc: 医院、学校、政府、危化、数据中心等重要用户
+  - name: notify_time
+    type: string
+    required: false
+    desc: 实际告知时间
+  - name: reason
+    type: string
+    required: true
+    desc: 检修/改造/消缺/业扩/市政等原因
+  - name: history_outages
+    type: json
+    required: false
+    desc: 同一对象在滚动窗口内的历史停电记录
+outputs:
+  - name: summary
+    type: markdown
+    desc: 计划摘要与时户数计算表
+  - name: compliance
+    type: markdown
+    desc: 重复停电识别与告知合规判定
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: notify_lead_days
+    type: number
+    default: 7
+    desc: 计划停电提前告知天数要求
+    needsBusinessConfirmation: true
+  - key: repeat_window_months
+    type: number
+    default: 12
+    desc: 重复停电统计窗口（月）
+    needsBusinessConfirmation: true
+  - key: repeat_limit
+    type: number
+    default: 2
+    desc: 窗口内允许的停电次数
+    needsBusinessConfirmation: true
+  - key: thc_limit
+    type: number
+    default: 1000
+    desc: 单次或月度时户数上限（户·小时）
+    needsBusinessConfirmation: true
+  - key: plan_exec_rate_target
+    type: number
+    default: 95
+    desc: 计划执行率目标（百分比）
+    needsBusinessConfirmation: true
+  - key: temp_outage_ratio_max
+    type: number
+    default: 10
+    desc: 临时停电占比上限（百分比）
+    needsBusinessConfirmation: true
+  - key: change_rate_max
+    type: number
+    default: 10
+    desc: 计划变更率上限（百分比）
+    needsBusinessConfirmation: true
+  - key: data_completeness_min
+    type: number
+    default: 95
+    desc: 关键字段完整率下限（百分比）
+    needsBusinessConfirmation: true

@@ -1,0 +1,54 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.meeting-minutes
+name:
+  zh-CN: 会议纪要
+version: 1.0.0
+summary:
+  zh-CN: 区分讨论与决议，逐项落实责任人、时限和交付证据，形成待办闭环
+description:
+  zh-CN: 把会议速记、转写或零散记录整理为国企会议纪要，区分讨论意见与议定事项，逐项落实责任部门、责任人和完成时限，形成可跟踪的待办闭环。
+whenToUse:
+  - 把会议速记或转写整理成会议纪要
+  - 区分会议讨论意见与最终议定事项
+  - 为议定事项逐项落实责任部门与时限
+  - 把会议结论整理成可督办的待办清单
+whenNotToUse:
+  - 起草对外公文而非会议纪要时用公文起草
+  - 只有会议议程、没有讨论记录时先补齐记录
+  - 需要录音转写本身时先用转写工具
+scope:
+  - market
+defaultScope: market
+tags:
+  - 会议纪要
+  - 议定事项
+  - 待办
+  - 督办
+  - 闭环
+category: meeting
+classification: internal
+inputs:
+  - name: transcript
+    type: string
+    required: true
+    desc: 会议速记、转写文本或零散记录
+  - name: attendees
+    type: string
+    required: false
+    desc: 参会人员、所属部门与主持角色
+  - name: agenda
+    type: string
+    required: false
+    desc: 会议议程或议题清单
+outputs:
+  - name: minutes
+    type: markdown
+    desc: 会议纪要，含议定事项与待办台账
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example

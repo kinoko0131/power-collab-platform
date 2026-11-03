@@ -1,0 +1,55 @@
+# 依据 docs/spec/24-Skills规范.md §2.4；8 条 = 4 trigger + 4 no-trigger。
+# 用例刻意写成业务口语，不含 skill 名与“请调用”类元指令，避免用元指令测触发。
+cases:
+  - id: T-01
+    kind: trigger
+    input: 周五要给供电所讲两票办理，两个小时，帮我做个课件
+    expect:
+      skill: pc.skill.ppt.training
+      matchedRule: whenToUse[0]
+  - id: T-02
+    kind: trigger
+    input: 教材和考核题都在这，帮我把内容和目标、考核对上
+    expect:
+      skill: pc.skill.ppt.training
+      matchedRule: whenToUse[1]
+  - id: T-03
+    kind: trigger
+    input: 班前培训只有两小时，内容太多，帮我压成课件并加点练习
+    expect:
+      skill: pc.skill.ppt.training
+      matchedRule: whenToUse[2]
+  - id: T-04
+    kind: trigger
+    input: 新员工老是把流程记错，帮我把易错点做成正误对比和演练题
+    expect:
+      skill: pc.skill.ppt.training
+      matchedRule: whenToUse[3]
+  - id: N-01
+    kind: no-trigger
+    input: 帮我写一份培训通知
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 要的是公文通知，不是课件与讲师脚本；PPT 与公文最易互误触发。
+  - id: N-02
+    kind: no-trigger
+    input: 帮我查一下台区线损率怎么算
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 是公式知识问答，不产出课件页序、目标与考核对齐。
+  - id: N-03
+    kind: no-trigger
+    input: 下周三安全日活动，帮我做个宣讲课件
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 属安全日活动宣讲，应触发同批的安全日 Skill；本 Skill 面向业务技能培训。
+  - id: N-04
+    kind: no-trigger
+    input: 帮我把这个线路改造项目的立项汇报框架搭一下
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 属项目立项/可研汇报，应触发同批的立项 Skill；不是培训课件。

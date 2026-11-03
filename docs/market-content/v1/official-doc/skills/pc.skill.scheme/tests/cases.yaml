@@ -1,0 +1,54 @@
+# 触发用例：4 应触发 + 4 不应触发；input 为真实业务口语，不含技能名与元指令
+cases:
+  - id: "S-01"
+    kind: trigger
+    input: "迎峰度夏快到了，帮我写个台区重过载治理方案"
+    expect:
+      skill: pc.skill.scheme
+      matchedRule: whenToUse[0]
+  - id: "S-02"
+    kind: trigger
+    input: "领导要一份设备技改方案，要有目标、措施、工期和预算"
+    expect:
+      skill: pc.skill.scheme
+      matchedRule: whenToUse[1]
+  - id: "S-03"
+    kind: trigger
+    input: "把隐患排查发现的问题整理成一个整改实施方案"
+    expect:
+      skill: pc.skill.scheme
+      matchedRule: whenToUse[2]
+  - id: "S-04"
+    kind: trigger
+    input: "下个月要做网络安全演练，帮我搭个方案框架"
+    expect:
+      skill: pc.skill.scheme
+      matchedRule: whenToUse[3]
+  - id: "S-05"
+    kind: no-trigger
+    input: "写个通知，让各班组下周开始排查隐患"
+    expect:
+      skill: pc.skill.scheme
+      matchedRule: null
+    reason: "产出是通知，不是方案"
+  - id: "S-06"
+    kind: no-trigger
+    input: "把这个方案压缩成一页纸的汇报材料"
+    expect:
+      skill: pc.skill.scheme
+      matchedRule: null
+    reason: "已有方案，诉求是压缩改写而非起草"
+  - id: "S-07"
+    kind: no-trigger
+    input: "写一份请示申请方案里那笔改造费用"
+    expect:
+      skill: pc.skill.scheme
+      matchedRule: null
+    reason: "产出是请示公文，不是方案"
+  - id: "S-08"
+    kind: no-trigger
+    input: "整理一下这个项目的验收会议纪要"
+    expect:
+      skill: pc.skill.scheme
+      matchedRule: null
+    reason: "产出是会议纪要，不是方案"

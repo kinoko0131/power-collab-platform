@@ -1,0 +1,52 @@
+# 渲染结构测试：只判章节与字段是否齐全，不判语义质量
+cases:
+  - id: R-01
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      purpose: 示例文本
+      basis: 示例文本
+      time_range: 示例文本
+      scope: 示例文本
+      actions: [{动作: 示例, 完成标准: 示例}]
+      report_requirement: 示例文本
+      lead_dept: 安全监察部
+      contact_person: 张三
+      attachments: [{附件名称: 示例, 份数: 示例}]
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "purpose", "basis", "time_range", "scope", "actions", "report_requirement", "lead_dept", "contact_person"]
+      mustFlagMissing: []
+  - id: R-02
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      purpose: 示例文本
+      basis: 示例文本
+      time_range: 示例文本
+      scope: 示例文本
+      actions: [{动作: 示例, 完成标准: 示例}]
+      report_requirement: 示例文本
+      lead_dept: 安全监察部
+      contact_person: 张三
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "purpose", "basis", "time_range", "scope", "actions", "report_requirement", "lead_dept", "contact_person"]
+      mustFlagMissing: []
+  - id: R-03
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      purpose: 示例文本
+      basis: 示例文本
+      scope: 示例文本
+      report_requirement: 示例文本
+      lead_dept: 安全监察部
+      contact_person: 张三
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "purpose", "basis", "time_range", "scope", "actions", "report_requirement", "lead_dept", "contact_person"]
+      mustFlagMissing: ["time_range", "actions"]

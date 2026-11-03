@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.grid.line-loss",
+  "id": "pc.skill.grid.line-loss",
+  "kind": "skill",
+  "name": "线损四分异常诊断与治理建议",
+  "version": "1.0.0",
+  "summary": "按分区、分压、分线、分台区诊断线损异常，先校验数据可信度，再区分技术线损与管理线损并给出治理建议"
+}

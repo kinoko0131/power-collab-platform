@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.grid.defect",
+  "id": "pc.skill.grid.defect",
+  "kind": "skill",
+  "name": "设备缺陷与隐患分析",
+  "version": "1.0.0",
+  "summary": "对供电设备缺陷做危急/严重/一般三级定级，给出消缺时限引用、处置建议、闭环与复验要求"
+}
