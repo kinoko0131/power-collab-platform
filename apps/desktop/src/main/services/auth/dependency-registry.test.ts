@@ -1,0 +1,187 @@
+/**
+ * 依赖注册表：mode 优先级、非法形态、生产禁 mock、真实凭证校验。
+ *
+ * 作者：Sam（@sam）
+ */
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { DependencyRegistry, resolveIdentityDependency } from './dependency-registry.js';
+import type { Clock } from './types.js';
+
+const clock: Clock = {
+  now: (): number => 1_700_000_000_000,
+  sleep: async (): Promise<void> => Promise.resolve(),
+};
+
+const DEV = { ASTER_ENV: 'development' } as const;
+const REAL_CREDS = { appKey: 'real-app-key', appSecret: 'real-app-secret' } as const;
+const MODE_ENV = 'ASTER_DEP_IDP_DINGTALK_MODE';
+
+async function configManifest(mode: unknown): Promise<string> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-deps-'));
+  const file = path.join(dir, 'external-deps.manifest.json');
+  await writeFile(file, JSON.stringify({ dependencies: { 'idp.dingtalk': { mode } } }), 'utf8');
+  return file;
+}
+
+describe('mode 解析优先级', () => {
+  it('显式 mode > 环境变量 > 策略 > 设置 > 配置清单 > 清单默认 > 兜底', async () => {
+    const explicit = await resolveIdentityDependency({
+      mode: 'real',
+      env: { ...DEV, [MODE_ENV]: 'mock' },
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(explicit.mode).toBe('real');
+
+    const envWins = await resolveIdentityDependency({
+      env: { ...DEV, [MODE_ENV]: 'mock' },
+      policyMode: 'real',
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(envWins.mode).toBe('mock');
+
+    const policyWins = await resolveIdentityDependency({
+      env: DEV,
+      policyMode: 'real',
+      settingsMode: 'mock',
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(policyWins.mode).toBe('real');
+
+    const settingsWins = await resolveIdentityDependency({
+      env: DEV,
+      settingsMode: 'mock',
+      configManifestPath: await configManifest('real'),
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(settingsWins.mode).toBe('mock');
+
+    const configWins = await resolveIdentityDependency({
+      env: DEV,
+      configManifestPath: await configManifest('real'),
+      manifestMode: 'mock',
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(configWins.mode).toBe('real');
+
+    const manifestWins = await resolveIdentityDependency({
+      env: DEV,
+      manifestMode: 'mock',
+      defaultMode: 'real',
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(manifestWins.mode).toBe('mock');
+
+    // 无任何配置时，非生产环境默认 mock
+    const fallback = await resolveIdentityDependency({ env: DEV, clock });
+    expect(fallback.mode).toBe('mock');
+    expect(fallback.credentials.appKey).toBe('synthetic-dingtalk-v1-app-key');
+    expect(fallback.profileId).toBe('dingtalk-v1');
+    expect(fallback.org.orgName).toBe('合成测试组织');
+    expect(fallback.credentialFingerprint).toHaveLength(12);
+  });
+
+  it('生产环境兜底 real；显式 mock 被拒绝', async () => {
+    const prod = await resolveIdentityDependency({
+      env: { ASTER_ENV: 'production' },
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(prod.mode).toBe('real');
+    expect(prod.profileId).toBeNull();
+    expect(prod.org.orgId).toBeNull();
+
+    await expect(
+      resolveIdentityDependency({ mode: 'mock', env: { ASTER_ENV: 'production' }, clock }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+  });
+
+  it('deferred 与非法 mode → ASTER-DEP-MODE-ILLEGAL / CONTRACT-MISMATCH', async () => {
+    await expect(
+      resolveIdentityDependency({ mode: 'deferred', env: DEV, clock }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+
+    await expect(
+      resolveIdentityDependency({ env: { ...DEV, [MODE_ENV]: 'fake' }, clock }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-CONTRACT-MISMATCH' });
+
+    const invalidConfig = await configManifest('fake');
+    await expect(
+      resolveIdentityDependency({ env: DEV, configManifestPath: invalidConfig, clock }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-CONTRACT-MISMATCH' });
+  });
+});
+
+describe('真实凭证', () => {
+  it('缺 appId/appSecret → ASTER-DEP-CREDENTIAL-MISSING', async () => {
+    await expect(
+      resolveIdentityDependency({ mode: 'real', env: DEV, clock }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-CREDENTIAL-MISSING' });
+  });
+
+  it('显式凭证优先于环境变量，并影响指纹', async () => {
+    const envCreds = await resolveIdentityDependency({
+      mode: 'real',
+      env: {
+        ...DEV,
+        ASTER_DEP_IDP_DINGTALK_APP_ID: 'env-app',
+        ASTER_DEP_IDP_DINGTALK_APP_SECRET: 'env-secret',
+      },
+      clock,
+    });
+    expect(envCreds.credentials).toEqual({ appKey: 'env-app', appSecret: 'env-secret' });
+
+    const optionCreds = await resolveIdentityDependency({
+      mode: 'real',
+      env: {
+        ...DEV,
+        ASTER_DEP_IDP_DINGTALK_APP_ID: 'env-app',
+        ASTER_DEP_IDP_DINGTALK_APP_SECRET: 'env-secret',
+      },
+      appKey: 'option-app',
+      appSecret: 'option-secret',
+      clock,
+    });
+    expect(optionCreds.credentials.appKey).toBe('option-app');
+    expect(optionCreds.credentialFingerprint).not.toBe(envCreds.credentialFingerprint);
+  });
+});
+
+describe('profile 解析', () => {
+  it('profileId 环境变量生效；缺失 profile → PROFILE-NOT-FOUND', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-fixtures-'));
+    await expect(
+      resolveIdentityDependency({
+        env: { ...DEV, ASTER_DEP_IDP_DINGTALK_PROFILE: 'missing-profile' },
+        fixturesRoot: dir,
+        clock,
+      }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-PROFILE-NOT-FOUND' });
+  });
+});
+
+describe('DependencyRegistry.resolve', () => {
+  it('未知依赖 → CONTRACT-MISMATCH', () => {
+    const registry = new DependencyRegistry({ env: DEV, clock });
+    expect(() => registry.resolve('idp.other' as 'idp.dingtalk')).toThrowError(
+      expect.objectContaining({ code: 'ASTER-DEP-CONTRACT-MISMATCH' }),
+    );
+  });
+
+  it('已知依赖透传解析结果', async () => {
+    const registry = new DependencyRegistry({ env: DEV, clock });
+    const resolved = await registry.resolve('idp.dingtalk');
+    expect(resolved.depId).toBe('idp.dingtalk');
+    expect(resolved.mode).toBe('mock');
+  });
+});

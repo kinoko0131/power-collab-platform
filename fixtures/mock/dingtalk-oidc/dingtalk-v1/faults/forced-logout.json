@@ -1,0 +1,10 @@
+{
+  "id": "forced-logout",
+  "type": "response_override",
+  "match": { "method": "POST", "path": "/v1.0/oauth2/userAccessToken", "bodyMatch": { "grantType": "refresh_token" } },
+  "response": {
+    "status": 401,
+    "headers": { "content-type": "application/json" },
+    "body": { "code": "session_revoked", "message": "session revoked by administrator" }
+  }
+}

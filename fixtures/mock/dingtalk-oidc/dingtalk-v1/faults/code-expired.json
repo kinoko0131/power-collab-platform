@@ -1,0 +1,10 @@
+{
+  "id": "code-expired",
+  "type": "response_override",
+  "match": { "method": "POST", "path": "/v1.0/oauth2/userAccessToken" },
+  "response": {
+    "status": 400,
+    "headers": { "content-type": "application/json" },
+    "body": { "code": "invalid_grant", "message": "authorization code is expired or used" }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "id": "cancelled",
+  "type": "user_cancel",
+  "description": "用户在授权页取消，回环回调 error=access_denied（AUTH-2005）"
+}
