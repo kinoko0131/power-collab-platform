@@ -46,17 +46,13 @@ importers:
         version: 2.1.9(@types/node@22.10.2)
 
   apps/desktop:
-    dependencies:
+    devDependencies:
       '@aster/agent-runtime':
         specifier: workspace:*
         version: link:../../packages/agent-runtime
       '@aster/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      zod:
-        specifier: 3.25.76
-        version: 3.25.76
-    devDependencies:
       electron:
         specifier: 35.7.5
         version: 35.7.5
@@ -66,6 +62,9 @@ importers:
       esbuild:
         specifier: 0.24.2
         version: 0.24.2
+      zod:
+        specifier: 3.25.76
+        version: 3.25.76
 
   packages/agent-runtime:
     dependencies:
