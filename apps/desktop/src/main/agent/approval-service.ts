@@ -14,6 +14,7 @@
 import {
   createAppError,
   type AgentApproveRequest,
+  type AgentEventName,
   type ApprovalDecision,
   type ApprovalScope,
 } from '@aster/contracts';
@@ -59,6 +60,12 @@ export interface ApprovalGateway {
 
 export interface ApprovalServiceOptions {
   readonly emit: (input: AgentEventInput) => unknown;
+  /**
+   * 运行时事件发射器（可选）：装配根注入后，审批停点以
+   * `tool.approval_required` 这一 runtime 事件名发射，再由事件中心投影为
+   * `approval.requested`；未注入时退回 11 类直发，兼容既有测试。
+   */
+  readonly emitRuntime?: (name: AgentEventName, input: Omit<AgentEventInput, 'type'>) => unknown;
   readonly now?: () => number;
   readonly timeoutMs?: number;
   /** 新审批入队前判断是否存在可应答窗口；无窗口必须立即拒绝 */
@@ -86,6 +93,7 @@ function truncatePreview(preview: string): string {
 
 export class ApprovalService implements ApprovalGateway {
   readonly #emit: ApprovalServiceOptions['emit'];
+  readonly #emitRuntime: ApprovalServiceOptions['emitRuntime'];
   readonly #now: () => number;
   readonly #timeoutMs: number;
   readonly #hasAnswerer: () => boolean;
@@ -95,6 +103,7 @@ export class ApprovalService implements ApprovalGateway {
 
   constructor(options: ApprovalServiceOptions) {
     this.#emit = options.emit;
+    this.#emitRuntime = options.emitRuntime;
     this.#now = options.now ?? Date.now;
     this.#timeoutMs = options.timeoutMs ?? APPROVAL_TIMEOUT_MS;
     this.#hasAnswerer = options.hasAnswerer;
@@ -117,8 +126,7 @@ export class ApprovalService implements ApprovalGateway {
     const expiresAt = this.#now() + this.#timeoutMs;
     return new Promise<ApprovalOutcome>((resolve) => {
       const record = this.#createRecord(spec, expiresAt, resolve);
-      this.#emit({
-        type: 'approval.requested',
+      const packet = {
         sessionId: spec.sessionId,
         turnId: spec.turnId,
         traceId: spec.traceId,
@@ -131,7 +139,13 @@ export class ApprovalService implements ApprovalGateway {
           risk: spec.risk,
           preview: truncatePreview(spec.preview),
         },
-      });
+      };
+      if (this.#emitRuntime !== undefined) {
+        // 审批停点的真实 runtime 发射点：事件中心负责投影为 approval.requested
+        this.#emitRuntime('tool.approval_required', packet);
+      } else {
+        this.#emit({ type: 'approval.requested', ...packet });
+      }
 
       // 策略为 never/unknown、无可用 scope、无应答窗口：当场拒绝，不留下悬挂 Promise
       const immediateReason =

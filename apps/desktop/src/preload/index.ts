@@ -6,14 +6,10 @@
  *
  * 作者：Sam（@sam）
  */
-import {
-  IPC_CHANNEL_NAMES,
-  createAppError,
-  createTraceId,
-  type AsterBridge,
-} from '@aster/contracts';
+import { IPC_CHANNEL_NAMES, createAppError, createTraceId } from '@aster/contracts';
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import { createPreloadApi, type PreloadEventSource, type PreloadInvoke } from './api.js';
+import { createAsterBridge } from './bridge.js';
 
 const invoke: PreloadInvoke = (channelName: string, request: unknown): Promise<unknown> => {
   // 白名单来自契约登记表，任何未登记名称在到达 ipcRenderer 前就被拒绝
@@ -38,9 +34,8 @@ const api = createPreloadApi(invoke, events);
 
 /**
  * 桥形状按契约通道名对齐：`aster.v1.<domain>.<method>`。
- * 这里显式标注 AsterBridge 而不是 `as unknown as`，让 preload 少暴露一个通道
- * 在编译期就失败，而不是合体后静默落到 createUnavailableGateway()。
+ * 构造逻辑在 bridge.ts 中保持纯函数，编译器与运行时各有一道防线。
  */
-const bridge: AsterBridge = { v1: api };
+const bridge = createAsterBridge(api);
 
 contextBridge.exposeInMainWorld('aster', bridge);

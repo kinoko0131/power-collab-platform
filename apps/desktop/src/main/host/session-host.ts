@@ -1,16 +1,27 @@
 /**
- * 会话存储端口（K1 定义，K3 注入实现）。
+ * 会话存储端口（K1 真实实现）。
  *
- * K1 只负责把 `aster.v1.session.*` 通道接到一个明确的能力边界上：
- * - 端口存在时，handler 原样委托（解析后的参数已由契约校验）；
- * - 端口缺失时，handler 返回 `ASTER-SESSION-UNAVAILABLE`，与参数错误/内部错误区分。
- *
- * 这里刻意不提供内存兜底实现：会话的落库、迁移与清理归 K3，宿主层再写一份
- * 会形成第二套业务逻辑（spec/11 §3.4）。
+ * 事实：本分支 `packages/storage` 为空（只有 `.gitkeep`），K3 尚未提供会话表。
+ * 因此这里基于 `agent-state-store` 的真实 JSON 落盘实现四个会话方法，而不是留空接口：
+ * - `create` 同时写入会话索引与初始 TaskView（taskId 暂等于 sessionId）；；
+ * - `load` 真实读取任务记录并用 `TaskViewSchema` 校验，缺失返回 ASTER-SESSION-NOT-FOUND；
+ * - 存储损坏返回 ASTER-INTERNAL（不降级成“空视图”）。
+ * K3 合体后可用其存储实现替换本端口，通道契约保持不变。
  *
  * 作者：Sam（@sam）
  */
-import type { SessionInitialState, SessionSummary, TaskView } from '@aster/contracts';
+import { randomUUID } from 'node:crypto';
+import {
+  createAppError,
+  type SessionInitialState,
+  type SessionSummary,
+  type TaskView,
+} from '@aster/contracts';
+import {
+  AgentStateStoreError,
+  type AgentStateStore,
+  type SessionRecord,
+} from './agent-state-store.js';
 
 export interface SessionListResult {
   readonly sessions: readonly SessionSummary[];
@@ -48,4 +59,142 @@ export interface SessionPort {
   create(input: SessionCreateInput, signal: AbortSignal): Promise<SessionCreateResult>;
   rename(input: SessionRenameInput, signal: AbortSignal): Promise<SessionRenameResult>;
   load(input: SessionLoadInput, signal: AbortSignal): Promise<TaskView>;
+}
+
+export interface SessionHostOptions {
+  readonly store: AgentStateStore;
+  readonly now?: () => number;
+  readonly createId?: () => string;
+}
+
+/** 新的空任务视图：未产生计划，也无任何消息与审批 */
+function createInitialTaskView(taskId: string, title: string, at: number): TaskView {
+  return {
+    taskId,
+    title,
+    goal: '',
+    createdAt: at,
+    updatedAt: at,
+    runtimeStatus: 'created',
+    plan: null,
+    messages: [],
+    activities: [],
+    approvals: [],
+    preauth: null,
+    diff: null,
+    diffAppliedAt: null,
+    diffRevertedAt: null,
+    terminal: null,
+    summary: null,
+    pendingApproval: null,
+  };
+}
+
+function mapStoreError(error: unknown, traceId: string, channel: string): unknown {
+  if (error instanceof AgentStateStoreError) {
+    // 非法 id 归参数错误；JSON/结构损坏归内部错误，二者都不能伪装成“会话不存在”
+    return createAppError(
+      error.kind === 'invalid_id' ? 'ASTER-IPC-INVALID-ARGS' : 'ASTER-INTERNAL',
+      traceId,
+      { channel, reason: error.reason },
+    );
+  }
+  return error;
+}
+
+/** 创建真实会话端口；生产在装配根注入，K3 可用同接口替换 */
+export function createSessionHost(options: SessionHostOptions): SessionPort {
+  const now = options.now ?? Date.now;
+  const createId = options.createId ?? randomUUID;
+
+  async function loadSessions(traceId: string): Promise<SessionRecord[]> {
+    try {
+      return await options.store.readSessions();
+    } catch (error) {
+      throw mapStoreError(error, traceId, 'aster.v1.session.list');
+    }
+  }
+
+  return {
+    async list(signal) {
+      signal.throwIfAborted();
+      const sessions = await loadSessions('session-list');
+      return {
+        sessions: [...sessions]
+          .sort((left, right) => right.updatedAt - left.updatedAt)
+          .map((record) => ({
+            id: record.id,
+            name: record.name,
+            createdAt: record.createdAt,
+            updatedAt: record.updatedAt,
+          })),
+      };
+    },
+
+    async create(input, signal) {
+      signal.throwIfAborted();
+      const at = now();
+      const sessionId = `sess_${createId()}`;
+      const taskId = sessionId;
+      const turnId = `turn_${createId()}`;
+      const name = input.name ?? '新会话';
+      try {
+        const sessions = await options.store.readSessions();
+        await options.store.writeTask({
+          sessionId,
+          turnId,
+          view: createInitialTaskView(taskId, name, at),
+        });
+        await options.store.writeSessions([
+          ...sessions,
+          { id: sessionId, name, createdAt: at, updatedAt: at, taskId },
+        ]);
+      } catch (error) {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.create');
+      }
+      return { sessionId, state: { status: 'idle', lastTurnId: null } };
+    },
+
+    async rename(input, signal) {
+      signal.throwIfAborted();
+      const sessions = await loadSessions(input.traceId).catch((error: unknown) => {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.rename');
+      });
+      const target = sessions.find((record) => record.id === input.sessionId);
+      if (target === undefined) {
+        throw createAppError('ASTER-SESSION-NOT-FOUND', input.traceId, {
+          channel: 'aster.v1.session.rename',
+          sessionId: input.sessionId,
+        });
+      }
+      const at = now();
+      try {
+        await options.store.writeSessions(
+          sessions.map((record) =>
+            record.id === input.sessionId ? { ...record, name: input.name, updatedAt: at } : record,
+          ),
+        );
+      } catch (error) {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.rename');
+      }
+      return { sessionId: input.sessionId, name: input.name };
+    },
+
+    async load(input, signal) {
+      signal.throwIfAborted();
+      let record;
+      try {
+        record = await options.store.readTask(input.taskId);
+      } catch (error) {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.load');
+      }
+      if (record === null) {
+        throw createAppError('ASTER-SESSION-NOT-FOUND', input.traceId, {
+          channel: 'aster.v1.session.load',
+          taskId: input.taskId,
+        });
+      }
+      return record.view;
+    },
+  };
 }

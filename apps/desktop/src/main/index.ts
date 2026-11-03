@@ -120,10 +120,22 @@ async function start(): Promise<void> {
   // 事件中心：唯一的 M→R 投影出口；审批与模型增量都通过它推送
   const events = new AgentEventHub({ logger });
 
+  // 审批服务先于宿主创建：回合端口的 approval 停点需要注册等待
+  const approvalService = new ApprovalService({
+    emit: (input) => events.publish(input),
+    emitRuntime: (name, input) => events.publishRuntime(name, input),
+    hasAnswerer: () => events.hasSubscribers(),
+  });
+
   // 宿主装配：workspace/fs 走真实库；model 走 M3 网关并把 text.delta 投影到事件中心。
-  // settings/密钥端口由 K3 注入；未注入时 model.chat 如实返回 ASTER-SECRET-UNAVAILABLE。
+  // 会话/回合端口在这里实例化并注入，运行期不再返回 SESSION/AGENT-UNAVAILABLE。
+  const userData = app.getPath('userData');
   const host = createHostAdapters({
-    recentStorePath: path.join(app.getPath('userData'), 'recent-projects.json'),
+    recentStorePath: path.join(userData, 'recent-projects.json'),
+    agentStateRoot: path.join(userData, 'agent-state'),
+    checkpointRoot: path.join(userData, 'checkpoints'),
+    events,
+    approvals: approvalService,
     model: {
       emit: (input) => {
         events.publish(input);
@@ -134,11 +146,6 @@ async function start(): Promise<void> {
     },
   });
   hostAdapters = host;
-
-  const approvalService = new ApprovalService({
-    emit: (input) => events.publish(input),
-    hasAnswerer: () => events.hasSubscribers(),
-  });
 
   const window = createMainWindow({
     preloadPath,
@@ -166,7 +173,9 @@ async function start(): Promise<void> {
       host,
       approvals: approvalService,
       events,
-      // 会话/回合端口由 K3/M2 注入；未注入时通道返回可区分的不可用码
+      // 会话/回合端口在装配根注入：session.load / agent.runStep 等走真实实现
+      sessions: host.sessions,
+      turns: host.turns,
       pickFolder: async () => {
         if (mainWindow === null || mainWindow.isDestroyed()) {
           return null;

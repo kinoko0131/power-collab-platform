@@ -35,7 +35,7 @@ export type AgentPingRequest = z.infer<typeof agentPing.request>;
 
 /**
  * 提交一轮用户输入。返回 turnId，后续 plan/step/tool 事件都以该 turnId 归属。
- * K1 只负责通道与装配；Agent 运行时未接通时返回 ASTER-AGENT-UNAVAILABLE。
+ * 会话不存在时返回 ASTER-SESSION-NOT-FOUND（可区分，不再一律 AGENT-UNAVAILABLE）。
  */
 export const agentSend = defineIpcChannel({
   name: 'aster.v1.agent.send',
@@ -49,6 +49,7 @@ export const agentSend = defineIpcChannel({
   errorCodes: [
     'ASTER-IPC-INVALID-ARGS',
     'ASTER-TIMEOUT',
+    'ASTER-SESSION-NOT-FOUND',
     'ASTER-AGENT-UNAVAILABLE',
     'ASTER-INTERNAL',
   ],
@@ -70,6 +71,7 @@ export const agentCancel = defineIpcChannel({
   errorCodes: [
     'ASTER-IPC-INVALID-ARGS',
     'ASTER-TIMEOUT',
+    'ASTER-SESSION-NOT-FOUND',
     'ASTER-AGENT-UNAVAILABLE',
     'ASTER-INTERNAL',
   ],
@@ -188,9 +190,12 @@ export const agentApplyDiff = defineIpcChannel({
     'ASTER-IPC-INVALID-ARGS',
     'ASTER-TIMEOUT',
     'ASTER-AGENT-UNAVAILABLE',
+    'ASTER-WORKSPACE-UNTRUSTED',
+    'ASTER-FS-READ-ONLY',
     'ASTER-CKPT-NOT-FOUND',
     'ASTER-CKPT-CONFLICT',
     'ASTER-FS-CHANGED',
+    'ASTER-FS-PATCH-CONFLICT',
     'ASTER-INTERNAL',
   ],
   timeoutMs: 30_000,
@@ -213,6 +218,8 @@ export const agentRevertDiff = defineIpcChannel({
     'ASTER-IPC-INVALID-ARGS',
     'ASTER-TIMEOUT',
     'ASTER-AGENT-UNAVAILABLE',
+    'ASTER-WORKSPACE-UNTRUSTED',
+    'ASTER-FS-READ-ONLY',
     'ASTER-CKPT-NOT-FOUND',
     'ASTER-CKPT-ROLLBACK-FAILED',
     'ASTER-CKPT-CONFLICT',

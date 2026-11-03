@@ -52,6 +52,7 @@ import {
   upsertRecentProject,
   type SavedTextFile,
   type WorkspaceDescriptor,
+  type WorkspaceRoot,
   type WorkspaceWatcher,
   type WatchFactory,
   type WorkspaceWatchEvent,
@@ -104,6 +105,15 @@ export interface WorkspaceHost {
     watch(request: FsWatchRequest): Promise<unknown>;
     unwatch(request: FsUnwatchRequest): Promise<unknown>;
   };
+  /**
+   * 当前可写工作区（最近打开的一个）。Agent 回合端口据此做 diff/apply/revert，
+   * 未打开工作区时返回 null，由端口 fail-closed。
+   */
+  activeWorkspace(): {
+    readonly root: WorkspaceRoot;
+    readonly readOnly: boolean;
+    readonly trustState: WorkspaceDescriptor['trustState'];
+  } | null;
   dispose(): Promise<void>;
 }
 
@@ -429,6 +439,20 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
         await handle.watcher.close();
         return { ok: true } as const;
       },
+    },
+
+    activeWorkspace() {
+      // 取最近打开的描述符；没有打开过任何工作区时返回 null（不猜路径）
+      let latest: WorkspaceDescriptor | null = null;
+      for (const descriptor of descriptors.values()) {
+        if (latest === null || descriptor.openedAt > latest.openedAt) {
+          latest = descriptor;
+        }
+      }
+      if (latest === null) return null;
+      const root = latest.roots[0];
+      if (root === undefined) return null;
+      return { root, readOnly: latest.readOnly, trustState: latest.trustState };
     },
 
     async dispose() {

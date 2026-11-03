@@ -13,10 +13,33 @@ import {
   AGENT_EVENTS_CHANNEL,
   AgentPushEventSchema,
   createTraceId,
+  type AgentEventName,
   type AgentPushEvent,
   type AgentPushEventName,
 } from '@aster/contracts';
 import type { Logger } from '../lifecycle/logger.js';
+
+/**
+ * runtime 运行时事件（spec/12 §6.2）→ M→R 11 类事件的投影表。
+ *
+ * 硬约束：M→R 只允许契约里已存在的 11 个事件名，因此：
+ * - step.completed / step.failed 都投影为 step.finished（用 payload.status 区分停点）；
+ * - tool.approval_required 投影为 approval.requested；
+ * - diff.proposed / diff.applied / checkpoint.restored 投影为 tool.result；
+ * - task.completed → task.settled，turn.ended → turn.done。
+ * 运行时事件名本身不直接下发给 renderer，避免发明前端不认识的事件名。
+ */
+const RUNTIME_TO_PUSH: Partial<Record<AgentEventName, AgentPushEventName>> = {
+  'step.started': 'step.started',
+  'step.completed': 'step.finished',
+  'step.failed': 'step.finished',
+  'tool.approval_required': 'approval.requested',
+  'diff.proposed': 'tool.result',
+  'diff.applied': 'tool.result',
+  'checkpoint.restored': 'tool.result',
+  'task.completed': 'task.settled',
+  'turn.ended': 'turn.done',
+};
 
 /** 只暴露发送与存活判断，避免把 Electron WebContents 泄露到事件层 */
 export interface IpcEventSender {
@@ -117,6 +140,22 @@ export class AgentEventHub {
       payload: input.payload,
     };
     return this.#accept(event);
+  }
+
+  /**
+   * 接收 Agent 运行时的原始事件名，并按 RUNTIME_TO_PUSH 投影为 M→R 信封。
+   * 未登记映射的运行时事件直接丢弃（不发明前端不认识的事件名）。
+   */
+  publishRuntime(
+    name: AgentEventName,
+    input: Omit<AgentEventInput, 'type'>,
+  ): AgentPushEvent | null {
+    const type = RUNTIME_TO_PUSH[name];
+    if (type === undefined) {
+      this.#logger?.warn('agent.event_unmapped', { code: 'ASTER-INTERNAL', reason: name });
+      return null;
+    }
+    return this.publish({ type, ...input });
   }
 
   /**
