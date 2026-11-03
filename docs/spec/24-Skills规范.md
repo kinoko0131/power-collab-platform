@@ -1,8 +1,8 @@
 # 24 Skills 规范
 
 > 文档编号：24
-> 版本：v0.2
-> 状态：待评审（v0.2 按打包实测补“skill 是数据资产”的定位、安装语义与 `skills.load` 通路）
+> 版本：v0.3
+> 状态：待评审（v0.3 定死签名口径：以规范为准、`integrity` 子集与行格式、文件按字节原文入哈希、`signature.json` 字段必填性；修正 `type` 闭集）
 > 作者：Sam（@sam）
 > 日期：2026-11-02
 > 上游：`01-总PRD.md` §4.9、`23-插件SDK规范.md`
@@ -126,7 +126,7 @@
 
 - **`inputs`/`outputs` 的 `type` 是闭集**：`string | markdown | json | file`。新增取值必须走契约变更并在本节登记，实现不得自行接受其他值。
 - **`classification` 统一为 `L1–L4`**：旧词仅作兼容映射——`public→L1`、`internal→L2`、`secret→L3`、`confidential→L4`；新写一律用 `L1–L4`，映射表不参与新数据写入。
-- **签名字段名唯一为 `digest`**：`contentHash`（spec/23 旧名）与 `payloadHash`（spec/47 旧名）是同一字段的历史别名，本版起**全部废弃**；以 `packages/extension-host/src/signature.ts` 的实现为准，不反向改代码。
+- **签名字段名唯一为 `digest`**：`contentHash`（spec/23 旧名）与 `payloadHash`（spec/47 旧名）是同一字段的历史别名，本版起**全部废弃**。**字段名、覆盖范围与算序以本规范为准，不以实现现状为准**：`packages/extension-host/src/signature.ts` 目前只算 `manifest.json + entry`，与本规范 §2.5.2 及 spec/23 §6.2.1 的整包算序不一致，已登记为代码差距（spec/47 §2.5“代码缺口”）。**差距未消除前，Skill 内容不具备完整性保护**，不得用“实现如此”解释规范。
 
 ### 2.1 `whenToUse` 书写规则（可判定）
 
@@ -148,11 +148,14 @@
 | 项 | 规则 |
 |---|---|
 | 形式 | `pc.<type>.<domain>.<name>`，例：`pc.skill.official-doc.draft` |
-| `type` | `skill` / `template` / `ppt`（三类资产共用同一命名空间） |
+| `type` | 闭集 **`plugin` / `skill` / `template`**（三类资产共用同一命名空间）；`ppt` 等业务分类属于 `domain` 段，**不是** `type` |
+| `domain` | 业务域，如 `official-doc` / `ppt` / `grid`；同一 type 下可多域，例：`pc.skill.ppt.summary`、`pc.template.official-doc.quarterly-report` |
 | 长度/段数 | 总长 3–64 字符；段数 ≤ 5；每段 `[a-z][a-z0-9-]{1,62}` |
 | 唯一性 | 全局唯一，发布后不可改（沿用原约束，不放松） |
 
 **理由**：资产数量将从 11 个扩到 20+，纯短横线展平（如 `official-doc-draft-template`）无法表达"类型/领域/名称"层级，检索与授权都只能靠字符串约定；且后续必然再改一次，越晚改迁移成本越高。
+
+**`type` 口径修正（v0.13）**：`ppt` 曾被误写成 `type` 的第三个取值，但实际资产是 `pc.skill.ppt.*`——`ppt` 落在 **domain** 段。`type` 只剩三项（`plugin`/`skill`/`template`），与安装层 `kind` 同值；`domain` 才是业务域。按此修正，`pc.skill.ppt.summary` 合法，`pc.ppt.skill.summary` 不合法。
 
 **兼容性**：老 id 为纯短横线，段数为 1，仍被新正则匹配——属**放宽而非破坏**，无需迁移既有 id；新正则同样不接受段首连字符与空段。
 
@@ -176,6 +179,8 @@ cases:
 | `judge` | 是 | **可执行判据**：阈值或规则 ID（`score>=0.6`、`matchedRule=='whenToUse[0]'`），由 §3 打分器输出比对；禁止写成"感觉合适"这类不可判定的描述 |
 
 **判定依据**：`judge` 为真即该条 PASS；`kind=no-trigger` 要求 `score < 阈值`。用例数 ≥ 8，且 `trigger` / `no-trigger` 各 ≥ 3；缺字段、`kind` 越界、`judge` 不可执行 → 校验失败（PKG-003）。
+
+**template 不适用本节（v0.13）**：模板没有 `whenToUse`，不参与自动触发，也就没有可执行的触发 `judge`。template 改走 spec/26 §3.1 的 `tests/render-cases.yaml`（渲染测试）；**两者不共用 `judge`，也不共用字段名**，不得把 skill 的 `score>=0.6` 套到模板上。
 
 ### 2.5 包根 `manifest.json` 与 `skill.yaml` 的职责分工
 
@@ -223,8 +228,10 @@ cases:
 
 **防哈希自指（写死）**：`digest` 覆盖含 `manifest.json` 的全部文件；若 `integrity.hash` 也覆盖 `manifest.json`，则 manifest 需要包含自身哈希，不可解。因此：
 
-- `integrity.hash` = 除 `manifest.json` 与 `signature.json` 外全部文件按 §6.2.1 算序计算的 sha256（只证明内容文件）
-- `digest`（`signature.json` 内）= 除 `signature.json` 外全部文件（**含 `manifest.json`**）的 sha256，是最终签名对象
+- `integrity.hash` 的子集 = **排除 `manifest.json` 与 `signature.json` 后的全部内容文件**；**沿用与 `digest` 完全相同的行格式**：按相对路径 UTF-8 字节序升序，单项 `sha256(relPath + "\0" + 文件字节)`，清单项 `relPath + "\0" + <hex> + "\n"`，终值 `hex(sha256(全部清单项按序拼接))`；值写作 **`sha256:<hex>`**（与 `digest` 同格式）。**理由**：只拼 hex 不含路径，会让“换名/增删同名文件”不改变 `integrity`，等于给完整性校验留后门；两套名单格式不一致则打包与验签各算各的，全部包验签失败。
+- `digest`（`signature.json` 内）= 除 `signature.json` 外全部文件（**含 `manifest.json`**）按同一算序计算的 sha256，值同为 `sha256:<hex>`，是最终签名对象。
+
+**入哈希的是字节原文，不做 JSON 规范化（写死）**：`manifest.json` 与其它文件一样，按 zip 内**原始字节**参与 `integrity` 与 `digest`——不按键排序、不去空白、不重写换行。理由：`digest` 必须是“交付物字节”的纯函数，验签只依赖 zip 内容而不依赖解析器；一旦对 manifest 先做规范化，安装器解析出的对象与签名时构造的对象在重复键、数字格式、Unicode 转义上稍有差异，就会出现“哈希相同、语义不同”。规范化只用于**签名载荷 JSON**（见 spec/23 §6.2），不用于文件。
 
 打包顺序写死：内容文件 → 计算 `integrity` → 注入 `manifest.json` → 计算 `digest` → 生成 `signature.json` → 离线私钥签名。
 
@@ -460,3 +467,4 @@ L0 超限淘汰顺序：`org` 未授权 → `classification` 高于用户密级 
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 目录/元数据、渐进加载与打分、冲突、企业分发、质量清单 | Sam（@sam） |
 | v0.2 | 2026-11-04 | 资产类型三分（skill 是数据资产，不可 invoke）；§2.5.1 安装语义（落盘/登记/整包验签/升级回滚）；§2.5.2 skill `manifest.json` 字段表与 `integrity` 由打包脚本注入（防哈希自指）；§3.5 `skills.load` 通路与两个错误码；§1.1 template 包布局 | Sam（@sam） |
+| v0.3 | 2026-11-04 | 删除“以实现为准”，改为“以规范为准、实现差距登记”；§2.5.2 定死 `integrity` 子集（排除 manifest/signature）与行格式（含路径、`\0`、`\n`、`sha256:` 前缀）；定死文件按**原始字节**入哈希、不做 JSON 规范化；§2.3 `type` 闭集修正为 `plugin/skill/template`（`ppt` 归 `domain` 段）；§2.4 注明 template 不走触发评测 | Sam（@sam） |

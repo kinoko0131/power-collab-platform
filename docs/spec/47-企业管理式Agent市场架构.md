@@ -145,8 +145,8 @@ Version 1 ── n Install（设备/用户安装记录）
 | `packageId` | text | 是 | 联合主键 |
 | `version` | text | 是 | 严格 semver；联合主键；**不可变** |
 | `channel` | enum | 是 | `stable/canary`（发布时确定，提升靠指派表，不改本列） |
-| `manifestHash` | char(64) | 是 | 规范化 manifest 的 sha256 |
-| `digest` | char(64) | 是 | 除 `signature.json` 外全部文件的 sha256（spec/23 §2 `integrity`） |
+| `manifestHash` | varchar(71) | 是 | `sha256:` + manifest **原始字节**的 sha256（**不规范化**，见 §2.4） |
+| `digest` | varchar(71) | 是 | `sha256:<hex>`；除 `signature.json` 外全部文件（**含 manifest**）按 §2.4 算序计算 |
 | `sizeBytes` | int | 是 | ≤ 上限（见 §2.4） |
 | `signatureKeyId` | text | 是 | 与 updater 同一 keyId 体系 |
 | `signatureStatus` | enum | 是 | `verified/unsigned/invalid/revoked`（不落 `unknown`） |
@@ -290,8 +290,8 @@ Version 1 ── n Install（设备/用户安装记录）
 
 | 项 | 规则 |
 |---|---|
-| `digest` | 对 zip 内除 `signature.json` 外全部条目按「路径字典序 + 内容」计算 sha256；路径必须规范化（禁 `..`、绝对路径、符号链接） |
-| `manifestHash` | 对规范化 manifest JSON（键递归排序、无空白、UTF-8、`\n`）计算 sha256 |
+| `digest` | 对 zip 内除 `signature.json` 外全部条目按「相对路径 UTF-8 字节序 + **文件原始字节**」计算 sha256，值写作 `sha256:<hex>`；**不做 JSON 规范化**（含 `manifest.json`）；路径必须规范化（禁 `..`、绝对路径、符号链接） |
+| `manifestHash` | 对 **manifest 原始字节**计算 sha256，值写作 `sha256:<hex>`；**不按键排序、不去空白**（规范化只用于签名载荷 JSON，见 §2.5） |
 | 校验点 | 上传时、下载后、安装前、每次加载（见 §4.1） |
 | 体积上限 | plugin ≤ 20MB（解压 ≤ 60MB，spec/23 §1）；skill ≤ 20MB（建议值，待核实）；template ≤ 50MB（spec/26 §3） |
 | 条目数上限 | plugin ≤ 2000；skill ≤ 500；template ≤ 2000 |
@@ -311,14 +311,14 @@ Version 1 ── n Install（设备/用户安装记录）
   "kind": "plugin",
   "packageId": "pc.plugin.pro",
   "version": "3.0.2",
-  "manifestHash": "<64 hex>",
-  "digest": "<64 hex>",
+  "manifestHash": "sha256:<hex>",
+  "digest": "sha256:<hex>",
   "keyId": "market-2026-11",
   "signedAt": "2026-11-03T00:00:00Z"
 }
 ```
 
-> **字段名统一（v0.12 登记）**：签名字段名以 `packages/extension-host/src/signature.ts` 的实现为准，统一为 `digest`；`payloadHash`（本文旧名）与 `contentHash`（spec/23 旧名）均作为废弃别名删除，不得再出现在契约与代码中。
+> **字段名与覆盖范围以规范为准（v0.13 修正）**：签名字段统一为 `digest`，`payloadHash` / `contentHash` 为废弃别名，不得再出现在契约与代码中。**不以 `signature.ts` 的实现现状作为规范解释**：实现目前只算 `manifest.json + entry`，与本规范不一致，差距见下。
 >
 > **签名覆盖范围（v0.13 裁定：整包）**：`digest` 覆盖 zip 内**全部普通文件**，唯一免签对象是 `signature.json` 自身；**`keys/` 不放行**（包内公钥/证书若免签，攻击者可同时替换信任材料使校验自洽，发布者公钥必须来自宿主信任库 `config-loader.ts`）。**算序**：按相对路径 UTF-8 字节序升序遍历；空目录与 zip 目录条目不计；单项为 `sha256(relPath + "\0" + 内容)`，清单项记作 `relPath + "\0" + <hex> + "\n"`，终值 `digest = "sha256:" + hex(sha256(全部清单项按序拼接))`；**路径入哈希**用于防止"换名同内容"绕过；符号链接／硬链接、`..` 或绝对路径、仅大小写不同的重复路径一律 `PKG-001` 拒绝。细则见 spec/23 §6.2.1。
 >
@@ -333,12 +333,14 @@ Version 1 ── n Install（设备/用户安装记录）
   "schemaVersion": 1,
   "keyId": "market-2026-11",
   "algorithm": "ed25519",
-  "manifestHash": "<64 hex>",
-  "digest": "<64 hex>",
+  "manifestHash": "sha256:<hex>",
+  "digest": "sha256:<hex>",
   "signature": "<base64>",
   "marketSignature": { "keyId": "enterprise-root-2026", "reviewStatus": "approved", "signature": "<base64>" }
 }
 ```
+
+**必填/可选**：最小可验签集 `schemaVersion / algorithm / keyId / digest / signature`；`signedAt` / `manifestHash` 为审计与分发所需（缺不阻断私有离线安装），`marketSignature` 仅市场/企业通道必填。逐字段后果见 spec/23 §6.2。
 
 密钥体系：
 
@@ -1964,6 +1966,6 @@ P2 验收标准：
 | v0.10 | 2026-11-03 | 第五轮复审最小口径修补（未自我签认，不动设计与契约形状，不重排章节）：① R-13 `maxInFlightFileBytes=150MB` 写死为**按请求文件字节数**计，信封/序列化/分帧不占预算；② R-14 AC-23 spy 必须在 bootstrap **构造代理之前**包裹 `node:fs`（含 `fs.promises`），代理不得提前捕获原生引用；③ R-15 AC-21 错误名以 **`ERR_ACCESS_DENIED`** 为准（POSIX 等价 `EACCES`）作兜底；④ §3.4.6 两处无条件断言改条件句（经代理必拒 + U-12 生效时另有 OS 层拒绝）；⑤ §7.1.0 前置关系补 **P0-0-AC-07** 并注明与 AC-01/02/04/05 并列；⑥ 入口映射表列头改「AC-20 / AC-21 子项」；⑦ AC-07 指定固定批准记录 `docs/acceptance/p0-0/AC-07-approval.md` 与四个 front-matter 键；⑧ §10.3 新增 R-13–R-15（R-01～R-12 不重排） | Sam（@sam） |
 | v0.11 | 2026-11-04 | 第六轮"口径与登记"（未自我签认；不改设计结论、不重排章节）：① **AC-21 按实测改写**——由"必须是 `utilityProcess`"改为"**独立子进程**，二进制为生产同款 Electron（`ELECTRON_RUN_AS_NODE` 经 `fork`），或 `utilityProcess`，但必须满足 `process.permission.has('fs.read', 越界路径) === false` 且越界读取返回 `ERR_ACCESS_DENIED`"；保留原实质要求（OS 权限生效、可断言、必须 PASS、不得 blocked）；实测 `utilityProcess` 的 `execArgv` 对 Node 运行时无效（堆上限仍 4096MB、`process.permission` 不存在、可读 `/etc/hosts`，且能 `require('electron')` 多一条网络出口），`NODE_OPTIONS` 在打包态被剥离，`fork + ELECTRON_RUN_AS_NODE + --permission` 生效，故实现取 fork、未来可回归；② **AC-20 新增子项 (w)**（宿主注入外层对象引用：原型链须在子进程 realm 内闭合、constructor 链取到的 `process` 须为受限代理且 `getBuiltinModule/binding/mainModule/send` 均为 `undefined`、`Object.freeze(ctx)` 不构成防护；39 号 42 条用例未覆盖该向量）；③ **§6.1 市场端点 20→21**（新增 `POST /market/audit/events`，P0；与 #20 同名 `GET` 检索端点是两条不同端点）；④ **§6.2 现有后台端点 12→13**（`ADMIN_ENDPOINTS` 增 `marketAuditWrite`，与 §6.1 #21 同一物理端点，A1–A8 不变）；⑤ **审计事件计数口径**（一次 `ctx.fs.read` 产生 2 条 `market.file.snapshot`：worker 侧 `paramName=<绑定名>`、宿主侧 `paramName=null`；action 计数仍 20，事件数按 2 计；待补 `source: "binding"\|"broker"`）；⑥ **`MarketItemSchema` 增两个可选字段**（`requiredLicense?`、`commands?` 仅 `installed===true` 可携带；不新增通道、不改错误码）；⑦ **授权粒度分期**（M1 根级 `isInside`、P0-b 目标文件级授权集合；AC-15/17/18 的"新 invoke 读旧文件必须拒"当前尚未成立）；附带登记：U-12 结案、R-01 解除、P0-a 服务端接口 13→14、P0-b AC 计数 23→24（AC-20(w) 计入 AC-20，编号仍 AC-01–AC-23） | Sam（@sam） |
 | v0.12（文件入参） | 2026-11-04 | 按实现 `2db77d1`（`feat/p0b-file-input`）同步既有口径，不改设计结论：① §3.4.6 2) 授权粒度改为**已实现文件级**（`inputs/<invokeId>/<paramName>/`、按 invoke 登记 `relPath` 白名单、`finally` 撤销并删目录），并写明 `ctx.readFile(...)` **已移除**、只保留 `ctx.fs.read(relPath,{offset,length})` / `ctx.fs.readFile(relPath)`；② `FileInput` 形状本就正确（无 `path`/`preview`），不加字段；③ 新增 **AC 前提登记表**（AC-15 可判定、AC-16 仍不可判定、AC-17 部分可判定（`ctx.fs.write` 未实现）、AC-18 可判定、AC-20(b)(c)(p)(q)(u) 可判定），判定文字不改；④ 生产 `allowedFileRoots` 改由 `ASTER_MARKET_ALLOWED_FILE_ROOTS` 配置（默认用户文档目录），50MB 在快照阶段判定（`reason=tooLarge`） | Sam（@sam） |
-| v0.12（字段冲突） | 2026-11-04 | **因内容资产落地暴露的字段冲突**：签名字段名统一为 `digest`（以 `packages/extension-host/src/signature.ts` 为准），删除本文旧名 `payloadHash` 全部 15 处；`contentHash`（spec/23）同为废弃别名。§2.5 补"字段名统一"声明，并登记实现缺口：M1 桩 `digest` 仅覆盖 `manifest.json` + `entry`，规范覆盖范围仍为"zip 内除 `signature.json` 外全部条目"，不改规范、不反向改代码 | Sam（@sam） |
+| v0.12（字段冲突） | 2026-11-04 | **因内容资产落地暴露的字段冲突**：签名字段名统一为 `digest`，删除本文旧名 `payloadHash` 全部 15 处；`contentHash`（spec/23）同为废弃别名。§2.5 补"字段名统一"声明，并登记实现缺口：M1 桩 `digest` 仅覆盖 `manifest.json` + `entry`，规范覆盖范围仍为"zip 内除 `signature.json` 外全部条目"。**注：本行“以 `signature.ts` 为准”的口径已于 v0.13 废止，改以规范为准** | Sam（@sam） |
 | v0.13（签名范围） | 2026-11-04 | **签名覆盖范围由“实现现状”收口为设计裁定**：`digest` 覆盖 **zip 整包**（除 `signature.json` 自身），`keys/` 不放行；写入算序（路径字节序、空目录不计、路径入哈希、拒符号链接/`..`/大小写冲突）；理由为“替换 `SKILL.md` 而验签仍通过”= 提示词资产供应链投毒入口；登记代码缺口：`signature.ts` 仅验 `manifest + entry`，未实现前 Skill 类资产签名**不具备内容完整性保护**。按用户裁定**就地升版 v0.12→v0.13**（不再标“待批”） | Sam（@sam） |
-| v0.13（skill 资产·通路缺失） | 2026-11-04 | **因 skill 资产无法安装暴露的通路缺失**：裁定 skill 为**数据资产**（不占用 `entry`/`commands`，禁止伪造），三类资产安装语义按 `kind` 分流；新增 `skills.load` 通道（通道 47→48、门禁生效集合 43→44）与 `ASTER-MKT-SKILL-NOT-EXECUTABLE` / `ASTER-MKT-SKILL-LOAD-FAILED` 两个错误码（码表 20→22）；`MarketItemSchema` 只缺 `kind`（`requiredLicense`/`commands` 已有，纠正 v0.11 登记）；§0.2 补 F-22–F-26；`integrity` 与 `digest` 的防哈希自指规则见 spec/23 §2.1 注与 spec/24 §2.5.2 | Sam（@sam） |
+| v0.13（签名口径定死） | 2026-11-04 | 打包实测后消除歧义：① 删除“以 `signature.ts` 实现为准”，改为**以规范为准、实现差距登记**；② `integrity.hash` 子集 = 排除 `manifest.json` 与 `signature.json`，行格式与 `digest` 完全相同（含路径、`\0`、`\n`、`sha256:` 前缀）；③ 文件一律按 **zip 原始字节**入哈希，**不做 JSON 规范化**（规范化只用于签名载荷 JSON），`manifestHash` 同为原始字节；④ `signature.json` 定必填/可选及缺失后果（最小集 5 项）；⑤ `type` 闭集修正为 `plugin/skill/template`，`ppt` 归 `domain` 段 | Sam（@sam） |

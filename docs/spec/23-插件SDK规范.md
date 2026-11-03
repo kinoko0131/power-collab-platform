@@ -1,8 +1,8 @@
 # 23 插件 SDK 规范
 
 > 文档编号：23
-> 版本：v0.1
-> 状态：待评审（与 `04-技术架构方案.md` ADR-006 对齐）
+> 版本：v0.2
+> 状态：待评审（与 `04-技术架构方案.md` ADR-006 对齐；v0.2 定死 `signature.json` 必填性与规范化口径）
 > 作者：Sam（@sam）
 > 日期：2026-11-02
 > 首期边界（D-04 已定）：仅 JS/TS 插件；独立进程（Extension Host）+ 能力代理（Capability Broker）+ 签名校验；**不做** JS `vm` 沙箱、不暴露 `fs/net/child_process`、不允许插件在渲染进程执行代码。
@@ -307,26 +307,33 @@
 | 层级 | 机制 |
 |---|---|
 | 发布者密钥 | Ed25519；私钥离线保存；公钥注册到市场（`keyId`） |
-| 包签名 | 对“规范化 manifest + 内容哈希”签名，写入 `signature.json` |
+| 包签名 | 对整包 `digest`（`sha256:<hex>`，覆盖除 `signature.json` 外全部文件）签名，写入 `signature.json` |
 | 市场签名 | 市场对“包哈希 + 版本 + 审核状态”再签名 |
 | 企业信任根 | 企业配置可信市场公钥/发布者白名单 |
 | 撤销 | 撤销列表按 `packageId + version + hash` 命中即拒绝 |
 
 ### 6.2 `signature.json` 结构
 
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `algorithm` | string | 固定 `ed25519` |
-| `keyId` | string | 发布者密钥指纹 |
-| `signedAt` | string | ISO-8601 UTC |
-| `digest` | string | `sha256:<hex>`，**覆盖整包**（除 `signature.json` 自身外全部文件，算序见 §6.2.1） |
-| `manifestHash` | string | 规范化 manifest 的哈希 |
-| `signature` | string | base64 Ed25519 签名 |
-| `marketSignature` | object | `{ keyId, signedAt, signature, reviewStatus, version }` |
+| 字段 | 类型 | 必填 | 缺失/非法后果 |
+|---|---|---|---|
+| `schemaVersion` | number | **必填**，当前固定 `1` | 缺或非 1 → `PKG-003`，结构非法，拒绝安装 |
+| `algorithm` | string | **必填**，固定 `ed25519` | 缺或其他值 → `PKG-006` |
+| `keyId` | string | **必填** | 缺 → `PKG-006`（无法在信任环定位公钥，等于无法验签） |
+| `digest` | string | **必填**，`sha256:<hex>` | 缺或格式错 → `PKG-005` |
+| `signature` | string | **必填**，base64 | 缺 → `PKG-006` |
+| `signedAt` | string | 可选，ISO-8601 UTC | 缺 → 客户端验签照常，审计缺签署时间；**市场分发时要求存在**，缺则市场侧拒收（不阻断私有离线安装） |
+| `manifestHash` | string | 可选，`sha256:<hex>` | 缺 → 客户端验签不受影响（`digest` 已覆盖 manifest 原文）；市场 `package_version` 需要它，**发布脚本必须注入** |
+| `marketSignature` | object | **条件必填**：市场/企业通道必填 | 缺 → `PKG-007`；仅私有离线包可缺 |
 
-规范化规则：manifest 键按字典序递归排序、去除空白、数字不加引号、UTF-8、换行统一 `\n`。
+**最小可验签集 = `schemaVersion / algorithm / keyId / digest / signature`**（与 `packages/extension-host/src/signature.ts` 的 `SignatureFileSchema` 一致）；其余三项是审计与分发所需，不参与客户端最小验签判定。
 
-> **字段名统一（v0.12 登记）**：本表签名字段名统一为 `digest`（与 `packages/extension-host/src/signature.ts` 一致）；`contentHash` 为废弃别名，与 spec/47 曾用的 `payloadHash` 指向同一字段，二者均不得再使用。
+**两套规范化口径必须分开（v0.13 写死）**：
+
+1. **签名载荷 JSON**（`{kind, packageId, version, manifestHash, digest, keyId, signedAt}`）按键递归排序、去空白、数字不加引号、UTF-8、换行统一 `\n` 后再签——它由签名方临时构造，规范化是为了跨语言可复现。
+2. **进入 `digest` / `integrity` 的文件**（含 `manifest.json`）一律用 **zip 内原始字节**，**不做任何 JSON 规范化**。`digest` 必须是“交付物字节”的纯函数：验签只看 zip 内容，不依赖解析器；若对 manifest 先规范化，安装器解析出的对象与签名时构造的对象一旦在重复键、数字格式、Unicode 转义上有差异，就会出现“哈希相同、语义不同”。
+3. `manifestHash` = `"sha256:" + hex(sha256(manifest 原始字节))`，同样不规范化。
+
+> **字段名与覆盖范围以规范为准（v0.13 修正）**：本表统一用 `digest`；`contentHash` / `payloadHash` 为废弃别名，不得再用。规范要求整包覆盖，而 `signature.ts` 目前只算 `manifest.json + entry`——**实现差距已登记，不以“实现如此”作为规范解释**；差距消除前，Skill 内容不具备完整性保护（spec/47 §2.5“代码缺口”）。
 
 #### 6.2.1 `digest` 算序规则与免签清单（v0.13 裁定：整包覆盖）
 
@@ -337,6 +344,8 @@
 | `keys/` 是否放行 | **不放行**（理由见下） |
 | 空目录 | **不计入**：zip 目录条目、空目录一律不进哈希 |
 | 单项计算 | `sha256(relPath + "\0" + 文件内容)`；清单项写作 `relPath + "\0" + <hex> + "\n"` |
+| 文件入哈希方式 | **原始字节，不规范化**：不对 `manifest.json` 键排序、不去空白、不重写换行（理由见 §6.2 第 2 条） |
+| `integrity` 与 `digest` | `integrity.hash` 只覆盖**内容文件子集**（排除 `manifest.json` 与 `signature.json`），行格式与本表完全相同；`digest` 覆盖**含 `manifest.json`** 的全部文件 |
 | 终值 | `digest = "sha256:" + hex(sha256(全部清单项按序拼接))` |
 | 拒绝情形 | 符号链接／硬链接、`..` 或绝对路径、仅大小写不同的重复路径 → `PKG-001` 拒绝安装 |
 
@@ -448,3 +457,4 @@
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 包结构、manifest 全字段、权限点、代理协议、签名与生命周期 | Sam（@sam） |
+| v0.2 | 2026-11-04 | §6.2 逐字段定必填/可选与缺失后果（最小可验签集 5 项）；拆开“签名载荷 JSON 规范化”与“文件按原始字节入哈希”两套口径；§6.2.1 明确 `integrity` 子集与 `digest` 的差异、manifest 不规范化 | Sam（@sam） |
