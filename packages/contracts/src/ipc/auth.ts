@@ -59,8 +59,9 @@ export const authLogin = defineIpcChannel({
     session: AuthSessionViewSchema,
   }),
   errorCodes: IDENTITY_ERRORS,
-  // 登录包含人工扫码，回环接收默认 120s；通道超时需覆盖整个交互窗口
-  timeoutMs: 180_000,
+  // 生产为设备码登录：服务端事务有效期 300s（POST /auth/device/code 的 expiresIn），
+  // 通道超时须覆盖“等待用户授权 + 会话落地（组织同步）”，故取 300s + 30s 余量。
+  timeoutMs: 330_000,
   permission: 'auth.write',
   idempotent: false,
 });

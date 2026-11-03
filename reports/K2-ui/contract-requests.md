@@ -156,3 +156,35 @@ type StepOutcome =
 1. 接受这类超时拒绝，停止本轮并结束 `executing`；
 2. 通过 `diff` / `approval` / `settled` 事件或 `loadTask` 把最终状态回传；
 3. 若宿主已先行超时，也应保留同一条已决行，避免双写冲突（建议以 `approvalRequestId` 幂等）。
+
+## 6. K1 → K2：钉钉设备码登录契约结论（2026-11-03）
+
+> 来源：`feat/auth-identity` @ `f393d5c` 的设备码登录实现；契约侧核实记录见 `docs/spec/15 §7.2.1`。
+
+### 6.1 `window.aster.v1` 暴露面不变（K2 无需改类型）
+
+- auth 面仍是 `auth.login` / `auth.logout` / `auth.me` 三条；
+- **不存在** `login.start` / `login.poll` / `login.cancel`，客户端也未在 preload 私加面
+  （`gateway-login.test.ts:337-354` 显式断言）；
+- 设备码的 begin / poll 收在主进程 `AuthService` / `DeviceFlow` 内部，渲染层只调用一次 `auth.login`。
+
+因此 `gate:bridge-shape` 的 `PreloadApi` ↔ `IPC_CHANNELS` 双向差集仍为 0，K2 现有
+`window.aster.v1` 网关类型不需要改；若 K2 侧另写了一份 auth 桥类型，请保持上述三条方法签名。
+
+### 6.2 语义变化：`auth.login` 变为最长 300s 的阻塞调用
+
+- 生产模式下 `auth.login` 内部执行：申请设备码 → 打开系统浏览器到 `verificationUri` →
+  按 interval 轮询，直到 `authorized` / `denied` / `expired` / `used` / `unknown`；
+- 服务端设备码事务有效期 **300s**；契约超时已从 `180_000` 调整为 `330_000`（300s + 30s 会话落地余量）；
+- K2 要求：
+  1. 不得在 UI 层设置短于 330s 的客户端超时，也不要把 3 分钟内未完成当成失败；
+  2. 点击登录后展示“等待浏览器授权”，不要重复触发 `auth.login`（`idempotent:false`）；
+  3. 失败码沿用既有 `AUTH-2001…2012`，其中 `AUTH-2005` 为用户取消、`AUTH-2004` 为设备码过期。
+
+### 6.3 若 K2 需要展示核对码或“取消登录”
+
+当前契约**不提供** `userCode` 回显与取消通道：`verificationUri` 已携带 `user_code`，由系统浏览器展示。
+若产品要求应用内展示核对码或提供取消按钮，属于**新增通道**，需由 K2 提申请、K1 登记后再改 preload；
+在此之前不得用轮询 / 私有 channel 绕过契约。
+
+作者：Sam（@sam）
