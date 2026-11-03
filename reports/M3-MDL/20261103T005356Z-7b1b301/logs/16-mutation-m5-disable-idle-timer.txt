@@ -1,0 +1,32 @@
+$ corepack pnpm exec vitest run apps/desktop/src/main/services/model-gateway/gateway.test.ts
+[mutation] m5-disable-idle-timer
+[files] apps/desktop/src/main/services/model-gateway/gateway.ts
+EXIT=1
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m3-gateway[39m
+
+ [31m❯[39m apps/desktop/src/main/services/model-gateway/gateway.test.ts [2m([22m[2m12 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 744[2mms[22m[39m
+[31m   [31m×[31m 模型网关[2m > [22m首字节后停滞超过阈值 → STREAM-STALLED，partial 随已收 delta 为 true[90m 216[2mms[22m[31m[39m
+[31m     → Cannot read properties of null (reading 'code')[39m
+   [33m[2m✓[22m[39m 模型网关[2m > [22m每收到一个新 chunk 重置空闲计时：间隔小于阈值时持续输出不触发 [33m321[2mms[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m11 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 08:55:12
+[2m   Duration [22m 973ms[2m (transform 38ms, setup 0ms, collect 44ms, tests 744ms, environment 0ms, prepare 25ms)[22m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/desktop/src/main/services/model-gateway/gateway.test.ts[2m > [22m模型网关[2m > [22m首字节后停滞超过阈值 → STREAM-STALLED，partial 随已收 delta 为 true
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'code')[39m
+[36m [2m❯[22m apps/desktop/src/main/services/model-gateway/gateway.test.ts:[2m271:36[22m[39m
+    [90m269| [39m      [34mstreamChat[39m(harness[33m.[39mdeps[33m,[39m [34mrequestOf[39m()[33m,[39m [35mnew[39m [33mAbortController[39m()[33m.[39msign…
+    [90m270| [39m    )[33m;[39m
+    [90m271| [39m    [34mexpect[39m((error [35mas[39m [33mGatewayError[39m)[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m'ASTER-MODEL-STREAM-STAL[39m…
+    [90m   | [39m                                   [31m^[39m
+    [90m272| [39m    [34mexpect[39m((error [35mas[39m [33mGatewayError[39m)[33m.[39merrorClass)[33m.[39m[34mtoBe[39m([32m'timeout'[39m)[33m;[39m
+    [90m273| [39m    [34mexpect[39m((error [35mas[39m [33mGatewayError[39m)[33m.[39mretryableHint)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "idp.dingtalk.success",
+  "title": "POST /auth/dingtalk/exchange 成功响应（spec/27 §3.2 步 8、§4.3）",
+  "type": "object",
+  "required": ["accessToken", "refreshToken", "expiresIn", "user", "org", "dept", "roles", "clearance"],
+  "additionalProperties": false,
+  "properties": {
+    "accessToken": { "type": "string", "minLength": 8 },
+    "refreshToken": { "type": "string", "minLength": 8 },
+    "expiresIn": { "type": "integer", "const": 7200 },
+    "user": {
+      "type": "object",
+      "required": ["userId", "displayName", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "left", "disabled"] }
+      }
+    },
+    "org": {
+      "type": "object",
+      "required": ["orgId", "name", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "orgId": { "type": "string" },
+        "name": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "disabled"] }
+      }
+    },
+    "dept": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["deptId", "path"],
+        "additionalProperties": false,
+        "properties": {
+          "deptId": { "type": "string" },
+          "path": { "type": "string" }
+        }
+      }
+    },
+    "roles": { "type": "array", "items": { "type": "string", "pattern": "^R-0[1-7]$" } },
+    "clearance": { "type": "string", "enum": ["L1", "L2", "L3", "L4"] }
+  }
+}

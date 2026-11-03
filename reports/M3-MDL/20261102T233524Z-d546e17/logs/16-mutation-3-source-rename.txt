@@ -1,0 +1,112 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m3-gateway[39m
+
+ [31m❯[39m packages/model-provider/test/contract-alignment.test.ts [2m([22m[2m9 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[90m 10[2mms[22m[39m
+[31m   [31m×[31m M3 错误码与 contracts 注册表对齐[2m > [22m模型域双向对账：源码派生集合 === MODEL_ERRORS 键集合[90m 3[2mms[22m[31m[39m
+[31m     → MODEL_ERRORS 与源码派生集合不一致（登记表有源码未抛出的码）: expected [ …(17) ] to deeply equal [ …(16) ][39m
+[31m   [31m×[31m M3 错误码与 contracts 注册表对齐[2m > [22m源码派生的码数量与归域口径一致（模型域 16 个 MODEL + 1 个 DEP）[90m 1[2mms[22m[31m[39m
+[31m     → expected [ 'ASTER-MODEL-AUTH', …(14) ] to have a length of 16 but got 15[39m
+[31m   [31m×[31m M3 错误码与 contracts 注册表对齐[2m > [22m源码抛出点计数快照：任一抛出点增删都必须复核[90m 3[2mms[22m[31m[39m
+[31m     → Snapshot `M3 错误码与 contracts 注册表对齐 > 源码抛出点计数快照：任一抛出点增删都必须复核 1` mismatched[39m
+
+[2m  Snapshots [22m [1m[31m1 failed[39m[22m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (9)[39m
+[2m   Start at [22m 07:33:41
+[2m   Duration [22m 248ms[2m (transform 58ms, setup 0ms, collect 83ms, tests 10ms, environment 0ms, prepare 20ms)[22m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 3 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m packages/model-provider/test/contract-alignment.test.ts[2m > [22mM3 错误码与 contracts 注册表对齐[2m > [22m模型域双向对账：源码派生集合 === MODEL_ERRORS 键集合
+[31m[1mAssertionError[22m: MODEL_ERRORS 与源码派生集合不一致（登记表有源码未抛出的码）: expected [ …(17) ] to deeply equal [ …(16) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Array [[22m
+[2m    "ASTER-DEP-CREDENTIAL-MISSING",[22m
+[2m    "ASTER-MODEL-AUTH",[22m
+[2m    "ASTER-MODEL-BAD-REQUEST",[22m
+[2m    "ASTER-MODEL-CANCELLED",[22m
+[31m+   "ASTER-MODEL-CASSETTE-MISS",[39m
+[2m    "ASTER-MODEL-CONTENT-FILTER",[22m
+[2m    "ASTER-MODEL-CONTEXT",[22m
+[2m    "ASTER-MODEL-EGRESS-DENIED",[22m
+[2m    "ASTER-MODEL-ENDPOINT-UNKNOWN",[22m
+[2m    "ASTER-MODEL-NETWORK",[22m
+[2m    "ASTER-MODEL-QUOTA",[22m
+[2m    "ASTER-MODEL-RATE-LIMIT",[22m
+[2m    "ASTER-MODEL-SERVER",[22m
+[2m    "ASTER-MODEL-STREAM-MALFORMED",[22m
+[2m    "ASTER-MODEL-TIMEOUT",[22m
+[2m    "ASTER-MODEL-TOOL-ARGS-INVALID",[22m
+[2m    "ASTER-MODEL-UNKNOWN",[22m
+[2m  ][22m
+
+[36m [2m❯[22m packages/model-provider/test/contract-alignment.test.ts:[2m194:7[22m[39m
+    [90m192| [39m      [33mObject[39m[33m.[39m[34mkeys[39m([33mMODEL_ERRORS[39m)[33m.[39m[34msort[39m()[33m,[39m
+    [90m193| [39m      [32m'MODEL_ERRORS 与源码派生集合不一致（登记表有源码未抛出的码）'[39m[33m,[39m
+    [90m194| [39m    )[33m.[39m[34mtoEqual[39m(modelledInSource)[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m195| [39m  })[33m;[39m
+    [90m196| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m packages/model-provider/test/contract-alignment.test.ts[2m > [22mM3 错误码与 contracts 注册表对齐[2m > [22m源码派生的码数量与归域口径一致（模型域 16 个 MODEL + 1 个 DEP）
+[31m[1mAssertionError[22m: expected [ 'ASTER-MODEL-AUTH', …(14) ] to have a length of 16 but got 15[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 16[39m
+[31m+ 15[39m
+
+[36m [2m❯[22m packages/model-provider/test/contract-alignment.test.ts:[2m203:80[22m[39m
+    [90m201| [39m  [34mit[39m([32m'源码派生的码数量与归域口径一致（模型域 16 个 MODEL + 1 个 DEP）'[39m…
+    [90m202| [39m    [90m// STREAM-STALLED 当前无抛出点，未登记；契约仍保留该码[39m
+    [90m203| [39m    [34mexpect[39m(modelledInSource[33m.[39m[34mfilter[39m((code) [33m=>[39m code[33m.[39m[34mstartsWith[39m([32m'ASTER-MO[39m…
+    [90m   | [39m                                                                               [31m^[39m
+    [90m204| [39m    [34mexpect[39m(modelledInSource[33m.[39m[34mfilter[39m((code) [33m=>[39m code[33m.[39m[34mstartsWith[39m([32m'ASTER-DE[39m…
+    [90m205| [39m      [32m'ASTER-DEP-CREDENTIAL-MISSING'[39m[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m packages/model-provider/test/contract-alignment.test.ts[2m > [22mM3 错误码与 contracts 注册表对齐[2m > [22m源码抛出点计数快照：任一抛出点增删都必须复核
+[31m[1mError[22m: Snapshot `M3 错误码与 contracts 注册表对齐 > 源码抛出点计数快照：任一抛出点增删都必须复核 1` mismatched[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[33m@@ -1,11 +1,10 @@[39m
+[2m  {[22m
+[2m    "ASTER-DEP-CREDENTIAL-MISSING": 1,[22m
+[2m    "ASTER-MODEL-AUTH": 1,[22m
+[2m    "ASTER-MODEL-BAD-REQUEST": 4,[22m
+[2m    "ASTER-MODEL-CANCELLED": 1,[22m
+[32m-   "ASTER-MODEL-CASSETTE-MISS": 1,[39m
+[2m    "ASTER-MODEL-CONTENT-FILTER": 2,[22m
+[2m    "ASTER-MODEL-CONTEXT": 1,[22m
+[2m    "ASTER-MODEL-EGRESS-DENIED": 8,[22m
+[2m    "ASTER-MODEL-ENDPOINT-UNKNOWN": 2,[22m
+[2m    "ASTER-MODEL-NETWORK": 1,[22m
+[33m@@ -13,7 +12,7 @@[39m
+[2m    "ASTER-MODEL-RATE-LIMIT": 1,[22m
+[2m    "ASTER-MODEL-SERVER": 2,[22m
+[2m    "ASTER-MODEL-STREAM-MALFORMED": 4,[22m
+[2m    "ASTER-MODEL-TIMEOUT": 3,[22m
+[2m    "ASTER-MODEL-TOOL-ARGS-INVALID": 3,[22m
+[32m-   "ASTER-MODEL-UNKNOWN": [7m2[27m,[39m
+[31m+   "ASTER-MODEL-UNKNOWN": [7m3[27m,[39m
+[2m  }[22m
+
+[36m [2m❯[22m packages/model-provider/test/contract-alignment.test.ts:[2m213:20[22m[39m
+    [90m211| [39m    [90m// 仅集合相等无法发现「同码多处抛出点，删掉其中一处」的退化，故用[39m…
+    [90m212| [39m    [35mconst[39m counts [33m=[39m [33mObject[39m[33m.[39m[34mfromEntries[39m([[33m...[39m[34mcountCodes[39m([33mMODEL_SRC_ROOTS[39m)]…
+    [90m213| [39m    [34mexpect[39m(counts)[33m.[39m[34mtoMatchSnapshot[39m()[33m;[39m
+    [90m   | [39m                   [31m^[39m
+    [90m214| [39m  })[33m;[39m
+    [90m215| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+

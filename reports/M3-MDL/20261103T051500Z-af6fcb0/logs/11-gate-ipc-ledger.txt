@@ -1,0 +1,12 @@
+[ipc-ledger] 契约 3 条，preload 3 条，差集 0 条
+{
+  "ok": true,
+  "contract": [
+    "aster.v1.app.getVersion",
+    "aster.v1.app.health",
+    "aster.v1.agent.ping"
+  ],
+  "preloadOnly": [],
+  "mainOnly": [],
+  "contractMissing": []
+}

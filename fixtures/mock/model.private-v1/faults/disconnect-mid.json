@@ -1,0 +1,11 @@
+{
+  "type": "disconnect",
+  "count": 1,
+  "params": { "afterFrames": 2 },
+  "expected": {
+    "finishReason": "length",
+    "partial": true,
+    "receivedDeltas": 2,
+    "diagnostic": "MODEL-DONE-MISSING"
+  }
+}
