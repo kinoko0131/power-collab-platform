@@ -4,7 +4,22 @@
  * 作者：Sam（@sam）
  */
 export { AuthService } from './auth-service.js';
-export type { AuthServiceOptions, LoginOptions, LoginResult } from './auth-service.js';
+export type {
+  AuthServiceOptions,
+  DeviceLoginPollResult,
+  LoginOptions,
+  LoginResult,
+} from './auth-service.js';
+export { DeviceFlow } from './device-flow.js';
+export type { DeviceFlowBegin, DeviceFlowOptions } from './device-flow.js';
+export { createGatewayClient, GATEWAY_BASE_URL_ENV } from './gateway-client.js';
+export type {
+  DeviceBeginInput,
+  DeviceBeginResult,
+  DevicePollResult,
+  GatewayClient,
+  GatewayIdentity,
+} from './gateway-client.js';
 export {
   CALLBACK_HOST_ENV,
   CALLBACK_PORT_ENV,

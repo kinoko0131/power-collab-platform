@@ -20,6 +20,8 @@ const clock: Clock = {
 
 const DEV = { ASTER_ENV: 'development' } as const;
 const REAL_CREDS = { appKey: 'real-app-key', appSecret: 'real-app-secret' } as const;
+/** 生产唯一入口：身份网关基址（生产解析必须命中它，桌面端不直连钉钉） */
+const GATEWAY = { gatewayBaseUrl: 'https://gw.example.com' } as const;
 const MODE_ENV = 'ASTER_DEP_IDP_DINGTALK_MODE';
 
 async function configManifest(mode: unknown): Promise<string> {
@@ -95,8 +97,11 @@ describe('mode 解析优先级', () => {
     expect(manifestWins.mode).toBe('mock');
 
     // 未注入运行形态 → 不可判定 → production → 兜底 real（fail-closed，不默认 mock）
-    const fallback = await resolveIdentityDependency({ env: DEV, ...REAL_CREDS, clock });
+    // 生产必须命中网关：解析结果为设备码流程，且不带钉钉凭证
+    const fallback = await resolveIdentityDependency({ env: DEV, ...GATEWAY, clock });
     expect(fallback.mode).toBe('real');
+    expect(fallback.flow).toBe('device-code');
+    expect(fallback.credentials).toEqual({ appKey: '', appSecret: '' });
 
     // 显式 mock 时走仿真 profile
     const mocked = await resolveIdentityDependency({
@@ -116,12 +121,14 @@ describe('mode 解析优先级', () => {
     const prod = await resolveIdentityDependency({
       isPackaged: false,
       env: { ASTER_ENV: 'production' },
-      ...REAL_CREDS,
+      ...GATEWAY,
       clock,
     });
     expect(prod.mode).toBe('real');
     expect(prod.profileId).toBeNull();
     expect(prod.org.orgId).toBeNull();
+    expect(prod.flow).toBe('device-code');
+    expect(prod.credentials).toEqual({ appKey: '', appSecret: '' });
 
     await expect(
       resolveIdentityDependency({ mode: 'mock', env: { ASTER_ENV: 'production' }, clock }),
@@ -145,10 +152,21 @@ describe('mode 解析优先级', () => {
 });
 
 describe('真实凭证', () => {
-  it('缺 appId/appSecret → ASTER-DEP-CREDENTIAL-MISSING', async () => {
+  it('开发态缺 appId/appSecret → ASTER-DEP-CREDENTIAL-MISSING', async () => {
     await expect(
-      resolveIdentityDependency({ mode: 'real', env: DEV, clock }),
+      resolveIdentityDependency({ isPackaged: false, mode: 'real', env: DEV, clock }),
     ).rejects.toMatchObject({ code: 'ASTER-DEP-CREDENTIAL-MISSING' });
+  });
+
+  it('生产缺网关 → ASTER-DEP-CONTRACT-MISMATCH（不回落 loopback 直连）', async () => {
+    await expect(
+      resolveIdentityDependency({
+        isPackaged: true,
+        env: { ASTER_ENV: 'production' },
+        ...REAL_CREDS,
+        clock,
+      }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-CONTRACT-MISMATCH' });
   });
 
   it('显式凭证优先于环境变量，并影响指纹', async () => {
@@ -232,7 +250,7 @@ describe('config manifest modes 映射', () => {
       isPackaged: false,
       env: { ASTER_ENV: 'production' },
       configManifestPath: file,
-      ...REAL_CREDS,
+      ...GATEWAY,
       clock,
     });
     expect(prod.mode).toBe('real');
@@ -332,15 +350,16 @@ describe('运行形态决定环境（fail-closed）', () => {
     return file;
   }
 
-  it('已打包 + 未设 ASTER_ENV → real', async () => {
+  it('已打包 + 未设 ASTER_ENV → real（网关设备码）', async () => {
     const resolved = await resolveIdentityDependency({
       isPackaged: true,
       env: {},
-      ...REAL_CREDS,
+      ...GATEWAY,
       clock,
     });
     expect(resolved.mode).toBe('real');
     expect(resolved.profileId).toBeNull();
+    expect(resolved.flow).toBe('device-code');
   });
 
   it('已打包 + ASTER_ENV=development → 仍 real，并产生 warn 审计', async () => {
@@ -350,7 +369,7 @@ describe('运行形态决定环境（fail-closed）', () => {
       env: { ASTER_ENV: 'development' },
       configManifestPath: await writeManifest(manifestWithDefault),
       onWarn: (event) => warns.push(event),
-      ...REAL_CREDS,
+      ...GATEWAY,
       clock,
     });
     expect(resolved.mode).toBe('real');
@@ -367,7 +386,7 @@ describe('运行形态决定环境（fail-closed）', () => {
       isPackaged: true,
       env: {},
       configManifestPath: await writeManifest(manifestWithoutDefault),
-      ...REAL_CREDS,
+      ...GATEWAY,
       clock,
     });
     expect(resolved.mode).toBe('real');
@@ -390,7 +409,7 @@ describe('运行形态决定环境（fail-closed）', () => {
     const resolved = await resolveIdentityDependency({
       env: {},
       onWarn: (event) => warns.push(event),
-      ...REAL_CREDS,
+      ...GATEWAY,
       clock,
     });
     expect(resolved.mode).toBe('real');
@@ -435,7 +454,7 @@ describe('运行形态决定环境（fail-closed）', () => {
       isPackaged: true,
       configManifestPath: manifestPath,
       env: {},
-      ...REAL_CREDS,
+      ...GATEWAY,
       clock,
     });
     expect(resolved.mode).toBe('real');
@@ -477,7 +496,7 @@ describe('运行形态决定环境（fail-closed）', () => {
       const resolved = await fresh.resolveIdentityDependency({
         env: {},
         onWarn: (event) => warns.push(event),
-        ...REAL_CREDS,
+        ...GATEWAY,
         clock,
       });
       expect(resolved.mode, String(value)).toBe('real');

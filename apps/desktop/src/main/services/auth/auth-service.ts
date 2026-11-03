@@ -8,6 +8,8 @@
  */
 import { DomainError, isDomainError } from './auth-errors.js';
 import type { ResolvedIdentityDependency } from './dependency-registry.js';
+import type { DeviceFlow, DeviceFlowBegin } from './device-flow.js';
+import type { GatewayIdentity } from './gateway-client.js';
 import type { CallbackParams, LoopbackReceiver } from './loopback.js';
 import { createAuthState, createPkcePair, stateMatches } from './pkce.js';
 import type { OrgSyncService } from './org-sync.js';
@@ -33,10 +35,19 @@ export interface AuthServiceOptions {
   readonly sessions: SessionManager;
   readonly orgSync: OrgSyncService;
   readonly loopback: (redirectPath: string) => LoopbackReceiver;
+  /**
+   * 设备码流程（生产）：存在即走网关扫码，不再启动本机回环。
+   * 缺失时才走 loopback（仅开发验证路径）。
+   */
+  readonly deviceFlow?: DeviceFlow;
   readonly clock: Clock;
   readonly logger: AuthLogger;
   readonly deviceId: string;
 }
+
+export type DeviceLoginPollResult =
+  | { readonly status: 'pending' }
+  | { readonly status: 'authorized'; readonly result: LoginResult };
 
 function mapCallbackFailure(error: unknown, signal: AbortSignal | undefined): DomainError {
   if (isDomainError(error)) return error;
@@ -65,6 +76,8 @@ export class AuthService {
   }
 
   async login(options: LoginOptions): Promise<LoginResult> {
+    // 生产走设备码：本机回环只在无 deviceFlow 的开发装配下使用
+    if (this.options.deviceFlow !== undefined) return this.loginViaGateway(options);
     this.options.sessions.assertNotLocked();
     const state = createAuthState();
     const pkce = createPkcePair();
@@ -155,6 +168,120 @@ export class AuthService {
       throw error;
     } finally {
       await receiver.close();
+    }
+  }
+
+  /**
+   * 设备码登录第一步：申请事务并返回核对码/验证地址（不阻塞）。
+   * deviceCode 留在 DeviceFlow 内部，本方法只回传可展示信息。
+   */
+  async beginDeviceLogin(): Promise<DeviceFlowBegin> {
+    const flow = this.options.deviceFlow;
+    if (flow === undefined) throw new DomainError('AUTH-2001', '未配置身份网关');
+    this.options.sessions.assertNotLocked();
+    this.options.logger.log({
+      level: 'info',
+      event: 'auth.login.started',
+      message: '开始设备码登录',
+      fields: { mode: this.dependency.mode },
+    });
+    return flow.begin();
+  }
+
+  /**
+   * 设备码登录第二步：单次轮询。
+   * pending 不产生失败计数；authorized 即建会话；denied/expired/used/unknown 由网关客户端抛对应码。
+   */
+  async pollDeviceLogin(signal?: AbortSignal): Promise<DeviceLoginPollResult> {
+    const flow = this.options.deviceFlow;
+    if (flow === undefined) throw new DomainError('AUTH-2001', '未配置身份网关');
+    try {
+      const result = await flow.poll(signal);
+      if (result.status === 'pending') return { status: 'pending' };
+      return { status: 'authorized', result: await this.establishFromGateway(result.identity) };
+    } catch (error) {
+      this.recordLoginFailure(error);
+      throw error;
+    }
+  }
+
+  /** 统一失败记账与日志：AUTH-2005/2010 不计入锁定窗口 */
+  private recordLoginFailure(error: unknown): void {
+    if (isDomainError(error) && error.code !== 'AUTH-2005' && error.code !== 'AUTH-2010') {
+      this.options.sessions.recordFailure();
+    }
+    this.options.logger.log({
+      level: 'error',
+      event: 'auth.login.failed',
+      message: '钉钉登录失败',
+      fields: {
+        code: isDomainError(error) ? error.code : 'UNKNOWN',
+        mode: this.dependency.mode,
+      },
+    });
+  }
+
+  /**
+   * 网关已授权的会话落地。
+   * 组织快照由网关给出最小版本：客户端不再持有 corpAccessToken，也不直连钉钉组织接口。
+   */
+  private async establishFromGateway(identity: GatewayIdentity): Promise<LoginResult> {
+    if (identity.user.status !== 'active') throw new DomainError('AUTH-2006');
+    const now = this.options.clock.now();
+    const orgSnapshot: OrgSnapshot = {
+      orgId: identity.orgId,
+      orgName: identity.orgName,
+      orgVersion: 'gateway',
+      syncedAt: now,
+      stale: false,
+      cursor: null,
+      departments: [
+        {
+          deptId: identity.deptId,
+          name: identity.deptPath,
+          parentId: 0,
+          path: identity.deptPath,
+          order: 0,
+          status: 'active',
+        },
+      ],
+      members: [],
+    };
+    const session = await this.options.sessions.establish({
+      user: identity.user,
+      orgId: identity.orgId,
+      deptPath: identity.deptPath,
+      tokens: identity.tokens,
+    });
+    this.options.sessions.recordSuccess();
+    this.options.logger.log({
+      level: 'info',
+      event: 'auth.login.success',
+      message: '钉钉登录成功',
+      fields: { userId: identity.user.userId, orgId: identity.orgId, mode: this.dependency.mode },
+    });
+    return {
+      session,
+      user: identity.user,
+      tokens: identity.tokens,
+      orgSnapshot,
+    };
+  }
+
+  /** 阻塞式设备码登录（供旧通道内部转发；验证页由系统浏览器打开） */
+  private async loginViaGateway(options: LoginOptions): Promise<LoginResult> {
+    const flow = this.options.deviceFlow;
+    if (flow === undefined) throw new DomainError('AUTH-2001', '未配置身份网关');
+    try {
+      const begun = await this.beginDeviceLogin();
+      await options.openExternal(begun.verificationUri).catch(() => {
+        throw new DomainError('AUTH-2001', '无法打开验证页');
+      });
+      const identity = await flow.waitForAuthorization(options.signal);
+      return await this.establishFromGateway(identity);
+    } catch (error) {
+      this.recordLoginFailure(error);
+      throw error;
     }
   }
 

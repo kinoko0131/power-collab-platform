@@ -28,6 +28,11 @@ export interface SessionManagerOptions {
   readonly secrets: SecretStore;
   readonly clock: Clock;
   readonly deviceId: string;
+  /**
+   * 网关模式：刷新走身份网关，桌面端不持有钉钉 appKey/appSecret，也不直连钉钉。
+   * 未注入时沿用适配器直连（仅开发验证路径）。
+   */
+  readonly refreshFn?: (refreshToken: string) => Promise<TokenSet>;
 }
 
 export interface EstablishInput {
@@ -150,11 +155,15 @@ export class SessionManager {
     if (stored.value === null) throw new DomainError('AUTH-2008');
     const refreshToken = stored.value;
     try {
-      const tokens = await input.adapter.refreshToken({
-        appKey: input.appKey,
-        appSecret: input.appSecret,
-        refreshToken,
-      });
+      // 网关模式优先：refreshFn 由装配层注入，直连适配器只在开发装配下兜底
+      const tokens =
+        this.options.refreshFn !== undefined
+          ? await this.options.refreshFn(refreshToken)
+          : await input.adapter.refreshToken({
+              appKey: input.appKey,
+              appSecret: input.appSecret,
+              refreshToken,
+            });
       const rotated = await this.options.secrets.rotate(id, tokens.refreshToken);
       if (!rotated.ok) throw new SessionPersistenceError(rotated.code);
       const current = this.current;

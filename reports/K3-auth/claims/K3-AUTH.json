@@ -30,6 +30,7 @@
     "实现按 manifest 的 modes（按环境映射），spec/30 §2.3 仍写单值 mode：冲突列为待裁，未单方修改 spec",
     "spec/30 规则 5：清单 production/default=mock 在解析期静态拒绝（ASTER-DEP-MODE-ILLEGAL），与 envName、是否打包无关",
     "settings.set 已按 K1 超集形状逐字节对齐（核对 origin/feat/host-assembly@d045111）：请求为 preferences 与端点字段并存（至少一类）、响应为 { preferences, record|null, changedFields, auditId }；更正上一轮「settings.save 1 换 1 改名」的错误口径——save 只写端点、set 是超集，二者不是同名替换。ApiKeySettings 同步落地偏好分支（app-preferences.json），端点分支去掉旧 input 包装；ASTER-SETTINGS-UNAVAILABLE 随权威契约回归，到期条件已登记在预留清单（合体树合并 K1 后移出）",
-    "钉钉回调改为固定端口（默认 53682，ASTER_IDP_DINGTALK_CALLBACK_PORT 可配置），redirect_uri 支持 ASTER_IDP_DINGTALK_REDIRECT_URI 完整覆盖（host 由 ASTER_IDP_DINGTALK_CALLBACK_HOST 配置），端口占用不静默换端口；非法地址/端口在装配期 fail-closed。新增 AUTH-2013（回调端点不可用，spec/27 §9 码表需同步补一行，本分支未改 spec）。"
+    "钉钉回调改为固定端口（默认 53682，ASTER_IDP_DINGTALK_CALLBACK_PORT 可配置），redirect_uri 支持 ASTER_IDP_DINGTALK_REDIRECT_URI 完整覆盖（host 由 ASTER_IDP_DINGTALK_CALLBACK_HOST 配置），端口占用不静默换端口；非法地址/端口在装配期 fail-closed。新增 AUTH-2013（回调端点不可用，spec/27 §9 码表需同步补一行，本分支未改 spec）。",
+    "登录形态方向变更（K3-v2）：生产改为服务器中心化扫码 + 设备码，桌面端只发起/轮询/存会话，钉钉扫码与 /auth/callback 归身份网关；loopback 固定端口降级为仅开发验证路径。real 模式解析优先读 ASTER_IDP_GATEWAY_BASE_URL（命中即 return，其后的 appKey/appSecret 读取行生产不可达），生产缺该配置为 ASTER-DEP-CONTRACT-MISMATCH；production 且显式配置任一 CALLBACK_* 变量在装配期抛 AUTH-2013。网关模式 access TTL 由客户端夹紧为 15 分钟，refresh 走网关（SessionManager refreshFn），AUTH-2002 不清会话。真实服务器网关尚未实现：多实例共享存储（事务表/refresh 家族/撤销表）为未验证项。"
   ]
 }
