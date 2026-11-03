@@ -1,8 +1,8 @@
 # 47 企业管理式 Agent 市场架构
 
 > 文档编号：47（46 已被《国企办公模板库内容清单》占用，顺延）
-> 版本：v0.11
-> 状态：待复审（方案稿，不含实现；本版在 v0.10 基础上只做"口径与登记"（第六轮），不推翻任何设计结论，未自我签认；冻结待用户签认）
+> 版本：v0.13
+> 状态：待复审（方案稿，不含实现；v0.13 在 v0.12 基础上补 **签名整包裁定** 与 **skill 资产通路**；已按裁定就地升版，冻结待用户签认）
 > 作者：Sam（@sam）
 > 日期：2026-11-04
 > 上游：`15`（对外接口）、`23`（插件 SDK）、`24`（Skills）、`25`（市场服务端 API）、`26`（模板库）、`29`（版本管理）、`30`（依赖仿真）、`45`（运营后台）
@@ -47,6 +47,11 @@
 | F-19 | spec/24 定义 Skill 为声明式包（`skill.yaml` + `SKILL.md`），自身无权限，脚本必须跑在插件宿主内 | `docs/spec/24-Skills规范.md:9-28`、`:186-188` |
 | F-20 | 审阅方实机测得：Electron **35.7.5** 内置 **Node 22.16.0**；`module.registerHooks` 为函数；`import('node:net')` 的 `resolve`/`load` 钩子确实被调用 | 本轮外部实测（前提，不再自行假设） |
 | F-21 | Node 22.16 的 `process.permission` **只有 `has`，没有运行期授予 API**；最新 Node 也只有 `has`/`drop`，`drop` **不可逆**且**不关闭已打开的资源**（权限检查发生在 open 时刻）。因此 `--allow-fs-read` 只能**进程启动期**配置，不能按运行期 `invokeId` 增删 | 本轮外部实测（决定 §3.4.3.1 方案 A） |
+| F-22 | `PluginManifestSchema` 只接受 `pc.plugin.*`，且强制 `entry` 为顶层 `.js`、`commands ≥ 1`；skill/template 包无法通过安装校验 | `packages/extension-host/src/manifest.ts:12`、`:36-37` |
+| F-23 | skill 无运行时：`market.invoke` 的 `commandId` 来自请求体，再到已安装 manifest.commands 里查；`packages/` 下无任何 `SKILL.md` 加载器 | `packages/extension-host/src/host.ts:272-284`；`packages/**` 无 `SKILL.md` 读取代码 |
+| F-24 | 打包实测：6 个 skill 资产 **install 6/6 FAIL**、invoke 不可用，根因为 F-22/F-23，**不是配置问题** | 2026-11-04 打包实测 |
+| F-25 | `MarketItemSchema` 缺 `kind`（网关 `idp.market_items` 已下发）；`RemoteMarketItem` 未声明 `kind`，过 IPC 时被 schema 剥离，renderer 拿不到资产类型 | `packages/contracts/src/ipc/market.ts:34-53`、`apps/desktop/src/main/host/market-host.ts:35-40` |
+| F-26 | `MarketItemSchema` 已有 `requiredLicense`（`:49`）与 `commands`（`:51`）；v0.11“三字段都缺”的登记应纠正为“**只缺 `kind`**” | 同 F-25 路径 |
 
 ### 0.3 与任务描述的三处偏差（必须先纠正）
 
@@ -107,7 +112,7 @@ Version 1 ── n Install（设备/用户安装记录）
 
 具体：
 - `package`：公共字段（含 `kind`）。
-- `package_version`：公共版本字段（含 `payloadHash`、`manifestHash`、`signatureKeyId`）。
+- `package_version`：公共版本字段（含 `digest`、`manifestHash`、`signatureKeyId`）。
 - `plugin_manifest` / `skill_manifest`：类型专属的 manifest 投影（便于审核查询，不替代包内 manifest）。
 - `template_meta` / `template_variable`：模板专属元数据与变量 schema（对应 spec/26 §2.3、§6.3）。
 - 模板审批走 `review.stage ∈ (content, compliance)`；插件/Skill 只有 `stage=security`。
@@ -140,8 +145,8 @@ Version 1 ── n Install（设备/用户安装记录）
 | `packageId` | text | 是 | 联合主键 |
 | `version` | text | 是 | 严格 semver；联合主键；**不可变** |
 | `channel` | enum | 是 | `stable/canary`（发布时确定，提升靠指派表，不改本列） |
-| `manifestHash` | char(64) | 是 | 规范化 manifest 的 sha256 |
-| `payloadHash` | char(64) | 是 | 除 `signature.json` 外全部文件的 sha256（spec/23 §2 `integrity`） |
+| `manifestHash` | varchar(71) | 是 | `sha256:` + manifest **原始字节**的 sha256（**不规范化**，见 §2.4） |
+| `digest` | varchar(71) | 是 | `sha256:<hex>`；除 `signature.json` 外全部文件（**含 manifest**）按 §2.4 算序计算 |
 | `sizeBytes` | int | 是 | ≤ 上限（见 §2.4） |
 | `signatureKeyId` | text | 是 | 与 updater 同一 keyId 体系 |
 | `signatureStatus` | enum | 是 | `verified/unsigned/invalid/revoked`（不落 `unknown`） |
@@ -150,7 +155,9 @@ Version 1 ── n Install（设备/用户安装记录）
 | `yankedReason` | text | 否 | 下架原因分类 |
 | `publishedAt` | timestamptz | 否 | 首次发布成功时间 |
 
-唯一约束：`UNIQUE(packageId, version)`；再校验 `UNIQUE(payloadHash)` 可发现"换名重传同一包体"。
+唯一约束：`UNIQUE(packageId, version)`；再校验 `UNIQUE(digest)` 可发现"换名重传同一包体"。
+
+> **同名不同物（不得合并）**：spec/15 §2.11 `checkpoints.manifest_hash`（`TEXT`）是**工作区快照清单哈希**，与本节 `manifestHash` / `digest` 仅拼写相似，语义与算序无关。迁移时只改本节 `PackageVersion` 两列为 `varchar(71)`，**不得合并、不得共用列、不得把 `checkpoints.manifest_hash` 一并改造**。
 
 #### ChannelAssignment
 
@@ -189,7 +196,7 @@ Version 1 ── n Install（设备/用户安装记录）
 | `installId` | text | ULID |
 | `orgId` / `userId` / `deviceId` | text | 三元定位 |
 | `packageId` / `version` | text | — |
-| `payloadHash` / `signatureKeyId` | text | 来源 pinning，加载时复核 |
+| `digest` / `signatureKeyId` | text | 来源 pinning，加载时复核 |
 | `sourceChannel` | enum | `stable/canary/offline` |
 | `state` | enum | `installing/installed/disabled/pendingUninstall/removed` |
 | `installedAt` / `lastLoadedAt` | timestamptz | — |
@@ -240,9 +247,11 @@ Version 1 ── n Install（设备/用户安装记录）
 |---|---|---|---|
 | plugin | `.trplug` | zip | spec/23 §1 |
 | skill | `.trskill` | zip（`skill.yaml` + `SKILL.md` + 资源） | spec/24 §1 |
-| template | `.trtpl` | zip（`template.json` + `content/` + `variables.json`） | spec/26 §3 |
+| template | `.trtpl` | zip（`template.yaml` + `content/` + `variables.json`） | spec/26 §3 |
 
-三者统一要求：根目录含 `manifest.json`（模板可为 `template.json`，但**必须**同时提供只读投影 `manifest.json` 供市场统一解析）、`signature.json`、`CHANGELOG.md`。
+三者统一要求：根目录含 `manifest.json`（安装层）、`signature.json`、`CHANGELOG.md`；作者源资产为 `skill.yaml`（skill）或 `template.yaml`（template），二者都进整包签名。
+
+**安装语义按 `kind` 分流（v0.13）**：plugin 落盘后需启动入口（`entry` + `commands`）；skill / template 只**落盘 + 登记**，不创建进程、不注册命令（详见 spec/24 §0.1、§2.5.1）。`manifest.commands` / `manifest.entry` 只属于 plugin，skill/template 携带即 `PKG-003`。
 
 ### 2.2 manifest 必填字段（三类并集）
 
@@ -257,8 +266,9 @@ Version 1 ── n Install（设备/用户安装记录）
 | `engine.client` | 是 | 是 | 是 | 兼容客户端版本范围 |
 | `permissions` | 是 | 否 | 否 | 见 §3 |
 | `capabilities` | 是 | 否 | 否 | 命令/视图/工具贡献点 |
-| `entry` | 是 | 否 | 否 | `main.js` |
-| `integrity` | 是 | 是 | 是 | `{algorithm:"sha256", hash}` |
+| `entry` | 是 | 否 | 否 | `main.js`；skill/template 携带即 `PKG-003` |
+| `commands` | 是（≥1） | 否 | 否 | 仅 plugin 注册；skill/template 携带即 `PKG-003`（§2.1） |
+| `integrity` | 是 | 是 | 是 | `{algorithm:"sha256", hash}`；覆盖除 `manifest.json` 与 `signature.json` 外全部文件（排除 manifest 自身以防哈希自指，`digest` 才是含 manifest 的最终签名对象，见 spec/24 §2.5.2）；`hash` 为**裸 64 位 hex**（不带 `sha256:` 前缀，与 `digest` 格式不同） |
 | `classification` | 是 | 是 | 是 | `L1–L4` |
 | `owner` | 是 | 是 | 是 | `{deptId,userId,contact}` |
 | `review.required` | 是 | 是 | 是 | 模板强制 `content+compliance` |
@@ -282,8 +292,8 @@ Version 1 ── n Install（设备/用户安装记录）
 
 | 项 | 规则 |
 |---|---|
-| `payloadHash` | 对 zip 内除 `signature.json` 外全部条目按「路径字典序 + 内容」计算 sha256；路径必须规范化（禁 `..`、绝对路径、符号链接） |
-| `manifestHash` | 对规范化 manifest JSON（键递归排序、无空白、UTF-8、`\n`）计算 sha256 |
+| `digest` | 对 zip 内除 `signature.json` 外全部条目按「相对路径 UTF-8 字节序 + **文件原始字节**」计算 sha256，值写作 `sha256:<hex>`；**不做 JSON 规范化**（含 `manifest.json`）；路径必须规范化（禁 `..`、绝对路径、符号链接） |
+| `manifestHash` | 对 **manifest 原始字节**计算 sha256，值写作 `sha256:<hex>`；**不按键排序、不去空白**（规范化只用于签名载荷 JSON，见 §2.5） |
 | 校验点 | 上传时、下载后、安装前、每次加载（见 §4.1） |
 | 体积上限 | plugin ≤ 20MB（解压 ≤ 60MB，spec/23 §1）；skill ≤ 20MB（建议值，待核实）；template ≤ 50MB（spec/26 §3） |
 | 条目数上限 | plugin ≤ 2000；skill ≤ 500；template ≤ 2000 |
@@ -294,7 +304,7 @@ Version 1 ── n Install（设备/用户安装记录）
 
 **复用对象**：`apps/desktop/src/main/services/updater/manifest.ts` 的 Ed25519 验签、`keyId` 查找、规范化 JSON、`verifyKeyring` 增量轮换；`config-loader.ts:14-32` 的信任密钥加载。
 
-**不复用的部分**：updater 的 `sequence` 语义属于"发布清单防重放"，市场包的防重放改为 `(packageId, version, payloadHash)` 三元组 + 服务端版本序。
+**不复用的部分**：updater 的 `sequence` 语义属于"发布清单防重放"，市场包的防重放改为 `(packageId, version, digest)` 三元组 + 服务端版本序。
 
 签名载荷（规范化 JSON）：
 
@@ -303,12 +313,20 @@ Version 1 ── n Install（设备/用户安装记录）
   "kind": "plugin",
   "packageId": "pc.plugin.pro",
   "version": "3.0.2",
-  "manifestHash": "<64 hex>",
-  "payloadHash": "<64 hex>",
+  "manifestHash": "sha256:<hex>",
+  "digest": "sha256:<hex>",
   "keyId": "market-2026-11",
   "signedAt": "2026-11-03T00:00:00Z"
 }
 ```
+
+> **字段名与覆盖范围以规范为准（v0.13 修正）**：签名字段统一为 `digest`，`payloadHash` / `contentHash` 为废弃别名，不得再出现在契约与代码中。**不以 `signature.ts` 的实现现状作为规范解释**：实现目前只算 `manifest.json + entry`，与本规范不一致，差距见下。
+>
+> **签名覆盖范围（v0.13 裁定：整包）**：`digest` 覆盖 zip 内**全部普通文件**，唯一免签对象是 `signature.json` 自身；**`keys/` 不放行**（包内公钥/证书若免签，攻击者可同时替换信任材料使校验自洽，发布者公钥必须来自宿主信任库 `config-loader.ts`）。**算序**：按相对路径 UTF-8 字节序升序遍历；空目录与 zip 目录条目不计；单项为 `sha256(relPath + "\0" + 内容)`，清单项记作 `relPath + "\0" + <hex> + "\n"`，终值 `digest = "sha256:" + hex(sha256(全部清单项按序拼接))`；**路径入哈希**用于防止"换名同内容"绕过；符号链接／硬链接、`..` 或绝对路径、仅大小写不同的重复路径一律 `PKG-001` 拒绝。细则见 spec/23 §6.2.1。
+>
+> **为什么必须整包**：Skill 类资产的价值几乎全部落在 `SKILL.md` 的提示词文本上。当前实现只签 `manifest.json` + `entry`，意味着**替换 `SKILL.md` 而验签仍然通过**——这是内容供应链投毒入口，对提示词资产等于"内容和签名无关"。
+>
+> **代码缺口（v0.13 登记）**：`packages/extension-host/src/signature.ts` 当前只验 `manifest.json` + `entry`，需改为整包覆盖。**未实现前，Skill 类资产签名不具备内容完整性保护**，不得在验收档写成"签名完整"。
 
 `signature.json`：
 
@@ -317,12 +335,14 @@ Version 1 ── n Install（设备/用户安装记录）
   "schemaVersion": 1,
   "keyId": "market-2026-11",
   "algorithm": "ed25519",
-  "manifestHash": "<64 hex>",
-  "payloadHash": "<64 hex>",
+  "manifestHash": "sha256:<hex>",
+  "digest": "sha256:<hex>",
   "signature": "<base64>",
   "marketSignature": { "keyId": "enterprise-root-2026", "reviewStatus": "approved", "signature": "<base64>" }
 }
 ```
+
+**必填/可选**：最小可验签集 `schemaVersion / algorithm / keyId / digest / signature`；`signedAt` / `manifestHash` **市场分发必填**、私有离线可缺省（缺省不阻断验签）；`marketSignature` 仅市场/企业通道必填。逐字段后果见 spec/23 §6.2。
 
 密钥体系：
 
@@ -870,7 +890,16 @@ main 在 `market.invoke` 前重新判定：许可 → 安装状态 → 命令是
 - 同一次 invoke 内可多次读同一快照（解析库需要随机访问）；调用结束（成功/失败/超时/取消/崩溃）即撤销授权、删除快照。
 - **不做短期租约**：租约意味着插件在用户无感知的时间窗内持续持有文件访问权，等价于长期文件权限；一次性授权保证**宿主侧**只在本次调用内可访问快照（插件已复制/已缓存的内容无法回收，见「8) 撤销边界与威胁模型」），也与"用户点一次、插件处理一次"的语义一致。
 - 预留 `grant.scope`（`invoke` | `session` | `workspace`），P0 只实现 `invoke`。
-- **授权粒度分期（v0.11 登记，现状与差距，不得写成已实现）**：当前实现只到**根级**——由 `allowedFileRoots` 的 `isInside` 判定"路径是否落在 `inputs` 根内"，**未到文件级**。分期：**M1 达成"根级授权"**（只保证"只能读 `inputs` 根内的文件"，不保证"只读本次 invoke 授权的那几个文件"）；**P0-b 目标"按 invoke 的文件级授权集合"**（`invokeId + paramName + fileId` 精确匹配），才等价于本节第 3 点所述的精确放行。**当前缺口对应的 AC**：AC-15/17/18 中凡依赖"按 invoke 的文件级授权集合"的断言，在只到根级时**尚未成立**——尤其 **AC-17 的"新 invoke 读旧 `relPath` 必须回 `ASTER-MKT-FILE-NOT-GRANTED`"**（旧 invoke 目录仍在 `inputs` 根内，根级判定会放行）；冻结前必须补齐文件级判定，或按缺口显式登记，不得写成已实现。
+- **授权粒度（v0.12 登记：已实现，覆盖 v0.11 的"仅根级"登记）**：`2db77d1` 起，入参复制到 `inputs/<invokeId>/<paramName>/`，授权集合按**单次 invoke**登记为 `relPath` 白名单（`invokeId + paramName` 绑定），`finally` 撤销授权并删除目录；broker 对 `ctx.fs.read(relPath, {offset,length})` / `ctx.fs.readFile(relPath)` 做**精确 `relPath` 匹配**，跨 invoke、越界、未声明参数一律回 `ASTER-MKT-FILE-NOT-GRANTED`。`grant.scope` 仍只实现 `invoke`。**插件 API 变更**：`ctx.readFile(...)` 已移除（v0.10 及更早文档中的该签名作废），只保留 `ctx.fs.read` / `ctx.fs.readFile`。
+- **AC 前提登记（只登记前提变化，不改判定结果）**：
+
+| AC | 前提状态（v0.12） | 现在的判定依据（原文不变） |
+|---|---|---|
+| P0b-AC-15 | **可判定**：六条路径均可由宿主桩注入；50MB 在**快照阶段**判定（`reason=tooLarge`） | 取消/不可读/超 50MB/目录/成功 各返回预期错误码或摘要 |
+| P0b-AC-16 | **仍不可判定**：崩溃残留清扫（重启扫描 `inputs/` 孤儿目录）未实现 | 2s 内删除目录、重启清孤儿并记 `market.file.orphanCleanup`、Windows 锁释放 |
+| P0b-AC-17 | **部分可判定**：文件级授权与 `finally` 撤销已实现（前两条）；`ctx.fs.write` 未实现（第三条仍缺） | 旧 fd 读失败（`EBADF`）；新 invoke 读旧 `relPath` 回 `ASTER-MKT-FILE-NOT-GRANTED`；写 `dataDir` 累计超 20MB 被拒 |
+| P0b-AC-18 | **可判定**：审计行带 `paramName`，授权按 `paramName` 绑定，可验证"不跨参数合并" | allow 1s 滑窗合并、deny 独立成行、`prev_hash` 连续 |
+| P0b-AC-20(b)(c)(p)(q)(u) | **可判定**：代理/原型链路径读旧 invoke 文件时，授权集合不含该 `relPath` | 越界与跨 invoke 读均回 `ASTER-MKT-FILE-NOT-GRANTED` |
 
 **3) 插件拿到什么：只读快照的相对路径**
 
@@ -1099,6 +1128,46 @@ type ViolationEvent = AuditBase & {
 
 **明确不做**：目录授权、任意路径字符串参数、插件自选路径、跨 invoke 复用快照。
 
+##### 3.4.6.1 插件侧文件 API 能力面（同步读不可用为设计约束）
+
+**结论：规范必须正面回答这件事——沙箱内没有同步文件 API，这是设计约束，不是待补缺陷。** 插件子进程经 `child_process.fork` 启动（§3.4.3.1 机制 2），`SharedArrayBuffer` 无法跨进程传递（实测 "could not be cloned"），任何依赖同步阻塞读的实现路径都无法建立：`readFileSync` / `openSync` / `readSync` / `existsSync` / `statSync` / `readdirSync` 一律回 `syncApiUnsupported` 并记 deny 审计。**不得**以"补一个同步桥"绕过——数据面必须保持异步单向（broker → IPC → main）；需要同步语义的能力应改由 buffer 入口适配。
+
+| 能力 | 状态 | 口径 |
+|---|---|---|
+| `ctx.fs.read(relPath,{offset?,length?})` | 可用 | 单次 ≤20MB；按 `relPath` 精确授权（§3.4.6 "2)"） |
+| `ctx.fs.readFile(relPath)` | 可用 | 整文件 ≤50MB；>50MB 在 `stat` 后、读取前拒绝 |
+| `fs.readFile` / `fs.promises.readFile`（代理，异步） | 可用 | 与 `ctx.fs.readFile` 同口径，返回 `Buffer` |
+| `fs.createReadStream`（代理） | 可用 | 真 `Readable`，`highWaterMark ≤1MB` 分帧，生命周期绑定 invoke |
+| `fs.*Sync` 全族 | **不可用** | `syncApiUnsupported` + deny 审计；不得回落原生 `fs`（P0b-AC-23） |
+| `ctx.fs.existsSync(relPath)` | 语义受限 | **白名单判断**，非存在性判断；只支持与 `ctx.input.*.relPath` 逐字相同的字符串，不 normalize、不反映实时文件状态 |
+| 原生 fd / OS 句柄 | 不可用 | `open` 返回 broker 代理句柄，底层读写仍由 main 执行并登记 |
+
+**`ctx.fs.existsSync` 的语义（与上一条同一根因）**：它**两向都与真实文件系统不一致**——传 `'./inputs/<invokeId>/<param>/input.txt'`（文件真实存在但未 normalize）返回 `false` 并记 deny（只做字符串精确匹配）；反之，检查通过后快照副本已被删除，仍返回 `true`（判断依据是授权集合，不是磁盘）。方向上安全（`false` 不会放行读），但**不可当作 `fs.existsSync` 使用**：只支持与 `ctx.input.*.relPath` 逐字相同的字符串，不反映实时文件状态，**不可用于存在性探测**；需要判断可读性时以 `ctx.fs.readFile` 的实际结果（成功 / `ASTER-MKT-FILE-NOT-GRANTED` / `ASTER-MKT-FILE-UNAVAILABLE`）为准。
+
+**路径选择（三条，含代价）**
+
+| 路径 | 做法 | 代价 | 结论 |
+|---|---|---|---|
+| A. 插件自行 buffer 化 | 用 `ctx.fs.readFile` / `await fs.readFile` 取整文件 `Buffer`，调用库的 buffer 入口（`xlsx.read(buf,{type:'buffer'})`、`mammoth`/`pdf-lib` 的 buffer 重载） | 整文件入内存（≤50MB，受 §3.4.3.2 在途预算与 RSS 阈值约束）；库无 buffer 入口时需自写薄适配层 | **推荐**：不改契约、不改沙箱、不新增错误码 |
+| B. 宿主受限预读 `ctx.fs.readAll(relPath, maxBytes)` | 新增"一次返回完整 Buffer"的受限接口，上限内直接交给库 | 新增契约与错误码；上限需与 50MB 单帧 / 150MB 在途预算再对账；本质是 A 的语法糖 | **P0 不采用**，仅登记为待实现项（见下） |
+| C. 放开同步桥 | 改 `worker_threads` 传 `SharedArrayBuffer` 建同步读 | **拆掉 `--permission` 进程级沙箱**（§3.4.3.1 机制 2、P0b-AC-21 全部失效），用安全边界换 API 便利 | **否决** |
+
+**为什么推荐 A**：① 零新增契约，`readFile`（异步）与 `createReadStream` 已在能力面内；② 主流 Office/PDF 解析库均有 buffer 或 stream 入口，缺的是三行适配而不是宿主能力；③ 超大文件已在快照阶段按 `maxBytes ≤ 50MB` 拦下，整文件入内存的成本由既有预算与 RSS 阈值覆盖（§3.4.3.2）。
+
+标准适配片段（作者照抄，不调用任何 `*Sync`）：
+
+```ts
+import * as fs from 'node:fs';   // 加载器已替换为 broker 代理，仅异步方法可用
+import * as XLSX from 'xlsx';
+
+export async function readWorkbook(relPath: string) {
+  const buf: Buffer = await fs.readFile(relPath); // ≤50MB，超限抛 ASTER-MKT-FILE-REJECTED
+  return XLSX.read(buf, { type: 'buffer' });      // 用 buffer 入口，回避 readFileSync
+}
+```
+
+**路径 B 的登记口径（待实现，不在 P0 交付范围）**：`ctx.fs.readAll(relPath, maxBytes)` 一次返回完整 `Buffer`；`maxBytes` 默认 20MB、硬上限 50MB，越界在 schema 期拒绝；超限返回 `ASTER-MKT-FILE-REJECTED reason=tooLarge`；仍需按 §3.4.3.2 发起预算申请，审计记单行 `market.file.read action=allow`（含 `bytes`，不记内容）。启用条件：出现"库只接受同步文件路径且无法改造"的真实样本；未启用前作者一律按路径 A 适配。
+
 #### 3.4.7 错误回传
 
 | 插件侧写法 | 宿主行为 | 回传 renderer |
@@ -1141,16 +1210,16 @@ type ViolationEvent = AuditBase & {
 
 | 时机 | 校验内容 | 失败行为 |
 |---|---|---|
-| 下载后（流式） | `payloadHash` 与 `Content-SHA256`；立即写 staging | 丢弃临时文件，不落正式目录 |
-| 安装前 | `signature.json` 对 `manifestHash+payloadHash` 验签；`keyId` 在信任环内 | 拒绝安装，`install.state=failed` |
-| 每次加载 | 本地包目录重算 `payloadHash`；比对 `install.payloadHash`；核对撤销快照 | 拒绝激活；连续 2 次则标记 `disabled` |
+| 下载后（流式） | `digest` 与 `Content-SHA256`；立即写 staging | 丢弃临时文件，不落正式目录 |
+| 安装前 | `signature.json` 的 `signature` 对**规范化 JSON 载荷**验签（载荷含 `digest`、`manifestHash` 等，见 spec/23 §6.2）；`keyId` 在信任环内 | 拒绝安装，`install.state=failed` |
+| 每次加载 | 本地包目录重算 `digest`；比对 `install.digest`；核对撤销快照 | 拒绝激活；连续 2 次则标记 `disabled` |
 | 每次启动 | 撤销列表增量；策略（许可）刷新 | 不可达时按 §4.7 降级 |
 
 **为什么每次加载还要验哈希**：磁盘损坏、用户手改、其他程序写入都可能改变包体；只在安装时校验无法发现"装完之后被替换"。
 
 ### 4.2 来源 pinning
 
-`Install` 记录必须固定：`orgId + packageId + version + payloadHash + signatureKeyId + sourceChannel`。加载时若任一不一致：
+`Install` 记录必须固定：`orgId + packageId + version + digest + signatureKeyId + sourceChannel`。加载时若任一不一致：
 
 - 哈希不一致 → `ASTER-MKT-INTEGRITY-MISMATCH`，拒绝加载并告警；
 - `keyId` 不在信任环 → `ASTER-MKT-KEY-UNKNOWN`；
@@ -1361,7 +1430,7 @@ effective(u, p):
 
 ### 6.3 桌面端 IPC 面
 
-**结论：新增 7 条通道，全部在 `aster.v1.market.*` 命名空间；不修改现有 40 条。**
+**结论：新增 8 条通道（7 条 `aster.v1.market.*` + 1 条 `aster.v1.skills.load`）；不修改现有 40 条。**
 
 | 通道 | 方向 | 用途 | 必须新增？ |
 |---|---|---|---|
@@ -1372,6 +1441,7 @@ effective(u, p):
 | `market.uninstall` | invoke | 卸载 + 残留清理 | 是 |
 | `market.update` | invoke | 检查/执行更新（含降级拒绝） | 是 |
 | `market.events` | push | 安装进度、撤销通知、策略变更、命令执行进度（`invoke.progress`，见 §3.4.4） | 是（推送类，进度不单开通道） |
+| `skills.load` | invoke | 读已验签落盘的 skill：`SKILL.md` 正文 + `config[]` + 元数据，入参 `{packageId, version?}`（spec/24 §3.5） | 是（skill 是数据资产、无运行时；缺此通道只能“装上看不见用”） |
 
 可复用、无需新增：
 
@@ -1382,9 +1452,13 @@ effective(u, p):
 | 文件写入 | `fs.save`（仅用于模板产出，不用于安装包落盘；安装落盘由 main 内部完成） |
 | 事件订阅 | 不复用 `agent.subscribeEvents`；市场事件单独 `market.events`，避免 seq 域混淆 |
 
-通道台账影响：**40 → 47**（补入 `market.invoke`，否则第三方插件只能"装上看不见调用"）。必须同步更新 `packages/contracts/src/ipc/registry.ts`、preload、main handler、`gate:ipc-ledger` 三面计数，并在 spec/15 §7 对账表登记。**本文只提出契约申请，不实现。**
+通道台账影响：**40 → 48**（补入 `market.invoke` 与 `skills.load`）。门禁生效集合（spec/15 §7 的 **43**，即 40 + M1 三条市场通道）→ **44**。必须同步更新 `packages/contracts/src/ipc/registry.ts`、preload、main handler、`gate:ipc-ledger` 三面计数，并在 spec/15 §7 对账表登记。**本文只提出契约申请，不实现。**
 
-**`market.list` 响应字段扩展（v0.11 登记：纯字段，不新增通道、不改错误码）**：`MarketItemSchema` 新增两个**可选**字段——`requiredLicense?: string`（缺省即"公开条目"，无需许可即可见）、`commands?: { id: string; title: string }[]`（**仅 `installed === true` 的条目可携带**；`installed === false` 却携带 `commands` 即**违约**，由契约测试拒绝）。两字段**不新增通道**（通道台账仍 47）、**不改错误码**（`market.list` 仍用 `MARKET_ERRORS`）。与 §6.1 兼容别名 `GET /market/plugins` 无关：别名响应保持 `id/name/version/summary/kind/requiredLicense/updatedAt`。
+**实现现状对账（实测 `gate:ipc-ledger` @ `343890c`）**：契约 43 条、preload 43 条、差集 0。上表 8 条新增中，仅 `market.list` / `market.install` / `market.invoke` 已接线；`market.detail` / `market.uninstall` / `market.update` / `market.events` / `skills.load` 为**已登记未接线**（`skills.load` 属数据资产通路，见 spec/24 §3.5，**不得因"代码没有"而删登记**）。**48 与 44 是含未接线项的目标值，不是当前实测值**；当前实测值 = 43（与 spec/15 §7.2 清单行数一致）。
+
+**`market.list` 响应字段扩展（v0.11 登记：纯字段，不新增通道、不改错误码）**：`MarketItemSchema` 新增两个**可选**字段——`requiredLicense?: string`（缺省即"公开条目"，无需许可即可见）、`commands?: { id: string; title: string }[]`（**仅 `installed === true` 的条目可携带**；`installed === false` 却携带 `commands` 即**违约**，由契约测试拒绝）。两字段**不新增通道**（通道台账仍 48，本段不新增）、**不改错误码**（`market.list` 仍用 `MARKET_ERRORS`）。与 §6.1 兼容别名 `GET /market/plugins` 无关：别名响应保持 `id/name/version/summary/kind/requiredLicense/updatedAt`。
+
+**`market.list` 响应字段缺口（v0.13 登记：真缺口，仅 `kind`）**：网关 `idp.market_items` 已下发 `kind`，但 `MarketItemSchema`（`packages/contracts/src/ipc/market.ts:34-53`）未声明 `kind`，`RemoteMarketItem`（`apps/desktop/src/main/host/market-host.ts:35-40`）也未声明——过 IPC 时 `kind` 被 schema 剥离，renderer 永远拿不到资产类型，无法区分 plugin/skill/template。v0.13 起 `kind` 为**必填** `enum(['plugin','skill','template'])`。**纠正**：`requiredLicense` 与 `commands` 已在 `market.ts:49/51` 落码，v0.11“三字段都缺”的登记作废，不再重复计入缺口。
 
 ### 6.4 错误码
 
@@ -1398,7 +1472,7 @@ effective(u, p):
 | 依赖不可用 | `ASTER-DEP-*` |
 | 更新签名 | `ASTER-UPD-SIGNATURE-INVALID` / `ASTER-UPD-KEY-UNKNOWN` / `ASTER-UPD-CHANNEL-MISMATCH` |
 
-**必须新增市场域（建议 20 个，需契约申请；§6.4 表内实数 20，与全文 `ASTER-MKT-*` 脚本计数一致）**：
+**必须新增市场域（建议 22 个，需契约申请；§6.4 表内实数 22，与全文 `ASTER-MKT-*` 脚本计数一致）**：
 
 | 码 | 场景 | HTTP/IPC |
 |---|---|---|
@@ -1422,6 +1496,10 @@ effective(u, p):
 | `ASTER-MKT-FILE-UNAVAILABLE` | 文件被占用/不可读/复制中被删除/快照建立超时 | 409 |
 | `ASTER-MKT-FILE-REJECTED` | 超大小/数量/总量、扩展名不允许、目录/符号链接 | 422 |
 | `ASTER-MKT-FILE-NOT-GRANTED` | 无本次 invoke 授权却读 `inputs/**`（含写） | 403 |
+| `ASTER-MKT-SKILL-NOT-EXECUTABLE` | 对 `kind=skill` 调用 `market.invoke`；不启动进程、不回落 `HOST-START-REJECTED`（spec/24 §3.5） | 403 |
+| `ASTER-MKT-SKILL-LOAD-FAILED` | `skills.load` 失败：未安装（`reason=notInstalled`）/缺 `SKILL.md`/超长/两文件 `id`、`version` 不一致 | 422 |
+
+**实现现状对账（`packages/contracts/src/errors.ts:233-241` @ `343890c`）**：表内 22 个码已落码 9 个（`NOT-ENTITLED` / `UNSIGNED-REJECTED` / `INTEGRITY-MISMATCH` / `KEY-UNKNOWN` / `INSTALL-FAILED` / `HOST-START-REJECTED` / `FILE-NOT-GRANTED` / `FILE-REJECTED` / `PLUGIN-ERROR`），余 13 个（含 `SKILL-NOT-EXECUTABLE` / `SKILL-LOAD-FAILED`）为**已登记未落码**。码表以本规范为准，实现补齐前不删登记。
 
 映射规则：服务端 `MK-*` 内部码不得直接透传给渲染层；网关/主进程负责映射为符号码。对外用户提示只展示语义，不展示内部码与堆栈。
 
@@ -1433,7 +1511,7 @@ Idempotency-Key: <installId>
 {
   "packageId": "pc.plugin.pro",
   "version": "3.0.2",
-  "payloadHash": "<64 hex>",
+  "digest": "<64 hex>",
   "signatureKeyId": "market-2026-11",
   "deviceId": "<hashed>",
   "sourceChannel": "stable",
@@ -1542,7 +1620,7 @@ P0 是**两条独立风险线**，必须分列估工、分列验收，最后用�
 |---|---|---|
 | P0a-AC-01 | `pnpm --filter @powercollab/identity-gateway test` | exit 0；`market-org.test.ts` 全绿；新增用例覆盖 u-1001 可见 pro、u-1002 不可见 pro |
 | P0a-AC-02 | 连续两次 `POST /market/publish` 相同 `packageId+version` | 第二次 HTTP 409；`select count(*) from package_version where package_id=? and version=?` = 1 |
-| P0a-AC-03 | 上传无 `signature.json` 的包（生产配置） | HTTP 422，`ASTER-MKT-UNSIGNED-REJECTED`；包存储目录无该 `payloadHash` 文件 |
+| P0a-AC-03 | 上传无 `signature.json` 的包（生产配置） | HTTP 422，`ASTER-MKT-UNSIGNED-REJECTED`；包存储目录无该 `digest` 文件 |
 | P0a-AC-04 | u-1002 请求 `pc.plugin.pro` 下载令牌 | HTTP 404；响应不含包名/版本/哈希；服务端访问日志无该包标识 |
 | P0a-AC-05 | 四级许可冲突：user=allow、dept=deny | 判定结果为 deny；审计记录 `deniedBy=dept` |
 | P0a-AC-06 | 同表写入同键 allow 与 deny | 写入阶段报 409，运行期不存在歧义行 |
@@ -1557,7 +1635,7 @@ P0-a 不包含：审核队列 UI、灰度、吊销、模板双审、评分、任
 
 1. `packages/extension-host`：**每插件独立子进程**的进程池管理器（启动、健康检查、空闲回收、崩溃重启）。
 2. 安装链路：下载 → 流式哈希 → 验签 → staging → 事务 → rename → `installed` → 上报。
-3. 加载链路：每次加载重算 `payloadHash`、比对 pinning、核对撤销快照。
+3. 加载链路：每次加载重算 `digest`、比对 pinning、核对撤销快照。
 4. 卸载链路：目录/缓存/配置/日志清理 + 残留 diff。
 5. Capability Broker：`fs.read` / `fs.write` / `net.request`（`net` 只允许 `POST /market/proxy/{operationId}`，见 §3.2.1）；返回信封校验与归一（§3.4.4）、进度事件转发（`market.events`）。
 6. 资源与安全上限：池上限、单次调用超时、启动超时、内存上限（分档见 §7.1.2.1）、CPU 上限、非法包拒绝；**内置模块入口拦截**（§3.4.3.1：`node:` 归一、动态 import 钩子、`getBuiltinModule`/`createRequire`/`binding` 封禁、默认拒绝白名单）与 **Node Permission Model 静态启动参数（只放行 `lib`/`work` 的读，不放行 `inputs`/`outputs`，`work` 写也不放行；方案 A）**；**独立子进程**（`child_process.fork` + `ELECTRON_RUN_AS_NODE`；`utilityProcess` 已实测不生效、不得采用）的 `--permission` 生效性由 **P0b-AC-21** 判定，未生效即出口失败，不得记 blocked。
@@ -1847,7 +1925,7 @@ P2 验收标准：
 | U-04 | **已结案（不进 P0）** | 模板不进 P0，作为 **P1 首项**。理由：模板是纯内容包、无宿主依赖、无进程风险；放进 P0 会稀释 P0-b 的宿主风险验收。P1-AC-07 已覆盖双审 | 已从 P0 范围移除；P0 只做插件与 Skill |
 | U-05 | 待核实 | `config/external-deps.manifest.json` 是否已有 `market` 条目 | 决定 D-1 的基址注入方式 |
 | U-06 | 待核实 | 后台 `package`/`template` 演示数据是否允许删除重建 | 决定迁移脚本策略 |
-| U-07 | **已结案：40 → 47 一次到位** | 7 条通道同批加入（含 P0-b 必需的 `market.invoke`）。理由：`gate:ipc-ledger` 要求契约/preload/main 三面同时对齐，拆批会产生两次对账与两次验收；P0-b 未完成时，写侧通道可先注册为 `ASTER-IPC-UNIMPLEMENTED` 占位（已有先例），但台账计数仍为 47。若评审要求拆批，备选为"只读 3 条 → 43，写侧 4 条 → 47" | P0 联调门禁按 47 判定（P0-AC-02） |
+| U-07 | **已结案：40 → 48 一次到位（v0.13 由 47 增至 48）** | 8 条通道同批加入（7 条 `market.*` + 1 条 `skills.load`）。理由：`gate:ipc-ledger` 要求契约/preload/main 三面同时对齐，拆批会产生两次对账与两次验收；P0-b 未完成时，写侧通道可先注册为 `ASTER-IPC-UNIMPLEMENTED` 占位（已有先例），但台账计数仍为 48。若评审要求拆批，备选为"只读 3 条 → 43，写侧 4 条 → 47，`skills.load` → 48" | P0 联调门禁按 48 判定（P0-AC-02）；`skills.load` 未接线前，门禁生效集合仍为 43 |
 | U-08 | 待核实 | 生产环境是否已有企业根密钥与 keyring 分发通道 | 决定签名方案能否直接复用 updater |
 | U-09 | 待核实 | `services/market-api`（当前 services 目录下）与 `apps/market-server` 的定位 | 避免新建第四个市场实现 |
 | U-10 | 待核实 | spec/15 §7 的 **40 条**对账表是否需本文同步修改（纪律禁止改现有 spec，本文只给映射建议） | 决定是否单独提契约申请 |
@@ -1933,3 +2011,7 @@ P2 验收标准：
 | v0.9 | 2026-11-03 | 第四轮复审修订（冻结前最后一轮，未自我签认）：① R-2 改**条件断言**——OS 层"读不到 inputs"仅在 U-12 生效时恒真，不生效时 OS 层贡献为 0，A 与 B 安全等价、A 只多付 50MB IO 全走 IPC + main 承载换未来期权（§3.4.3 表首、§3.4.3.1 机制 2、D-12、D-16、§10.3 R-02）；② 拆 **P0b-AC-21**（U-12 实测 + 原生直读当前 inputs 必 `EACCES`）为独立必过出口项，AC-20(a) 只保留 loader/代理路径，AC-20 整体 BLOCKED 不得 PASS、P0-b 出口不接受 blocked，AC 20→23；③ 新增 §3.4.3.2 写死单帧 IPC ≤52MB、`createReadStream` 1MB 分帧、超限读取前拒绝、`maxInFlightFileBytes=150MB`、main RSS 软 1.2GB/硬 1.5GB、`market.main.ioBudget` 与 `ASTER-MKT-MAIN-RESOURCE-EXCEEDED`，AC-19 增 main RSS 列、新增 AC-22；④ `work/**` OS 只读、写全部 broker，更新路径放行表/启动参数/§3.4.6/D-09/D-11/D-17；⑤ 新增 **P0b-AC-23** 故障注入（broker 不可达 → `ASTER-IPC-DENIED`、0 字节、真实 fs 调用 0、禁止 native fallback）；⑥ P2-1 process 代理 target 改为冻结普通快照对象（不冻结真实 process）+ AC-20(v) 冒烟，P2-2 新增 **P0-0-AC-07**；⑦ 新增 §10.3 风险登记 R-01–R-12；⑧ 码表 19→20、审计 action 19→20（新增 `market.main.ioBudget`）、P0-b AC 20→23、P0-0 AC 6→7 | Sam（@sam） |
 | v0.10 | 2026-11-03 | 第五轮复审最小口径修补（未自我签认，不动设计与契约形状，不重排章节）：① R-13 `maxInFlightFileBytes=150MB` 写死为**按请求文件字节数**计，信封/序列化/分帧不占预算；② R-14 AC-23 spy 必须在 bootstrap **构造代理之前**包裹 `node:fs`（含 `fs.promises`），代理不得提前捕获原生引用；③ R-15 AC-21 错误名以 **`ERR_ACCESS_DENIED`** 为准（POSIX 等价 `EACCES`）作兜底；④ §3.4.6 两处无条件断言改条件句（经代理必拒 + U-12 生效时另有 OS 层拒绝）；⑤ §7.1.0 前置关系补 **P0-0-AC-07** 并注明与 AC-01/02/04/05 并列；⑥ 入口映射表列头改「AC-20 / AC-21 子项」；⑦ AC-07 指定固定批准记录 `docs/acceptance/p0-0/AC-07-approval.md` 与四个 front-matter 键；⑧ §10.3 新增 R-13–R-15（R-01～R-12 不重排） | Sam（@sam） |
 | v0.11 | 2026-11-04 | 第六轮"口径与登记"（未自我签认；不改设计结论、不重排章节）：① **AC-21 按实测改写**——由"必须是 `utilityProcess`"改为"**独立子进程**，二进制为生产同款 Electron（`ELECTRON_RUN_AS_NODE` 经 `fork`），或 `utilityProcess`，但必须满足 `process.permission.has('fs.read', 越界路径) === false` 且越界读取返回 `ERR_ACCESS_DENIED`"；保留原实质要求（OS 权限生效、可断言、必须 PASS、不得 blocked）；实测 `utilityProcess` 的 `execArgv` 对 Node 运行时无效（堆上限仍 4096MB、`process.permission` 不存在、可读 `/etc/hosts`，且能 `require('electron')` 多一条网络出口），`NODE_OPTIONS` 在打包态被剥离，`fork + ELECTRON_RUN_AS_NODE + --permission` 生效，故实现取 fork、未来可回归；② **AC-20 新增子项 (w)**（宿主注入外层对象引用：原型链须在子进程 realm 内闭合、constructor 链取到的 `process` 须为受限代理且 `getBuiltinModule/binding/mainModule/send` 均为 `undefined`、`Object.freeze(ctx)` 不构成防护；39 号 42 条用例未覆盖该向量）；③ **§6.1 市场端点 20→21**（新增 `POST /market/audit/events`，P0；与 #20 同名 `GET` 检索端点是两条不同端点）；④ **§6.2 现有后台端点 12→13**（`ADMIN_ENDPOINTS` 增 `marketAuditWrite`，与 §6.1 #21 同一物理端点，A1–A8 不变）；⑤ **审计事件计数口径**（一次 `ctx.fs.read` 产生 2 条 `market.file.snapshot`：worker 侧 `paramName=<绑定名>`、宿主侧 `paramName=null`；action 计数仍 20，事件数按 2 计；待补 `source: "binding"\|"broker"`）；⑥ **`MarketItemSchema` 增两个可选字段**（`requiredLicense?`、`commands?` 仅 `installed===true` 可携带；不新增通道、不改错误码）；⑦ **授权粒度分期**（M1 根级 `isInside`、P0-b 目标文件级授权集合；AC-15/17/18 的"新 invoke 读旧文件必须拒"当前尚未成立）；附带登记：U-12 结案、R-01 解除、P0-a 服务端接口 13→14、P0-b AC 计数 23→24（AC-20(w) 计入 AC-20，编号仍 AC-01–AC-23） | Sam（@sam） |
+| v0.12（文件入参） | 2026-11-04 | 按实现 `2db77d1`（`feat/p0b-file-input`）同步既有口径，不改设计结论：① §3.4.6 2) 授权粒度改为**已实现文件级**（`inputs/<invokeId>/<paramName>/`、按 invoke 登记 `relPath` 白名单、`finally` 撤销并删目录），并写明 `ctx.readFile(...)` **已移除**、只保留 `ctx.fs.read(relPath,{offset,length})` / `ctx.fs.readFile(relPath)`；② `FileInput` 形状本就正确（无 `path`/`preview`），不加字段；③ 新增 **AC 前提登记表**（AC-15 可判定、AC-16 仍不可判定、AC-17 部分可判定（`ctx.fs.write` 未实现）、AC-18 可判定、AC-20(b)(c)(p)(q)(u) 可判定），判定文字不改；④ 生产 `allowedFileRoots` 改由 `ASTER_MARKET_ALLOWED_FILE_ROOTS` 配置（默认用户文档目录），50MB 在快照阶段判定（`reason=tooLarge`） | Sam（@sam） |
+| v0.12（字段冲突） | 2026-11-04 | **因内容资产落地暴露的字段冲突**：签名字段名统一为 `digest`，删除本文旧名 `payloadHash` 全部 15 处；`contentHash`（spec/23）同为废弃别名。§2.5 补"字段名统一"声明，并登记实现缺口：M1 桩 `digest` 仅覆盖 `manifest.json` + `entry`，规范覆盖范围仍为"zip 内除 `signature.json` 外全部条目"。**注：本行“以 `signature.ts` 为准”的口径已于 v0.13 废止，改以规范为准** | Sam（@sam） |
+| v0.13（签名范围） | 2026-11-04 | **签名覆盖范围由“实现现状”收口为设计裁定**：`digest` 覆盖 **zip 整包**（除 `signature.json` 自身），`keys/` 不放行；写入算序（路径字节序、空目录不计、路径入哈希、拒符号链接/`..`/大小写冲突）；理由为“替换 `SKILL.md` 而验签仍通过”= 提示词资产供应链投毒入口；登记代码缺口：`signature.ts` 仅验 `manifest + entry`，未实现前 Skill 类资产签名**不具备内容完整性保护**。按用户裁定**就地升版 v0.12→v0.13**（不再标“待批”） | Sam（@sam） |
+| v0.13（签名口径定死） | 2026-11-04 | 打包实测后消除歧义：① 删除“以 `signature.ts` 实现为准”，改为**以规范为准、实现差距登记**；② `integrity.hash` 子集 = 排除 `manifest.json` 与 `signature.json`，行格式与 `digest` 完全相同（含路径、`\0`、`\n`、`sha256:` 前缀）；③ 文件一律按 **zip 原始字节**入哈希，**不做 JSON 规范化**（规范化只用于签名载荷 JSON），`manifestHash` 同为原始字节；④ `signature.json` 定必填/可选及缺失后果（最小集 5 项）；⑤ `type` 闭集修正为 `plugin/skill/template`，`ppt` 归 `domain` 段 | Sam（@sam） |
