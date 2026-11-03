@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "taskId": "K8",
-  "runId": "20261103T031500Z-1fa9bdc",
+  "runId": "20261103T031500Z-eafdf40",
   "milestone": "M4",
   "status": "PENDING-ACCEPTANCE",
   "reqs": [
@@ -17,6 +17,7 @@
     "claimPath": "reports/K8/20261103T031500Z-k8upd/claim.json",
     "pathsWrite": [
       "apps/desktop/src/main/services/updater/**",
+      "apps/desktop/src/main/ipc/**",
       "apps/desktop/src/preload/**",
       "packages/contracts/src/**",
       "fixtures/mock/updater/**",
@@ -39,7 +40,7 @@
   "git": {
     "branch": "feat/updater-M4-T14",
     "baseSha": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e",
-    "headSha": "1fa9bdc6b22fa8b29dc7a61f4d6e71f658d9839c",
+    "headSha": "eafdf409e4f7f9f2d895a5c968b56a421795e25d",
     "baseGreenTag": null
   },
   "env": {
@@ -77,8 +78,8 @@
     {
       "path": "apps/desktop/src/main/index.ts",
       "changeType": "modified",
-      "sha256": "0b026d5550c2c08f21ff0c96179e0e64fb5ca5a1712b437c702f9c474ca34bda",
-      "additions": 89,
+      "sha256": "090f6e24773c4ad2cb7ef6c0a916cdc5a767bcf72b496158a55ef80aac64639a",
+      "additions": 93,
       "deletions": 1,
       "inClaimScope": true
     },
@@ -93,9 +94,17 @@
     {
       "path": "apps/desktop/src/main/ipc/handlers.ts",
       "changeType": "modified",
-      "sha256": "56c99b4385726404609e9313dd5a734e515d4db705f10ab26f8af2ffc6af555c",
-      "additions": 15,
-      "deletions": 0,
+      "sha256": "d2a557c2e7a3a9605869ca39c7a56b54848a1aadfa75bb2e92ac29ef3a142eca",
+      "additions": 18,
+      "deletions": 3,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "changeType": "modified",
+      "sha256": "881a4d26fa6a20cf2984aca7bcf93a4c37dac642adc9e2e87c7753858e200626",
+      "additions": 9,
+      "deletions": 4,
       "inClaimScope": true
     },
     {
@@ -109,8 +118,8 @@
     {
       "path": "apps/desktop/src/main/services/updater/config-loader.ts",
       "changeType": "added",
-      "sha256": "833f0bb97e50368f8190572e4e46feed8320ddbae67fbd9d1fb49be1d3a5ab02",
-      "additions": 142,
+      "sha256": "0f7ba3b236e71fa9402b24ce2733b0b1c13bc8d63428f954b4d79179e318a410",
+      "additions": 166,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -181,7 +190,7 @@
     {
       "path": "apps/desktop/src/main/services/updater/update-service.ts",
       "changeType": "added",
-      "sha256": "39d8fc9e4e3d1e2f3fda3d1bea9179f82d7977db99a70fc6d2dd86a0fa073f9b",
+      "sha256": "5492f67e5358bd2c569398d2a0d79cd9944995ce810166681e98d1164ebe42e9",
       "additions": 632,
       "deletions": 0,
       "inClaimScope": true
@@ -197,16 +206,16 @@
     {
       "path": "apps/desktop/src/main/services/updater/updater-service.test.ts",
       "changeType": "added",
-      "sha256": "86d44a1718379a85be95e93b1f30ac7d2fc1773482d011a242d3f08f4428be6f",
-      "additions": 524,
+      "sha256": "c4d51c52f594979f104376a78f3f8d96eaade96548b2f478eb3962895515784a",
+      "additions": 541,
       "deletions": 0,
       "inClaimScope": true
     },
     {
       "path": "apps/desktop/src/main/services/updater/updater-unit.test.ts",
       "changeType": "added",
-      "sha256": "f1a95262e5c219009781bd66662d8fe5e2275587d6f7a667c6162366c1149bb8",
-      "additions": 598,
+      "sha256": "283f27be5995f53186653e7cb21e8fd0e20f4d4d1e0a740cdee11f5213f90e46",
+      "additions": 607,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -221,17 +230,17 @@
     {
       "path": "apps/desktop/src/preload/api.test.ts",
       "changeType": "modified",
-      "sha256": "282d2f9a59f764ba4150a12d984c66bb06a18fc7dd08c073dbf2c381806414bc",
-      "additions": 3,
-      "deletions": 2,
+      "sha256": "1107f9c4380481e9e733a1be9c5a9cb850cee913292d741d1fbbe987841f340b",
+      "additions": 12,
+      "deletions": 7,
       "inClaimScope": true
     },
     {
       "path": "apps/desktop/src/preload/api.ts",
       "changeType": "modified",
-      "sha256": "e70b68de9b60c5b7986d56de1dd800e3dd29cc7d2bf4fe50e6ef40dc539e6f8a",
-      "additions": 28,
-      "deletions": 0,
+      "sha256": "65d5634992f651676acf7051b59f42a8c781daa82fa8df3af8a7d4d224add7a6",
+      "additions": 31,
+      "deletions": 9,
       "inClaimScope": true
     },
     {
@@ -245,15 +254,15 @@
     {
       "path": "config/external-deps.manifest.json",
       "changeType": "added",
-      "sha256": "bcb4a9ef039cc90dc985558f6f78f0711dbd633a440d14a4ca2500de4d9baede",
-      "additions": 47,
+      "sha256": "1db46c18e9c0f024239bcd3e529d4d2c425fcf7edf3288d63eb49600d87a9a35",
+      "additions": 46,
       "deletions": 0,
       "inClaimScope": true
     },
     {
       "path": "docs/acceptance/upd/2026-11-03-task-k8/artifacts/coverage-summary.json",
       "changeType": "added",
-      "sha256": "5193bf3d93aa1e06315f203e60485003cae2d270be16e76e190f4616a0feebfc",
+      "sha256": "8e8d1473aa10832b330c80fac8c14a190e1d87227fd308bad68e0757b5baee33",
       "additions": 167,
       "deletions": 0,
       "inClaimScope": true
@@ -269,7 +278,7 @@
     {
       "path": "docs/acceptance/upd/2026-11-03-task-k8/hashes.json",
       "changeType": "added",
-      "sha256": "5b9c261c2693548f951864330fb1b6ff7ddbf659f3280125037442ea67c6443d",
+      "sha256": "58a52e4f1f470171fa65605cba8ce1c368002893df17c4975a323307a6de3801",
       "additions": 21,
       "deletions": 0,
       "inClaimScope": true
@@ -277,8 +286,8 @@
     {
       "path": "docs/acceptance/upd/2026-11-03-task-k8/report.json",
       "changeType": "added",
-      "sha256": "acfff34f11ca0423b9a13d01142726ca9f36ee313b4b69ed1df3fa792947d6f0",
-      "additions": 1417,
+      "sha256": "8a89f6ac659bc28fce9683589ff2d327a778e890c173a01c6bca449a79b36e3f",
+      "additions": 1409,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -302,7 +311,7 @@
       "path": "\"docs/spec/29-\\347\\211\\210\\346\\234\\254\\347\\256\\241\\347\\220\\206\\344\\270\\216\\345\\233\\236\\346\\273\\232.md\"",
       "changeType": "modified",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "additions": 274,
+      "additions": 279,
       "deletions": 1,
       "inClaimScope": true
     },
@@ -1035,19 +1044,27 @@
       "inClaimScope": true
     },
     {
+      "path": "packages/contracts/src/ipc/host.ts",
+      "changeType": "modified",
+      "sha256": "8cc17555144e726a87371a18ff4e23dc15c6f4f1ad6e1ff4894a68e55bc4222b",
+      "additions": 57,
+      "deletions": 16,
+      "inClaimScope": true
+    },
+    {
       "path": "packages/contracts/src/ipc/public-api.ts",
       "changeType": "modified",
-      "sha256": "cdd2c387d5ac800c95a0fe401f748b3d4b988fc641b097c7aad6a6ddf8be88ff",
-      "additions": 13,
-      "deletions": 0,
+      "sha256": "3b4762f7312dc169c30b887f1244f2e914dc995abbdb67b39eba4f15cb9b364b",
+      "additions": 15,
+      "deletions": 2,
       "inClaimScope": true
     },
     {
       "path": "packages/contracts/src/ipc/registry.ts",
       "changeType": "modified",
-      "sha256": "ee3a57fd69673bb3306a34112fc2b7df63632ed37f13f11dbe65b06fec652258",
-      "additions": 6,
-      "deletions": 1,
+      "sha256": "3e24b5753bdda74aaab1dbfea661932d1d1f298f81945074b468ed0a77bb78c9",
+      "additions": 8,
+      "deletions": 3,
       "inClaimScope": true
     },
     {
@@ -1061,9 +1078,9 @@
     {
       "path": "packages/contracts/test/contracts.test.ts",
       "changeType": "modified",
-      "sha256": "e93508b7103f5c95bb59fb11c4767fe7d61179ae12c9295adc40f180ae215fe6",
-      "additions": 2,
-      "deletions": 2,
+      "sha256": "fb86254bab3df33c5cb9fe5001fb9a7842284a3c52453fcf62d1526314d2357d",
+      "additions": 4,
+      "deletions": 4,
       "inClaimScope": true
     },
     {
@@ -1077,8 +1094,8 @@
     {
       "path": "reports/K8/20261103T031500Z-k8upd/claim.json",
       "changeType": "added",
-      "sha256": "e7a69bee498c974a514915ebe6e50832974aed88dc0f940187dcdf60b714f503",
-      "additions": 30,
+      "sha256": "a247c421ec5a10a62305513b5b268b9473de158a1e5bd068e15ea4626bed3799",
+      "additions": 31,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -1096,8 +1113,8 @@
       "id": "g0-prettier",
       "command": "prettier --check .",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:38.586Z",
-      "durationMs": 1735,
+      "startedAt": "2026-11-03T05:52:34.810Z",
+      "durationMs": 1727,
       "timeoutMs": 120000,
       "exitCode": 0,
       "result": "pass",
@@ -1108,8 +1125,8 @@
       "id": "g0-eslint",
       "command": "eslint .",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:40.321Z",
-      "durationMs": 1666,
+      "startedAt": "2026-11-03T05:52:36.538Z",
+      "durationMs": 1566,
       "timeoutMs": 180000,
       "exitCode": 0,
       "result": "pass",
@@ -1120,8 +1137,8 @@
       "id": "g0-tsc-node",
       "command": "tsc -p tsconfig.node.json",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:41.988Z",
-      "durationMs": 1460,
+      "startedAt": "2026-11-03T05:52:38.105Z",
+      "durationMs": 1611,
       "timeoutMs": 180000,
       "exitCode": 0,
       "result": "pass",
@@ -1132,8 +1149,8 @@
       "id": "g0-tsc-renderer",
       "command": "tsc -p tsconfig.renderer.json",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:43.448Z",
-      "durationMs": 673,
+      "startedAt": "2026-11-03T05:52:39.716Z",
+      "durationMs": 660,
       "timeoutMs": 180000,
       "exitCode": 0,
       "result": "pass",
@@ -1144,8 +1161,8 @@
       "id": "g0-no-skip",
       "command": "node scripts/gates/no-skip.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:44.121Z",
-      "durationMs": 56,
+      "startedAt": "2026-11-03T05:52:40.376Z",
+      "durationMs": 68,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
@@ -1156,8 +1173,8 @@
       "id": "g0-secrets",
       "command": "node scripts/gates/secrets.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:44.177Z",
-      "durationMs": 53,
+      "startedAt": "2026-11-03T05:52:40.445Z",
+      "durationMs": 52,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
@@ -1168,67 +1185,67 @@
       "id": "g0-hook-audit",
       "command": "node scripts/gates/hook-audit.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:44.230Z",
-      "durationMs": 41,
+      "startedAt": "2026-11-03T05:52:40.497Z",
+      "durationMs": 39,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g0-hook-audit.log",
-      "logSha256": "6020cfd476acdd2e81fb9c3806a109e96b4f43897554e8baa291b3943d8829c6"
+      "logSha256": "b2006554432c981071fad887d05bf7d6b523c8a20a8db4c595815e8ab8324959"
     },
     {
       "id": "g1",
       "command": "vitest run --config vitest.config.ts",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:44.271Z",
-      "durationMs": 3741,
+      "startedAt": "2026-11-03T05:52:40.536Z",
+      "durationMs": 3651,
       "timeoutMs": 600000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g1.log",
-      "logSha256": "db89d2efdc90c1f083549881357de04a379633ac772320265e3d17166705428c"
+      "logSha256": "02cfdb9873ddf469485829cc4a4c2ef2b5c5ee988f976f91233b1e287215a4a0"
     },
     {
       "id": "test-coverage",
       "command": "vitest run --config vitest.config.ts --coverage && node scripts/gates/coverage-core.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:48.013Z",
-      "durationMs": 4633,
+      "startedAt": "2026-11-03T05:52:44.187Z",
+      "durationMs": 4576,
       "timeoutMs": 900000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/test-coverage.log",
-      "logSha256": "6b60a7ace612d49205a4d22897e194e50e9cd71485781598d607c718cfbcd00b"
+      "logSha256": "7913fc45fe1cef5ec81b510445faa763f5784b7ea98c88d170182ff7e04e121a"
     },
     {
       "id": "gate-ipc-ledger",
       "command": "node scripts/gates/ipc-ledger.mjs",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:52.646Z",
-      "durationMs": 25,
+      "startedAt": "2026-11-03T05:52:48.764Z",
+      "durationMs": 27,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/gate-ipc-ledger.log",
-      "logSha256": "03a53d72b3b88b429b9e0a07fd5f162997f7a5d4eb7628f88c95923a328e3e30"
+      "logSha256": "b2001dbc9f9947c0d4be18f093e874260eb62fad934e7720e15092e35018f24f"
     },
     {
       "id": "gate-scope",
       "command": "node scripts/gates/scope.mjs --claim reports/K8/20261103T031500Z-k8upd/claim.json --diff origin/main..HEAD",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:52.672Z",
-      "durationMs": 37,
+      "startedAt": "2026-11-03T05:52:48.791Z",
+      "durationMs": 39,
       "timeoutMs": 60000,
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/gate-scope.log",
-      "logSha256": "5d76ce87d5b985e0b971ab558b1de8694f3785ad95ee1b37a562bb808c24a7a1"
+      "logSha256": "23a2390d1742c112664c83a0e6fc3af3e20e925c3c64304696730e7d55f89409"
     },
     {
       "id": "gate-tests-lock",
       "command": "node scripts/gates/tests-lock.mjs --verify",
       "cwd": "/tmp/updater-K8",
-      "startedAt": "2026-11-03T05:32:52.709Z",
+      "startedAt": "2026-11-03T05:52:48.830Z",
       "durationMs": 42,
       "timeoutMs": 60000,
       "exitCode": 1,
@@ -1346,19 +1363,37 @@
       "assertionCount": 8,
       "title": "磁盘预检 2.5×、更新互斥 BUSY、Range 续传 sha256 一致",
       "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-13-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 240,
+      "assertionCount": 5,
+      "title": "磁盘预检用签名清单 size：差 1 字节拒绝、刚好够放行（无静态估值）",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
+    },
+    {
+      "tcId": "TC-UPD-14-A",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 250,
+      "assertionCount": 5,
+      "title": "生产更新源只认 ASTER_UPDATE_BASE_URL：缺失即禁用（fail-closed）",
+      "evidence": "apps/desktop/src/main/services/updater/updater-service.test.ts"
     }
   ],
   "coverage": {
     "scope": "vitest v8 全仓 include 集合（packages/contracts、agent-runtime、apps/desktop main 等）",
     "lines": {
-      "covered": 16398,
-      "total": 17594,
-      "pct": 93.2
+      "covered": 16429,
+      "total": 17625,
+      "pct": 93.21
     },
     "branches": {
-      "covered": 3532,
-      "total": 4240,
-      "pct": 83.3
+      "covered": 3541,
+      "total": 4249,
+      "pct": 83.33
     },
     "thresholds": {
       "lines": 90,
@@ -1371,8 +1406,8 @@
     {
       "type": "coverage",
       "path": "artifacts/coverage-summary.json",
-      "sha256": "8e8d1473aa10832b330c80fac8c14a190e1d87227fd308bad68e0757b5baee33",
-      "bytes": 51589
+      "sha256": "65b0808ac14413c0afeaec4183ab57afcd3870e9618a318ad18de339f85d3907",
+      "bytes": 51596
     },
     {
       "type": "dataset",
@@ -1389,7 +1424,7 @@
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "58a52e4f1f470171fa65605cba8ce1c368002893df17c4975a323307a6de3801",
+    "bundleSelfSha256": "1e07b84cdb36473397ce61d3d49f386502b9e6002598ed964100da007cdeb876",
     "note": "tests.lock.json 未重签；drift 见 gate-tests-lock 日志与 report.md"
   },
   "signoff": {
@@ -1403,7 +1438,7 @@
   "amendments": [
     {
       "at": "2026-11-03T03:40:00Z",
-      "reason": "tests-lock 未重签：新增/变更测试资产由验收方在 test/K8-acceptance 分支重签；本包如实记录 91 条 drift。"
+      "reason": "tests-lock 未重签：新增/变更测试资产由验收方在 test/K8-acceptance 分支重签；drift 条数以 gate-tests-lock 日志为准。"
     }
   ]
 }

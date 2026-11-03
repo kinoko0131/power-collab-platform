@@ -21,6 +21,9 @@
 | `update.status` 如实暴露 `installMode`/`managed`/`pendingPrompt`/`secretCheckOk` | 渲染进程不自行猜测"能不能静默装" | 契约 `UpdateStatusSchema` |
 | 检查不阻塞启动：30s ±20% 首查、4h 周期、指数退避 | 启动瞬间抢登录/模型初始化的网络 | spec/29 §11.3 |
 | `appId`/签名身份/Keychain 条目名列为发布禁令 | 变更会导致 `safeStorage` 密文全部解不开，等同锁死用户数据 | spec/29 §11.15 |
+| `settings.set` 采用 K1 超集形状（偏好或端点二选一） | `settings.save` 窄形状在合体前退役，避免两套写入语义 | 契约 [host.ts](../../../../packages/contracts/src/ipc/host.ts) |
+| 2.5× 磁盘预检读**签名清单 `size`**，不设静态包大小 | 真实包大小随版本变化，写死会让"包变大仍判定空间够" | spec/29 §11.8 |
+| 生产更新源只认 `ASTER_UPDATE_BASE_URL`，缺失即禁用 | 清单里的本地 mock 地址不得在 real 模式静默生效（fail-open） | spec/29 §11.5 |
 
 ### 状态机
 
@@ -121,8 +124,16 @@ A–I 补充约束对应：`A：两种安装模式`（3 例）、`B：MDM/manage
 `G：磁盘预检/互斥/续传`（4 例）、`H：发布台账四状态与双人复核`（单元）、
 `I：退避与隐私请求头`（2 例）。
 
-用例文件：`updater-unit.test.ts`（27）、`updater-service.test.ts`（24，真 HTTP + 真计时器）、
-`download.test.ts`（6，真 HTTP + 真文件系统），合计 57 例。
+用例文件：`updater-unit.test.ts`（27）、`updater-service.test.ts`（25，真 HTTP + 真计时器）、
+`download.test.ts`（6，真 HTTP + 真文件系统），合计 58 例。
+
+### v0.3 增补（D1–D3，真跑）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| D1 映射 | K8 **不写设置**；更新配置（通道/灰度）来自签名清单，不属于 `preferences` 也不属于端点 `record`，故只做契约退役，不硬塞 | `settings.set` 定义与 `origin/feat/host-assembly`（`d045111`）**逐字节一致**；差异仅剩 settings.get 的 `preferences`/`ASTER-SETTINGS-UNAVAILABLE`（与本通道无关） |
+| D2 | 选 **A**：`installSizeBytes` 从依赖清单删除；预检用 `status.update.sizeBytes`（签名清单 `size`） | 新增用例：`size=506` → 2.5×=1265，`free=1264` 拒（`ASTER-UPD-DISK-FULL`、零 `.part`），`free=1265` 放行 |
+| D3 | **硬覆盖**：real 模式只认 `ASTER_UPDATE_BASE_URL`，缺失返回 `null` → 更新禁用；不存在"缺省回落清单值"的 fail-open | `config-loader.ts` 的 `resolveBaseUrl()` 与 `main/index.ts` 调用点；3 条单测断言 production 无 env 为 `null`、有 env 用 env、development 才用 mock 地址 |
 
 ## 3. mock 更新源用法
 
@@ -169,15 +180,13 @@ curl -si -H 'Range: bytes=128-' http://127.0.0.1:4319/stable/PowerCollab-0.2.0-a
 
 见 `report.json` 的 `gates[]` 与 `logs/`。要点：
 
-- 覆盖率：全局行 93.27%（16281/17496）、分支 83.28%（3498/4207），阈值 90/75，`coverage-core` 通过。
-- IPC 台账：契约 20 条、preload 20 条、主进程 20 条，三面差集 0。
-- `gate:scope`：变更 131 个（含本证据包），范围内 131，越界 0。
+- 覆盖率：全局行 93.21%（16429/17625）、分支 83.33%（3541/4249），阈值 90/75，`coverage-core` 通过。
+- IPC 台账：契约 20 条、preload 20 条、主进程 20 条，三面差集 0（`settings.set` 替代 `settings.save`，非新增）。
+- `gate:scope`：变更 132 个（含本证据包），范围内 132，越界 0。
 - `no-skip` / `secrets` / `hook-audit` / `tsc node|renderer` / `prettier` / `eslint` 全绿。
-- **tests-lock：未签、未改。** `origin/main` 基线已有 drift=113；本分支 drift=205，
-  增量 92 = `fixtures/mock/updater/**`（88） + 新增 `updater-unit.test.ts` / `updater-service.test.ts` /
-  `download.test.ts` + 变更 `channel-contract.test.ts`。按纪律保持红并如实上报，
-  由验收方在 `test/K8-acceptance` 分支重签。
-- 全仓 `g1`：81 个测试文件、755 例全通过；其中 updater 57 例（单元 27 + 集成 24 + 下载 6）。
+- **tests-lock：未签、未改。** `locked=23 checked=223 drift=205`（基线 113 + 本分支增量 92）。
+  按纪律保持红并如实上报，由验收方在 `test/K8-acceptance` 分支重签。
+- 全仓 `g1`：81 个测试文件、756 例全通过；其中 updater 58 例（单元 27 + 集成 25 + 下载 6）。
 
 ## 6. 用户装上这一版之后的更新路径
 
