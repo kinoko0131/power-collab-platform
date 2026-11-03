@@ -157,6 +157,8 @@ Version 1 ── n Install（设备/用户安装记录）
 
 唯一约束：`UNIQUE(packageId, version)`；再校验 `UNIQUE(digest)` 可发现"换名重传同一包体"。
 
+> **同名不同物（不得合并）**：spec/15 §2.11 `checkpoints.manifest_hash`（`TEXT`）是**工作区快照清单哈希**，与本节 `manifestHash` / `digest` 仅拼写相似，语义与算序无关。迁移时只改本节 `PackageVersion` 两列为 `varchar(71)`，**不得合并、不得共用列、不得把 `checkpoints.manifest_hash` 一并改造**。
+
 #### ChannelAssignment
 
 | 字段 | 类型 | 说明 |
