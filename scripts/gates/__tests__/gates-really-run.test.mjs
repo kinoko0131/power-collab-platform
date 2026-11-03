@@ -37,10 +37,11 @@ function headSha(cwd) {
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
 }
 
-/** 运行 hook-audit；显式清掉 CI，保证 strict 语义按本地模式判定 */
-function audit(cwd, extra = []) {
+/** 运行 hook-audit；默认清掉 CI（按本地语义判定），可用 envPatch 显式覆盖 */
+function audit(cwd, extra = [], envPatch = {}) {
   const env = { ...process.env };
   delete env.CI;
+  Object.assign(env, envPatch);
   const result = spawnSync(process.execPath, [AUDIT_REL, ...extra], { cwd, encoding: 'utf8', env });
   return { status: result.status, payload: JSON.parse(result.stdout), stderr: result.stderr };
 }
@@ -172,6 +173,11 @@ test('2) 基线之后：有记录通过；无记录 strict 退出 1', () => {
     assert.ok(hit, '告警里必须点名无记录的那个提交');
     assert.equal(hit.reason, 'no-audit-record');
     assert.equal(blocked.payload.recorded < blocked.payload.checked, true);
+
+    // 已有的本地日志不能用 CI 环境变量洗白：CI 豁免只针对从未有日志的新克隆
+    const ciOn = audit(dir, ['--strict'], { CI: 'true' });
+    assert.equal(ciOn.status, 1, '存在本地日志时，CI=true 不得豁免');
+    assert.equal(ciOn.payload.ciExempt, false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

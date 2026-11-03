@@ -9,8 +9,8 @@
  *   只有基线之后的提交缺记录才算违规（历史提交不可能有记录，直接开 strict 会永久红）。
  * 另对 "ALLOW_VERIFIER_WRITE=1 且暂存过受保护路径" 的提交单独告警（allow-verifier-write-used）：
  * 该 env 已不再是放行条件，但使用痕迹必须可被人工复核。
- * CI 例外：CI 为新克隆，本地日志天然为空；仅当 CI=true 且告警全部是 no-audit-record 时按通过，
- *   其余告警（trace-tree-mismatch / hooks-missing 等）在 CI 仍失败。
+ * CI 例外：CI 为新克隆且从未产生本地日志；仅当 CI=true 且日志文件不存在、告警全部是
+ *   no-audit-record 时按通过。本机若已有日志（即便误设 CI=true）不豁免；伪造痕迹在 CI 仍失败。
  * 边界：可检测而非不可绕过——--no-verify 不写日志、日志可删、基线 SHA 本身可被改（详见交付说明）。
  * 输出：stdout 一份 JSON { ok, mode, checked, recorded, exempt, baseline, warnings, strict, ciExempt }。
  * 退出码：0 通过（warning 允许）；1 --strict 下有不可豁免的 warning；2 参数或环境错误。
@@ -258,15 +258,18 @@ function main() {
     .filter(Boolean);
   const baseline = resolveBaseline(ROOT);
   const exempt = new Set(baseline ? shas.filter((sha) => isAncestor(ROOT, sha, baseline)) : []);
-  const records = readAuditLog(gitCommonDir(ROOT));
+  const commonDir = gitCommonDir(ROOT);
+  const records = readAuditLog(commonDir);
+  const hasLocalLog = existsSync(path.join(commonDir, 'hook-audit.log'));
   const { warnings } = evaluate(records, shas, exempt);
   // 基线不可用（文件缺失/格式非法/对象不在本地）按 fail-closed 处理：strict 下直接告警
   if (!baseline) warnings.unshift({ sha: null, reason: 'baseline-unavailable' });
   const recorded = shas.filter((sha) => records.some((record) => record.sha === sha)).length;
-  // CI 是新克隆，本地日志必然为空：仅对"全部缺失记录"豁免，伪造痕迹在 CI 仍失败
+  // CI 是新克隆且从未写过本地日志：仅此情形豁免"全部缺失记录"；本机已有日志不豁免
   const ciExempt =
     strict &&
     process.env.CI === 'true' &&
+    !hasLocalLog &&
     warnings.every((warning) => warning.reason === 'no-audit-record');
   process.stderr.write(
     `[hook-audit] baseline=${baseline ? baseline.slice(0, 8) : 'none'} exempt=${exempt.size} checked=${shas.length} recorded=${recorded} warnings=${warnings.length} ciExempt=${ciExempt}\n`,
