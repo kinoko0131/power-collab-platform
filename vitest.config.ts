@@ -29,6 +29,8 @@ export default defineConfig({
       'apps/desktop/src/**/*.test.ts',
       // 服务端包（M3 identity 等）已删除独立配置、统一走根配置（spec/35 SC-4）
       'services/**/*.test.ts',
+      // 管理后台：DOM 用例在文件头声明 @vitest-environment jsdom
+      'apps/admin-console/src/**/*.test.{ts,tsx}',
     ],
     // 显式排除 node_modules：自定义 exclude 会覆盖 Vitest 默认排除项，
     // 否则依赖包（如 zod）自带的测试文件会被误收集。
@@ -64,8 +66,10 @@ export default defineConfig({
         'apps/desktop/src/main/services/**/*.ts',
         // 服务端包（M3 identity 等）源码同样不得漏出分母
         'services/**/src/**/*.ts',
+        // 管理后台源码：含 .tsx，测试代码必须由 exclude 剔除，避免虚高
+        'apps/admin-console/src/**/*.{ts,tsx}',
       ],
-      exclude: ['**/*.test.ts', '**/index.ts', '**/public-api.ts'],
+      exclude: ['**/*.test.ts', '**/*.test.tsx', '**/index.ts', '**/public-api.ts'],
       // 真实生效的全局阈值：任一项不足，进程以非 0 退出
       thresholds: {
         lines: 90,
