@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "sequence": 19,
+  "channel": "stable",
+  "platform": "darwin",
+  "arch": "arm64",
+  "version": "0.3.0",
+  "build": 14,
+  "minimumVersion": "0.3.0",
+  "rollout": {
+    "percent": 100
+  },
+  "notes": "强制更新夹具：最低可用版本 0.3.0。",
+  "artifactName": "PowerCollab-0.2.0-arm64.zip",
+  "artifact": "packages/PowerCollab-0.2.0-arm64.zip",
+  "fixture": {
+    "packageSha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4",
+    "packageSize": 506
+  }
+}

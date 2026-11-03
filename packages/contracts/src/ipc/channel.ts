@@ -25,6 +25,9 @@ export const IPC_PERMISSIONS = [
   'settings.read',
   'settings.write',
   'model.invoke',
+  // K8 客户端更新：检查只读，下载/安装需写权限
+  'update.read',
+  'update.write',
 ] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 

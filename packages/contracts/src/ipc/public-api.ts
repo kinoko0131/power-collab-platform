@@ -36,6 +36,13 @@ import type {
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
+import type {
+  UpdateActionResult,
+  UpdateInstallResult,
+  UpdateStatus,
+  updateCheck,
+  updateInstall,
+} from './update.js';
 
 export interface AgentPingInput {
   readonly taskId?: string;
@@ -81,5 +88,11 @@ export interface PreloadApi {
   };
   readonly model: {
     chat(input: RequestInput<typeof modelChat>): Promise<IpcResult<ModelChatResult>>;
+  };
+  readonly update: {
+    check(input?: RequestInput<typeof updateCheck>): Promise<IpcResult<UpdateStatus>>;
+    status(): Promise<IpcResult<UpdateStatus>>;
+    download(): Promise<IpcResult<UpdateActionResult>>;
+    install(input?: RequestInput<typeof updateInstall>): Promise<IpcResult<UpdateInstallResult>>;
   };
 }

@@ -25,6 +25,7 @@ import {
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
+import { updateCheck, updateDownload, updateInstall, updateStatus } from './update.js';
 
 /**
  * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model。
@@ -48,6 +49,11 @@ export const IPC_CHANNELS = [
   settingsGet,
   settingsSave,
   modelChat,
+  // K8 客户端更新：顺序与 handlers 的 Map 一致
+  updateCheck,
+  updateStatus,
+  updateDownload,
+  updateInstall,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

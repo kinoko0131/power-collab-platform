@@ -7,7 +7,9 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, type BrowserWindow } from 'electron';
+import { app, powerMonitor, type BrowserWindow } from 'electron';
+import type { UpdateCheckRequest, UpdateInstallRequest } from '@aster/contracts';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
@@ -15,6 +17,9 @@ import { createLogger } from './lifecycle/logger.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
+import { loadTrustedKeys, loadUpdaterConfig } from './services/updater/config-loader.js';
+import { resolveDeviceId } from './services/updater/device.js';
+import { UpdateService } from './services/updater/update-service.js';
 import { createMainWindow } from './window.js';
 
 /**
@@ -34,6 +39,7 @@ const allowedUrlPrefixes = createAllowedUrlPrefixes(rendererHtmlPath);
 
 let mainWindow: BrowserWindow | null = null;
 let supervisor: AgentSupervisor | null = null;
+let updaterService: UpdateService | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -49,6 +55,7 @@ function delay(ms: number): Promise<void> {
  */
 function registerQuitHandlers(): void {
   app.on('before-quit', () => {
+    updaterService?.stop();
     if (stopPromise !== null) {
       return;
     }
@@ -121,6 +128,46 @@ async function start(): Promise<void> {
     mainWindow = null;
   });
 
+  // 更新服务：URL 来自 config/external-deps.manifest.json；密钥环由发布流水线注入。
+  // start() 只安排首次检查（30s±20%），不阻塞窗口加载与登录。
+  const updaterConfigPath = resolveExternalDepsPath();
+  const updaterConfig = updaterConfigPath === null ? null : loadUpdaterConfig(updaterConfigPath);
+  const updater: UpdateService | null =
+    updaterConfig === null || updaterConfigPath === null
+      ? null
+      : new UpdateService({
+          baseUrl: process.env['ASTER_UPDATE_BASE_URL'] ?? updaterConfig.baseUrl,
+          channel: updaterConfig.channel,
+          currentVersion: version,
+          currentBuild: Number(process.env['ASTER_BUILD_NUMBER'] ?? 0),
+          appPath:
+            process.env['ASTER_APP_BUNDLE_PATH'] ?? path.resolve(app.getPath('exe'), '../../..'),
+          workDir: path.join(app.getPath('userData'), 'updater'),
+          deviceId: resolveDeviceId(path.join(app.getPath('userData'), 'updater')),
+          platform: process.platform,
+          arch: process.arch,
+          installSizeBytes: updaterConfig.installSizeBytes,
+          trustedKeys: loadTrustedKeys(
+            updaterConfig.keyringPath === null
+              ? null
+              : path.join(path.dirname(updaterConfigPath), updaterConfig.keyringPath),
+          ),
+          emit: (event) => {
+            if (mainWindow !== null && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send(event.name, event);
+            }
+          },
+          logger: (message) => logger.info('updater', { message }),
+        });
+  if (updater !== null) {
+    updaterService = updater;
+    void updater.start();
+    // 睡眠唤醒通常伴随网络恢复：清退避窗口并立即重试（渲染层 online 事件同样走 manual check）
+    powerMonitor.on('resume', () => {
+      void updater.networkRecovered();
+    });
+  }
+
   registerIpcRouter({
     logger,
     getMainWindow: () => mainWindow,
@@ -130,10 +177,34 @@ async function start(): Promise<void> {
       buildId,
       startedAt,
       agent: agentSupervisor,
+      ...(updater === null
+        ? {}
+        : {
+            update: {
+              check: (request: UpdateCheckRequest) =>
+                updater.check({ manual: request.manual === true }),
+              status: () => updater.getStatus(),
+              download: async () => ({ status: await updater.download() }),
+              install: (request: UpdateInstallRequest) =>
+                updater.install({ confirmQuit: request.confirmQuit === true }),
+            },
+          }),
     }),
   });
 
   await window.loadFile(rendererHtmlPath);
+  // 窗口成功加载视为启动成功，清空崩溃计数与 pending 安装标记
+  updater?.recordStartupSuccess();
+}
+
+/** 依次尝试环境变量、打包后 resources、开发仓库路径；找不到则更新通道不启用 */
+function resolveExternalDepsPath(): string | null {
+  const candidates = [
+    process.env['ASTER_EXTERNAL_DEPS_PATH'],
+    path.join(process.resourcesPath, 'config', 'external-deps.manifest.json'),
+    path.join(app.getAppPath(), 'config', 'external-deps.manifest.json'),
+  ];
+  return candidates.find((candidate): candidate is string => candidate !== undefined && existsSync(candidate)) ?? null;
 }
 
 registerQuitHandlers();

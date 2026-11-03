@@ -1,0 +1,21 @@
+{
+  "$schema": "./external-deps.schema.json",
+  "schemaVersion": 1,
+  "deps": [
+    {
+      "depId": "updater",
+      "kind": "update-feed",
+      "adapter": "@aster/desktop/updater",
+      "mode": "mock",
+      "baseUrl": "http://127.0.0.1:4319",
+      "channel": "stable",
+      "installSizeBytes": 261095424,
+      "publish": {
+        "provider": "generic",
+        "channel": "stable"
+      },
+      "keyring": "resources/update-keyring.json",
+      "notes": "更新源 URL 唯一来源；禁止在代码或 electron-builder 中硬编码。生产构建用 ASTER_UPDATE_BASE_URL 覆盖，生产公钥由发布流水线注入 resources/update-keyring.json。"
+    }
+  ]
+}

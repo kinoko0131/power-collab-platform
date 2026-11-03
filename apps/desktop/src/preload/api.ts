@@ -25,6 +25,10 @@ import {
   parseIpcResult,
   settingsGet,
   settingsSave,
+  updateCheck,
+  updateDownload,
+  updateInstall,
+  updateStatus,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -193,6 +197,30 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
       async chat(input: InputOf<typeof modelChat>) {
         const traceId = createTraceId();
         return invokeChecked(invoke, modelChat.name, modelChat, { ...input, traceId }, traceId);
+      },
+    }),
+    update: Object.freeze({
+      async check(input?: InputOf<typeof updateCheck>) {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, updateCheck.name, updateCheck, { ...input, traceId }, traceId);
+      },
+      async status() {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, updateStatus.name, updateStatus, { traceId }, traceId);
+      },
+      async download() {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, updateDownload.name, updateDownload, { traceId }, traceId);
+      },
+      async install(input?: InputOf<typeof updateInstall>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          updateInstall.name,
+          updateInstall,
+          { ...input, traceId },
+          traceId,
+        );
       },
     }),
   });
