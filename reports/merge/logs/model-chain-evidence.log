@@ -3,7 +3,7 @@
 
 [90mstdout[2m | reports/merge/evidence/model-chain-evidence.test.ts[2m > [22m[2m模型链路证据[2m > [22m[2m输出三条链路与错误映射的原始结果
 [22m[39m{
-  "evidenceDir": "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/aster-evidence-IgGJwg",
+  "evidenceDir": "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/aster-evidence-Hdieqw",
   "modelListWithoutConfig": {
     "models": [
       {
@@ -22,24 +22,24 @@
   },
   "noKey": {
     "code": "ASTER-SECRET-UNAVAILABLE",
-    "elapsedMs": 1
+    "elapsedMs": 0
   },
   "persisted": {
     "writeMs": 1,
     "secretFileBytes": 320,
     "secretFileHasPlaintext": false,
-    "secretFileContent": "{\"version\":1,\"backend\":\"aes-256-gcm-evidence\",\"entries\":{\"api-key.deepseek\":{\"algorithm\":\"aes-256-gcm-safeStorage\",\"backend\":\"aes-256-gcm-evidence\",\"ciphertext\":\"gq3Alr2tq+OpTgt3mtMVx3MG6eKVjOANv/ytGYnzQrgl2xjMtP6mXZkFQhmSZ6MlEJOr7s7o2Wp2psOcVVZvEVsb\",\"fingerprint\":\"e8ea936cc1b1\",\"updatedAt\":1793689056296,\"bytes\":66}}}",
+    "secretFileContent": "{\"version\":1,\"backend\":\"aes-256-gcm-evidence\",\"entries\":{\"api-key.deepseek\":{\"algorithm\":\"aes-256-gcm-safeStorage\",\"backend\":\"aes-256-gcm-evidence\",\"ciphertext\":\"oRm+AyizJi2bDmx0MohGN6gRDlkufDntyLxoHfZbz/eKNUypwyBppK144BlL69VrvmniLSv+Uc9KH3QhNDBej9D8\",\"fingerprint\":\"e8ea936cc1b1\",\"updatedAt\":1793689924422,\"bytes\":66}}}",
     "endpointRecord": {
       "endpointId": "deepseek",
       "label": "DeepSeek 官方",
       "provider": "deepseek",
-      "baseUrl": "http://127.0.0.1:58470/v1",
+      "baseUrl": "http://127.0.0.1:59760/v1",
       "model": "deepseek-chat",
       "contextWindowLimit": 65536,
       "maxOutputTokens": 4096,
       "enabled": true,
       "secretStorageMode": "encrypted-file",
-      "updatedAt": 1793689056297,
+      "updatedAt": 1793689924422,
       "keyRef": "safeStorage://powercollab/api-key.deepseek"
     },
     "keyRefAfterRestart": "safeStorage://powercollab/api-key.deepseek",
@@ -50,7 +50,7 @@
     }
   },
   "chat": {
-    "elapsedMs": 54,
+    "elapsedMs": 53,
     "text": "你好，这是假端点。",
     "finishReason": "stop",
     "usage": {
@@ -58,7 +58,7 @@
       "completionTokens": 9
     },
     "modelId": "deepseek",
-    "firstByteMs": 8,
+    "firstByteMs": 7,
     "requests": [
       {
         "method": "POST",
@@ -69,7 +69,7 @@
         "stream": true,
         "maxTokens": 4096,
         "messageCount": 1,
-        "firstByteAt": 179979429
+        "firstByteAt": 180847549
       }
     ]
   },
@@ -97,11 +97,11 @@
   }
 }
 
- [32m✓[39m reports/merge/evidence/model-chain-evidence.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 447[2mms[22m[39m
-   [33m[2m✓[22m[39m 模型链路证据[2m > [22m输出三条链路与错误映射的原始结果 [33m446[2mms[22m[39m
+ [32m✓[39m reports/merge/evidence/model-chain-evidence.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 440[2mms[22m[39m
+   [33m[2m✓[22m[39m 模型链路证据[2m > [22m输出三条链路与错误映射的原始结果 [33m440[2mms[22m[39m
 
 [2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
 [2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
-[2m   Start at [22m 14:57:35
-[2m   Duration [22m 833ms[2m (transform 119ms, setup 0ms, collect 169ms, tests 447ms, environment 0ms, prepare 33ms)[22m
+[2m   Start at [22m 15:12:04
+[2m   Duration [22m 765ms[2m (transform 109ms, setup 0ms, collect 152ms, tests 440ms, environment 0ms, prepare 34ms)[22m
 

@@ -330,9 +330,14 @@ describe('M3 错误码与 contracts 注册表对齐', () => {
     }
   });
 
-  it('源码派生的码数量与归域口径一致（模型域 17 个 MODEL + 1 个 DEP）', () => {
+  it('源码派生的码数量与归域口径一致（模型域数量由登记集合派生）', () => {
     // STREAM-STALLED 已由网关计时器与断流判定产生抛出点，重新纳入登记
-    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toHaveLength(17);
+    // 这两个码由 desktop 宿主抛出（无密钥/端点未知、用量漂移），不属于 provider 内建分类表
+    const HOST_OWNED = new Set(['ASTER-MODEL-TOKEN-DRIFT', 'ASTER-MODEL-UNAVAILABLE']);
+    const providerOwned = ERROR_CODES.filter(
+      (code) => code.startsWith('ASTER-MODEL-') && !HOST_OWNED.has(code),
+    ).sort();
+    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toEqual(providerOwned);
     expect(modelledInSource.filter((code) => code.startsWith('ASTER-DEP-'))).toEqual([
       'ASTER-DEP-CREDENTIAL-MISSING',
     ]);

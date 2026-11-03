@@ -369,16 +369,22 @@ describe('K1 装配态通道：明确不可用码而非 UNIMPLEMENTED', () => {
     );
   });
 
-  it('model.list 返回内置 DeepSeek 默认项；无密钥的 model.chat 返回 ASTER-SECRET-UNAVAILABLE', async () => {
+  it('model.list 返回内置 DeepSeek 双模型默认项；无密钥的 model.chat 返回 ASTER-SECRET-UNAVAILABLE', async () => {
     const listed = await harness.api.model.list();
     expect(listed.ok).toBe(true);
     if (listed.ok) {
       expect(listed.value.models).toEqual([
         {
           id: 'deepseek',
-          displayName: 'DeepSeek 官方',
+          displayName: 'DeepSeek Chat',
           provider: 'deepseek',
           isDefault: true,
+        },
+        {
+          id: 'deepseek-reasoner',
+          displayName: 'DeepSeek Reasoner',
+          provider: 'deepseek',
+          isDefault: false,
         },
       ]);
     }

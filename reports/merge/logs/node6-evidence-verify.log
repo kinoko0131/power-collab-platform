@@ -1,0 +1,29 @@
+
+> powercollab@0.1.0 gate:evidence-verify /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/evidence-verify.mjs
+
+[evidence-verify] 参数错误
+用法：node scripts/gates/evidence-verify.mjs <path/to/report.json> [--allow-empty-reqs]
+       node scripts/gates/evidence-verify.mjs --self-test
+
+参数：
+  <path>              证据包 report.json 路径；其它文件路径按该文件所在目录解析
+  --allow-empty-reqs  允许 reqs 为空，但必须同时存在含 REQ-EXEMPT 的 amendments 记录
+  --self-test         在系统临时目录构造证据包，验证“合法通过 + 篡改失败”两类判定
+  --help              打印本用法并退出 0
+
+输出：{ ok, errors, warnings, checked:{ artifacts, gates, cases } }
+退出码：0 通过；1 不通过；2 参数或环境错误。
+{
+  "ok": false,
+  "error": "ENV_ERROR",
+  "message": "需要且仅需要一个 report.json 路径，或使用 --self-test",
+  "errors": [],
+  "warnings": [],
+  "checked": {
+    "artifacts": 0,
+    "gates": 0,
+    "cases": 0
+  }
+}
+ ELIFECYCLE  Command failed with exit code 2.

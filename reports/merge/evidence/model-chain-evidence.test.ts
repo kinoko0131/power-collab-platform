@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-imports, no-console -- 验收证据脚本，允许跨仓相对路径与 stdout 输出 */
 /**
  * 模型链路证据（合体验收用，不是产品代码）
  *
