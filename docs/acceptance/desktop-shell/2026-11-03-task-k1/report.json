@@ -597,7 +597,7 @@
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "ba72cf74f19525a6a3b5459674d430fb079666e6d65967d5728cd8176136b286"
+    "bundleSelfSha256": "462fe43c5b3ffeb40c2e4a6d4215470af3642db5ee1086018579c98265d93062"
   },
   "signoff": {
     "implementer": {

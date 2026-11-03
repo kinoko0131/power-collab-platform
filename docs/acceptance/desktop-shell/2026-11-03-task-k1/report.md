@@ -46,7 +46,7 @@
 | G1 单测/契约 | `pnpm g1` | **0** | [logs/g1.log](logs/g1.log) |
 | G1 覆盖率 | `pnpm test:coverage` | **0** | [logs/coverage.log](logs/coverage.log) |
 | G0 IPC 台账 | `pnpm gate:ipc-ledger` | **0** | [logs/ipc-ledger.log](logs/ipc-ledger.log) |
-| 证据包 | `pnpm evidence-verify` | **0** | [logs/evidence-verify.log](logs/evidence-verify.log) |
+| 证据包 | `node scripts/gates/evidence-verify.mjs docs/acceptance/desktop-shell/2026-11-03-task-k1/report.json` | **0** | [logs/evidence-verify.log](logs/evidence-verify.log) |
 
 - G0 唯一红项为 `tests-lock`：`locked=23 checked=136 drift=117`。其中本任务贡献 **7** 条（5 新增 + 2 修改），其余 110 条为 main 既有 new。**未修改、未签署 `tests.lock.json`**。
 - G1：82 个测试文件 / **770 个用例全部通过**（合并后含 M3/CR-09/admin-console）。
