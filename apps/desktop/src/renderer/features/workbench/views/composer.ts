@@ -61,13 +61,18 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
   });
   chips.hidden = true;
 
-  const context = el('div', { className: 'pc-prompt__context' });
+  /* 工作区行：位于卡片内，点击直接打开原生目录选择，并显示当前路径 */
+  const context = el('button', {
+    className: 'pc-prompt__context',
+    attrs: { type: 'button', 'aria-label': t('composer.workspace.pick') },
+  });
   const contextIcon = icon('folder', 'pc-icon');
   const contextText = el('span', {
     className: 'pc-prompt__context-text',
     text: t('empty.context'),
   });
-  context.append(contextIcon, contextText);
+  context.append(contextIcon, contextText, icon('chevron-right', 'pc-icon pc-icon--tiny'));
+  context.addEventListener('click', handlers.onWorkspace);
 
   const input = el('textarea', {
     className: 'pc-prompt__input',

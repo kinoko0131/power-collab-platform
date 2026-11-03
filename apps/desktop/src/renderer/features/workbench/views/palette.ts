@@ -70,6 +70,14 @@ export function createPalette(handlers: PaletteHandlers): PaletteView {
     if (event.target === element) handlers.onClose();
   });
 
+  // 焦点陷阱：面板内只有输入框可聚焦，Tab/Shift+Tab 一律回到输入框，避免焦点逃到背景。
+  // 用 box 级监听（事件冒泡）既拦截输入框自身的 Tab，也拦截列表项等未来可聚焦元素。
+  box.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    event.preventDefault();
+    input.focus({ preventScroll: true });
+  });
+
   input.addEventListener('input', () => {
     const keyword = input.value.trim().toLowerCase();
     filtered = ACTIONS.filter((action) => action.label.toLowerCase().includes(keyword));

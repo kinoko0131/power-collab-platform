@@ -29,10 +29,13 @@ export interface ControllerOptions {
   readonly autoTick?: boolean;
   /** 模型切换持久化（本机偏好，非运行时真相） */
   readonly persistModel?: (modelId: string) => void;
+  /** 权限档持久化（本机偏好，reload 后恢复） */
+  readonly persistPermission?: (permission: PermissionMode) => void;
 }
 
 const TOAST_MS = 3_000;
 const MODEL_STORAGE_KEY = 'aster.ui.model';
+const PERMISSION_STORAGE_KEY = 'aster.ui.permission';
 
 export class WorkbenchController {
   private state: WorkbenchState;
@@ -52,16 +55,25 @@ export class WorkbenchController {
     if (savedModel !== null) {
       this.state = reduce(this.state, { type: 'composer.patch', patch: { modelId: savedModel } });
     }
+    const savedPermission = readSavedPermission();
+    if (savedPermission !== null) {
+      this.state = reduce(this.state, {
+        type: 'composer.patch',
+        patch: { permission: savedPermission },
+      });
+    }
     this.unsubscribe = gateway.subscribe((event) => this.applyEvent(event));
     if (options.autoTick === true) {
       this.ticker = setInterval(() => {
-        this.commit({ type: 'clock', now: this.now() });
+        this.tick(this.now());
       }, 1_000);
     }
     this.persistModel = options.persistModel ?? writeSavedModel;
+    this.persistPermission = options.persistPermission ?? writeSavedPermission;
   }
 
   private readonly persistModel: (modelId: string) => void;
+  private readonly persistPermission: (permission: PermissionMode) => void;
 
   getState(): WorkbenchState {
     return this.state;
@@ -183,6 +195,17 @@ export class WorkbenchController {
   }
 
   tick(now: number): void {
+    const task = activeTask(this.state);
+    const pending = task?.pendingApproval ?? null;
+    // 到期前先把拒绝决定回传 runtime，再本地收口；否则 runtime 会一直停在 executing
+    if (task !== null && pending !== null && now >= pending.request.expiresAt) {
+      const requestId = pending.request.approvalRequestId;
+      void this.gateway
+        .decideApproval(task.taskId, requestId, 'denied', 'once', now)
+        .then((result) => {
+          if (!result.ok) this.commit({ type: 'error', error: result.error });
+        });
+    }
     this.commit({ type: 'clock', now });
   }
 
@@ -372,6 +395,7 @@ export class WorkbenchController {
 
   setPermission(permission: PermissionMode): void {
     this.commit({ type: 'composer.patch', patch: { permission, openMenu: null } });
+    this.persistPermission(permission);
   }
 
   setModel(modelId: string): void {
@@ -579,6 +603,24 @@ function readSavedModel(): string | null {
 function writeSavedModel(modelId: string): void {
   try {
     localStorage.setItem(MODEL_STORAGE_KEY, modelId);
+  } catch {
+    // 隐私模式忽略
+  }
+}
+
+function readSavedPermission(): PermissionMode | null {
+  try {
+    const saved = localStorage.getItem(PERMISSION_STORAGE_KEY);
+    if (saved === 'full' || saved === 'standard' || saved === 'readonly') return saved;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedPermission(permission: PermissionMode): void {
+  try {
+    localStorage.setItem(PERMISSION_STORAGE_KEY, permission);
   } catch {
     // 隐私模式忽略
   }

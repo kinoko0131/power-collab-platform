@@ -1,12 +1,13 @@
 /**
  * 渲染层启动：登录页（可选）→ 偏好 → 设置 → 网关 → 控制器 → 外壳。
- * `?demo=1` 时使用本地预览适配器（界面有「预览数据」标识），否则只接真实宿主通道。
+ * 只有显式 `?demo=1` 才使用本地预览适配器（界面有「预览数据」标识）；
+ * 生产态一律走 createUnavailableGateway()，待 K1 通道合入后再接真实宿主。
  * `?screen=login` 先渲染品牌登录页；`?screen=loading` 固定展示加载态，便于截图核对。
  * 作者：Sam（@sam）
  */
 import { WorkbenchController } from './controller.js';
 import { createDemoGateway } from './demo-gateway.js';
-import { createHostGateway, createUnavailableGateway, getAsterV1 } from './gateway.js';
+import { createUnavailableGateway } from './gateway.js';
 import { t } from './i18n.js';
 import { loadSettings, saveSettings } from './settings-client.js';
 import {
@@ -53,11 +54,9 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
   const initialSettingsError = settingsResult.ok ? null : settingsResult.error.message;
 
   const demo = isDemo();
-  const gateway = demo
-    ? createDemoGateway()
-    : getAsterV1() !== null
-      ? createHostGateway()
-      : createUnavailableGateway();
+  // 生产态只接真实通道的「未装配」兜底：四个永久桩未接线前，不允许任何演示数据冒充可用。
+  // K1 合入（window.aster.v1 就绪）后，此处再切换为 createHostGateway()。
+  const gateway = demo ? createDemoGateway() : createUnavailableGateway();
 
   const controller = new WorkbenchController(gateway, { autoTick: true });
   controller.setPreferences(preferences);
@@ -99,7 +98,6 @@ function delay(ms: number): Promise<void> {
 
 function isDemo(): boolean {
   if (typeof window === 'undefined') return false;
-  const flag = (window as unknown as { __K2_DEMO__?: unknown }).__K2_DEMO__;
-  if (flag === true) return true;
+  // 只认显式 `?demo=1`：不再从 window 上读取隐式标记，避免生产环境误用演示数据
   return new URLSearchParams(window.location.search).get('demo') === '1';
 }

@@ -111,7 +111,9 @@ describe('审批窗口数值（spec/12 §5.6）', () => {
     const task = activeTask(state);
     expect(task?.pendingApproval).toBeNull();
     expect(task?.approvals.at(-1)).toMatchObject({ decision: 'denied', reason: 'timeout' });
-    expect(task?.runtimeStatus).toBe('executing');
+    // 超时必须收口到 failed，不能留在 executing 让任务卡死
+    expect(task?.runtimeStatus).toBe('failed');
+    expect(task?.summary).toContain('审批超时');
   });
 });
 

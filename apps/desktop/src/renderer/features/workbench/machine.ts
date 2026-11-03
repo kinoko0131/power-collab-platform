@@ -319,7 +319,8 @@ function timeoutApproval(task: TaskView, now: number): TaskView {
   const recorded = recordApproval(task, 'denied', 'once', 'timeout', now);
   const failed = setStepStatus(recorded, findRunningStepId(task), 'failed', now);
   const noted = addActivity(failed, 'approval', '审批超时（300s），已按拒绝处理', 'denied', now);
-  return { ...noted, runtimeStatus: 'executing' };
+  // 超时必须收口：本轮结束，不能留在 executing 让任务永远卡住
+  return { ...noted, runtimeStatus: 'failed', summary: '审批超时，本轮已结束。' };
 }
 
 function findRunningStepId(task: TaskView): string {

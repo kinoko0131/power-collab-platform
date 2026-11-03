@@ -6,6 +6,8 @@
     "write": [
       "apps/desktop/src/renderer/**",
       "apps/desktop/build/**",
+      "apps/desktop/package.json",
+      "pnpm-lock.yaml",
       "packages/ui-kit/**",
       "docs/spec/21-UI组件与DesignToken.md",
       "reports/K2-ui/**"
@@ -18,6 +20,6 @@
       "packages/agent-runtime/**"
     ]
   },
-  "note": "K2 桌面端产品界面：renderer 与 ui-kit 内实现五页与六态；本轮按用户指令补品牌 logo 接入，写入 apps/desktop/build 图标资源与 docs/spec/21 的 B-01–B-04 段（logo 使用规范），其余仍只读不改。",
+  "note": "K2 桌面端产品界面：renderer 与 ui-kit 内实现五页与六态；本轮按独立验收 PENDING-FIX 修复 jsdom 声明、审批超时收口、权限持久化、无障碍与视觉对齐，并在 apps/desktop/package.json 与 pnpm-lock.yaml 声明测试依赖；其余仍只读不改。",
   "leaseUntil": "2026-11-06T00:00:00Z"
 }

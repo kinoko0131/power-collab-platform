@@ -12,6 +12,8 @@ const MESSAGES = {
   'login.hint': '身份由宿主环境提供，本机不保存登录凭证',
   'login.loading': '正在加载工作区…',
   'login.logoAlt': '电力协作平台标记',
+  'sidebar.brand.badge': '本地版',
+  'composer.workspace.pick': '选择工作区目录',
   'skip.link': '跳到主内容',
   'common.loading': '正在加载',
   'common.retry': '重试',

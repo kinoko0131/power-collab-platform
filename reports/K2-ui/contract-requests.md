@@ -88,3 +88,71 @@ export const LOGO_MARK =
 ## 3. 主进程 / 预加载
 
 无改动。应用图标只是构建资源（`apps/desktop/build/icon.png`、`icon.icns`、`icons/icon-{16,32,64}.png`），未运行 electron-builder。
+
+## 4. 四个永久桩：待 K1 合入后接线的通道契约
+
+现状：`origin/main` 的 `IPC_CHANNELS` 仍为 **16 条**，K1 的 27 条尚未合入（PR #14 开着）。因此以下四项在真实通道里仍是 missing，渲染层现在**只能**返回 `ASTER-IPC-UNIMPLEMENTED`，不使用 demo 数据伪装成功。K1 合入后请按下列签名接线。
+
+### 4.1 通道清单
+
+| 渲染层桩 | 建议通道 | 请求形状 | 响应形状 | 渲染层调用点 |
+| --- | --- | --- | --- | --- |
+| `runStep` | `aster.v1.agent.runStep` | `{ taskId: string; stepId: string }` | `StepOutcome`（见 4.2） | `gateway.ts` `runStep`；`controller.ts` `pump()` 逐步调用 |
+| `applyDiff` | `aster.v1.agent.applyDiff` | `{ taskId: string; diffId: string; checkpointId: string }` | `null`（失败走 `IpcResult` 错误） | `gateway.ts` `applyDiff`；`controller.applyDiff()` |
+| `revertDiff` | `aster.v1.agent.revertDiff` | `{ taskId: string; diffId: string; checkpointId: string }` | `null` | `gateway.ts` `revertDiff`；`controller.revertDiff()` |
+| `loadTask` | `aster.v1.session.load` | `{ taskId: string }` | `TaskView`（见 4.3） | `gateway.ts` `loadTask`；`controller.selectSession()` |
+
+约定：请求**不携带 `now`**，时间戳由宿主写入；渲染层只用本地时钟做倒计时展示。所有响应沿用现有 `IpcResult<T>` 信封（`{ok:true,value,traceId}` / `{ok:false,error}`），错误码保持 `AppErrorSchema`。
+
+### 4.2 `runStep` 的返回与审批/diff 停点
+
+```ts
+type StepOutcome =
+  | { kind: 'done'; summary: string }
+  | { kind: 'approval'; request: ApprovalRequest }
+  | { kind: 'diff'; diff: DiffProposal }
+  | { kind: 'failed'; error: UiError };
+```
+
+- `approval` 停点必须返回完整 `ApprovalRequest`：`approvalRequestId / taskId / stepId / callId / tool / risk / summary / preview / policySource / allowTaskScope / askedAt / expiresAt`，其中 `expiresAt` 是宿主时钟的绝对毫秒；渲染层不再自行加 300s。
+- `diff` 停点必须返回 `diffId / taskId / checkpointId / files[]`；`checkpointId` 缺失时渲染层禁用「应用变更」。
+- `failed` 必须带可读 `UiError`（`code / message / recoverAction`），不能只返回空对象。
+
+### 4.3 `loadTask` 返回的会话快照
+
+`TaskView` 至少包含：`taskId / title / goal / createdAt / updatedAt / runtimeStatus / plan / messages / activities / approvals / preauth / diff / diffAppliedAt / diffRevertedAt / terminal / summary / pendingApproval`。
+
+关键要求：
+
+1. `runtimeStatus` 必须是宿主真实状态；若审批已超时，应返回 `failed` 或 `settled`，不能继续返回 `executing`。
+2. `approvals[]` 必须保留已决行（含 `decision / scope / reason / at`），这是 spec/37「保留已决行」的恢复依据。
+3. `pendingApproval` 为 `null` 或完整对象；若仍在等待，`expiresAt` 不得早于宿主当前时间，否则渲染层会立刻按超时收口。
+
+### 4.4 `AgentUiEvent` 缺失的事件类型
+
+当前联合类型只有 `text / text.end / plan / activity / terminal / settled`，真实链路还缺以下事件（若 K1 选择纯事件驱动，可替代 `runStep` 的轮询式推进）：
+
+```ts
+| { type: 'step'; taskId: string; stepId: string; status: 'running' | 'done' | 'failed'; summary?: string; at: number }
+| { type: 'approval'; taskId: string; phase: 'requested'; request: ApprovalRequest }
+| { type: 'approval'; taskId: string; phase: 'resolved'; approvalRequestId: string; decision: 'allowed' | 'denied'; scope: 'once' | 'task'; reason: 'user' | 'timeout' | 'policy'; at: number }
+| { type: 'diff'; taskId: string; phase: 'proposed'; diff: DiffProposal }
+| { type: 'diff'; taskId: string; phase: 'applied'; diffId: string; checkpointId: string; at: number }
+| { type: 'diff'; taskId: string; phase: 'reverted'; diffId: string; checkpointId: string; at: number }
+```
+
+没有这些事件时：批准计划后无法真实推进到下一个 L0；允许后无法产出真实 diff；应用/回退后无法收口；会话恢复只能读 demo 内存。
+
+### 4.5 超时收口的上游配合
+
+渲染层现在会在 300s 到期时调用 `aster.v1.agent.approve`：
+
+```ts
+{ taskId, approvalRequestId, decision: 'denied', scope: 'once' }
+```
+
+本地同时写 `denied/timeout` 已决行、把当前步骤置 `failed`、`runtimeStatus` 置 `failed`。请宿主：
+
+1. 接受这类超时拒绝，停止本轮并结束 `executing`；
+2. 通过 `diff` / `approval` / `settled` 事件或 `loadTask` 把最终状态回传；
+3. 若宿主已先行超时，也应保留同一条已决行，避免双写冲突（建议以 `approvalRequestId` 幂等）。

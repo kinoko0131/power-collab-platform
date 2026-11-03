@@ -28,7 +28,8 @@
 
 .pc-plan__state {
   font-size: 11px;
-  color: var(--pc-amber);
+  /* 11px 小字号要求 ≥4.5:1，#B45309 在白底实测 5.02:1；#D97706 仅 3.19:1 */
+  color: var(--pc-amber-text);
 }
 
 .pc-plan__state--done {

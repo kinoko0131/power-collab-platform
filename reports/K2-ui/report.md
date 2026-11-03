@@ -6,16 +6,18 @@
 
 **一句话**：在空状态输入「把设置页接到 DeepSeek」→ 发送 → 消息流出现（用户气泡 + 助手流式文本）→ 右侧任务面板出现计划与步骤 → 点「批准计划」后按 D-37-01 自动推进到下一道 L0 → 弹出审批卡（300s 倒计时环 + 90s 软提醒，只有「拒绝 / 允许一次」）→ 允许一次 → 产出 3 个文件的 diff → 点「应用变更」→ 步骤收口到完成态（W-SETTLED），可继续对话。
 
+> **口径修正（2026-11-03）**：以上完整路径是在 `?demo=1` 预览适配器上跑通的，只证明 **UI 通过**；生产通道的四步 `runStep / applyDiff / revertDiff / loadTask` 仍是 missing，**链路缺失**。生产态现在固定 `createUnavailableGateway()`，不再用 demo 数据冒充可用。详见 §13 与 `contract-requests.md` §4。
+
 整条链路不是写死 UI：全部经过 `machine.ts` reducer 与 `controller.ts`，截图前的走查用真实点击（Playwright）驱动。
 
 ## 2. 第一屏现在长什么样
 
-纯白主区、大留白、发丝线分隔：
+纯白主区、大留白、发丝线分隔（2026-11-03 修复后实测，1440×900）：
 
-- 左侧 264px 侧栏（`#FCFCFD` 底 + 1px `#E6E8EB` 右边线），顶部「新建任务」32px 胶囊 + `⌘N`，5 项主入口 + 3 项页面入口（各 32px 高、13px 字、6px 圆角、hover `#F5F6F8`），「项目」分区标题 + 4 个 16px 线性图标，项目行 13px。
-- 主区居中：32px/600 标题 `#111827`，下距 28px 是 680px 宽的 composer（1px `#E6E8EB`、12px 圆角、`0 1px 2px rgba(0,0,0,.04)`）。
-- composer 两段：上段「本地工作区 · 未选择会话」12px 灰字；下段 1px 分隔线，左「+」、权限（橙点 + 完全访问/标准/只读）、模型（logo + 名称），右麦克风 + 36px 主色实心圆按钮（白箭头）。
-- 下方「本地 ▾」工作区行；再下方 4 个 32px 快捷胶囊（应用开发 / 项目理解 / 游戏创意 / 工具脚本）。
+- 左侧 **300px** 侧栏（`#F5F5F5` 底 + 1px `#F0F0F0` 右边线，均落在 token `--pc-sidebar-bg/--pc-sidebar-line`），首行品牌「电力协作平台 + 本地版」，其下「新建任务」32px 胶囊 + `⌘N`，5 项主入口 + 3 项页面入口（各 32px 高、**14px 字、16px 图标、36px 节距**、6px 圆角），「项目」分区标题 + 4 个 16px 线性图标。
+- 主区居中：**34px/600** 标题 `#111827`，顶边实测 **y=534.6（59.4%）**，下距 **65px** 是 **799px** 宽、**155px** 高（实测 155.4）的 composer（1px `#E6E8EB`、12px 圆角、`0 1px 2px rgba(0,0,0,.04)`）。
+- composer 两段：上段工作区行**已移入卡片内**（文件夹图标 + 路径 + 右箭头，可点击换目录）；下段 1px 分隔线，左「+」、权限（橙点 + 完全访问/标准/只读）、模型（logo + 名称），右麦克风 + **32px / r10** 发送键（颜色 `--pc-send-bg` = `--pn-brand-primary` `#1569B1` 蓝色系，**未引入参考图绿色**）。
+- 下方 **29px 高、gap 11px、r14.5** 的 4 个快捷胶囊；页面底部留白约 57px，按参考收敛。
 - 左上角仅一个 24px 返回箭头，没有粗重顶栏。
 
 ## 3. 页面清单
@@ -43,23 +45,24 @@
 
 | 参考元素 | 实现（组件/类） | 尺寸与颜色 |
 | --- | --- | --- |
-| 左侧栏宽度 | `.pc-app` grid（`styles/app.css`） | `264px`；侧栏 `padding: 8px 12px 0` |
-| 侧栏底色 + 分隔 | `.pc-sidebar` | `#FCFCFD` + `1px solid #E6E8EB` |
+| 左侧栏宽度 | `.pc-app` grid（`styles/app.css:156`） | **`300px`**；侧栏 `padding: 10px 12px 0` |
+| 侧栏品牌行 | `sidebar.ts:131` `.pc-brandrow` | 32px 高；产品名 13px/600 + 「本地版」10px 徽标 |
+| 侧栏底色 + 分隔 | `.pc-sidebar`（`app.css:191-192`） | `var(--pc-sidebar-bg)=#F5F5F5` + `1px solid var(--pc-sidebar-line)=#F0F0F0` |
 | 新建任务胶囊 + 快捷键 | `sidebar.ts` `.pc-newtask` | 高 `32px`、圆角 `8px`、底 `#F7F8FA`、1px `#E6E8EB`、字 `12px`；快捷键 `⌘N` 11px `#6B7280` |
-| 导航项 | `sidebar.ts` `.pc-navlist__item` | 高 `32px`、圆角 `6px`、图标 `14px`、字 `13px`、hover `#F5F6F8`、过渡 `120ms` |
+| 导航项 | `sidebar.ts` `.pc-navlist__item` | 高 `32px`、**节距 `36px`（gap 4px）**、圆角 `6px`、**图标 `16px`、字 `14px`**、hover `#F5F6F8`、过渡 `120ms` |
 | 项目分区标题 + 4 图标 | `sidebar.ts` `.pc-projects__head` | 标题 12px `#6B7280`；图标按钮 18px，hover 底 `#F5F6F8` |
 | 项目行 / 会话行 | `.pc-project` / `.pc-session` | 高 28px、字 13px、图标 14px；选中底 `#F5F6F8`（无彩色块） |
-| 空状态标题 | `empty-state.ts` `.pc-hero__title` | `32px / 600 / #111827`，下距 `28px` |
-| composer 容器 | `composer.ts` `.pc-prompt` | 宽 `max-width: 680px`、`1px #E6E8EB`、圆角 `12px`、阴影 `0 1px 2px rgba(0,0,0,.04)` |
-| composer 上下文行 | `.pc-prompt__context` | 图标 14px、字 `12px`、色 `#6B7280` |
+| 空状态标题 | `empty-state.ts` `.pc-hero__title` | **`34px / 600 / #111827`**，顶边 y=534.6（59.4%），下距 **`65px`** |
+| composer 容器 | `composer.ts` `.pc-prompt` | **宽 `799px`、高 `155px`（实测 155.4）**、`1px #E6E8EB`、圆角 `12px`、阴影 `0 1px 2px rgba(0,0,0,.04)` |
+| composer 上下文行 | `.pc-prompt__context` | **卡片内可点击行**：文件夹 14px + 路径 12px + 右箭头；无路径时显示「本地工作区 · 未选择会话」 |
 | 内部分隔线 | `.pc-prompt__bar` | `1px #F0F2F4`（`--pc-border-soft`） |
 | 「+」按钮 | `.pc-iconbtn` | 24px 方形、圆角 6px、hover `#F5F6F8` |
 | 权限选择器 | `.pc-picker__button` | 橙点 `6px` `#D97706` + 13px 文字 + 12px 箭头 |
 | 模型选择器 | `.pc-picker`（第二组） | 小 logo 14px + 13px 文字 + 12px 箭头 |
 | 麦克风 | `.pc-iconbtn` + 提示 | 24px；点击弹「语音输入尚未启用，本轮请使用键盘输入。」 |
-| 发送按钮 | `.pc-send` | `36px` 圆形、`#2A5C96`、白箭头；hover `#26558A`（RGB×0.92，即加深 8%）、active `scale(.98)`、禁用 `#2A5C9633` |
-| 工作区行 | `.pc-workspace` | 文件夹图标 14px + 「本地」13px + 箭头 |
-| 快捷胶囊 | `.pc-quick__pill` | 高 `32px`、圆角 `8px`、1px `#E6E8EB`、字 `12px`、间距 `8px`、hover 底 `#FAFBFC` + 描边 `#D8DCE1` |
+| 发送按钮 | `.pc-send`（`workbench.css:286`） | **`32px`、圆角 `10px`**、`--pc-send-bg=--pn-brand-primary #1569B1`（**蓝，不用参考图绿**）、图标 16px、白箭头；hover 用 `--pn-brand-deep #05427E`、active `scale(.98)`、禁用 opacity .34 |
+| 工作区行 | `composer.ts:75` `.pc-prompt__context` | **已移入 composer 卡内**；文件夹图标 14px + 路径 + 右箭头，点击换目录，选后实测显示 `/work/grid-console` |
+| 快捷胶囊 | `.pc-quick__pill` | **高 `29px`、gap `11px`、圆角 `14.5px`**、1px `#E6E8EB`、字 `12px`、hover 底 `#FAFBFC` + 描边 `#D8DCE1` |
 | 顶部返回箭头 | `.pc-sidebar__back` | `24px`，无文字 |
 | 面板切换 | `.pc-app__main > section` | 淡入 + `8px` 位移，`160ms`；`prefers-reduced-motion` 由 `motion.css` 归零 |
 | 审批时间环 | `approval-card.ts` `.pc-ring` | `56px` 环，2px 描边，主色进度，中心 `mm:ss` |
@@ -76,35 +79,37 @@
 | 新建任务 / `⌘N` | 建会话、清空对话、焦点落输入器、新会话置顶 | `aster.v1.session.create` → 失败时本地建草稿 | 可用（demo 走通；生产等待 K1） |
 | 导航 5 项 | 真切换视图（工作台/插件/自动化/模板/产物） | 无（纯前端） | 可用 |
 | 页面 3 项（变更/终端/设置） | 真切换视图 | 无 | 可用 |
-| 项目区「新建」 | 原生目录选择 → 加入项目列表 | `aster.v1.workspace.pickFolder` | 可用（demo）；生产未装配时提示原因 |
+| 项目区「新建」 | 原生目录选择 → 加入项目列表 | `aster.v1.workspace.pickFolder` | UI 通过 / 链路缺失；生产未装配时提示原因 |
 | 项目区「筛选」 | 按名称过滤项目行（即时） | 无 | 可用 |
-| 项目区「刷新」 | 重新拉取项目列表 | `aster.v1.project.list` | 可用（demo）；失败显示错误态 |
+| 项目区「刷新」 | 重新拉取项目列表 | `aster.v1.project.list` | UI 通过 / 链路缺失；失败显示错误态 |
 | 项目区「收起」 | 折叠/展开项目区，160ms 过渡 | 无 | 可用 |
-| 项目行点击 | 设为当前工作区并加载该会话列表 | `aster.v1.session.list` | 可用（demo） |
-| 项目箭头展开 | 展开该项目的会话历史 | `aster.v1.session.list` | 可用（demo） |
-| 会话行点击 | 恢复消息/计划/状态 | `aster.v1.session.list`（含会话内容） | demo 可用；生产 `loadTask` 明确返回 `ASTER-IPC-UNIMPLEMENTED` |
+| 项目行点击 | 设为当前工作区并加载该会话列表 | `aster.v1.session.list` | UI 通过 / 链路缺失 |
+| 项目箭头展开 | 展开该项目的会话历史 | `aster.v1.session.list` | UI 通过 / 链路缺失 |
+| 会话行点击 | 恢复消息/计划/状态 | `aster.v1.session.load`（桩 `loadTask`） | **UI 通过 / 链路缺失**；生产明确返回 `ASTER-IPC-UNIMPLEMENTED` |
 | composer 输入 | 空文本发送禁用（hover tooltip 说明原因），有文本可发 | 无 | 可用 |
-| `Enter` / `⌘Enter` 发送；`Shift+Enter` 换行 | 发送或换行 | `aster.v1.agent.send` | 可用（demo） |
-| 发送中「停止」 | 中止当前回合 | `aster.v1.agent.cancel` | 可用（demo） |
-| 「+」附件 | 原生文件选择 → chip，可单个移除 | `aster.v1.workspace.pickFolder` 同族文件选择 | 可用（demo）；未装配给可读原因 |
+| `Enter` / `⌘Enter` 发送；`Shift+Enter` 换行 | 发送或换行 | `aster.v1.agent.send` | UI 通过 / 链路缺失 |
+| 发送中「停止」 | 中止当前回合 | `aster.v1.agent.cancel` | UI 通过 / 链路缺失 |
+| 「+」附件 | 原生文件选择 → chip，可单个移除 | `aster.v1.workspace.pickFolder` 同族文件选择 | UI 通过 / 链路缺失；未装配给可读原因 |
 | 权限三档 | 下拉选择，带说明，下一次发送携带 | 无（随 `agent.send` 上送） | 可用 |
-| 模型下拉 | 来自 `model.list`，切换持久化到本机偏好 | `aster.v1.model.list` | 可用（demo） |
+| 模型下拉 | 来自 `model.list`，切换持久化到本机偏好 | `aster.v1.model.list` | UI 通过 / 链路缺失 |
 | 麦克风 | 点击明确提示未启用 | 无（语音未接入） | 明确禁用 + 可见提示 |
-| 工作区「本地」 | 原生目录选择，标题/路径更新，下次会话使用该目录 | `aster.v1.workspace.pickFolder` | 可用（demo） |
+| 工作区「本地」 | 原生目录选择，标题/路径更新，下次会话使用该目录 | `aster.v1.workspace.pickFolder` | UI 通过 / 链路缺失 |
 | 快捷胶囊 ×4 | 填入提示词模板并聚焦，不直接发送 | 无 | 可用 |
-| 计划「批准 / 调整」 | 批准后自动推进；调整保留草稿 | `aster.v1.agent.approve` | 可用（demo） |
-| 审批「拒绝 / 允许一次 / 任务级」 | 决策；R3 仅拒绝/一次；300s 超时按拒绝 | `aster.v1.agent.approve` | 可用（demo） |
+| 计划「批准 / 调整」 | 批准后自动推进；调整保留草稿 | `aster.v1.agent.approve` | UI 通过 / 链路缺失 |
+| 审批「拒绝 / 允许一次 / 任务级」 | 决策；R3 仅拒绝/一次；300s 超时按拒绝 | `aster.v1.agent.approve` | UI 通过 / 链路缺失 |
 | 预授权「撤销」 | 清空 preauth | 无（本地 reducer + 决策记录） | 可用 |
-| diff「应用变更」 | 调 apply_patch 语义，无 checkpoint 禁用 | K1 待补 `agent.apply`/`checkpoint` | demo 可用；生产明确不可用 |
-| diff「回退」 | 以 checkpoint 为锚回退 | 同上 | demo 可用；生产明确不可用 |
-| diff hunk 接受/拒绝 | 逐块决策并回传 | 同上 | 可用（demo） |
-| 终端「取消命令」 | 中止命令 | `aster.v1.agent.cancel` | 可用（demo） |
+| diff「应用变更」 | 调 apply_patch 语义，无 checkpoint 禁用 | `aster.v1.agent.applyDiff`（桩 `applyDiff`） | **UI 通过 / 链路缺失** |
+| diff「回退」 | 以 checkpoint 为锚回退 | `aster.v1.agent.revertDiff`（桩 `revertDiff`） | **UI 通过 / 链路缺失** |
+| diff hunk 接受/拒绝 | 逐块决策并回传 | 同上 | UI 通过 / 链路缺失 |
+| 终端「取消命令」 | 中止命令 | `aster.v1.agent.cancel` | UI 通过 / 链路缺失 |
 | 设置保存 | `settings.save` 写密钥引用，回显 `keyRef` | 既有 `settings.get/save` | 可用（preload 注入即生效） |
 | 插件/Skills/主题/动效 | 立即写本机偏好（`data-pc-motion`） | 无 | 可用 |
 | `⌘K` 命令面板 | 6 条动作，回车执行 | 视动作而定 | 可用 |
 | `Esc` | 关浮层/退出面板焦点，焦点回原处 | 无 | 可用 |
 
 不存在「仅样式、无行为」的条目；不可用项均给出可见原因，不静默吞掉。
+
+> **状态口径**：本表所有「UI 通过 / 链路缺失」表示交互与状态机已在 `?demo=1` 下验证通过，但真实 `window.aster.v1` 通道尚未提供对应方法；生产态固定走 `createUnavailableGateway()`，界面显示可读原因。不得把这些条目当成真实链路已通过。四个永久桩的签名见 `contract-requests.md` §4。
 
 ## 7. 主动删掉的装饰
 
@@ -141,7 +146,8 @@
 
 ## 9. 测试
 
-- `corepack pnpm test:unit`：**83 个文件 / 743 条通过**；其中 2 个 `apps/admin-console` 测试文件在当前 worktree 无法加载（`react/jsx-dev-runtime` 不存在，`node_modules/.pnpm` 里没有 react——本 worktree 未安装该工作区依赖，与本次改动无关）。
+- **干净检出实测（2026-11-03）**：`rsync` 排除 `node_modules/.git/dist` 后 `pnpm install --frozen-lockfile --offline` → `pnpm test:unit`：**85 个文件 / 767 条全部通过，exit 0**。`apps/desktop` 已声明 `jsdom@25.0.1`，不再依赖仓库外的 `/tmp/k2-tools/jsdom`。
+- **与验收方 49 files / 503 tests 的差异说明**：49/503 是 `844dcb6`（合并 `origin/main` 之前）的数字；当前 PR 分支已包含 `34c7ecc` 合并 `origin/main@46a46d1`，main 带来额外测试文件，故干净检出为 85/767。两者都是 exit 0；本分支没有新增测试文件。
 - K2 新增 **69 条**：
   - `machine.test.ts` 22 条（六态投影、D-37-01 自动推进、300/90/30min 常量、软提醒边界、超时、预授权撤销与不继承）
   - `composer.test.ts` 11 条（空文本禁用 + tooltip、Enter/Shift+Enter、停止、附件增删、权限三档说明、模型、麦克风、审批期禁用、工作区、快捷胶囊）
@@ -160,17 +166,17 @@
 | `typecheck` | 0 | node + renderer 两个 tsconfig 均通过 |
 | `lint` | 0 | 0 error |
 | `format:check` | 0 | 全仓通过 |
-| `test:unit` | 1 | 743 passed；2 个 `apps/admin-console` 测试文件因本 worktree 未安装 react（`react/jsx-dev-runtime` 缺失）无法加载，非本次改动引入 |
-| `gate:secrets` | 0 | 扫描 447 个文件，0 命中 |
+| `test:unit` | **0** | 干净检出 **85 files / 767 tests passed**（含 admin-console；jsdom 由 `apps/desktop/package.json` 声明） |
+| `gate:secrets` | 0 | 扫描 458 个文件，0 命中 |
 | `gate:no-skip` | 0 | 0 处 skip/only |
-| `gate:scope` | **1** | 本任务 25 个文件全部在 claim 内；越界 18 个全部来自并行验收任务留下的未跟踪目录 `docs/acceptance/K2-UI/`（非本轮写入，未纳入提交） |
-| `gate:tests-lock` | **1** | 如实报告：`locked=23 checked=138 drift=119`（基线推进到 `origin/main` 后新增大量测试文件）。**未签、未改 `tests.lock.json`** |
+| `gate:scope` | 0 | 提交后按 claim 校验：本轮文件全部在 claim 内；`docs/acceptance/K2-UI/` 为验收方外部写入，**未纳入提交** |
+| `gate:tests-lock` | **1** | 如实报告：`locked=23 checked=139 drift=120`（当前分支含 `origin/main@46a46d1`，锁未重签）。**未签、未改 `tests.lock.json`** |
 
 ## 11. 边界遵守
 
-- 只改 `apps/desktop/src/renderer/**`、`packages/ui-kit/**`、`apps/desktop/build/**`（图标资源，`git add -f`）、`docs/spec/21` 的 B-01–B-04 段（用户明确要求补 logo 使用规范）、`reports/K2-ui/**`。
-- 未改 `main/**`、`preload/**`、`packages/contracts/**`、根配置与 `pnpm-lock.yaml`（误被 pnpm 改写的锁文件已还原）。
-- 新增通道名严格按 K1 公布的 `aster.v1.*`，未自造 IPC 名；缺失时按契约返回 `ASTER-IPC-UNIMPLEMENTED` 并在界面显示可读原因。
+- 只改 `apps/desktop/src/renderer/**`、`packages/ui-kit/**`、`apps/desktop/build/**`（图标资源，`git add -f`）、`docs/spec/21` 的 B-01–B-04 段、`apps/desktop/package.json` 与 `pnpm-lock.yaml`（仅新增 `jsdom@25.0.1` devDependency）、`reports/K2-ui/**`。
+- 未改 `main/**`、`preload/**`、`packages/contracts/**`、根配置；`tests.lock.json` **未签未改**。
+- 新增/引用通道名严格按 K1 的 `aster.v1.*`，未自造 IPC 名；缺失时按契约返回 `ASTER-IPC-UNIMPLEMENTED` 并在界面显示可读原因。生产态不再走 demo 兜底。
 
 ## 12. 品牌 logo 接入（本轮）
 
@@ -233,7 +239,7 @@
 
 从标记本身读出的比例（非描摹）：
 
-1. **同心圆**：外轮廓是正圆，内部所有负形都裁在圆内，没有外凸。可呼应：进度环、圆形图标底板、36px 圆形发送键必须与所在容器同心；环与标记边缘净空 ≥24px。
+1. **同心圆**：外轮廓是正圆，内部所有负形都裁在圆内，没有外凸。可呼应：进度环、圆形图标底板、发送键（32px / r10）必须与所在容器同心；环与标记边缘净空 ≥24px。
 2. **细负形 + 大留白**：白色负形（闪电竖线、右侧三条弧）宽度约为直径的 1/8，其余是整块蓝。可呼应：界面线性图标统一 1.5px 描边、图标内留白 ≥ 图标框的 30%；正文不塞满，保持大留白。
 3. **单向收束弧**：右侧弧线自左下向右上收束（约 30° 上扬），叶片弧与圆底相切。可呼应：只允许在"进度/流动"语义里出现**单条同向弧**（进度环的 3/4 弧），不做多弧拼接。
 
@@ -275,9 +281,64 @@
 
 | 位置 | 为什么不用 |
 | --- | --- |
-| 左侧栏（顶部、导航、项目区） | 侧栏是高频操作区，标记常驻会持续争夺注意力；此处信息密度高，28px 标记在 264px 宽侧栏里只能挤在标题旁，净空不足 0.25× |
+| 左侧栏（顶部、导航、项目区） | 侧栏是高频操作区，标记常驻会持续争夺注意力；此处信息密度高，28px 标记在 300px 宽侧栏里只能挤在标题旁，净空不足 0.25×。品牌行只用文字，不放标记 |
 | 消息气泡 / 助手头像 | 标记代表产品，不代表发言人；放进气泡等于把品牌当成「助手头像」，会让用户在对话里误认身份 |
 | 按钮内（发送键、主按钮、图标按钮） | 按钮内已有明确动作语义（箭头、文字），再放标记既重复又抢焦点；规范 L-06 也禁止拆用标记 |
 | 任务面板 / diff / 终端页头 | 这些页以「内容 + 状态」为主，标记出现在每个页头会变成无意义装饰；只在空状态出现一次 |
 | 模型选择器 | 显示的是模型名（DeepSeek Chat），不是产品品牌，混入产品标记会误导 |
 | 加载骨架屏 | L-08 明确禁止 logo 做 shimmer / 旋转；骨架屏只保留中性灰块 |
+
+## 13. 2026-11-03 独立验收 PENDING-FIX 整改记录
+
+### 13.1 A 类硬伤
+
+| 项 | 修了什么 | 文件:行号 | 实测 |
+| --- | --- | --- | --- |
+| A1 jsdom | 把 `jsdom@25.0.1` 写入 desktop devDependencies 并同步 lockfile，删除仓库根手工 symlink | `apps/desktop/package.json:21`；`pnpm-lock.yaml:74-77` | 干净检出 `pnpm install --frozen-lockfile --offline` 后 **85 files / 767 tests / exit 0** |
+| A2 超时收口 | `timeoutApproval` 由 `executing` 改为 `failed` 并写 summary；`tick` 到期**先** `gateway.decideApproval(..., 'denied', 'once')`，再本地 `clock`；已决行保留；自动 ticker 改走 `tick` | `machine.ts:316-323`、`controller.ts:196-205`、`controller.ts:398` | Playwright 实测：`runtimeStatus=failed`、`approvals=[{decision:'denied',reason:'timeout'}]`、`pending=null`、`summary=审批超时，本轮已结束。` |
+| A3 权限持久化 | 新增 `aster.ui.permission` 读写；构造时恢复，`setPermission` 时写入；支持注入 `persistPermission` 便于测试 | `controller.ts:33`、`:38`、`:58-72`、`:398`、`:611-625` | 切「完全访问」→ reload → 仍为 `full`，`localStorage=full` |
+| A4 无障碍 | `.pc-skip` 去掉过渡，`:focus/:focus-visible` 置 `top:8px`；命令面板 box 级 Tab 监听，Tab/Shift+Tab 都回到输入框 | `app.css:135-151`；`palette.ts:73-79` | skip 聚焦矩形 `[12, 8, 87, 34.8]`、`top=8px`、可见；⌘K 后连续 6 次 Tab 全部 `INPUT .pc-palette__input`、`inDialog=true` |
+| A5 配色 | `.pc-plan__state` 由 `--pc-amber #D97706` 改为 `--pc-amber-text #B45309` | `plan-approval.css:29-33`；`app.css:18-19` | 白底对比度 **3.19:1 → 5.02:1**（11px 小字达标） |
+
+### 13.2 B 类视觉对齐（before → after，1440×900 实测）
+
+| 项 | before | after |
+| --- | --- | --- |
+| 侧栏宽度 | 264px | **300px**（`app.css:156`） |
+| 侧栏底色 / 发丝线 | `#FCFCFD` / `#E6E8EB` | **`#F5F5F5` / `#F0F0F0`**，落在 `--pc-sidebar-bg/--pc-sidebar-line` token |
+| 侧栏品牌行 | 无 | **新增 32px 品牌行**：产品名 13px/600 + 「本地版」10px 徽标（`sidebar.ts:131-137`） |
+| 导航 | 32px 行、icon 14、字 13、gap 1 | **icon 16、字 14、gap 4 → 节距 36**（实测 32 高 + 4 gap） |
+| 标题 | 32px、y≈34.7%、下距 28px | **34px、y=534.6（59.4%）、下距 65px** |
+| composer | 680px 宽 | **799×155**（实测 799×155.4，`workbench.css:42,57-59`） |
+| 工作区行 | 卡片外独立一行「本地 ▾」 | **移入卡片内**：文件夹 + 路径 + 右箭头，点击换目录；实测选后显示 `/work/grid-console`（`composer.ts:75`、`empty-state.ts:43`） |
+| 快捷胶囊 | 32px / r8 / gap8 | **29px / r14.5 / gap11**（`workbench.css:414-425`） |
+| 发送键 | 36px 正圆 `#2A5C96` | **32px / r10**，颜色 `--pc-send-bg = --pn-brand-primary #1569B1`；**未引入参考图绿色**（`workbench.css:286-296`） |
+| 底部留白 | 内容偏上 | 整体按 59.4% 下移，底部留白约 **57px** |
+
+### 13.3 C 类：撤掉 demo 兜底，四个桩如实标注
+
+- `boot.ts:56-59`：生产态固定 `createUnavailableGateway()`；只有显式 `?demo=1` 才挂 demo。`isDemo()` 不再读取 `window.__K2_DEMO__`（`boot.ts:99-103`）。
+- 生产首屏实测：`window.aster.v1 === null`，界面显示「宿主通道未装配」；没有任何 demo 数据。
+- `contract-requests.md` 新增 §4：四个桩的通道签名、请求/响应形状、`StepOutcome`、`TaskView` 必填字段，以及缺失的 `step / approval / diff` 事件联合类型和超时配合。
+- 本报告所有依赖 demo 的「通过」已改为 **UI 通过 / 链路缺失**（§1、§6），不伪造真实成功路径。
+
+| 桩 | 待接通道 | 当前行为 |
+| --- | --- | --- |
+| `runStep` | `aster.v1.agent.runStep` → `StepOutcome` | 返回 `ASTER-IPC-UNIMPLEMENTED` |
+| `applyDiff` | `aster.v1.agent.applyDiff` | 同上；无 `checkpointId` 时按钮本就禁用 |
+| `revertDiff` | `aster.v1.agent.revertDiff` | 同上 |
+| `loadTask` | `aster.v1.session.load` → `TaskView` | 同上；会话恢复读内存/demo 的问题保留 |
+
+### 13.4 D 类：没有碰的东西
+
+- `tests.lock.json` 未签未改；本分支实测 `gate:tests-lock --verify` **exit 1、locked=23 checked=139 drift=120**。与用户口述的 51 不同，原因是当前分支已合并 `origin/main@46a46d1`，测试文件基数更大；以本报告数字为准，待集成方统一重签。
+- `gate:scope` 不传 `--diff` 时 `changed=[]` 仍 `ok:true` 的空洞通过未修，归集成方；本轮门禁脚本未改。
+- 验收方在 `docs/acceptance/K2-UI/2026-11-03-844dcb6/` 下写入的 verdict 与 17 张证据截图是外部产物，**未纳入提交**；其涉及的登录页/加载态/双主题 token 已是 PR #15 既有内容，未重写。
+- 未跑打包，未改 `main/**`、`preload/**`、`packages/contracts/**`、根配置。
+
+### 13.5 仍待上游
+
+1. **K1 27 条通道**（PR #14）合入；当前 `origin/main` 的 `IPC_CHANNELS` 仍 16 条。
+2. 四个桩按 `contract-requests.md` §4 接线，并补 `step / approval / diff` 事件；接线后生产态才从 `createUnavailableGateway()` 切到真实 gateway。
+3. 集成方重签 `tests.lock.json`，并修 `gate:scope` 的空洞通过。
+4. 真实宿主的超时幂等（以 `approvalRequestId` 去重）与最终状态回传。

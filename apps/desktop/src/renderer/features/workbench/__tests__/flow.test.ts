@@ -149,8 +149,13 @@ describe('端到端工作链', () => {
     controller.tick(NOW + APPROVAL_WINDOW_MS);
     const task = activeTask(controller.getState());
     expect(task?.pendingApproval).toBeNull();
+    // 已决行必须保留，供会话恢复与审计
     expect(task?.approvals.at(-1)).toMatchObject({ decision: 'denied', reason: 'timeout' });
     expect(task?.plan?.steps.find((step) => step.stepId === 's3')?.status).toBe('failed');
+    // runtime 侧必须收到拒绝决定，否则会一直停在 executing
+    expect(gateway.denied).toBe(true);
+    expect(task?.runtimeStatus).toBe('failed');
+    expect(task?.summary).toContain('审批超时');
 
     controller.destroy();
   });

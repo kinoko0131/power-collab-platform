@@ -127,7 +127,14 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
   paletteButton.addEventListener('click', handlers.onPalette);
   footer.append(statusDot, statusText, paletteButton);
 
-  element.append(top, primaryNav, toolNav, section, footer);
+  /* 品牌行：产品名 + 版本标记，纯文字，不放 logo（侧栏不放标记，见 report §12.6） */
+  const brandRow = el('div', { className: 'pc-brandrow' });
+  brandRow.append(
+    el('span', { className: 'pc-brandrow__name', text: t('app.name') }),
+    el('span', { className: 'pc-brandrow__badge', text: t('sidebar.brand.badge') }),
+  );
+
+  element.append(brandRow, top, primaryNav, toolNav, section, footer);
 
   let lastRenderKey = '';
   let lastPage: PageId | null = null;
