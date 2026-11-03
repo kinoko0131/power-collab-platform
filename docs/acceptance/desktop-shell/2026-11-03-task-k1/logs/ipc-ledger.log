@@ -1,7 +1,3 @@
-
-> powercollab@0.1.0 gate:ipc-ledger /private/tmp/host-assembly
-> node scripts/gates/ipc-ledger.mjs
-
 [ipc-ledger] 契约 27 条，preload 27 条，差集 0 条
 {
   "ok": true,

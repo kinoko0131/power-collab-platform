@@ -6,8 +6,8 @@
     "signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名"
   ],
   "checked": {
-    "artifacts": 9,
-    "gates": 5,
+    "artifacts": 10,
+    "gates": 4,
     "cases": 9
   }
 }
