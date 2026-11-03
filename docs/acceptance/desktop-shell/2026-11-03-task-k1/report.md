@@ -13,7 +13,7 @@
 | 第一轮基线 | `15d8f20` |
 | 第二轮合入 | `origin/main` = `9b862b9`（M3 `a1b7ca2`、CR-09 `9b862b9`、admin-console `11dd004`） |
 | 合并提交 | `7a4a6aa`（Merge remote-tracking branch 'origin/main' into feat/host-assembly，第二父 `9b862b9`） |
-| 代码 head | 第四轮 `a0b19aa`（M2）；第五轮 `a0d7c22`（M4/M5/B1–B3）；**第六轮 `f541ef7`（T1/T2 真实实现）**，见 `report.json.git.codeHeadSha` |
+| 代码 head | 第四轮 `a0b19aa`（M2）；第五轮 `a0d7c22`（M4/M5/B1–B3）；**第六轮 `c142dda`（T1/T2 真实实现 + 回合收尾修正）**，见 `report.json.git.codeHeadSha` |
 | 证据 head | 见 `report.json.git.evidenceHeadSha`（**包含本证据包的最终提交**；核验命令 `git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/logs/runstep-sequence.json` 输出同一 sha） |
 | 需求 | F-WKS-02/03/04/08、F-AGT-03/08、F-SET-02 |
 | 合并状态 | 未合并，PR #14 待评审；本轮不开新 PR |
@@ -59,7 +59,7 @@
 - G0 唯一红项为 `tests-lock`：`locked=23 checked=139 drift=121`（`new=116`、`changed=5`）。其中 K1 归属新增测试文件 **7 个**：`approval-service.test.ts`、`event-hub.test.ts`、`model-host.test.ts`、`host-chain.test.ts`、`ipc-ledger-count.test.ts`、`agent-turn-host.test.ts`、`bridge.test.ts`。**未修改、未签署 `tests.lock.json`**（`git diff origin/main -- tests.lock.json` 为空）。
 - G0 链在 `tests-lock` 处中断，`secrets` 与 `hook-audit` 已按同一脚本单独执行并追加到 `logs/g0.log` 末尾：`secrets_exit=0`、`hook-audit_exit=0`，即 tests-lock 之外全部通过。
 - G1：**85 个测试文件 / 798 个用例全部通过**（`exit=0`）；本轮较第五轮新增 1 个用例（`agent-turn-host.test.ts` 的 diff 默认执行体密钥失败场景），第五轮新增 7 个（`agent-turn-host.test.ts` 5 + `bridge.test.ts` 2）。
-- 覆盖率（两遍均 `exit=0`）：行 **15903/16986 = 93.62%**；分支 **3278/3912 = 83.79%**。安全核心：`handlers.ts` 96.41%/95.89%、`router.ts` 98.64%/97.82%、`guard.ts`/`window.ts`/`security.ts` 100%，均 ≥ 90/80。
+- 覆盖率（两遍均 `exit=0`）：行 **15903/16986 = 93.62%**；分支 **3275/3909 = 83.78%**。安全核心：`handlers.ts` 96.41%/95.89%、`router.ts` 98.64%/97.82%、`guard.ts`/`window.ts`/`security.ts` 100%，均 ≥ 90/80。
 - IPC 台账：契约 **31**、preload **31**、main handler **31**，差集 0（`preloadOnly` / `mainOnly` / `contractMissing` 均为空）。构成与 38 的算法见 §6.1.2（**新增 4 条**、**改名 1 条**、朴素并集 39、净增 38）；合体树复跑要求见 §13.9。
 - 桥形状：契约 31、暴露 31、缺 0、多 0；`--self-test` 反例（少暴露 `app.getVersion`）判红、补齐后判绿，`exit=0`。运行时守卫用例见 §6.1.1。
 - 错误码审计：基线 `[unknown] count=0` / `problems=0 PASS`；`--self-test` 三段（未登记 RED / **截断码 `ASTER-MODEL-RATE` RED** / 删除后 GREEN）全部符合预期，`exit=0`。
@@ -438,11 +438,12 @@ node scripts/gates/bridge-shape.mjs --self-test
 #### R7-T2 四类 step 事件真实发射
 
 - 发射点：`runStep` 的 `emit('step.started')` / `completeStep→step.completed` / `requestApproval→tool.approval_required` / `proposeDiff→diff.proposed` / `failStep→step.failed`，全部经 [event-hub.ts](../../../../apps/desktop/src/main/agent/event-hub.ts) `publishRuntime()` 投影为 11 类推送事件；[approval-service.ts](../../../../apps/desktop/src/main/agent/approval-service.ts) 支持 `emitRuntime`，审批询问同步发射 `tool.approval_required`。
-- 端到端原始序列与 `seq` 证据见 §8 与 [logs/runstep-sequence.json](logs/runstep-sequence.json)：真实 `agent.runStep` → 订阅端收到 6 条信封，`seq=[1,2,3,4,5,6]`，`turn.done` 唯一收尾；approval 场景 `[step.started, approval.requested]`；diff 场景 `[step.started, tool.result(toolName=fs.propose_patch)]`；failed 场景 `[step.started, step.finished(status=failed)]`。
+- 端到端原始序列与 `seq` 证据见 §8 与 [logs/runstep-sequence.json](logs/runstep-sequence.json)：真实 `agent.runStep` → 订阅端收到 6 条信封，`seq=[1,2,3,4,5,6]`，`turn.done` 唯一收尾；approval 场景 `[step.started, approval.requested]`；diff 场景 `[step.started, tool.result(propose), tool.result(apply), task.settled, turn.done]`；failed 场景 `[step.started, step.finished(status=failed)]`。
+- **收尾不变式**：`revertDiff` 可能在回合 `completed` 之后调用，此时不发射 `checkpoint.restored`（提交 `c142dda`），确保同一 `turnId` 内 `turn.done` 永远是最后一条事件。
 
 #### R7-T3 三项小瑕疵处置
 
-1. **`evidenceHeadSha` 自洽**：字段不再写死历史 sha。`report.json.git.evidenceHeadSha` 记录**包含本证据包的最终提交**，核验命令为 `git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/logs/runstep-sequence.json`（该日志仅在本证据提交中写入，返回值即字段值）；`codeHeadSha` 单独记录代码提交 `f541ef7`。原 `aeb8385` 与 `d045111` 的不一致已消除。
+1. **`evidenceHeadSha` 自洽**：字段不再写死历史 sha。`report.json.git.evidenceHeadSha` 记录**包含本证据包的最终提交**，核验命令为 `git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/logs/runstep-sequence.json`（该日志仅在本证据提交中写入，返回值即字段值）；`codeHeadSha` 单独记录代码提交 `c142dda`。原 `aeb8385` 与 `d045111` 的不一致已消除。
 2. **`BRIDGE_PATHS_ALIGNED` 补 vitest 显式用例**：[bridge.test.ts](../../../../apps/desktop/src/preload/bridge.test.ts) 2 个用例——正向递归比对 `window.aster.v1.*` 与 `IPC_CHANNEL_NAMES` 双向差集为 0；反例**只删 `session.load` 一个方法**，断言 `missing` 含 `aster.v1.session.load`。与 `gate:bridge-shape` 脚本形成两条独立防线（前者运行时、后者静态解析）。
 3. **38 口径拆分**：见 §6.1.2——**新增 4 条**（`session.load`/`agent.runStep`/`agent.applyDiff`/`agent.revertDiff`）与**改名 1 条**（`settings.save`→`settings.set`）分开列；朴素并集 39，扣改名重复后净增 **38**。
 
