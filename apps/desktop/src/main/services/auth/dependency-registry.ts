@@ -1,6 +1,9 @@
 /**
  * 依赖注册表：唯一的 mode → Adapter 装配点（spec/30 §2.3）。
  *
+ * 待裁：spec/30 §2.3 仍写单值 `mode`，本实现按 `modes`（按环境映射）。
+ * 不得单方改回单值——那会让开发与生产共用同一模式；冲突已提交集成方裁决。
+ *
  * 解析优先级（spec/31 §2.2）：显式 mode > 环境变量 > 策略 > 设置 > 配置清单 > 默认。
  * 业务代码只拿 `{ mode, adapter, credentials }`，不再判断 mock/real。
  *
@@ -112,20 +115,43 @@ function parseMode(value: string | undefined, source: string): DepMode | undefin
   throw new DependencyError('ASTER-DEP-CONTRACT-MISMATCH', `${source}: 非法 mode=${value}`);
 }
 
+/**
+ * 读取 manifest 的 mode。
+ *
+ * `required=true`（打包态已配置清单路径）时，缺失/损坏一律 fail-closed：
+ * 抛 `ASTER-DEP-CONTRACT-MISMATCH`，绝不静默回落到 real —— 否则「清单没随包分发」
+ * 会伪装成「生产正常解析」，登录在运行时才以凭证缺失的形式爆炸。
+ */
 async function readManifestMode(
   file: string | undefined,
   envName: string,
+  required: boolean,
 ): Promise<DepMode | undefined> {
   if (file === undefined) return undefined;
+  const missing = (detail: string): undefined => {
+    if (!required) return undefined;
+    throw new DependencyError(
+      'ASTER-DEP-CONTRACT-MISMATCH',
+      `配置清单缺失/损坏: ${file}（${detail}）`,
+    );
+  };
   try {
     const parsed = JSON.parse(await readFile(file, 'utf8')) as unknown;
-    if (typeof parsed !== 'object' || parsed === null) return undefined;
-    const deps = (parsed as Record<string, unknown>)['dependencies'];
-    if (typeof deps !== 'object' || deps === null) return undefined;
-    const entry = (deps as Record<string, unknown>)[DINGTALK_DEP_ID];
-    if (typeof entry !== 'object' || entry === null) return undefined;
-    const record = entry as Record<string, unknown>;
-    // 推荐写法：按环境给出 modes 映射，避免把单一 mode 写死导致生产误用 mock
+    if (typeof parsed !== 'object' || parsed === null) return missing('根节点非对象');
+    // 唯一结构（spec/30 §2.2 的依赖描述列表）：顶层 deps[]，按 depId 索引
+    const deps = (parsed as Record<string, unknown>)['deps'];
+    if (!Array.isArray(deps)) return missing('缺少 deps[]');
+    const entry = deps.find(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' &&
+        item !== null &&
+        (item as Record<string, unknown>)['depId'] === DINGTALK_DEP_ID,
+    );
+    if (entry === undefined) return missing(`缺少 ${DINGTALK_DEP_ID}`);
+    const record = entry;
+    // 实现按 `modes`（按环境映射）；spec/30 §2.3 单值 `mode` 待修订，由集成方裁决，
+    // 此处不得改成单值：那会让 development 与 production 只能共用一个模式。
+    // 推荐写法：按环境给出 modes 映射，避免把单一 mode 写死导致生产误用 mock。
     const modes = record['modes'];
     if (typeof modes === 'object' && modes !== null) {
       const map = modes as Record<string, unknown>;
@@ -134,10 +160,11 @@ async function readManifestMode(
       return parseMode(typeof scoped === 'string' ? scoped : undefined, file) ?? 'real';
     }
     const mode = record['mode'];
-    return parseMode(typeof mode === 'string' ? mode : undefined, file);
+    if (typeof mode === 'string') return parseMode(mode, file);
+    return missing('缺少 mode/modes');
   } catch (error) {
     if (isDependencyError(error)) throw error;
-    return undefined;
+    return missing(error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -162,23 +189,22 @@ async function detectPackagedState(): Promise<{ known: boolean; packaged: boolea
   }
 }
 
-async function resolveMode(options: ResolveIdentityOptions, envName: string): Promise<DepMode> {
+async function resolveMode(
+  options: ResolveIdentityOptions,
+  envName: string,
+  isPackaged: boolean,
+): Promise<DepMode> {
   const env = options.env ?? process.env;
   const envMode = parseMode(env[MODE_ENV_KEY], MODE_ENV_KEY);
-  const configMode = await readManifestMode(options.configManifestPath, envName);
+  // 显式来源优先：命中即返回，避免清单缺失把已被显式覆盖的场景误判为故障
+  const explicit = options.mode ?? envMode ?? options.policyMode ?? options.settingsMode;
+  if (explicit !== undefined) return explicit;
+  // 打包态已配置清单路径时，清单是启动硬依赖：缺失/损坏必须 fail-closed
+  const configMode = await readManifestMode(options.configManifestPath, envName, isPackaged);
   // 兜底按环境区分：production 兜底 real（fail-closed，生产绝不静默用假身份源）；
   // 非生产（development/test）兜底 mock，保证无 manifest、无凭证的裸开发也能跑通登录
   const fallbackMode: DepMode = envName === 'production' ? 'real' : 'mock';
-  return (
-    options.mode ??
-    envMode ??
-    options.policyMode ??
-    options.settingsMode ??
-    configMode ??
-    options.manifestMode ??
-    options.defaultMode ??
-    fallbackMode
-  );
+  return configMode ?? options.manifestMode ?? options.defaultMode ?? fallbackMode;
 }
 
 function mockCredentials(profileId: string): IdentityCredentials {
@@ -306,7 +332,7 @@ export async function resolveIdentityDependency(
       explicitEnv,
     });
   }
-  const mode = await resolveMode(options, envName);
+  const mode = await resolveMode(options, envName, isPackaged);
   const clock = options.clock ?? systemClock;
   // 终局守卫：与来源无关，生产解析出 mock 一律 fail-closed
   if (envName === 'production' && mode === 'mock') {

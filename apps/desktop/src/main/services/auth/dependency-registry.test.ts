@@ -3,7 +3,7 @@
  *
  * 作者：Sam（@sam）
  */
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -25,7 +25,12 @@ const MODE_ENV = 'ASTER_DEP_IDP_DINGTALK_MODE';
 async function configManifest(mode: unknown): Promise<string> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-deps-'));
   const file = path.join(dir, 'external-deps.manifest.json');
-  await writeFile(file, JSON.stringify({ dependencies: { 'idp.dingtalk': { mode } } }), 'utf8');
+  // 唯一结构：顶层 deps[]，按 depId 索引
+  await writeFile(
+    file,
+    JSON.stringify({ schemaVersion: 1, deps: [{ depId: 'idp.dingtalk', mode }] }),
+    'utf8',
+  );
   return file;
 }
 
@@ -192,15 +197,18 @@ describe('profile 解析', () => {
 });
 
 describe('config manifest modes 映射', () => {
+  // 唯一结构：顶层 deps[]（spec/30 §2.2）；写成旧 dependencies 结构会读不到而静默兜底
   const fragment = {
-    dependencies: {
-      'idp.dingtalk': {
+    schemaVersion: 1,
+    deps: [
+      {
+        depId: 'idp.dingtalk',
         modes: { development: 'mock', test: 'mock', production: 'real', default: 'real' },
         profile: 'dingtalk-v1',
         contractVersion: '2026-11-03.1',
         requiredEnv: ['ASTER_DEP_IDP_DINGTALK_APP_ID', 'ASTER_DEP_IDP_DINGTALK_APP_SECRET'],
       },
-    },
+    ],
   };
 
   async function writeFragment(): Promise<string> {
@@ -246,24 +254,28 @@ describe('config manifest modes 映射', () => {
 
 describe('运行形态决定环境（fail-closed）', () => {
   const manifestWithDefault = {
-    dependencies: {
-      'idp.dingtalk': {
+    schemaVersion: 1,
+    deps: [
+      {
+        depId: 'idp.dingtalk',
         modes: { development: 'mock', test: 'mock', production: 'real', default: 'real' },
         profile: 'dingtalk-v1',
         contractVersion: '2026-11-03.1',
         requiredEnv: ['ASTER_DEP_IDP_DINGTALK_APP_ID', 'ASTER_DEP_IDP_DINGTALK_APP_SECRET'],
       },
-    },
+    ],
   };
   const manifestWithoutDefault = {
-    dependencies: {
-      'idp.dingtalk': {
+    schemaVersion: 1,
+    deps: [
+      {
+        depId: 'idp.dingtalk',
         modes: { development: 'mock', production: 'real' },
         profile: 'dingtalk-v1',
         contractVersion: '2026-11-03.1',
         requiredEnv: ['ASTER_DEP_IDP_DINGTALK_APP_ID', 'ASTER_DEP_IDP_DINGTALK_APP_SECRET'],
       },
-    },
+    ],
   };
 
   async function writeManifest(value: unknown): Promise<string> {
@@ -352,6 +364,61 @@ describe('运行形态决定环境（fail-closed）', () => {
     expect(resolved.mode).toBe('mock');
     expect(resolved.profileId).toBe('dingtalk-v1');
     expect(resolved.credentials.appKey).toBe('synthetic-dingtalk-v1-app-key');
+  });
+
+  it('M2：模拟 app.getAppPath() 下存在 config/manifest → 打包态解析为 real', async () => {
+    // 与 scripts/build.mjs 的落点一致：<app root>/config/external-deps.manifest.json
+    const appRoot = await mkdtemp(path.join(os.tmpdir(), 'aster-app-'));
+    await mkdir(path.join(appRoot, 'config'), { recursive: true });
+    const manifestPath = path.join(appRoot, 'config', 'external-deps.manifest.json');
+    await writeFile(
+      manifestPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        deps: [
+          {
+            depId: 'idp.dingtalk',
+            modes: { production: 'real', development: 'mock', default: 'real' },
+          },
+        ],
+      }),
+      'utf8',
+    );
+    const resolved = await resolveIdentityDependency({
+      isPackaged: true,
+      configManifestPath: manifestPath,
+      env: {},
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(resolved.mode).toBe('real');
+  });
+
+  it('M2：打包态清单缺失 → ASTER-DEP-CONTRACT-MISMATCH（不静默回落 real）', async () => {
+    const appRoot = await mkdtemp(path.join(os.tmpdir(), 'aster-app-'));
+    const manifestPath = path.join(appRoot, 'config', 'external-deps.manifest.json');
+    const attempt = resolveIdentityDependency({
+      isPackaged: true,
+      configManifestPath: manifestPath,
+      env: {},
+      ...REAL_CREDS,
+      clock,
+    });
+    await expect(attempt).rejects.toMatchObject({
+      code: 'ASTER-DEP-CONTRACT-MISMATCH',
+      cause: expect.stringContaining('配置清单缺失'),
+    });
+  });
+
+  it('M2：非打包态清单缺失不报错（开发态跳过解析，掩盖的正是打包分发路径）', async () => {
+    const appRoot = await mkdtemp(path.join(os.tmpdir(), 'aster-app-'));
+    const resolved = await resolveIdentityDependency({
+      isPackaged: false,
+      configManifestPath: path.join(appRoot, 'config', 'external-deps.manifest.json'),
+      env: {},
+      clock,
+    });
+    expect(resolved.mode).toBe('mock');
   });
 
   it('运行形态替身给出非布尔值（null / 字符串 / 数字）→ 仍 production + real + 恰好 1 条 warn', async () => {

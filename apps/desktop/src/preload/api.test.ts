@@ -168,10 +168,10 @@ describe('preload API 防伪造 traceId', () => {
   );
 });
 
-const NAMESPACES = ['agent', 'app', 'fs', 'model', 'settings', 'workspace'] as const;
+const NAMESPACES = ['agent', 'app', 'auth', 'fs', 'model', 'settings', 'workspace'] as const;
 
 describe('preload API 暴露面', () => {
-  it('只暴露 6 个白名单命名空间，方法与对象全部冻结', () => {
+  it('只暴露 7 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),
@@ -180,6 +180,7 @@ describe('preload API 暴露面', () => {
     expect(Object.keys(api).sort()).toEqual([...NAMESPACES].sort());
     expect(Object.keys(api.app).sort()).toEqual(['getVersion', 'health']);
     expect(Object.keys(api.agent)).toEqual(['ping']);
+    expect(Object.keys(api.auth).sort()).toEqual(['login', 'logout', 'me']);
     expect(Object.keys(api.workspace).sort()).toEqual([
       'create',
       'listRecent',

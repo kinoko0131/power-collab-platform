@@ -58,6 +58,18 @@ const staticAssets = [
   { source: 'src/renderer/styles.css', target: 'dist/renderer/styles.css' },
 ];
 
+/**
+ * 外部依赖清单必须落在 app root（`app.getAppPath()` 之下），不能只留在仓库根：
+ * 打包后 `app.getAppPath()/config/...` 才是真实路径，缺失会触发 fail-closed。
+ * 目标放在 dist 之外，保证 bundled 与 `electron dist/main/index.js` 解析到同一文件。
+ */
+const appRootAssets = [
+  {
+    source: path.join(repoRoot, 'config', 'external-deps.manifest.json'),
+    target: 'config/external-deps.manifest.json',
+  },
+];
+
 async function reportArtifacts(artifacts) {
   for (const artifact of artifacts) {
     const info = await stat(artifact);
@@ -82,6 +94,14 @@ async function buildAll() {
     const targetPath = path.join(appRoot, asset.target);
     await mkdir(path.dirname(targetPath), { recursive: true });
     await copyFile(path.join(appRoot, asset.source), targetPath);
+    artifacts.push(targetPath);
+  }
+
+  // 仓库根的 config/ 复制到 app root，供运行时按 app.getAppPath() 解析
+  for (const asset of appRootAssets) {
+    const targetPath = path.join(appRoot, asset.target);
+    await mkdir(path.dirname(targetPath), { recursive: true });
+    await copyFile(asset.source, targetPath);
     artifacts.push(targetPath);
   }
 
