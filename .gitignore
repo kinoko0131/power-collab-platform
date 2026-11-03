@@ -4,6 +4,9 @@ dist/
 out/
 build/
 release/
+# electron-builder 的图标等打包资源必须入库；其余构建目录仍被忽略
+!apps/desktop/build/
+!apps/desktop/build/**
 *.tsbuildinfo
 .turbo/
 .cache/
