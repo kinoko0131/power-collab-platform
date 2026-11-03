@@ -6,7 +6,25 @@
       "id": "g0",
       "script": "g0",
       "kind": "static",
-      "note": "格式 + lint + 类型 + no-skip + tests-lock + secrets + hook-audit + repo-hygiene"
+      "note": "格式 + lint + 类型 + no-skip + ipc-ledger + bridge-shape + tests-lock + secrets + hook-audit(strict) + repo-hygiene + 门禁回归测试"
+    },
+    {
+      "id": "ipc-ledger",
+      "script": "gate:ipc-ledger",
+      "kind": "static",
+      "note": "IPC 通道账本双向差集（契约 ↔ preload/主进程）。位置：no-skip 之后、gov-ticket 之前——先证明契约与运行时暴露面一致，再进入票据与测试锁校验；此前只写在 package.json 未进链，导致 43→44 契约漂移无人拦。"
+    },
+    {
+      "id": "bridge-shape",
+      "script": "gate:bridge-shape",
+      "kind": "static",
+      "note": "window.aster.v1 暴露面 ↔ 契约通道集合双向差集。与 ipc-ledger 同段执行：前者查实现注册，本门禁查 UI 可达形状，二者缺一都会让桥在合体后静默降级。"
+    },
+    {
+      "id": "gates-regression",
+      "script": "gate:gates-regression",
+      "kind": "test",
+      "note": "门禁自身回归：hook-audit 共享日志/基线/strict、两条门禁确实在 g0 链与 CI 中、契约删通道必红"
     },
     {
       "id": "repo-hygiene",

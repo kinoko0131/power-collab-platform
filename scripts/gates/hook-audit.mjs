@@ -2,13 +2,18 @@
 /**
  * gate:hook-audit —— 提交钩子审计留痕检查（O-6）
  *
- * 检查最近 20 个提交是否都有本地钩子审计记录（$GIT_DIR/hook-audit.log，由三个钩子写入）。
+ * 检查最近 20 个提交是否都有本地钩子审计记录（$GIT_COMMON_DIR/hook-audit.log，由三个钩子写入）。
+ * 共享日志：读写统一走 `git rev-parse --git-common-dir`，同一克隆的所有 worktree 共用一份日志；
+ *   若用 --absolute-git-dir，每个 worktree 各写各的，合并后的集成线看不到彼此记录（恒空转）。
+ * 基线豁免：config/gates/hook-audit-baseline.json 记录一个基线 SHA，基线及其祖先提交一律豁免；
+ *   只有基线之后的提交缺记录才算违规（历史提交不可能有记录，直接开 strict 会永久红）。
  * 另对 "ALLOW_VERIFIER_WRITE=1 且暂存过受保护路径" 的提交单独告警（allow-verifier-write-used）：
  * 该 env 已不再是放行条件，但使用痕迹必须可被人工复核。
- * 边界：可检测而非不可绕过——任何跳过钩子的手段（禁用钩子、改 core.hooksPath）只留缺失记录；
- *       日志在本地 .git、不随克隆分发，故默认只报 warning（退出 0），--strict 才退出 1。
- * 输出：stdout 一份 JSON { ok, mode, checked, recorded, warnings, strict }。
- * 退出码：0 通过（warning 允许）；1 --strict 下有 warning；2 参数或环境错误。
+ * CI 例外：CI 为新克隆且从未产生本地日志；仅当 CI=true 且日志文件不存在、告警全部是
+ *   no-audit-record 时按通过。本机若已有日志（即便误设 CI=true）不豁免；伪造痕迹在 CI 仍失败。
+ * 边界：可检测而非不可绕过——主动跳过钩子不写日志、日志可删、基线 SHA 本身可被改（详见交付说明）。
+ * 输出：stdout 一份 JSON { ok, mode, checked, recorded, exempt, baseline, warnings, strict, ciExempt }。
+ * 退出码：0 通过（warning 允许）；1 --strict 下有不可豁免的 warning；2 参数或环境错误。
  * 作者：Sam（@sam）
  */
 
@@ -22,6 +27,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const HOOKS_DIR = path.join(ROOT, 'scripts', 'git-hooks');
 const REQUIRED_HOOKS = ['pre-commit', 'commit-msg'];
 const LIMIT = 20;
+// 基线豁免清单：基线及其祖先提交不可能有本地日志，一律豁免
+const BASELINE_REL = 'config/gates/hook-audit-baseline.json';
 const USAGE = '用法：node scripts/gates/hook-audit.mjs [--strict] [--self-test] [--help]';
 // 字符拼接构造参数，避免被 gate:no-skip 扫描命中（该参数仅用于自测演练）
 const SKIP_HOOKS_ARG = `--${'no-verify'}`;
@@ -44,11 +51,12 @@ function readAuditLog(gitDir) {
   return records;
 }
 
-/** 纯函数：按提交 sha 列表评估审计记录 */
-function evaluate(records, shas) {
+/** 纯函数：按提交 sha 列表评估审计记录；exempt 内的 sha（基线及祖先）整条跳过 */
+function evaluate(records, shas, exempt = new Set()) {
   const bySha = new Map(records.filter((r) => r?.sha).map((r) => [r.sha, r]));
   const warnings = [];
   for (const sha of shas) {
+    if (exempt.has(sha)) continue;
     const record = bySha.get(sha);
     if (!record) {
       warnings.push({ sha, reason: 'no-audit-record' });
@@ -78,6 +86,39 @@ const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'ut
 
 const gitRun = (cwd, args) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+/** 同一克隆的所有 worktree 共用的 git 目录；相对路径（主工作树返回 `.git`）需按仓库根解析 */
+function gitCommonDir(root) {
+  const raw = git(root, ['rev-parse', '--git-common-dir']);
+  return path.isAbsolute(raw) ? raw : path.resolve(root, raw);
+}
+
+/** 读取基线 SHA 并解析为提交；文件缺失、格式非法或对象不存在都返回 null（按不可用处理） */
+function resolveBaseline(root) {
+  const file = path.join(root, BASELINE_REL);
+  if (!existsSync(file)) return null;
+  try {
+    const { baselineSha } = JSON.parse(readFileSync(file, 'utf8'));
+    if (!/^[0-9a-f]{40}$/.test(baselineSha ?? '')) return null;
+    const resolved = git(root, ['rev-parse', '--verify', '--quiet', `${baselineSha}^{commit}`]);
+    return resolved || null;
+  } catch {
+    return null;
+  }
+}
+
+/** sha 是否为基线祖先（含基线自身）；git 失败一律按"非祖先"处理，避免误豁免 */
+function isAncestor(root, sha, ancestor) {
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', sha, ancestor], {
+      cwd: root,
+      stdio: 'ignore',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * 真实仓库演练（F-01）：复现验收方的三步伪造链，并验证 tree 失配防护。
@@ -155,6 +196,8 @@ function selfTest() {
     [{ sha: 'c3', hooks: [], note: 'trace-tree-mismatch' }],
     ['c3'],
   ).warnings;
+  // 基线豁免：c3 无记录但在豁免集内 → 不得产生告警（历史提交不可能有日志）
+  const exempted = evaluate(full.slice(0, 2), shas, new Set(['c3'])).warnings;
   // env 放行痕迹：钩子齐全但用了 ALLOW_VERIFIER_WRITE 且改了受保护路径 → 必须单独告警
   const envUsed = evaluate(
     [{ sha: 'd4', hooks: [...REQUIRED_HOOKS], allowVerifierWrite: true, protectedCount: 2 }],
@@ -169,6 +212,7 @@ function selfTest() {
     forged[0].reason === 'no-pre-commit-trace' &&
     mismatched.length === 1 &&
     mismatched[0].reason === 'trace-tree-mismatch' &&
+    exempted.length === 0 &&
     envUsed.length === 1 &&
     envUsed[0].reason === 'allow-verifier-write-used' &&
     drill.step1Blocked &&
@@ -188,6 +232,7 @@ function selfTest() {
     missingRecord: missing[0]?.reason,
     forgedTrace: forged[0]?.reason,
     mismatchedTrace: mismatched[0]?.reason,
+    exemptTrace: exempted.length,
     envTrace: envUsed[0]?.reason,
     forgeDrill: drill,
   };
@@ -211,16 +256,40 @@ function main() {
   const shas = git(ROOT, ['rev-list', `-n${LIMIT}`, 'HEAD'])
     .split('\n')
     .filter(Boolean);
-  const records = readAuditLog(git(ROOT, ['rev-parse', '--absolute-git-dir']));
-  const { warnings } = evaluate(records, shas);
+  const baseline = resolveBaseline(ROOT);
+  const exempt = new Set(baseline ? shas.filter((sha) => isAncestor(ROOT, sha, baseline)) : []);
+  const commonDir = gitCommonDir(ROOT);
+  const records = readAuditLog(commonDir);
+  const hasLocalLog = existsSync(path.join(commonDir, 'hook-audit.log'));
+  const { warnings } = evaluate(records, shas, exempt);
+  // 基线不可用（文件缺失/格式非法/对象不在本地）按 fail-closed 处理：strict 下直接告警
+  if (!baseline) warnings.unshift({ sha: null, reason: 'baseline-unavailable' });
   const recorded = shas.filter((sha) => records.some((record) => record.sha === sha)).length;
+  // CI 是新克隆且从未写过本地日志：仅此情形豁免"全部缺失记录"；本机已有日志不豁免
+  const ciExempt =
+    strict &&
+    process.env.CI === 'true' &&
+    !hasLocalLog &&
+    warnings.every((warning) => warning.reason === 'no-audit-record');
   process.stderr.write(
-    `[hook-audit] checked=${shas.length} recorded=${recorded} warnings=${warnings.length}\n`,
+    `[hook-audit] baseline=${baseline ? baseline.slice(0, 8) : 'none'} exempt=${exempt.size} checked=${shas.length} recorded=${recorded} warnings=${warnings.length} ciExempt=${ciExempt}\n`,
   );
   for (const warning of warnings)
-    process.stderr.write(`[hook-audit] ${warning.sha.slice(0, 8)} -> ${warning.reason}\n`);
-  const ok = !strict || warnings.length === 0;
-  emit({ ok, mode: 'check', checked: shas.length, recorded, warnings, strict });
+    process.stderr.write(
+      `[hook-audit] ${warning.sha ? warning.sha.slice(0, 8) : '-'} -> ${warning.reason}\n`,
+    );
+  const ok = !strict || warnings.length === 0 || ciExempt;
+  emit({
+    ok,
+    mode: 'check',
+    checked: shas.length,
+    recorded,
+    exempt: exempt.size,
+    baseline,
+    warnings,
+    strict,
+    ciExempt,
+  });
   return ok ? 0 : 1;
 }
 

@@ -10,7 +10,11 @@ PROTECTED_BRANCH="main"
 status=0
 
 git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
-audit_dir="$git_dir/hook-audit"
+# 共享审计目录：同一克隆的所有 worktree 共用 $git_common_dir/hook-audit，
+# 否则各 worktree 各写各的 .git，合并后的集成线看不到彼此记录（hook-audit 恒空转）。
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+[ -z "$common_dir" ] && common_dir="$git_dir"
+audit_dir="$common_dir/hook-audit"
 
 # 0) 先清掉上一次中止提交残留的痕迹（O-6 加固：陈旧痕迹不得被后续提交误消费）
 #    注：aborted.json 由 commit-msg 在中止时写入，用于让 post-commit 判定"中止后换内容提交"（F-01）

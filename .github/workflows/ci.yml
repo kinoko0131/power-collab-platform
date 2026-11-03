@@ -88,6 +88,18 @@ jobs:
       - name: g0
         run: pnpm g0
 
+      # IPC 契约门禁：此前只写在 package.json 的 scripts 里，既不在 g0 链也不在 CI，
+      # 43→44 条通道的契约漂移因此无人拦截。现与 g0 同段执行，并保留独立步骤便于定位。
+      - name: ipc-ledger
+        run: pnpm gate:ipc-ledger
+
+      - name: bridge-shape
+        run: pnpm gate:bridge-shape
+
+      # 门禁自身回归（共享审计日志/基线/strict、两条门禁是否真的在链里、删通道必红）。
+      - name: gates-regression
+        run: pnpm gate:gates-regression
+
       # 仓库整洁度：根目录白名单、临时产物入库、docs 目录索引、文档规模与孤立文档。
       # 已接入 g0，此步骤保留独立可观测性（失败时可从步骤名直接定位）。
       - name: repo-hygiene
