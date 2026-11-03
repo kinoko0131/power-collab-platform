@@ -1000,19 +1000,19 @@
     {
       "type": "report",
       "path": "contract-requests.md",
-      "sha256": "828dfe749c91beaffa2f12cb414039cbceaaf58715857acf94c55d06d060b775",
-      "bytes": 5613
+      "sha256": "8f5134283dd29ab30eb1356a6dceb80a9fdaf90c4d4005830361b4ae753b2f58",
+      "bytes": 5185
     },
     {
       "type": "report",
       "path": "report.md",
-      "sha256": "95d4a44ca6453453b4181c6f4d266e727cb87476544ca7d94312b7f6cba8e73d",
-      "bytes": 4896
+      "sha256": "c410485d013f6ee7c0402eef6180bc25d2d4001f5f522a93e65312adaa48f901",
+      "bytes": 5059
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "4f9cf2e68d4a81d1d6289c34a262f4cd9423e5909e6930dafd810ddc0ed36897"
+    "bundleSelfSha256": "0e8b5972e5b3020be68cf26f6d2bb91f1656f7024fcfdf098596cf0ac31b51ce"
   },
   "signoff": {
     "implementer": {
@@ -1040,17 +1040,24 @@
     },
     {
       "id": "K3-AMD-04",
-      "at": "2026-11-03T02:45:26.892Z",
+      "at": "2026-11-03T02:36:45.266Z",
       "signedBy": "sam-trae-agent",
       "reason": "验收实测 B2 fail-open：未设 ASTER_ENV 时缺省 development 命中 modes.development=mock，default:real 永不可达。文档措辞改为「运行形态决定环境 + fail-closed 兜底 real」，并重算 hashes/artifacts/bundleSelfSha256",
       "scope": "contract-requests.md / report.md / hashes / artifacts"
     },
     {
-      "id": "K3-AMD-05",
-      "at": "2026-11-03T02:45:26.892Z",
+      "id": "K3-AMD-06",
+      "at": "2026-11-03T03:30:40.931Z",
       "signedBy": "sam-trae-agent",
-      "reason": "第二轮复核指出残余 fail-open：isPackaged 不可判定时按未打包处理会回落 development→mock。已改为不可判定按 production 处理并记 ASTER-DEP-PACKAGED-UNKNOWN，补第 6 条断言；文档与哈希同步更新",
-      "scope": "运行形态不可判定分支 / contract-requests.md / report.md / hashes"
+      "reason": "a948c14 原位改写了已发布证据包：替换正文并把已签 K3-AMD-04.at 由 2026-11-03T02:36:45.227Z 改为 2026-11-03T02:45:26.862Z，签名事实失效。现按 2daa7b8 恢复原字节，恢复原 at 值，并以本 amendment 记录；原改写内容改为追加说明，不再覆盖既有正文",
+      "field": "amendments[K3-AMD-04].at / contract-requests.md / report.md",
+      "originalValue": "2026-11-03T02:45:26.862Z",
+      "correctedValue": "2026-11-03T02:36:45.227Z",
+      "bundleSelfSha256": {
+        "note": "重算已显式记录，非静默替换",
+        "originalValue": "4f9cf2e68d4a81d1d6289c34a262f4cd9423e5909e6930dafd810ddc0ed36897",
+        "correctedValue": "恢复字节后重算，见 hashes.json"
+      }
     }
   ]
 }

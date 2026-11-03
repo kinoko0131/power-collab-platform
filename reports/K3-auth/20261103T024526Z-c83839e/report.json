@@ -12,7 +12,7 @@
     "F-ACC-08"
   ],
   "claim": {
-    "claimPath": "/tmp/k3-claim.json",
+    "claimPath": "reports/K3-auth/claims/K3-AUTH.json",
     "pathsWrite": [
       "services/identity/**",
       "apps/desktop/src/main/services/auth/**",
@@ -1179,7 +1179,7 @@
     "lines": {
       "covered": 16913,
       "total": 18076,
-      "pct": 93.56
+      "pct": 93.57
     },
     "branches": {
       "covered": 3755,
@@ -1286,13 +1286,13 @@
     {
       "type": "report",
       "path": "report.md",
-      "sha256": "10e540c59337690a6b90176c1beb9bb3e06ddecf7958aa6343a6d3780ea91c03",
-      "bytes": 3476
+      "sha256": "b41bfaba54e27c0964e0a29b433e048134a405ce5f4f7700e578982c02f2c99b",
+      "bytes": 4204
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "67a7188e96492dad20df60db9e492b90d6c05c1ac7e316340e76cd2e257bcc5a"
+    "bundleSelfSha256": "aa6ef85333b69a85eb23525e841fa4a163d07d6ac1aa77f952017269c7ebc172"
   },
   "signoff": {
     "implementer": {
@@ -1333,6 +1333,20 @@
       "reason": "第二轮复核指出残余 fail-open：isPackaged 不可判定时按未打包处理会回落 development→mock。已改为不可判定按 production 处理并记 ASTER-DEP-PACKAGED-UNKNOWN，补第 6 条断言；同时合入 origin/main=01c62f9",
       "field": "运行形态不可判定分支",
       "correctedValue": "unknown → packaged(true) + warn"
+    },
+    {
+      "id": "K3-AMD-06",
+      "at": "2026-11-03T03:30:40.950Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "包内 16913/18076 实为 93.57%（原写 93.56% 为向下截断）；并按「覆盖率只报百分比、精确整数不可作门禁基准」重述。另将 claimPath 由临时目录 /tmp/k3-claim.json 改为随仓交付的 reports/K3-auth/claims/K3-AUTH.json",
+      "field": "report.md 覆盖率行 / claim.claimPath",
+      "originalValue": "16913/18076=93.56%（截断）/ /tmp/k3-claim.json",
+      "correctedValue": "93.57%（百分比口径）/ reports/K3-auth/claims/K3-AUTH.json",
+      "bundleSelfSha256": {
+        "note": "追加本记录后重算，非静默替换",
+        "originalValue": "67a7188e96492dad20df60db9e492b90d6c05c1ac7e316340e76cd2e257bcc5a",
+        "correctedValue": "见 hashes.json"
+      }
     }
   ]
 }

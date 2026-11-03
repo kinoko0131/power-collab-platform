@@ -58,9 +58,13 @@
 - 终局守卫：`production + mock` 无论来自 manifest / 策略 / 设置 / 显式 mode，一律 `ASTER-DEP-MODE-ILLEGAL`。
 - 本包文档措辞与哈希已随之更新，见 `amendments[K3-AMD-04]`。
 
-## 本轮修订（运行形态不可判定）
+## 本包修正记录（K3-AMD-06）
 
-- 残余 fail-open：`isPackaged` 不可判定时按未打包处理，会回落 `development` → `mock`；打包二进制里读不到 `app.isPackaged`（模块被替身/初始化顺序/跨上下文复用）即触发。
-- 修正：不可判定一律按已打包（`production`）处理，并记 `ASTER-DEP-PACKAGED-UNKNOWN` warn。生产误判成 mock 会静默走假身份源；开发误判成 production 会立即报错，故取 fail-closed。
-- 补第 6 条断言：未注入 `isPackaged` 且 Electron 不可用 → `real` + warn，且 `production + mock` 仍抛 `ASTER-DEP-MODE-ILLEGAL`。
-- 见 `amendments[K3-AMD-05]`。
+- 事实：`a948c14` 对已发布的三个旧包做过**原位改写**（替换 `contract-requests.md` / `report.md` 正文，
+  并把已签的 `K3-AMD-04.at` 由 `2026-11-03T02:36:45.227Z` 改为 `2026-11-03T02:45:26.862Z`，
+  `bundleSelfSha256` 随之重算），导致本包不再是交付时的字节、签名事实失效。
+- 处置：四个文件已按 `2daa7b8`（该包最后交付状态）恢复原字节；`K3-AMD-04.at` 恢复为原值。
+- `bundleSelfSha256` 说明（**非静默替换**）：原位改写后的值为 `b5d7dd2693c3736b3fe1b31bbb4c1519ce72acb3ad222b0d90c4b9b8e60acd7e`；
+  恢复原字节并追加本记录后重算，新值见 `hashes.json` 与 `report.json.hashes.bundleSelfSha256`。
+- 原改写内容不再回填到本包正文；运行形态不可判定的最新口径见最新证据包
+  `reports/K3-auth/20261103T024858Z-2ae575e/` 与后续包。

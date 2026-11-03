@@ -12,7 +12,7 @@
     "F-ACC-08"
   ],
   "claim": {
-    "claimPath": "/tmp/k3-claim.json",
+    "claimPath": "reports/K3-auth/claims/K3-AUTH.json",
     "pathsWrite": [
       "services/identity/**",
       "apps/desktop/src/main/services/auth/**",
@@ -1315,7 +1315,7 @@
     "lines": {
       "covered": 16913,
       "total": 18076,
-      "pct": 93.56
+      "pct": 93.57
     },
     "branches": {
       "covered": 3752,
@@ -1422,13 +1422,13 @@
     {
       "type": "report",
       "path": "report.md",
-      "sha256": "d2629ebbcf60471198295017b23e703f280931fab0f8718b0c4c71bd97e7daa9",
-      "bytes": 3999
+      "sha256": "92388c93674d957b54da0cbcd555dbcd38d003e7b857caddde7230cc25d350e9",
+      "bytes": 4727
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "defd8a8e9bd7156ef00bda6e5518275033e42c0fffa7909caa85eab15889637d"
+    "bundleSelfSha256": "f7d6fc55e63d2efba5dd69fc637df90c81594205fab1d14c7bc1334b45e15d53"
   },
   "signoff": {
     "implementer": {
@@ -1476,6 +1476,20 @@
       "signedBy": "sam-trae-agent",
       "reason": "上一包 head=c83839e 入库后 origin/main 前进至 46a46d1（仅 docs/PROGRESS.md），已合并为 2ae575e 并在此 HEAD 重跑全量门禁、重采本包；tests.lock.json 未修改未签名",
       "scope": "合并与重采"
+    },
+    {
+      "id": "K3-AMD-06",
+      "at": "2026-11-03T03:30:40.953Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "包内 16913/18076 实为 93.57%（原写 93.56% 为向下截断）；并按「覆盖率只报百分比、精确整数不可作门禁基准」重述。另将 claimPath 由临时目录 /tmp/k3-claim.json 改为随仓交付的 reports/K3-auth/claims/K3-AUTH.json",
+      "field": "report.md 覆盖率行 / claim.claimPath",
+      "originalValue": "16913/18076=93.56%（截断）/ /tmp/k3-claim.json",
+      "correctedValue": "93.57%（百分比口径）/ reports/K3-auth/claims/K3-AUTH.json",
+      "bundleSelfSha256": {
+        "note": "追加本记录后重算，非静默替换",
+        "originalValue": "defd8a8e9bd7156ef00bda6e5518275033e42c0fffa7909caa85eab15889637d",
+        "correctedValue": "见 hashes.json"
+      }
     }
   ]
 }

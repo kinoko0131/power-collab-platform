@@ -27,7 +27,7 @@
 | G0-SCOPE | scope（K3 声明，origin/main...HEAD） | 0 | 变更 103，越界 0 |
 | G0-DOCTOR / G0-IPC-LEDGER | doctor / ipc-ledger | 0 / 0 | 通过 |
 | G1 | pnpm test:unit | 0 | 90 文件 / 820 用例 |
-| G2 | pnpm test:coverage | 0 | lines 16913/18076=93.56%，branches 3755/4494=83.55% |
+| G2 | pnpm test:coverage | 0 | lines 93.57%，branches 83.55% |
 | G3 | pnpm test:e2e | 0 | 1/1 冒烟 |
 
 ## 覆盖与安全证据
@@ -50,3 +50,13 @@
 
 - `tests.lock.json` 与仓库测试资产自 `origin/main` 起即不一致，需发布工程单独修复并签名。
 - `evidence-verify` 的 `reqs` 为空限制不适用本包（已填 F-ACC 编号）。
+
+## 覆盖率口径修正（K3-AMD-06）
+
+- `16913/18076` 按四舍五入为 **93.57%**，包内原写 `93.56%` 属向下截断，已改为百分比表述。
+- 结论：**v8 覆盖率采集不是逐字节可复现，精确整数（16913 / 3752 / 4491）不得作为门禁基准**，
+  只报百分比阈值（lines ≥90 / branches ≥75 全局、≥80 核心）。
+- 实测抖动（同一 HEAD `6e878d2` 双跑）：lines 覆盖数差 4、分支总数差 1、分支覆盖数差 0；
+  跨包分支总数在 4489–4494 之间漂移（极差 5）。
+- 因此「83.55 → 83.54 是 docs 变更导致的采集波动」的旧解释**不成立**：
+  `01c62f9..46a46d1` 只改 `docs/PROGRESS.md`，代码零改动，差异来自 v8 分支统计抖动。
