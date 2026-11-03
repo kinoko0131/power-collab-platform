@@ -1,10 +1,10 @@
 /**
  * 外部依赖注册表。
  * 页面只通过 AdminApi 取数；钉钉通讯录同步走端口接口，切换真实实现时仅替换注册项，不改页面。
+ * Mock 适配器在 `mock/dingtalk.ts`（仅 mock 数据源动态引用），因此生产产物不含 fixtures。
  * 作者：Sam（@sam）
  */
 import type { DepartmentNode, Member, OrgSummary } from './types';
-import { MEMBERS, ORG, buildDepartmentTree } from './fixtures/people';
 
 export interface DingTalkDirectorySnapshot {
   org: OrgSummary;
@@ -15,18 +15,6 @@ export interface DingTalkDirectorySnapshot {
 
 export interface DingTalkDirectoryPort {
   pullDirectory(): Promise<DingTalkDirectorySnapshot>;
-}
-
-/** mock 适配器：输出与真实同步接口一致的快照形状。 */
-export class MockDingTalkDirectory implements DingTalkDirectoryPort {
-  public async pullDirectory(): Promise<DingTalkDirectorySnapshot> {
-    return {
-      org: { ...ORG },
-      departments: buildDepartmentTree(),
-      members: MEMBERS.map((member) => ({ ...member, entitlements: [...member.entitlements] })),
-      syncedAt: ORG.syncedAt,
-    };
-  }
 }
 
 /** 真实适配器骨架：后端到位后注入，不需要改页面。 */

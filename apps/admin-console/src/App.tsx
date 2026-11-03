@@ -6,10 +6,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Session } from './api/types';
 import { useAdminApi } from './api/context';
-import { resolveApiConfig } from './api';
+import { resolveApiConfig, type ApiEnv } from './api';
 import { guardRoute, LOGIN_ROUTE } from './auth/guard';
 import { useAsync } from './hooks/useAsync';
-import { Badge } from './components/Badge';
 import { Button } from './components/Button';
 import { Icon, type IconName } from './components/Icon';
 import { Skeleton, StateBlock } from './components/States';
@@ -133,8 +132,6 @@ function ShellContent({
     }
   })();
 
-  const mockMode = resolveApiConfig(import.meta.env).mode === 'mock';
-
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -192,7 +189,6 @@ function ShellContent({
             <span style={{ color: 'var(--pn-color-fg-primary)' }}>
               {ROUTE_TITLES[route] ?? '未找到'}
             </span>
-            {mockMode ? <Badge tone="neutral">Mock 数据</Badge> : null}
           </div>
           <div className="user-chip">
             <div className="avatar" aria-hidden="true">
@@ -222,13 +218,15 @@ function ShellContent({
   );
 }
 
-export function App(): JSX.Element {
+export function App({ env = import.meta.env }: { env?: ApiEnv } = {}): JSX.Element {
   const api = useAdminApi();
   const route = useHashRoute();
   const [session, setSession] = useState<Session | null>(null);
   const [intendedRoute, setIntendedRoute] = useState('/workbench');
   const loggedRouteRef = useRef<string | null>(null);
-  const mode = resolveApiConfig(import.meta.env).mode;
+  const mode = resolveApiConfig(env).mode;
+  /** http 模式需先静默校验 Cookie 会话，避免把已登录用户误跳到登录页 */
+  const [sessionProbeDone, setSessionProbeDone] = useState(mode !== 'http');
   const guard = guardRoute(route, session !== null);
 
   // 真实模式下静默校验 OIDC Cookie 会话；Mock 模式必须显式点击登录，不自动放行
@@ -240,7 +238,10 @@ export function App(): JSX.Element {
       .then((next) => {
         if (active) setSession(next);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setSessionProbeDone(true);
+      });
     return () => {
       active = false;
     };
@@ -248,7 +249,7 @@ export function App(): JSX.Element {
 
   // 无会话访问受保护路由：写审计 + 跳登录，并记住原路由以便登录后返回
   useEffect(() => {
-    if (!guard.audit) return;
+    if (!guard.audit || !sessionProbeDone) return;
     if (loggedRouteRef.current === route) return;
     loggedRouteRef.current = route;
     void api.logAuthEvent({ route }).catch(() => undefined);

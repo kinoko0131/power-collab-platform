@@ -25,7 +25,8 @@ import type {
   Session,
   TemplateItem,
 } from '../types';
-import { DependencyRegistry, MockDingTalkDirectory } from '../registry';
+import { DependencyRegistry } from '../registry';
+import { MockDingTalkDirectory } from './dingtalk';
 import { CURRENT_USER, ENTITLEMENT_REQUESTS, MEMBERS, ORG, SESSION } from '../fixtures/people';
 import { PLUGINS, SKILLS } from '../fixtures/packages';
 import { TEMPLATES } from '../fixtures/templates';

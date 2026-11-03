@@ -391,6 +391,8 @@ export interface AdminApi {
   listTemplates(query?: { q?: string; category?: string }): Promise<TemplateItem[]>;
   listAudit(query: AuditQuery): Promise<AuditPage>;
   exportAudit(input: AuditExportInput): Promise<AuditExportResult>;
+  /** 仅 Mock 数据源提供的演示入口：篡改一条审计用于验证链断裂能被检出 */
+  tamperAuditForDemo?(): Promise<void>;
 }
 
 export interface ApiErrorShape {

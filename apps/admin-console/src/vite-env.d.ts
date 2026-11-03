@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** mock | http；默认 mock */
+  /** mock | http；生产构建默认 http，mock 仅 DEV + 显式 mock 可用（N-02 fail-closed） */
   readonly VITE_ADMIN_API_MODE?: 'mock' | 'http';
   /** 真实后端 API 根地址 */
   readonly VITE_ADMIN_API_BASE_URL?: string;

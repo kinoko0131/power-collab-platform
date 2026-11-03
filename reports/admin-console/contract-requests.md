@@ -1,19 +1,20 @@
 # 契约请求（admin-console）
 
 > 作者：Sam（@sam）
-> 分支：`feat/admin-console`（已合入 `origin/main` @ `5b34744`，未合并、未开 PR）
+> 分支：`feat/admin-console`（已合入 `origin/main` @ `db996f9`，merge commit `fe48350`，未合并、未开 PR）
 > 原则：根配置属集成方（spec/35），本分支不改根 `vitest.config.ts` / `eslint.config.js` / 根 `tsconfig` / `tests.lock.json`；**未自签任何锁**。
 
 ## 1. 根 `vitest.config.ts` 未收集 `apps/admin-console`（必须由集成方处理）
 
-**实测**：`pnpm g1` 为 `29 files / 307 tests`，日志中没有 admin-console 测试文件；根 `test.include` 仅覆盖 `test/**`、`packages/**`、`apps/desktop/src/**`。
+**实测**：`pnpm g1` 为 `43 files / 437 tests`，日志中没有 admin-console 测试文件；根 `test.include` 仅覆盖 `test/**`、`packages/**`、`apps/desktop/src/**`。
 
 **当前处置**：已删除自建 `apps/admin-console/vitest.config.ts`；`apps/admin-console/package.json` 的 `test` 直接指向 `../../vitest.config.ts`。本地为了自证，用**临时覆盖文件**（仅补 include，跑完即删、不入库）执行：
 
 ```
-35 files / 359 tests 通过，其中 admin-console 6 个文件 / 52 例：
+52 files / 519 tests 通过，其中 admin-console 9 个文件 / 82 例：
   api/mock/mockApi.test.ts 13、domain/permissions.test.ts 10、pages/pages.test.tsx 7、
-  lib/optimistic.test.ts 2、api/auditChain.test.ts 5、auth/guard.test.ts 15
+  lib/optimistic.test.ts 2、api/auditChain.test.ts 5、auth/guard.test.ts 15、
+  api/apiConfig.test.ts 6、api/http/httpApi.test.ts 7、pages/containers.test.tsx 17
 ```
 
 **建议最小 diff（根配置，集成方）**：
@@ -33,27 +34,28 @@
 
 注意：默认环境为 `node`；需要 DOM 的用例由文件头 `// @vitest-environment jsdom` 指定，不改根 environment。
 
+**新增测试依赖（app 级，已安装在 `apps/admin-console`）**：`jsdom@25.0.1`、`@testing-library/react@16.1.0`、`@testing-library/dom@10.4.0`。根 vitest 从 workspace 解析到这些包即可，无需加入根 devDependencies；若集成方希望统一版本，可提升到根并在 admin 复用。
+
 ## 2. 覆盖率分母未含 admin（同上，必须由集成方处理）
 
-**实测**：根 `pnpm test:coverage` exit 0，`29 files / 307 tests`，`All files 94.23%`，**分母不含 `apps/admin-console`**。
+**实测**：根 `pnpm test:coverage` exit 0，`43 files / 437 tests`，`All files 93.3% 行 / 85.13% 分支`，**分母不含 `apps/admin-console`**。
 
 **本地临时验证**（根配置 + 临时 include / coverage.include，未入库）：
 
-| 指标 | 含 admin 后 |
-|---|---|
-| 测试 | 35 files / 359 tests 全部通过 |
-| Statements | 80.25% |
-| Branches | 79.43% |
-| Functions | 70.02% |
-| Lines | 80.25% |
+| 指标 | 含 admin（全部 src，含 fixtures） | 含 admin（剔除 fixtures） |
+|---|---|---|
+| 测试 | 52 files / 519 tests 全部通过 | 同左 |
+| admin 行覆盖 | **93.16%**（4983/5349） | **91.68%**（4034/4400） |
+| admin 分支覆盖 | **82.07%**（705/859） | 82.07% |
+| 含 admin 的全局 | **93.24% 行 / 84.16% 分支** | 同左（分母略小） |
 
-由于根阈值 `lines 90` 而退出 1，**仅阈值不达标，非用例失败**。阈值是否调整、是否按应用拆分阈值，属集成方决策，本分支不擅改。
+两项均超过根阈值（lines 90 / branches 80 的更严 75 要求），**不再依赖阈值豁免**。exclude 仅保留 `*.test.*`、`api/fixtures/**`、`vite-env.d.ts`（与根同名规则一致），未使用 istanbul ignore。
 
 ## 3. `pnpm-lock.yaml` 新增 workspace importer（需集成方复核）
 
 **原因**：`apps/admin-console` 新增 React/Vite 相关依赖。
 
-**实测最小 diff**：`git diff origin/main --numstat -- pnpm-lock.yaml` = **+418 / -0**，全部为 `apps/admin-console` importer 及其传递依赖（vite、@vitejs/plugin-react、babel 等），未改动既有包的版本条目。此前 verdict 记录的 756 行系合入 main 前的旧测量，以本节 418 行为准（B-08 更正）。
+**实测最小 diff**：`git diff origin/main --numstat -- pnpm-lock.yaml` = **+980 / -11**，全部为 `apps/admin-console` importer 及其传递依赖（vite、@vitejs/plugin-react、jsdom、@testing-library 等），未改动既有包的版本条目（-11 行是 lockfile 版本头与排序变化）。
 
 **建议**：由集成方在合并前执行一次 `pnpm install` 复核并纳入总锁文件 PR；`pnpm-workspace.yaml` 的 `apps/*` 已覆盖，无需改。
 
@@ -77,7 +79,7 @@
 ## 5. `tests.lock.json` 漂移（未自签）
 
 - `git diff origin/main -- tests.lock.json` = **0**，与 main 基线一致（23 条）。
-- `node scripts/gates/tests-lock.mjs --verify` 实测 `locked=23 checked=54 drift=34`：本分支 6 个新增测试文件，其余 28 条为 main 上既有漂移（desktop、packages、docs/acceptance 等）。
+- `node scripts/gates/tests-lock.mjs --verify` 实测 `locked=23 checked=68 drift=48`：本分支 9 个新增测试文件，其余为 main 上既有漂移（desktop、packages、docs/acceptance 等，含 #7 M2 的新增用例）。
 
 **请求**：由具备 verifier 工单号的集成方执行 `node scripts/gates/tests-lock.mjs --update --ticket <id>` 统一重签；本分支不自行签署。
 

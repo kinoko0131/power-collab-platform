@@ -6,8 +6,7 @@
 import { useState } from 'react';
 import type { AuditEvent, AuditPage as AuditPageData, AuditQuery, Session } from '../api/types';
 import { useAdminApi } from '../api/context';
-import { resolveApiConfig } from '../api';
-import { MockAdminApi } from '../api/mock/mockApi';
+import { DEV_MOCK_MODE } from '../api';
 import { useAsync } from '../hooks/useAsync';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -392,7 +391,7 @@ export function AuditPage(): JSX.Element {
   }
 
   const session = sessionState.data;
-  const demoEnabled = import.meta.env.DEV && resolveApiConfig(import.meta.env).mode === 'mock';
+  const demoEnabled = DEV_MOCK_MODE && typeof api.tamperAuditForDemo === 'function';
   return (
     <AuditView
       session={session}
@@ -411,10 +410,8 @@ export function AuditPage(): JSX.Element {
       onTamperDemo={
         demoEnabled
           ? async () => {
-              if (api instanceof MockAdminApi) {
-                await api.tamperAuditForDemo();
-                auditState.reload();
-              }
+              await api.tamperAuditForDemo?.();
+              auditState.reload();
             }
           : undefined
       }
