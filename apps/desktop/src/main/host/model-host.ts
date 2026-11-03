@@ -454,6 +454,8 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
       // 运行时侧重试：网关每次只尝试一次，attempt/退避/终止条件由这里统一决策（spec/14 §7.6）
       let attempt = 1;
       let receivedDeltas = 0;
+      // 强制取消会先注销登记项：若底层之后才恢复，迟到增量/终态不得再推给前端
+      let deregistered = false;
       const control = running?.signal ?? signal;
       const baseRequestId = gatewayRequest.requestId;
 
@@ -464,7 +466,8 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         readonly deltas: number;
         readonly gateway: unknown;
       }): void {
-        if (streamTarget === null) return;
+        // 强制取消后不再产生任何迟到事件
+        if (streamTarget === null || deregistered) return;
         const gateway = input.gateway;
         streamTarget.emit({
           type: 'error',
@@ -521,8 +524,13 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
               attempt,
             };
             for await (const event of streamChat(deps, attemptRequest, control)) {
+              if (running !== null && activeChats.get(running.key) !== running.entry) {
+                deregistered = true;
+              }
               if (event.type === 'gateway.text_delta') {
                 const delta = typeof event['delta'] === 'string' ? event['delta'] : '';
+                // 已强制注销：继续消费底层输出，但不再对外产生任何增量
+                if (deregistered) continue;
                 text += delta;
                 if (running !== null && delta.length > 0) running.entry.text += delta;
                 if (delta.length > 0) receivedDeltas += 1;
@@ -555,6 +563,10 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
             }
             break;
           } catch (error) {
+            // 已被强制注销：静默退出，不重试、不推送、不落库（取消已优先落盘）
+            if (deregistered) {
+              gatewayFailure(abortError(), request.traceId, endpoint.id, attempt);
+            }
             const gateway = isGatewayError(error) ? error : null;
             const aborted =
               control.aborted ||
@@ -654,13 +666,14 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
       } finally {
         // 无论成功/失败/取消都要注销，避免后续 cancel 误伤已结束回合
         if (running !== null) {
+          if (activeChats.get(running.key) !== running.entry) deregistered = true;
           running.detach();
           running.settle();
           if (activeChats.get(running.key) === running.entry) activeChats.delete(running.key);
         }
       }
 
-      if (streamTarget !== null) {
+      if (streamTarget !== null && !deregistered) {
         streamTarget.emit({
           type: 'turn.done',
           sessionId: streamTarget.sessionId,
