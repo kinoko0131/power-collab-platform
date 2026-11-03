@@ -156,3 +156,158 @@ type StepOutcome =
 1. 接受这类超时拒绝，停止本轮并结束 `executing`；
 2. 通过 `diff` / `approval` / `settled` 事件或 `loadTask` 把最终状态回传；
 3. 若宿主已先行超时，也应保留同一条已决行，避免双写冲突（建议以 `approvalRequestId` 幂等）。
+
+## 5. K8 更新浮层：事件与取消通道（本轮只登记，不改契约）
+
+### 5.1 已复用、无需新增的通道
+
+`window.aster.v1.update` 现有四个通道已足够驱动六态：
+
+| 用途 | 通道 | 当前调用 |
+| --- | --- | --- |
+| 启动/轮询状态 | `aster.v1.update.status` | 每 1s 轮询一次（页面隐藏时跳过） |
+| 手动检查 | `aster.v1.update.check` | `{ manual: true }`，成功后本次会话忽略 skippedVersion |
+| 下载 | `aster.v1.update.download` | forced/available 状态下点击「更新」 |
+| 重启安装 | `aster.v1.update.install` | `{ confirmQuit: true }`，ready 状态点击「更新」 |
+
+事件（`UpdateEventSchema` 的五个名字）当前由主进程 `webContents.send` 直接发出，但 **preload 没有 `onEvent` 转发**，所以渲染层只能轮询 `status`。这不影响六态正确性，只影响进度刷新粒度。
+
+### 5.2 建议新增：`update.onEvent`
+
+契约里已有 `UpdateEventBridge`，建议 preload 按现有白名单订阅并暴露：
+
+```ts
+// apps/desktop/src/preload/api.ts（建议形状）
+update: {
+  // ...现有 check/status/download/install
+  onEvent(listener: (event: UpdateEvent) => void): () => void;
+}
+```
+
+约束：
+
+1. 只订阅 `UPDATE_EVENT_NAMES` 五个 channel，不开放任意 channel 名；
+2. `unsubscribe` 必须幂等；
+3. 渲染层使用后可以把轮询从 1s 降到 10s，仅作为事件丢失的兜底；
+4. `update.progress` 已带 `receivedBytes/totalBytes/percent`，界面不需要自己算速度。
+
+### 5.3 建议新增：`update.cancel`（下载取消/暂停）
+
+`update.download` 当前 `idempotent:false`，且没有取消通道，所以界面上的「取消」只能**显式禁用**（`title` 写明“宿主未提供取消通道”），不能伪造取消成功。若产品确认需要“可暂停或取消”，建议补：
+
+```ts
+// 建议通道
+{
+  name: 'aster.v1.update.cancel',
+  version: 1,
+  request: {},                 // 无参数：取消当前下载
+  response: UpdateStatusSchema, // 返回取消后的宿主状态
+  permission: 'update.write',
+  timeoutMs: 5_000,
+  idempotent: true,
+}
+```
+
+渲染层已按 `bridge.cancel?` 可选方法接入：一旦 preload 暴露，按钮自动从禁用变为可用，无需再改组件。
+
+### 5.4 界面判定边界
+
+渲染层**不做**版本比较、灰度判断或静默安装决策：
+
+- `available` 且非强制 → 不弹常驻浮层（避免仅“可更新”就打扰）；
+- `required=true` → forced，无 `×`；
+- `downloaded` / `restart-required` → ready（下次启动直接进入，不重新下载）；
+- `installing` → 无 `×`、主按钮禁用；
+- `failed` → 展示宿主 `lastError.message`。
+
+全部来自 `UpdateStatus` 字段，未在渲染层出现 `version < x.y.z` 一类判断。
+
+## 6. K11 登录页：恢复态与取消通道
+
+> 状态更新（2026-11-03，40 通道版本）：§6.2 `auth.startupState` 与 §6.3 `auth.login.cancel` **已就绪并已在渲染层接入**；§6.5 `AUTH-2013` 已补进 `IDENTITY_ERRORS`。以下保留原始申请记录，最终形状以契约实现为准。
+
+### 6.1 现状核对（已更新）
+
+| 用途 | 通道 | 状态 | 渲染层接入 |
+| --- | --- | --- | --- |
+| 读取当前会话 | `aster.v1.auth.me` | 可用 | 启动兜底；`startupState` 缺失时使用 |
+| 发起登录 | `aster.v1.auth.login` | 可用 | 登录主流程；方法与 `.cancel()` 挂载在同一对象上 |
+| 退出 | `aster.v1.auth.logout` | 可用 | 本轮登录页未使用 |
+| 取消登录 | `aster.v1.auth.login.cancel` | **已就绪已接入** | 点击「取消」→ 回未登录，可再次发起 |
+| 启动恢复结论 | `aster.v1.auth.startupState` | **已就绪已接入** | 启动优先读取，五态各自映射 |
+| 登录回调错误码 | `AUTH-2013` | 已登记并补进 `IDENTITY_ERRORS` | 按码渲染 |
+
+### 6.2 `auth.startupState`（已就绪已接入）
+
+最终形状（已按实现核对）：
+
+```ts
+{
+  name: 'aster.v1.auth.startupState',
+  request: { traceId: TraceIdSchema },
+  response: { state: 'idle' | 'restoring' | 'ready' | 'unauthenticated' | 'offline' },
+  timeoutMs: 5_000,
+  permission: 'auth.read',
+  idempotent: true,
+}
+```
+
+- 纯内存读取，不触发网络，响应**只有 `state`**（不含 session、不含错误码）。
+- 渲染层映射：`idle`/`unauthenticated` → 未登录；`restoring` → 恢复中；`ready` → 交接工作台；`offline` → 离线（只给 `retry`）。
+- `offline` 与 `unauthenticated` 严格区分：前者文案「当前离线，稍后重试（无需重新扫码）」，不出现「重新登录」或扫码引导；后者才是「钉钉扫码登录」。
+- 原始申请理由（保留）：`auth.me` 只回答“当前有没有会话”，回答不了“凭证还在、只是网关暂时不可达”。若渲染层用 `me()` 推断，会把离线用户显示成未登录页并诱导重新扫码。
+
+**降级策略（旧版主进程 / 通道缺失）**：退回 `auth.me()`；`AUTH-2002` 按错误态渲染，**不再近似为 `offline`**；`ASTER-IPC-UNIMPLEMENTED` 降级为未登录页并注明“登录服务尚未接通”。
+
+### 6.3 `auth.login.cancel`（已就绪已接入）
+
+最终形状（已按实现核对）：
+
+```ts
+{
+  name: 'aster.v1.auth.login.cancel',
+  request: { traceId: TraceIdSchema },
+  response: { ok: true },                // 幂等；重复取消同样成功
+  timeoutMs: 5_000,
+  permission: 'auth.write',
+  idempotent: true,
+}
+```
+
+- 暴露方式：挂在 `auth.login` 上（`auth.login.cancel()`），**没有顶层 `auth.cancel`**。
+- 主进程保证：取消后不再轮询 token、不建会话，并清理 refresh 密文与待吊销标记；渲染层**不做任何清理**。
+- 渲染层行为：点击「取消」→ 置本地取消标记 `cancelRequested` + 递增 `generation` → 调通道 → 回 `unauthenticated`，可立即再次发起登录。
+- `auth.login` 被取消时以 `AUTH-2005` 收尾；渲染层按本地取消标记把它归因为「用户自己取消」，**不渲染「授权被拒绝」**。取消后迟到的成功结果由 `generation` 丢弃，不会二次交接工作台。
+
+### 6.4 可选：`auth.login.state`（仍未接入，非本轮阻塞项）
+
+```ts
+{
+  name: 'aster.v1.auth.login.state',
+  version: 1,
+  request: { traceId: TraceIdSchema },
+  response: {
+    state: 'idle' | 'pending' | 'denied' | 'expired',
+    userCode: string | null,        // 设备码流程才需要
+    verificationUri: string | null, // 仅用于“打开浏览器”按钮的宿主下发，不在渲染层拼 URL
+    expiresAt: number | null,
+  },
+  permission: 'auth.read',
+  idempotent: true,
+}
+```
+
+当前登录页只显示「请在浏览器完成钉钉授权」，不展示设备码，因此该通道**不是本轮阻塞项**；若后续要展示 `user_code`，请同时明确 `verificationUri` 由宿主下发，渲染层不得直连任何 URL。
+
+### 6.5 `AUTH-2013` 的通道声明缺口（已补齐）
+
+`AUTH-2013`（登录回调配置不可用，仅开发态）已在 `errors.ts` 登记，且在 40 通道版本中已补进 `packages/contracts/src/ipc/auth.ts` 的 `IDENTITY_ERRORS`，`auth.login` / `auth.me` 的 `errorCodes` 声明已包含该码。渲染层已按码渲染，无需再补。
+
+### 6.6 界面判定边界
+
+- 不判断“要不要重新扫码”：`AUTH-2002` 一律“稍后重试、无需重新扫码”；`AUTH-2003/2004/2008` 一律给「重新登录」出口。
+- `AUTH-2008`（凭证撤销）与 `AUTH-2004`（会话过期）文案必须区分；前者提示可能是安全事件并建议联系管理员。
+- `AUTH-2013` 只给通用不可用文案，不展示回调地址、端口、堆栈。
+- 取消按钮仅在 `auth.login.cancel` 存在时可用；缺失时禁用并在 `title` 写明“宿主尚未提供取消通道”。
+- 离线态不出现「重新登录」或扫码引导：`offline` 的唯一出口是 `retry`。
+- 用户自己取消（本地取消标记）与真正的授权拒绝严格区分，两者都不会混用「授权被拒绝」文案。

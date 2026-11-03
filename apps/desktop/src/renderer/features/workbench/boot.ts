@@ -1,49 +1,96 @@
 /**
- * 渲染层启动：登录页（可选）→ 偏好 → 设置 → 网关 → 控制器 → 外壳。
- * 只有显式 `?demo=1` 才使用本地预览适配器（界面有「预览数据」标识）；
+ * 渲染层启动：登录门禁 → 偏好 → 设置 → 网关 → 控制器 → 外壳。
+ * 默认先渲染「恢复中」再判定登录态，避免未恢复完就闪登录页；
+ * 只有显式 `?demo=1` 才跳过门禁并使用本地预览适配器（界面有「预览数据」标识）；
  * 生产态一律走 createUnavailableGateway()，待 K1 通道合入后再接真实宿主。
- * `?screen=login` 先渲染品牌登录页；`?screen=loading` 固定展示加载态，便于截图核对。
+ * `?screen=auth&state=...` 固定展示五态夹具；`?screen=loading` 固定恢复态，便于截图核对。
  * 作者：Sam（@sam）
  */
+import { AuthController } from '../auth/auth-controller.js';
+import { deriveAuthView } from '../auth/auth-model.js';
+import { mountAuthPreview } from '../auth/auth-preview.js';
+import { createAuthView } from '../auth/auth-view.js';
+import { readAuthBridge } from '../auth/auth-bridge.js';
+import { readUpdateBridge } from '../updates/update-bridge.js';
+import { createUpdateOverlay } from '../updates/update-overlay.js';
+import { mountUpdatePreview } from '../updates/update-preview.js';
 import { WorkbenchController } from './controller.js';
 import { createDemoGateway } from './demo-gateway.js';
 import { createUnavailableGateway } from './gateway.js';
 import { t } from './i18n.js';
+import { activeTask, toWorkState } from './machine.js';
 import { loadSettings, saveSettings } from './settings-client.js';
+import { applyPreferences, createAppShell, loadPreferences } from './views/app-shell.js';
 import {
   DEFAULT_SETTINGS_FORM,
   type SettingsForm,
   type UiPreferences,
 } from './views/settings-view.js';
-import { applyPreferences, createAppShell, loadPreferences } from './views/app-shell.js';
-import { createLoginView } from './views/login-view.js';
-
-/** 加载态最短停留：避免 logo 出现即消失的闪烁 */
-const MIN_LOADING_MS = 600;
+import type { WorkbenchState } from './types.js';
 
 export async function boot(root: HTMLElement): Promise<void> {
   const preferences: UiPreferences = loadPreferences();
   applyPreferences(preferences);
 
   const screen = screenName();
-  if (screen === 'login' || screen === 'loading') {
-    const login = createLoginView({ onEnter: () => void enterWorkbench(root, login) });
-    root.append(login.element);
-    if (screen === 'loading') login.showLoading();
+  // 仅用于视觉核对；不进生产启动路径，也不接真实通道
+  if (screen === 'update') {
+    mountUpdatePreview(root);
+    return;
+  }
+  if (screen === 'auth') {
+    mountAuthPreview(root);
+    return;
+  }
+  if (screen === 'loading') {
+    mountAuthPreview(root, 'restoring');
     return;
   }
 
-  await mountWorkbench(root, preferences);
+  // 预览模式显式跳过登录门禁，便于离线核对工作台
+  if (isDemo()) {
+    await mountWorkbench(root, preferences);
+    return;
+  }
+
+  await mountAuthGate(root, preferences);
 }
 
-async function enterWorkbench(
-  root: HTMLElement,
-  login: ReturnType<typeof createLoginView>,
-): Promise<void> {
-  login.showLoading();
-  await delay(MIN_LOADING_MS);
-  login.element.remove();
-  await mountWorkbench(root, loadPreferences());
+/**
+ * 登录门禁：先挂载「恢复中」，等宿主给出结论后再决定去工作台还是停在登录页。
+ * 桥缺失时降级为未登录页，不伪造已登录/离线状态。
+ */
+async function mountAuthGate(root: HTMLElement, preferences: UiPreferences): Promise<void> {
+  let controller: AuthController | null = null;
+  const view = createAuthView({
+    onAction: (kind) => {
+      if (controller === null) return;
+      if (kind === 'cancel') {
+        void controller.cancel();
+        return;
+      }
+      if (kind === 'retry') {
+        void controller.retry();
+        return;
+      }
+      void controller.login();
+    },
+  });
+
+  root.append(view.element);
+  let entering = false;
+  controller = new AuthController({
+    bridge: readAuthBridge(),
+    onChange: (next) => view.update(next),
+    onReady: () => {
+      if (entering) return;
+      entering = true;
+      view.element.remove();
+      void mountWorkbench(root, preferences);
+    },
+  });
+  view.update(deriveAuthView(controller.getState()));
+  await controller.start();
 }
 
 async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Promise<void> {
@@ -57,6 +104,9 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
   // 生产态只接真实通道的「未装配」兜底：四个永久桩未接线前，不允许任何演示数据冒充可用。
   // K1 合入（window.aster.v1 就绪）后，此处再切换为 createHostGateway()。
   const gateway = demo ? createDemoGateway() : createUnavailableGateway();
+
+  // 更新能力独立于工作区网关：只接 preload 的 update 通道，缺失时静默
+  const updates = createUpdateOverlay({ bridge: readUpdateBridge() });
 
   const controller = new WorkbenchController(gateway, { autoTick: true });
   controller.setPreferences(preferences);
@@ -73,12 +123,24 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
       },
     },
     initialSettingsError,
+    ...(updates.available
+      ? {
+          onCheckUpdate: () => {
+            updates.checkManually();
+          },
+        }
+      : {}),
   });
 
-  root.append(shell.element);
-  controller.subscribe((state) => shell.update(state));
+  root.append(shell.element, updates.element, updates.marker);
+  controller.subscribe((state) => {
+    shell.update(state);
+    updates.setRunning(isRunning(state));
+  });
   shell.update(controller.getState());
+  updates.setRunning(isRunning(controller.getState()));
   await controller.boot();
+  updates.start();
   shell.focusActiveInput();
 
   if (demo) {
@@ -87,13 +149,15 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
   }
 }
 
+/** W-RUN：有任务正在执行；更新浮层在此期间不弹，只在侧栏留静默标记 */
+function isRunning(state: WorkbenchState): boolean {
+  const task = activeTask(state);
+  return task !== null && toWorkState(task) === 'W-RUN';
+}
+
 function screenName(): string | null {
   if (typeof window === 'undefined') return null;
   return new URLSearchParams(window.location.search).get('screen');
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isDemo(): boolean {
