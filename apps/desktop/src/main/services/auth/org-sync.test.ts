@@ -273,6 +273,7 @@ describe('OrgStore', () => {
       syncedAt: 1,
       stale: false,
       cursor: null,
+      licenses: [],
       departments: [],
       members: [],
     });

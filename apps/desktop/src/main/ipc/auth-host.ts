@@ -12,9 +12,16 @@ import path from 'node:path';
 
 import {
   AuthService,
+  CALLBACK_HOST_ENV,
+  CALLBACK_PORT_ENV,
+  CALLBACK_REDIRECT_URI_ENV,
   DINGTALK_DEP_ID,
   DependencyRegistry,
+  DeviceFlow,
+  DomainError,
   isDomainError,
+  createFetchTransport,
+  createGatewayClient,
   resolveCallbackEndpoint,
   SessionManager,
   SessionPersistenceError,
@@ -22,6 +29,7 @@ import {
   createLoopbackReceiver,
   createOrgSyncService,
   createRedactingLogger,
+  createTaskGate,
   systemClock,
 } from '../services/auth/index.js';
 import type {
@@ -29,6 +37,7 @@ import type {
   DepMode,
   ResolvedIdentityDependency,
   Session,
+  TaskGate,
 } from '../services/auth/index.js';
 import { createElectronSafeStorageBackend } from '../services/settings/electron-safe-storage.js';
 import { createSecretStore } from '../services/settings/secret-store.js';
@@ -49,12 +58,18 @@ export interface AuthRuntimeOptions {
   readonly secretsBackend?: EncryptionBackend;
   /** 回调端点环境字典（默认 process.env）：固定端口/覆盖地址在装配期解析并校验 */
   readonly env?: Readonly<Record<string, string | undefined>>;
+  /** 运行形态：true 恒按 production 处理（拒绝本机回环回调） */
+  readonly isPackaged?: boolean;
+  /** 设备码登录展示的设备名（默认 Aster Desktop） */
+  readonly deviceName?: string;
 }
 
 export interface AuthRuntime {
   /** 同一个实例既用于 IPC 端口，也保留给后续会话恢复/诊断使用 */
   readonly authService: AuthService;
   readonly sessions: SessionManager;
+  /** 发起 agent 任务前的统一鉴权门禁（未登录/过期/锁定直接拒绝） */
+  readonly taskGate: TaskGate;
   readonly host: NonNullable<HostServiceAdapters['auth']>;
 }
 
@@ -102,12 +117,46 @@ function modeOf(dependency: ResolvedIdentityDependency): Extract<DepMode, 'mock'
  */
 export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
   const clock = options.clock ?? systemClock;
+  const env = options.env ?? process.env;
+  const isProduction = options.isPackaged === true;
+
+  // 硬约束：生产形态禁止本机回环回调。显式配置任一回调变量即视为"配了 loopback" → 启动即拒绝。
+  if (
+    isProduction &&
+    (env[CALLBACK_PORT_ENV] !== undefined ||
+      env[CALLBACK_REDIRECT_URI_ENV] !== undefined ||
+      env[CALLBACK_HOST_ENV] !== undefined)
+  ) {
+    throw new DomainError(
+      'AUTH-2013',
+      '生产形态禁止使用本机回环回调，请配置 ASTER_IDP_GATEWAY_BASE_URL 走设备码登录',
+    );
+  }
+
+  // 网关模式：登录/刷新全部走服务器，桌面端不读取钉钉凭证
+  const gatewayBaseUrl = options.dependency.gatewayBaseUrl ?? null;
+  const gateway =
+    gatewayBaseUrl === null || gatewayBaseUrl === ''
+      ? undefined
+      : createGatewayClient({
+          transport: createFetchTransport(),
+          baseUrl: gatewayBaseUrl,
+          clock,
+        });
+
   const secrets = createSecretStore({
     dir: options.dir,
     backend: options.secretsBackend ?? createElectronSafeStorageBackend(),
     clock,
   });
-  const sessions = new SessionManager({ secrets, clock, deviceId: options.deviceId });
+  const sessions = new SessionManager({
+    secrets,
+    clock,
+    deviceId: options.deviceId,
+    ...(gateway === undefined ? {} : { refreshFn: (token: string) => gateway.refresh(token) }),
+    // 登出吊销走网关；不可达时由 SessionManager 记待补吊销
+    ...(gateway === undefined ? {} : { revokeFn: (token: string) => gateway.logout(token) }),
+  });
   const orgSync = createOrgSyncService({
     store: createJsonOrgStore({ dir: path.join(options.dir, 'org') }),
     clock,
@@ -122,32 +171,60 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
       options.logger[event.level](event.event, fields, event.traceId);
     },
   });
-  // 回调端点：装配期解析 + 校验（非法配置在启动时即抛 AUTH-2013，不等登录）
-  const callback = resolveCallbackEndpoint(
-    options.dependency.adapter.endpoints.redirectPath,
-    options.env ?? process.env,
-  );
-  // 两种模式都明确记录实际 redirect_uri（override / fixed-port）
-  options.logger.info('auth.callback.endpoint', {
-    result: callback.source,
-    redirectUri: callback.effectiveRedirectUri,
-  });
-  const authService = new AuthService({
-    dependency: options.dependency,
-    sessions,
-    orgSync,
-    loopback: (redirectPath) =>
+
+  let loopback: (redirectPath: string) => ReturnType<typeof createLoopbackReceiver>;
+  if (gateway === undefined) {
+    // 回调端点：装配期解析 + 校验（非法配置在启动时即抛 AUTH-2013，不等登录）
+    const callback = resolveCallbackEndpoint(
+      options.dependency.adapter.endpoints.redirectPath,
+      env,
+    );
+    // 两种模式都明确记录实际 redirect_uri（override / fixed-port）
+    options.logger.info('auth.callback.endpoint', {
+      result: callback.source,
+      redirectUri: callback.effectiveRedirectUri,
+    });
+    loopback = (redirectPath) =>
       createLoopbackReceiver({
         redirectPath,
         clock,
         host: callback.host,
         port: callback.port,
         ...(callback.redirectUri === undefined ? {} : { redirectUri: callback.redirectUri }),
-      }),
+      });
+  } else {
+    // 设备码模式：记录实际网关基址；本机回环不参与，也不再解析回环端口
+    options.logger.info('auth.login.gateway', {
+      result: 'device-code',
+      gatewayBaseUrl: gatewayBaseUrl ?? '',
+    });
+    loopback = () => {
+      throw new DomainError('AUTH-2001', '设备码模式不使用本机回环回调');
+    };
+  }
+
+  const authService = new AuthService({
+    dependency: options.dependency,
+    sessions,
+    orgSync,
+    loopback,
+    ...(gateway === undefined ? {} : { gateway }),
+    ...(gateway === undefined
+      ? {}
+      : {
+          deviceFlow: new DeviceFlow({
+            gateway,
+            clock,
+            deviceId: options.deviceId,
+            deviceName: options.deviceName ?? 'Aster Desktop',
+          }),
+        }),
     clock,
     logger: authLogger,
     deviceId: options.deviceId,
   });
+
+  const taskGate = createTaskGate({ sessions, clock });
 
   const mode = modeOf(options.dependency);
   const host: NonNullable<HostServiceAdapters['auth']> = {
@@ -177,7 +254,7 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
     },
   };
 
-  return { authService, sessions, host };
+  return { authService, sessions, taskGate, host };
 }
 
 /**
@@ -260,9 +337,26 @@ export async function assembleAuth(options: AssembleAuthOptions): Promise<Assemb
     logger: options.logger,
     // mock 身份源用自模拟回调跑通登录；real 仍交给系统浏览器
     openExternal: resolved.mode === 'mock' ? createMockBrowserOpener() : options.openBrowser,
+    isPackaged: options.isPackaged,
     ...(options.secretsBackend === undefined ? {} : { secretsBackend: options.secretsBackend }),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.env === undefined ? {} : { env: options.env }),
   });
+
+  // 启动补吊销：上次登出时网关不可达会留下待吊销条目，这里补一次；
+  // 失败不阻断启动，保留下次再试。
+  try {
+    const retried = await runtime.sessions.retryPendingRevocations();
+    if (retried === 'revoked') {
+      options.logger.info('auth.logout.revoke_retry', { result: 'revoked' });
+    } else if (retried === 'pending') {
+      options.logger.warn('auth.logout.revoke_retry', { code: 'AUTH-2002' });
+    }
+  } catch (error) {
+    options.logger.warn('auth.logout.revoke_retry', {
+      code: isDomainError(error) ? error.code : 'ASTER-SECRET-UNAVAILABLE',
+    });
+  }
+
   return { ...runtime, resolved };
 }

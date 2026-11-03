@@ -16,8 +16,15 @@ export interface OrgSnapshot {
   readonly syncedAt: number;
   readonly stale: boolean;
   readonly cursor: number | null;
+  /** 组织许可键（市场可见性的唯一输入；网关全量同步下发） */
+  readonly licenses: readonly string[];
   readonly departments: readonly Department[];
   readonly members: readonly Member[];
+}
+
+/** 市场可见性判断的最小输入：许可变更后由缓存快照直接反映 */
+export function hasEntitlement(snapshot: OrgSnapshot | null, license: string): boolean {
+  return snapshot !== null && snapshot.licenses.includes(license);
 }
 
 export interface OrgStore {
@@ -40,7 +47,13 @@ export function createJsonOrgStore(options: {
     async load(): Promise<OrgSnapshot | null> {
       try {
         const parsed = JSON.parse(await readFile(file, 'utf8')) as Partial<SnapshotFile>;
-        return parsed.version === 1 && parsed.snapshot !== undefined ? parsed.snapshot : null;
+        if (parsed.version !== 1 || parsed.snapshot === undefined) return null;
+        // 旧版本快照没有 licenses 字段：按空集合补齐，避免许可判断读 undefined
+        const snapshot = parsed.snapshot;
+        return {
+          ...snapshot,
+          licenses: Array.isArray(snapshot.licenses) ? snapshot.licenses : [],
+        };
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
         return null;

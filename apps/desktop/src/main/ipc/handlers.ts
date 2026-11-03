@@ -58,6 +58,8 @@ import type { AgentEventHub, IpcEventSender } from '../agent/event-hub.js';
 import type { AgentTurnPort } from '../host/agent-turn-host.js';
 import type { SessionPort } from '../host/session-host.js';
 import type { AgentSupervisor } from '../lifecycle/agent-supervisor.js';
+import { isDomainError } from '../services/auth/auth-errors.js';
+import type { TaskGate } from '../services/auth/task-gate.js';
 
 export interface IpcHandlerDeps {
   readonly version: string;
@@ -76,6 +78,8 @@ export interface IpcHandlerDeps {
   readonly turns?: AgentTurnPort;
   /** 原生目录选择器（主进程外壳注入 dialog 实现） */
   readonly pickFolder?: () => Promise<string | null>;
+  /** 发起任务的统一鉴权门禁；缺省时不拦截（仅测试/无身份装配） */
+  readonly taskGate?: TaskGate;
   /** 便于测试注入固定时钟；生产默认 Date.now */
   readonly now?: () => number;
 }
@@ -195,6 +199,14 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
 
   const handlePing: IpcChannelHandler = async (rawRequest, context) => {
     const request = agentPing.request.parse(rawRequest);
+    // 唯一 agent 任务入口：未登录/过期/锁定一律在此拒绝，错误码复用 AUTH 既有码。
+    // 门禁只读本地会话，断网但会话有效仍会放行（离线不等于未登录）。
+    try {
+      deps.taskGate?.assertCanStartTask();
+    } catch (error) {
+      if (isDomainError(error)) throw createAppError(error.code, request.traceId);
+      throw error;
+    }
     const rawResult = await deps.agent.request('ping', {
       traceId: request.traceId,
       taskId: request.taskId,

@@ -37,6 +37,11 @@ export interface OrgSyncService {
   fullSync(input: FullSyncInput): Promise<OrgSnapshot>;
   incrementalSync(input: IncrementalSyncInput): Promise<OrgSnapshot>;
   snapshot(): Promise<OrgSnapshot | null>;
+  /**
+   * 网关全量同步结果落库：调用方必须先完成整体校验，
+   * 只要走进这里就是完整快照，旧缓存被原子替换。
+   */
+  applyRemote(snapshot: OrgSnapshot): Promise<OrgSnapshot>;
 }
 
 function assertNoCycle(byId: ReadonlyMap<number, RawDepartment>, candidate: RawDepartment): void {
@@ -142,6 +147,8 @@ export function createOrgSyncService(options: {
         syncedAt: input.now,
         stale: false,
         cursor: null,
+        // 直连钉钉路径拿不到许可，只有网关全量同步会下发
+        licenses: [],
         departments,
         members,
       };
@@ -173,6 +180,11 @@ export function createOrgSyncService(options: {
 
     async snapshot(): Promise<OrgSnapshot | null> {
       return options.store.load();
+    },
+
+    async applyRemote(snapshot: OrgSnapshot): Promise<OrgSnapshot> {
+      await options.store.save(snapshot);
+      return snapshot;
     },
   };
 }

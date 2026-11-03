@@ -247,22 +247,23 @@ describe('M8 packaged 下 mock 不开浏览器', () => {
     snapshot: () => ({ state: 'ready', restarts: 0, lastHeartbeatAt: 0 }),
   } as unknown as AgentSupervisor;
 
-  it('packaged 解析为 real；缺凭证抛 CREDENTIAL-MISSING；未装配时 login 为 unbound；opener 0 次', async () => {
+  it('packaged 解析为 real（网关设备码）；缺网关抛 CONTRACT-MISMATCH；未装配时 login 为 unbound；opener 0 次', async () => {
     const openBrowser = vi.fn(async () => undefined);
     const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-auth-pack-real-'));
 
-    // ① 有凭证：打包态必须解析为 real
+    // ① 有网关基址：打包态解析为 real + 设备码流程，且不携带钉钉凭证
     const resolved = await new DependencyRegistry({
       isPackaged: true,
       configManifestPath: manifestPath,
       env: {
-        ASTER_DEP_IDP_DINGTALK_APP_ID: 'packaged-app-id',
-        ASTER_DEP_IDP_DINGTALK_APP_SECRET: 'packaged-app-secret',
+        ASTER_IDP_GATEWAY_BASE_URL: 'https://gw.example.com',
       },
     }).resolve('idp.dingtalk');
     expect(resolved.mode).toBe('real');
+    expect(resolved.flow).toBe('device-code');
+    expect(resolved.credentials).toEqual({ appKey: '', appSecret: '' });
 
-    // ② 无凭证：抛凭证缺失，绝不静默回落 mock；装配失败即 authHost 未建立
+    // ② 无网关：生产 fail-closed（不回落直连、不回落 mock）；装配失败即 authHost 未建立
     await expect(
       assembleAuth({
         isPackaged: true,
@@ -274,7 +275,7 @@ describe('M8 packaged 下 mock 不开浏览器', () => {
         openBrowser,
         secretsBackend: backend,
       }),
-    ).rejects.toMatchObject({ code: 'ASTER-DEP-CREDENTIAL-MISSING' });
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-CONTRACT-MISMATCH' });
 
     // authHost undefined 的等价状态：不注入 auth 适配器时通道为 unbound
     const handlers = createIpcHandlers({

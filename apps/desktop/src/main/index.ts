@@ -165,6 +165,7 @@ async function start(): Promise<void> {
       ]);
 
   let authHost: Awaited<ReturnType<typeof assembleAuth>>['host'] | undefined;
+  let taskGate: Awaited<ReturnType<typeof assembleAuth>>['taskGate'] | undefined;
   try {
     // 启动时解析一次，结果直接注入 AuthService；IPC 通道不再重复解析
     const runtime = await assembleAuth({
@@ -177,6 +178,7 @@ async function start(): Promise<void> {
       openBrowser: (url) => shell.openExternal(url),
     });
     authHost = runtime.host;
+    taskGate = runtime.taskGate;
     logger.info('deps.idp.dingtalk', { result: runtime.resolved.mode });
     logger.info('auth.service_assembled', { result: runtime.resolved.mode });
   } catch (error: unknown) {
@@ -333,6 +335,8 @@ async function start(): Promise<void> {
               },
             }),
       },
+      // 发起任务前经会话/启动恢复门禁；缺省时不拦截（仅测试/无身份装配）
+      ...(taskGate === undefined ? {} : { taskGate }),
       approvals: approvalService,
       events,
       // 会话/回合端口在装配根注入：session.load / agent.runStep 等走真实实现

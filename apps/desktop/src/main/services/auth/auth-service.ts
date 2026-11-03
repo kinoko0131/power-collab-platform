@@ -8,6 +8,8 @@
  */
 import { DomainError, isDomainError } from './auth-errors.js';
 import type { ResolvedIdentityDependency } from './dependency-registry.js';
+import type { DeviceFlow, DeviceFlowBegin } from './device-flow.js';
+import type { GatewayClient, GatewayIdentity } from './gateway-client.js';
 import type { CallbackParams, LoopbackReceiver } from './loopback.js';
 import { createAuthState, createPkcePair, stateMatches } from './pkce.js';
 import type { OrgSyncService } from './org-sync.js';
@@ -28,15 +30,37 @@ export interface LoginResult {
   readonly orgSnapshot: OrgSnapshot;
 }
 
+/**
+ * 重启恢复的三种结果（不是异常）：
+ * - restored：网关确认有效，已重建会话
+ * - unauthenticated：本地无凭证或网关明确判定无效（静默回登录页，不弹错误）
+ * - offline：网关不可达，本地会话与密钥原样保留，不能误判为登出
+ */
+export type RestoreResult =
+  | { readonly status: 'restored'; readonly result: LoginResult }
+  | { readonly status: 'unauthenticated' }
+  | { readonly status: 'offline' };
+
 export interface AuthServiceOptions {
   readonly dependency: ResolvedIdentityDependency;
   readonly sessions: SessionManager;
   readonly orgSync: OrgSyncService;
   readonly loopback: (redirectPath: string) => LoopbackReceiver;
+  /**
+   * 设备码流程（生产）：存在即走网关扫码，不再启动本机回环。
+   * 缺失时才走 loopback（仅开发验证路径）。
+   */
+  readonly deviceFlow?: DeviceFlow;
+  /** 身份网关客户端：存在时恢复/组织同步都走网关，不再直连钉钉 */
+  readonly gateway?: GatewayClient;
   readonly clock: Clock;
   readonly logger: AuthLogger;
   readonly deviceId: string;
 }
+
+export type DeviceLoginPollResult =
+  | { readonly status: 'pending' }
+  | { readonly status: 'authorized'; readonly result: LoginResult };
 
 function mapCallbackFailure(error: unknown, signal: AbortSignal | undefined): DomainError {
   if (isDomainError(error)) return error;
@@ -65,6 +89,8 @@ export class AuthService {
   }
 
   async login(options: LoginOptions): Promise<LoginResult> {
+    // 生产走设备码：本机回环只在无 deviceFlow 的开发装配下使用
+    if (this.options.deviceFlow !== undefined) return this.loginViaGateway(options);
     this.options.sessions.assertNotLocked();
     const state = createAuthState();
     const pkce = createPkcePair();
@@ -159,11 +185,224 @@ export class AuthService {
   }
 
   /**
-   * 进程重启后的会话恢复：内存不持有任何旧 accessToken，
-   * 只用加密库中的 refreshToken 换取新令牌；组织快照优先复用已落库版本。
+   * 设备码登录第一步：申请事务并返回核对码/验证地址（不阻塞）。
+   * deviceCode 留在 DeviceFlow 内部，本方法只回传可展示信息。
    */
-  async restore(): Promise<LoginResult> {
+  async beginDeviceLogin(): Promise<DeviceFlowBegin> {
+    const flow = this.options.deviceFlow;
+    if (flow === undefined) throw new DomainError('AUTH-2001', '未配置身份网关');
     this.options.sessions.assertNotLocked();
+    this.options.logger.log({
+      level: 'info',
+      event: 'auth.login.started',
+      message: '开始设备码登录',
+      fields: { mode: this.dependency.mode },
+    });
+    return flow.begin();
+  }
+
+  /**
+   * 设备码登录第二步：单次轮询。
+   * pending 不产生失败计数；authorized 即建会话；denied/expired/used/unknown 由网关客户端抛对应码。
+   */
+  async pollDeviceLogin(signal?: AbortSignal): Promise<DeviceLoginPollResult> {
+    const flow = this.options.deviceFlow;
+    if (flow === undefined) throw new DomainError('AUTH-2001', '未配置身份网关');
+    try {
+      const result = await flow.poll(signal);
+      if (result.status === 'pending') return { status: 'pending' };
+      const orgSnapshot = await this.resolveOrgSnapshot(result.identity, false);
+      return {
+        status: 'authorized',
+        result: await this.establishFromGateway(result.identity, orgSnapshot),
+      };
+    } catch (error) {
+      this.recordLoginFailure(error);
+      throw error;
+    }
+  }
+
+  /** 统一失败记账与日志：AUTH-2005/2010 不计入锁定窗口 */
+  private recordLoginFailure(error: unknown): void {
+    if (isDomainError(error) && error.code !== 'AUTH-2005' && error.code !== 'AUTH-2010') {
+      this.options.sessions.recordFailure();
+    }
+    this.options.logger.log({
+      level: 'error',
+      event: 'auth.login.failed',
+      message: '钉钉登录失败',
+      fields: {
+        code: isDomainError(error) ? error.code : 'UNKNOWN',
+        mode: this.dependency.mode,
+      },
+    });
+  }
+
+  /**
+   * 网关已授权的会话落地。
+   * 组织快照来自网关全量同步（GET /org/sync/full）；网关尚未提供该端点时
+   * 才退回会话内最小快照，客户端不持有 corpAccessToken，也不直连钉钉组织接口。
+   */
+  private async establishFromGateway(
+    identity: GatewayIdentity,
+    orgSnapshot: OrgSnapshot,
+    restored = false,
+  ): Promise<LoginResult> {
+    if (identity.user.status !== 'active') throw new DomainError('AUTH-2006');
+    const session = await this.options.sessions.establish({
+      user: identity.user,
+      orgId: identity.orgId,
+      deptPath: identity.deptPath,
+      tokens: identity.tokens,
+    });
+    this.options.sessions.recordSuccess();
+    this.options.logger.log({
+      level: 'info',
+      event: restored ? 'auth.session.restored' : 'auth.login.success',
+      message: restored ? '会话已恢复' : '钉钉登录成功',
+      fields: { userId: identity.user.userId, orgId: identity.orgId, mode: this.dependency.mode },
+    });
+    return {
+      session,
+      user: identity.user,
+      tokens: identity.tokens,
+      orgSnapshot,
+    };
+  }
+
+  /** 会话内最小快照：网关没有全量同步端点时的兜底，许可为空 */
+  private minimalSnapshot(identity: GatewayIdentity): OrgSnapshot {
+    return {
+      orgId: identity.orgId,
+      orgName: identity.orgName,
+      orgVersion: 'gateway',
+      syncedAt: this.options.clock.now(),
+      stale: false,
+      cursor: null,
+      licenses: [],
+      departments: [
+        {
+          deptId: identity.deptId,
+          name: identity.deptPath,
+          parentId: 0,
+          path: identity.deptPath,
+          order: 0,
+          status: 'active',
+        },
+      ],
+      members: [],
+    };
+  }
+
+  /**
+   * 组织消费路径：网关全量同步优先，失败时绝不覆盖已有缓存。
+   * - 网关返回 404：视为端点尚未部署（预留），保留最小快照
+   * - 响应缺字段/部分失败：整体丢弃，继续使用旧快照（没有旧快照才抛错）
+   */
+  private async resolveOrgSnapshot(
+    identity: GatewayIdentity,
+    preferCache: boolean,
+  ): Promise<OrgSnapshot> {
+    const gateway = this.options.gateway;
+    if (gateway === undefined) return this.minimalSnapshot(identity);
+    if (preferCache) {
+      const cached = await this.options.orgSync.snapshot();
+      if (cached !== null) return cached;
+    }
+    try {
+      const remote = await gateway.fullSync(identity.tokens.accessToken);
+      if (remote === null) return this.minimalSnapshot(identity);
+      return await this.options.orgSync.applyRemote(remote);
+    } catch (error) {
+      const cached = await this.options.orgSync.snapshot();
+      if (cached !== null) return cached;
+      throw error;
+    }
+  }
+
+  /** 阻塞式设备码登录（供旧通道内部转发；验证页由系统浏览器打开） */
+  private async loginViaGateway(options: LoginOptions): Promise<LoginResult> {
+    const flow = this.options.deviceFlow;
+    if (flow === undefined) throw new DomainError('AUTH-2001', '未配置身份网关');
+    try {
+      const begun = await this.beginDeviceLogin();
+      await options.openExternal(begun.verificationUri).catch(() => {
+        throw new DomainError('AUTH-2001', '无法打开验证页');
+      });
+      const identity = await flow.waitForAuthorization(options.signal);
+      const orgSnapshot = await this.resolveOrgSnapshot(identity, false);
+      return await this.establishFromGateway(identity, orgSnapshot);
+    } catch (error) {
+      this.recordLoginFailure(error);
+      throw error;
+    }
+  }
+
+  /**
+   * 进程重启后的会话恢复。
+   *
+   * 生产（有网关）：本地 refreshToken → GET /auth/session 校验；
+   * - 有效：重建会话，组织快照优先复用缓存
+   * - 无效：静默返回 unauthenticated（清本地密文，不弹错误）
+   * - 不可达：返回 offline，本地会话与密钥全部保留（断网 ≠ 登出）
+   *
+   * 无网关（仅开发 mock 装配）时才走适配器直连刷新。
+   */
+  async restore(): Promise<RestoreResult> {
+    this.options.sessions.assertNotLocked();
+    const gateway = this.options.gateway;
+    if (gateway === undefined) {
+      return { status: 'restored', result: await this.restoreViaAdapter() };
+    }
+
+    try {
+      const outcome = await this.options.sessions.restoreSession(async (refreshToken) => {
+        const checked = await gateway.getSession(refreshToken);
+        return checked.status === 'invalid'
+          ? { status: 'invalid' as const }
+          : { status: 'valid' as const, value: checked.identity };
+      });
+
+      if (outcome.status !== 'valid') {
+        this.options.logger.log({
+          level: 'info',
+          event: 'auth.session.restore.invalid',
+          message: '会话不可用，需要重新登录',
+          fields: { code: 'AUTH-2003', mode: this.dependency.mode },
+        });
+        return { status: 'unauthenticated' };
+      }
+
+      const identity = outcome.value;
+      const orgSnapshot = await this.resolveOrgSnapshot(identity, true);
+      const result = await this.establishFromGateway(identity, orgSnapshot, true);
+      return { status: 'restored', result };
+    } catch (error) {
+      if (isDomainError(error) && error.code === 'AUTH-2002') {
+        // 网关不可达：保留本地会话与密钥，等网络恢复后重试，不能当作登出
+        this.options.logger.log({
+          level: 'warn',
+          event: 'auth.session.restore.offline',
+          message: '网关不可达，保留本地会话',
+          fields: { code: 'AUTH-2002', mode: this.dependency.mode },
+        });
+        return { status: 'offline' };
+      }
+      this.options.logger.log({
+        level: 'error',
+        event: 'auth.session.restore.failed',
+        message: '会话恢复失败',
+        fields: {
+          code: isDomainError(error) ? error.code : 'UNKNOWN',
+          mode: this.dependency.mode,
+        },
+      });
+      throw error;
+    }
+  }
+
+  /** 开发 mock 装配（无网关）的直连恢复；生产不进入此分支 */
+  private async restoreViaAdapter(): Promise<LoginResult> {
     try {
       const tokens = await this.options.sessions.restoreRefresh({
         adapter: this.dependency.adapter,
@@ -234,7 +473,17 @@ export class AuthService {
   }
 
   async logout(): Promise<void> {
-    await this.options.sessions.logout();
+    const outcome = await this.options.sessions.logout();
+    if (outcome === 'pending') {
+      // 关键边界：本地令牌已清，只是服务端吊销待补发（下次启动自动重试）
+      this.options.logger.log({
+        level: 'warn',
+        event: 'auth.logout.revoke_pending',
+        message: '网关不可达，已清本地令牌并登记待吊销',
+        fields: { code: 'AUTH-2002' },
+      });
+      return;
+    }
     this.options.logger.log({
       level: 'info',
       event: 'auth.logout',

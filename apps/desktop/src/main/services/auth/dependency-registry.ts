@@ -15,6 +15,7 @@ import path from 'node:path';
 
 import { DependencyError, isDependencyError } from './dependency-errors.js';
 import { loadIdentityProfile } from './fixture-profile.js';
+import { GATEWAY_BASE_URL_ENV } from './gateway-client.js';
 import { createMockTransport } from './mock-transport.js';
 import { createDingTalkAdapter } from './oidc-adapter.js';
 import type { DingTalkAdapter, OidcEndpoints } from './oidc-adapter.js';
@@ -56,6 +57,10 @@ export interface ResolvedIdentityDependency {
   readonly adapter: DingTalkAdapter;
   readonly credentials: IdentityCredentials;
   readonly credentialFingerprint: string;
+  /** 登录流程：生产恒为 device-code；loopback 仅开发验证路径 */
+  readonly flow?: 'loopback' | 'device-code';
+  /** 非空即设备码模式：所有登录/刷新走该网关，桌面端不再直连钉钉 */
+  readonly gatewayBaseUrl?: string | null;
   readonly org: {
     readonly orgId: string | null;
     readonly orgName: string | null;
@@ -91,6 +96,8 @@ export interface ResolveIdentityOptions {
   readonly defaultMode?: DepMode;
   readonly appKey?: string;
   readonly appSecret?: string;
+  /** 网关基址；未注入时读 GATEWAY_BASE_URL_ENV（生产必填） */
+  readonly gatewayBaseUrl?: string;
   readonly profileId?: string;
   readonly fixturesRoot?: string;
   readonly configManifestPath?: string;
@@ -259,6 +266,8 @@ async function resolveMock(
     depId: DINGTALK_DEP_ID,
     mode: 'mock',
     profileId: profile.manifest.profileId,
+    flow: 'loopback',
+    gatewayBaseUrl: null,
     adapter: createDingTalkAdapter({
       transport,
       endpoints,
@@ -278,8 +287,41 @@ async function resolveMock(
   };
 }
 
-function resolveReal(options: ResolveIdentityOptions, clock: Clock): ResolvedIdentityDependency {
+function resolveReal(
+  options: ResolveIdentityOptions,
+  clock: Clock,
+  envName: string,
+): ResolvedIdentityDependency {
   const env = options.env ?? process.env;
+  // 第一判定：网关模式。命中即返回，**后续密钥读取行永不执行**（生产不持有钉钉凭证）。
+  const gatewayBaseUrl = options.gatewayBaseUrl ?? env[GATEWAY_BASE_URL_ENV] ?? '';
+  if (gatewayBaseUrl !== '') {
+    const credentials: IdentityCredentials = { appKey: '', appSecret: '' };
+    return {
+      depId: DINGTALK_DEP_ID,
+      mode: 'real',
+      profileId: null,
+      flow: 'device-code',
+      gatewayBaseUrl: gatewayBaseUrl.replace(/\/+$/u, ''),
+      // 设备码模式下 adapter 不参与登录/刷新；保留占位仅满足类型，不代表可直连钉钉
+      adapter: createDingTalkAdapter({
+        transport: options.transport ?? createFetchTransport(),
+        endpoints: { ...(options.realEndpoints ?? REAL_ENDPOINTS), clientId: '' },
+        clock,
+      }),
+      credentials,
+      credentialFingerprint: fingerprintOf(credentials),
+      org: { orgId: null, orgName: null, rootDeptId: 1, maxDepth: 8 },
+    };
+  }
+  // 生产必须走网关：缺配置一律 fail-closed，不回落本机回环（回环端口无法登记）
+  if (envName === 'production') {
+    throw new DependencyError(
+      'ASTER-DEP-CONTRACT-MISMATCH',
+      `生产缺少 ${GATEWAY_BASE_URL_ENV}（桌面端不得直连钉钉）`,
+    );
+  }
+  // 以下仅开发态：loopback 验证路径才读取钉钉凭证
   const appKey = options.appKey ?? env[APP_ID_ENV_KEY] ?? '';
   const appSecret = options.appSecret ?? env[APP_SECRET_ENV_KEY] ?? '';
   if (appKey === '' || appSecret === '') {
@@ -291,6 +333,8 @@ function resolveReal(options: ResolveIdentityOptions, clock: Clock): ResolvedIde
     depId: DINGTALK_DEP_ID,
     mode: 'real',
     profileId: null,
+    flow: 'loopback',
+    gatewayBaseUrl: null,
     adapter: createDingTalkAdapter({
       transport,
       endpoints: { ...(options.realEndpoints ?? REAL_ENDPOINTS), clientId: appKey },
@@ -357,7 +401,7 @@ export async function resolveIdentityDependency(
   if (mode === 'deferred') {
     throw new DependencyError('ASTER-DEP-MODE-ILLEGAL', '身份依赖已按策略关闭');
   }
-  return mode === 'mock' ? resolveMock(options, clock) : resolveReal(options, clock);
+  return mode === 'mock' ? resolveMock(options, clock) : resolveReal(options, clock, envName);
 }
 
 export class DependencyRegistry {
