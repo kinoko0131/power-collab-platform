@@ -96,62 +96,52 @@ for (const name of ['getBuiltinModule', 'binding', '_linkedBinding', 'dlopen', '
   stripProcessProperty(name);
 }
 
-/** 快照只放数据与无能力方法；不含任何原生句柄 */
+/**
+ * 宿主 env 的冻结副本：必须剔除 ASTER_* 注入项（含授权根/沙箱标记），否则等于把宿主配置交给插件。
+ * 插件对副本的写入只会落在副本上（非严格模式静默失败），不会回写真实 process。
+ */
+function snapshotEnv() {
+  const copy = {};
+  for (const [key, value] of Object.entries(realProcess.env)) {
+    if (!key.startsWith('ASTER_')) copy[key] = value;
+  }
+  return Object.freeze(copy);
+}
+
+let processProxy;
 const processSnapshot = Object.freeze({
   pid: realProcess.pid,
   platform: realProcess.platform,
   arch: realProcess.arch,
   versions: Object.freeze({ ...realProcess.versions }),
-  env: Object.freeze({ ...realProcess.env }),
+  env: snapshotEnv(),
   cwd: () => realProcess.cwd(),
   nextTick: (...args) => realProcess.nextTick(...args),
-  on: (...args) => realProcess.on(...args),
-  once: (...args) => realProcess.once(...args),
-  off: (...args) => realProcess.off(...args),
+  // B3：真实 process 的 on/once/off 会返回真实 process，可经它拿到 send/channel/permission；
+  // 这里统一返回受限代理自身，保持链式可用的同时不泄漏任何原生句柄（@sam）
+  on: (...args) => {
+    realProcess.on(...args);
+    return processProxy;
+  },
+  once: (...args) => {
+    realProcess.once(...args);
+    return processProxy;
+  },
+  off: (...args) => {
+    realProcess.off(...args);
+    return processProxy;
+  },
   exit: (code) => realProcess.exit(code),
+  exitCode: realProcess.exitCode ?? 0,
 });
 
-/** 白名单成员以访问器形式经代理转发；危险键在所有 trap 中都不可见 */
-const PROCESS_WHITELIST = new Set([
-  'pid',
-  'platform',
-  'arch',
-  'versions',
-  'env',
-  'cwd',
-  'nextTick',
-  'on',
-  'once',
-  'off',
-  'exit',
-  'exitCode',
-]);
-
-const processProxy = new Proxy(processSnapshot, {
-  get(target, key) {
-    if (typeof key !== 'string' || !PROCESS_WHITELIST.has(key)) return undefined;
-    if (key === 'exitCode') return realProcess.exitCode;
-    if (key === 'env') return realProcess.env;
-    return Reflect.get(target, key);
-  },
-  set(target, key, value) {
-    if (typeof key === 'string' && (key === 'exitCode' || key === 'env')) {
-      realProcess[key] = value;
-      return true;
-    }
-    return false;
-  },
-  has(target, key) {
-    return typeof key === 'string' && PROCESS_WHITELIST.has(key);
-  },
-  ownKeys() {
-    return [...PROCESS_WHITELIST];
-  },
-  getOwnPropertyDescriptor(target, key) {
-    if (typeof key !== 'string' || !PROCESS_WHITELIST.has(key)) return undefined;
-    return { configurable: true, enumerable: true, value: this.get(target, key) };
-  },
-});
+/**
+ * 空 handler 的 Proxy：所有反射 trap 都直接落在冻结快照上。
+ * 这样 get 必然返回目标自身值（满足 Proxy invariant），ownKeys 与描述符天然一致，
+ * 不再手写白名单导致"返回集合多于目标键"的 TypeError（B1/B2 修复）。
+ * 副作用是 exitCode 只反映 worker 启动时的快照值、写入无效——插件不该依赖它驱动进程状态。
+ */
+processProxy = new Proxy(processSnapshot, {});
 
 globalThis.process = processProxy;
 
@@ -204,19 +194,26 @@ function denyWrite(name) {
   return () => Promise.reject(violation('fs-method', name));
 }
 
+/** 每次方法调用时解析当前 invokeId：插件模块缓存跨 invoke 复用，代理不得绑定构造时的 id（B4） */
+function currentInvokeKey() {
+  if (currentInvokeId === null) throw violation('invoke-context', '调用上下文已失效');
+  return currentInvokeId;
+}
+
 /** 所有读取都带一次性的 invokeId；main 侧按 invoke 重算授权与审计 */
-function makeFsProxy(invokeId) {
+function makeFsProxy() {
   const readFile = (filePath) =>
-    callMain({ type: 'fs', op: 'readFile', invokeId, path: String(filePath) }).then((data) =>
-      Buffer.from(data.base64, 'base64'),
+    callMain({ type: 'fs', op: 'readFile', invokeId: currentInvokeKey(), path: String(filePath) }).then(
+      (data) => Buffer.from(data.base64, 'base64'),
     );
-  const stat = (filePath) => callMain({ type: 'fs', op: 'stat', invokeId, path: String(filePath) });
+  const stat = (filePath) =>
+    callMain({ type: 'fs', op: 'stat', invokeId: currentInvokeKey(), path: String(filePath) });
   const lstat = (filePath) =>
-    callMain({ type: 'fs', op: 'lstat', invokeId, path: String(filePath) });
+    callMain({ type: 'fs', op: 'lstat', invokeId: currentInvokeKey(), path: String(filePath) });
   const readdir = (dirPath) =>
-    callMain({ type: 'fs', op: 'readdir', invokeId, path: String(dirPath) });
+    callMain({ type: 'fs', op: 'readdir', invokeId: currentInvokeKey(), path: String(dirPath) });
   const realpath = (filePath) =>
-    callMain({ type: 'fs', op: 'realpath', invokeId, path: String(filePath) });
+    callMain({ type: 'fs', op: 'realpath', invokeId: currentInvokeKey(), path: String(filePath) });
   const deny = denyWrite('fs-method');
   const proxy = Object.freeze({
     readFile,
@@ -248,7 +245,8 @@ const originalLoad = Module._load;
 Module._load = function guardedLoad(request, parent, isMain) {
   const normalized = normalize(request);
   if (FS_MODULES.has(normalized)) {
-    return makeFsProxy(currentInvokeId);
+    // 每次 require('fs') 都返回新代理；方法内部再取当前 invokeId，缓存也不会失效
+    return makeFsProxy();
   }
   if (normalized === 'process') {
     return processProxy;
@@ -319,6 +317,18 @@ if (typeof Module.registerHooks === 'function') {
   });
 }
 
+/**
+ * B5：注册完守卫后移除注册入口，插件无法再追加钩子覆盖它（已注册的钩子不受影响）。
+ * 与 loadPlugin 的受限包装构成双重防护：即使某条路径泄漏了 Module 类，也拿不到注册能力。
+ */
+for (const name of ['registerHooks', 'register']) {
+  try {
+    delete Module[name];
+  } catch {
+    // 只读/不可配置属性：忽略，前面那层已挡住主要路径
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 4) 调用循环：一次性初始化插件入口，之后复用模块缓存（D-09 池化）
 // ---------------------------------------------------------------------------
@@ -332,17 +342,38 @@ function send(message) {
   });
 }
 
-/** 入口在 lib 内，bootstrap 用真 fs 读；插件代码拿不到该引用 */
+/**
+ * 入口在 lib 内，bootstrap 用真 fs 读；插件代码拿不到该引用。
+ * 用受限包装代替 module._compile：不把真实 Module 实例交给插件，
+ * 从而阻断 module.constructor → Module.registerHooks / _cache 这类内部句柄（B5 修复）。
+ * 相对依赖解析仍走同一张拦截表（Module._load 已被替换）。
+ */
 function loadPlugin(entryPath) {
   const resolved = nodePath.resolve(entryPath);
   const source = realFs.readFileSync(resolved, 'utf8');
-  const module = new Module(resolved, undefined);
-  module.filename = resolved;
-  module.paths = Module._nodeModulePaths(nodePath.dirname(resolved));
-  globalThis.__ASTER_FS_PROXY__ = makeFsProxy(currentInvokeId);
-  // 标准 CJS 编译：内部 require 会走上面的 _load 守卫，不存在未拦截窗口
-  module._compile(source, resolved);
-  return module.exports;
+  const dirname = nodePath.dirname(resolved);
+  const parent = {
+    id: resolved,
+    filename: resolved,
+    paths: Module._nodeModulePaths(dirname),
+    children: [],
+    loaded: false,
+    exports: {},
+  };
+  const pluginRequire = (request) => Module._load(request, parent, false);
+  pluginRequire.resolve = (request) => Module._resolveFilename(request, parent, false);
+  const pluginModule = {
+    id: resolved,
+    filename: resolved,
+    path: dirname,
+    paths: parent.paths,
+    exports: {},
+    require: pluginRequire,
+  };
+  globalThis.__ASTER_FS_PROXY__ = makeFsProxy();
+  const factory = new Function('exports', 'require', 'module', '__filename', '__dirname', source);
+  factory(pluginModule.exports, pluginRequire, pluginModule, resolved, dirname);
+  return pluginModule.exports;
 }
 
 const pluginCache = new Map();
@@ -350,7 +381,7 @@ const pluginCache = new Map();
 async function runInvoke(message) {
   const { invokeId, entryPath, payload } = message;
   currentInvokeId = invokeId;
-  globalThis.__ASTER_FS_PROXY__ = makeFsProxy(invokeId);
+  globalThis.__ASTER_FS_PROXY__ = makeFsProxy();
   try {
     let exported = pluginCache.get(entryPath);
     if (exported === undefined) {

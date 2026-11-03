@@ -717,8 +717,10 @@ export class ExtensionHost {
   ): Promise<unknown> {
     const op = String(message['op']);
     const target = active.target;
-    const libRoot = path.join(this.installRoot, target.packageId, target.version);
-    const workDir = this.workDirOf(target);
+    // 授权根必须与下发给子进程的 realpath 一致：/tmp → /private/tmp 场景下
+    // 用未归一化的 installRoot 会把 lib 内的合法读取误判为越权（B4 回归暴露）
+    const libRoot = realpathSync(path.join(this.installRoot, target.packageId, target.version));
+    const workDir = realpathSync(this.workDirOf(target));
     const rawPath = String(message['path']);
     const candidate = path.isAbsolute(rawPath)
       ? path.resolve(rawPath)

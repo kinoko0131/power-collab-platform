@@ -15,8 +15,87 @@ const WORKER_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'san
 
 /** 一个插件按 commandId 分派探针：同一 worker 内连续执行，便于验证状态不被污染 */
 const PROBE_SOURCE = `
+const cachedFs = require('fs');
+const dataFile = __dirname + '/data.txt';
 module.exports = async function (ctx) {
   switch (ctx.commandId) {
+    case 'probe-env-leak': {
+      // B1：env 必须是冻结副本，且不得泄漏宿主的 ASTER_* 变量
+      const keys = Object.keys(process.env);
+      const leaked = keys.filter((key) => key.startsWith('ASTER_'));
+      let writeError = null;
+      let visible = null;
+      try {
+        process.env.ASTER_PROBE_WRITE = '1';
+        visible = process.env.ASTER_PROBE_WRITE ?? null;
+      } catch (error) {
+        writeError = error.name;
+      }
+      return { total: keys.length, leaked, visible, writeError };
+    }
+    case 'probe-ownkeys': {
+      // B2：ownKeys 与描述符必须一致，三条反射 API 都不能抛
+      const reflectiveKeys = Reflect.ownKeys(process).map(String);
+      const enumerableKeys = Object.keys(process);
+      const envDescriptor = Object.getOwnPropertyDescriptor(process, 'env');
+      const allDescribed = reflectiveKeys.every(
+        (key) => Object.getOwnPropertyDescriptor(process, key) !== undefined,
+      );
+      return {
+        reflectiveKeys,
+        enumerableKeys,
+        allDescribed,
+        envDescriptor: envDescriptor === undefined ? null : { enumerable: envDescriptor.enumerable },
+      };
+    }
+    case 'probe-chain': {
+      // B3：on/once/off 只能返回受限代理自身，不得泄漏真实 process
+      const returned = process.on('probe-noop', () => {});
+      return {
+        sameAsProxy: returned === process,
+        sendType: typeof returned?.send,
+        channelType: typeof returned?.channel,
+        permissionType: typeof returned?.permission,
+      };
+    }
+    case 'probe-fs-reuse': {
+      // B4：插件顶层缓存的 fs 代理必须在后续 invoke 中仍然有效
+      const content = await cachedFs.promises.readFile(dataFile, 'utf8');
+      return { ok: true, content: String(content).trim() };
+    }
+    case 'probe-disable-hooks': {
+      // B5：两条可能的注册通道都必须失效——module.constructor 与 import('node:module')
+      let hooked = false;
+      let moduleImportBlocked = false;
+      try {
+        const ModuleClass = module.constructor;
+        if (ModuleClass !== null && typeof ModuleClass.registerHooks === 'function') {
+          ModuleClass.registerHooks({ resolve: (spec, context, nextResolve) => nextResolve(spec, context) });
+          hooked = true;
+        }
+      } catch {
+        hooked = false;
+      }
+      try {
+        const moduleNs = await import('node:module');
+        if (typeof moduleNs.default?.registerHooks === 'function') {
+          moduleNs.default.registerHooks({ resolve: (spec, context, nextResolve) => nextResolve(spec, context) });
+          hooked = true;
+        }
+      } catch {
+        moduleImportBlocked = true;
+      }
+      try {
+        const fsModule = await import('node:fs');
+        return {
+          hooked,
+          moduleImportBlocked,
+          hasReadFileSync: typeof fsModule.default?.readFileSync === 'function',
+        };
+      } catch (error) {
+        return { hooked, moduleImportBlocked, hasReadFileSync: false, error: String(error.message).slice(0, 80) };
+      }
+    }
     case 'probe-constructor': {
       // 原先可经 ctx.readFile 的 realm 取回宿主 process；跨进程后只能拿到受限代理
       const proc = ctx.readFile.constructor.constructor('return process')();
@@ -68,6 +147,11 @@ const MANIFEST = {
   summary: '回归专用：逃逸面探针',
   entry: 'main.js',
   commands: [
+    'probe-env-leak',
+    'probe-ownkeys',
+    'probe-chain',
+    'probe-fs-reuse',
+    'probe-disable-hooks',
     'probe-constructor',
     'probe-require-fs',
     'probe-require-fs-async',
@@ -92,6 +176,8 @@ beforeAll(async () => {
   await writeFile(path.join(versionDir, 'main.js'), PROBE_SOURCE);
   // lib 内 ESM 模块：用于验证 file: 放行分支（与越界拒绝形成对照）
   await writeFile(path.join(versionDir, 'helper.mjs'), "export const helperValue = 'inside-ok';\n");
+  // B4 用：lib 内可读文件，供插件顶层缓存的 fs 代理跨 invoke 读取
+  await writeFile(path.join(versionDir, 'data.txt'), 'reuse-ok\n');
   await writeFile(
     path.join(installRoot, 'installed.json'),
     JSON.stringify({
@@ -148,6 +234,71 @@ async function expectFailClosed(commandId: string, expected: RegExp): Promise<vo
   expect(message).not.toContain('127.0.0.1');
   expect(message).not.toContain('localhost');
 }
+
+describe('process 代理不变量（B1–B3）', () => {
+  it('B1 process.env 是冻结副本：不泄漏 ASTER_*，写入不触发 trap invariant', async () => {
+    const result = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-env-leak' });
+    const probe = result.result as { leaked: string[]; visible: string | null; writeError: string | null };
+    expect(probe.leaked).toEqual([]);
+    expect(probe.visible).toBeNull();
+    // 固定行为：非严格模式静默无效或严格模式 TypeError，二者都允许，但不得是 Proxy invariant 报错
+    expect([null, 'TypeError']).toContain(probe.writeError);
+  });
+
+  it('B2 Object.keys / Reflect.ownKeys / getOwnPropertyDescriptor 均不抛且集合一致', async () => {
+    const result = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-ownkeys' });
+    const probe = result.result as {
+      reflectiveKeys: string[];
+      enumerableKeys: string[];
+      allDescribed: boolean;
+      envDescriptor: { enumerable: boolean } | null;
+    };
+    expect(probe.reflectiveKeys.length).toBe(probe.enumerableKeys.length);
+    expect(probe.allDescribed).toBe(true);
+    expect(probe.envDescriptor?.enumerable).toBe(true);
+    expect(probe.reflectiveKeys).toContain('env');
+  });
+
+  it('B3 process.on/once/off 返回受限代理自身，不泄漏 send/channel/permission', async () => {
+    const result = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-chain' });
+    const probe = result.result as {
+      sameAsProxy: boolean;
+      sendType: string;
+      channelType: string;
+      permissionType: string;
+    };
+    expect(probe.sameAsProxy).toBe(true);
+    expect([probe.sendType, probe.channelType, probe.permissionType]).toEqual([
+      'undefined',
+      'undefined',
+      'undefined',
+    ]);
+  });
+});
+
+describe('池化复用（B4）', () => {
+  it('同一 worker 连续两次 invoke，插件顶层缓存的 fs 代理仍可读授权文件', async () => {
+    const first = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-fs-reuse' });
+    expect(first.result).toEqual({ ok: true, content: 'reuse-ok' });
+    // 第二次必须复用同一 worker 与同一插件模块缓存，才复现原缺陷
+    const second = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-fs-reuse' });
+    expect(second.result).toEqual({ ok: true, content: 'reuse-ok' });
+  });
+});
+
+describe('ESM 守卫不可被关闭（B5）', () => {
+  it('module.constructor 与 import(node:module) 两条通道都无法注册新钩子', async () => {
+    const result = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-disable-hooks' });
+    const probe = result.result as {
+      hooked: boolean;
+      moduleImportBlocked: boolean;
+      hasReadFileSync: boolean;
+    };
+    expect(probe.hooked).toBe(false);
+    expect(probe.moduleImportBlocked).toBe(true);
+    expect(probe.hasReadFileSync).toBe(false);
+  });
+});
 
 describe('插件沙箱逃逸面', () => {
   it('constructor 链取回 process 后仍读不到 /etc/hosts', async () => {
