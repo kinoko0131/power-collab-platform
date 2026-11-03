@@ -113,7 +113,8 @@ afterAll(async () => {
 
 describe('F1 开发登录默认关闭（开关 + 非生产 + 白名单 三重门控）', () => {
   it('生产默认：不签发会话，登录页不列任何身份', async () => {
-    const prod = loadConfig({ NODE_ENV: 'production', DATABASE_URL });
+    // 端口隔离：用临时端口（0）起服务，避免与本机常驻的 8787 admin-server 撞车
+    const prod = { ...loadConfig({ NODE_ENV: 'production', DATABASE_URL }), port: 0 };
     expect(prod.deployment).toBe('production');
     expect(prod.devLogin).toBe(false);
     // 部署态读不到时按生产处理（fail-closed）
@@ -373,13 +374,16 @@ describe('F7 / F8 Cookie 健壮性与安全属性', () => {
   });
 
   it('显式 ADMIN_COOKIE_SECURE=always 时，本机 http 也下发 Secure', async () => {
-    const cfg = loadConfig({
-      NODE_ENV: 'development',
-      ADMIN_DEV_LOGIN: '1',
-      ADMIN_DEV_LOGIN_USERS: 'u-user',
-      ADMIN_COOKIE_SECURE: 'always',
-      DATABASE_URL,
-    });
+    const cfg = {
+      ...loadConfig({
+        NODE_ENV: 'development',
+        ADMIN_DEV_LOGIN: '1',
+        ADMIN_DEV_LOGIN_USERS: 'u-user',
+        ADMIN_COOKIE_SECURE: 'always',
+        DATABASE_URL,
+      }),
+      port: 0,
+    };
     expect(cfg.cookieSecure).toBe('always');
     const srv = await startWith(cfg);
     const base = `http://127.0.0.1:${srv.port}`;
