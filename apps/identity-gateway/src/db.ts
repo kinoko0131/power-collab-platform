@@ -26,7 +26,10 @@ export async function assertDatabaseReachable(pool: DbPool): Promise<void> {
   try {
     await pool.query('SELECT 1');
   } catch (error) {
-    throw new ConfigError('ASTER-DEP-CREDENTIAL-MISSING', `Postgres 不可达：${(error as Error).message}`);
+    throw new ConfigError(
+      'ASTER-DEP-CREDENTIAL-MISSING',
+      `Postgres 不可达：${(error as Error).message}`,
+    );
   }
 }
 
@@ -57,7 +60,9 @@ export async function runMigrations(pool: DbPool, migrationsDir: string): Promis
   if (files.length === 0) {
     throw new ConfigError('ASTER-DEP-CONTRACT-MISMATCH', `迁移目录为空：${migrationsDir}`);
   }
-  const existing = await pool.query<MigrationRow>('SELECT version, checksum FROM idp.schema_migrations');
+  const existing = await pool.query<MigrationRow>(
+    'SELECT version, checksum FROM idp.schema_migrations',
+  );
   const appliedMap = new Map(existing.rows.map((row) => [row.version, row.checksum]));
   const applied: string[] = [];
   let skipped = 0;
@@ -84,7 +89,10 @@ export async function runMigrations(pool: DbPool, migrationsDir: string): Promis
       applied.push(file);
     } catch (error) {
       await client.query('ROLLBACK');
-      throw new ConfigError('ASTER-DEP-CONTRACT-MISMATCH', `迁移失败 ${file}：${(error as Error).message}`);
+      throw new ConfigError(
+        'ASTER-DEP-CONTRACT-MISMATCH',
+        `迁移失败 ${file}：${(error as Error).message}`,
+      );
     } finally {
       client.release();
     }

@@ -32,14 +32,23 @@ let gatewayB: TestGateway;
 let clock: ManualClock;
 
 function decodeAccessToken(token: string): Record<string, unknown> {
-  return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as Record<string, unknown>;
+  return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as Record<
+    string,
+    unknown
+  >;
 }
 
-async function refresh(gateway: TestGateway, refreshToken: string): Promise<Awaited<ReturnType<typeof httpCall>>> {
+async function refresh(
+  gateway: TestGateway,
+  refreshToken: string,
+): Promise<Awaited<ReturnType<typeof httpCall>>> {
   return httpCall(gateway.baseUrl, 'POST', '/auth/refresh', { json: { refreshToken } });
 }
 
-async function session(gateway: TestGateway, accessToken: string): Promise<Awaited<ReturnType<typeof httpCall>>> {
+async function session(
+  gateway: TestGateway,
+  accessToken: string,
+): Promise<Awaited<ReturnType<typeof httpCall>>> {
   return httpCall(gateway.baseUrl, 'GET', '/auth/session', { bearer: accessToken });
 }
 
@@ -49,8 +58,16 @@ beforeAll(async () => {
   clock = createManualClock();
   const portA = await getFreePort();
   const portB = await getFreePort();
-  gatewayA = await startTestGateway(makeConfig({ port: portA, fakeBaseUrl: fake.baseUrl }), pool, clock);
-  gatewayB = await startTestGateway(makeConfig({ port: portB, fakeBaseUrl: fake.baseUrl }), pool, clock);
+  gatewayA = await startTestGateway(
+    makeConfig({ port: portA, fakeBaseUrl: fake.baseUrl }),
+    pool,
+    clock,
+  );
+  gatewayB = await startTestGateway(
+    makeConfig({ port: portB, fakeBaseUrl: fake.baseUrl }),
+    pool,
+    clock,
+  );
 });
 
 afterAll(async () => {
@@ -122,7 +139,11 @@ describe('access token', () => {
     expect(tokens['expiresInSec']).toBe(900);
     expect(typeof tokens['accessToken']).toBe('string');
     expect(restored.json['deptPath']).toBe('示例集团/研发部');
-    expect(restored.json['user']).toMatchObject({ userId: 'u-1001', status: 'active', deptIds: [7] });
+    expect(restored.json['user']).toMatchObject({
+      userId: 'u-1001',
+      status: 'active',
+      deptIds: [7],
+    });
 
     // 恢复签发的新 access token 立即可用，且原 refresh token 未被轮换
     const withNewAccess = await session(gatewayA, String(tokens['accessToken']));
@@ -132,7 +153,9 @@ describe('access token', () => {
   });
 
   it('refresh token 会话恢复在没有凭证时区分“不可达”与“无效”：无效返回 401', async () => {
-    const restored = await httpCall(gatewayA.baseUrl, 'GET', '/auth/session', { bearer: 'rt_not_a_real_token' });
+    const restored = await httpCall(gatewayA.baseUrl, 'GET', '/auth/session', {
+      bearer: 'rt_not_a_real_token',
+    });
     expect(restored.status).toBe(401);
     expect(restored.json['code']).toBe('AUTH-2008');
   });
@@ -175,7 +198,9 @@ describe('refresh 轮换与家族复用检测', () => {
       'SELECT revoked_at, revoked_reason FROM idp.refresh_families',
     );
     expect(family.rows[0]?.revoked_reason).toBe('refresh-replay');
-    const sessionRow = await pool.query<{ revoked_at: Date | null }>('SELECT revoked_at FROM idp.sessions');
+    const sessionRow = await pool.query<{ revoked_at: Date | null }>(
+      'SELECT revoked_at FROM idp.sessions',
+    );
     expect(sessionRow.rows[0]?.revoked_at).not.toBeNull();
   });
 
@@ -231,32 +256,50 @@ describe('多实例一致性（同库两实例）', () => {
     const deviceCode = String(created.json['deviceCode']);
     const userCode = String(created.json['userCode']);
 
-    const pollB = await httpCall(gatewayB.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const pollB = await httpCall(gatewayB.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(pollB.json['status']).toBe('pending');
 
     // B 写入的 last_polled_at 被 A 看到 → 立刻触发 slow_down，证明状态共享
-    const pollATooFast = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const pollATooFast = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(pollATooFast.status).toBe(429);
 
     clock.advance(LIMITS.pollIntervalSec * 1000);
-    const pollA = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const pollA = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(pollA.json['status']).toBe('pending');
 
     clock.advance(LIMITS.pollIntervalSec * 1000);
-    const pollBAgain = await httpCall(gatewayB.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const pollBAgain = await httpCall(gatewayB.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(pollBAgain.json['status']).toBe('pending');
 
-    const verify = await httpCall(gatewayA.baseUrl, 'GET', `/auth/device/verify?user_code=${userCode}`);
+    const verify = await httpCall(
+      gatewayA.baseUrl,
+      'GET',
+      `/auth/device/verify?user_code=${userCode}`,
+    );
     expect(verify.status).toBe(200);
-    const confirm = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/verify/confirm', { form: { user_code: userCode } });
+    const confirm = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/verify/confirm', {
+      form: { user_code: userCode },
+    });
     const authorize = await httpCall(fake.baseUrl, 'GET', confirm.location as string);
     const callback = await httpCall(gatewayA.baseUrl, 'GET', authorize.location as string);
     expect(callback.status).toBe(200);
 
     clock.advance(LIMITS.pollIntervalSec * 1000);
-    const authorizedOnB = await httpCall(gatewayB.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const authorizedOnB = await httpCall(gatewayB.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(authorizedOnB.json['status']).toBe('authorized');
-    const usedOnA = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const usedOnA = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(usedOnA.json['status']).toBe('used');
   });
 

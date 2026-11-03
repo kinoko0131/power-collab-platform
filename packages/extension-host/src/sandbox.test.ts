@@ -237,8 +237,15 @@ async function expectFailClosed(commandId: string, expected: RegExp): Promise<vo
 
 describe('process 代理不变量（B1–B3）', () => {
   it('B1 process.env 是冻结副本：不泄漏 ASTER_*，写入不触发 trap invariant', async () => {
-    const result = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-env-leak' });
-    const probe = result.result as { leaked: string[]; visible: string | null; writeError: string | null };
+    const result = await host.invoke({
+      packageId: 'pc.plugin.escape',
+      commandId: 'probe-env-leak',
+    });
+    const probe = result.result as {
+      leaked: string[];
+      visible: string | null;
+      writeError: string | null;
+    };
     expect(probe.leaked).toEqual([]);
     expect(probe.visible).toBeNull();
     // 固定行为：非严格模式静默无效或严格模式 TypeError，二者都允许，但不得是 Proxy invariant 报错
@@ -281,14 +288,20 @@ describe('池化复用（B4）', () => {
     const first = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-fs-reuse' });
     expect(first.result).toEqual({ ok: true, content: 'reuse-ok' });
     // 第二次必须复用同一 worker 与同一插件模块缓存，才复现原缺陷
-    const second = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-fs-reuse' });
+    const second = await host.invoke({
+      packageId: 'pc.plugin.escape',
+      commandId: 'probe-fs-reuse',
+    });
     expect(second.result).toEqual({ ok: true, content: 'reuse-ok' });
   });
 });
 
 describe('ESM 守卫不可被关闭（B5）', () => {
   it('module.constructor 与 import(node:module) 两条通道都无法注册新钩子', async () => {
-    const result = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-disable-hooks' });
+    const result = await host.invoke({
+      packageId: 'pc.plugin.escape',
+      commandId: 'probe-disable-hooks',
+    });
     const probe = result.result as {
       hooked: boolean;
       moduleImportBlocked: boolean;
@@ -324,9 +337,12 @@ describe('插件沙箱逃逸面', () => {
   it('越权拦截必须落 market.plugin.violation 审计', async () => {
     // 用显式 URL 越界探针：它走 violation()，携带 entry/attempted
     await expectFailClosed('probe-file-url-outside', /url-import/);
-    await vi.waitFor(() => {
-      expect(auditEvents.some((event) => event.action === 'market.plugin.violation')).toBe(true);
-    }, { timeout: 1_000 });
+    await vi.waitFor(
+      () => {
+        expect(auditEvents.some((event) => event.action === 'market.plugin.violation')).toBe(true);
+      },
+      { timeout: 1_000 },
+    );
     const violationEvent = auditEvents.find((event) => event.action === 'market.plugin.violation');
     expect(violationEvent?.result).toBe('deny');
     expect(violationEvent?.details?.['entry']).toBeDefined();
@@ -337,7 +353,10 @@ describe('插件沙箱逃逸面', () => {
   });
 
   it('file: 指向 lib 内的已安装模块可以导入', async () => {
-    const result = await host.invoke({ packageId: 'pc.plugin.escape', commandId: 'probe-file-url-inside' });
+    const result = await host.invoke({
+      packageId: 'pc.plugin.escape',
+      commandId: 'probe-file-url-inside',
+    });
     expect(result.result).toEqual({ ok: true, value: 'inside-ok' });
   });
 

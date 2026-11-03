@@ -40,7 +40,14 @@ const RULES = [
 ].map((rule) => ({ name: rule.name, regex: new RegExp(rule.source) }));
 
 // fixtures/mock 是合成测试夹具（如更新器签名用的临时密钥对），不是真实凭证
-const EXCLUDED_PREFIXES = ['node_modules/', 'docs/', 'reports/', 'legal-hold/', '.git/', 'fixtures/mock/'];
+const EXCLUDED_PREFIXES = [
+  'node_modules/',
+  'docs/',
+  'reports/',
+  'legal-hold/',
+  '.git/',
+  'fixtures/mock/',
+];
 const EXCLUDED_SUFFIXES = ['.lock'];
 
 function emit(payload) {

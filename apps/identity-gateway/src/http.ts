@@ -16,12 +16,7 @@ import type { DbPool } from './db.js';
 import type { Logger } from './logger.js';
 import type { DingtalkProvider } from './idp/dingtalk.js';
 import { AccessTokenError, verifyAccessToken } from './tokens.js';
-import {
-  AUTH_EXPIRED,
-  AUTH_INVALID_REQUEST,
-  AUTH_REVOKED,
-  GatewayError,
-} from './errors.js';
+import { AUTH_EXPIRED, AUTH_INVALID_REQUEST, AUTH_REVOKED, GatewayError } from './errors.js';
 import { loadActiveSession, type SessionRecord } from './sessions.js';
 
 export interface GatewayContext {
@@ -76,7 +71,10 @@ export function redirect(res: ServerResponse, location: string): void {
   res.end();
 }
 
-export async function readBody(req: IncomingMessage, limitBytes: number): Promise<Record<string, unknown>> {
+export async function readBody(
+  req: IncomingMessage,
+  limitBytes: number,
+): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -118,7 +116,10 @@ export function bearerToken(req: IncomingMessage): string | undefined {
 /**
  * access token 校验 = 签名/过期校验 + 会话吊销状态校验 + 身份字段绑定校验。
  */
-export async function authenticate(ctx: GatewayContext, req: IncomingMessage): Promise<SessionRecord> {
+export async function authenticate(
+  ctx: GatewayContext,
+  req: IncomingMessage,
+): Promise<SessionRecord> {
   const token = bearerToken(req);
   if (token === undefined) {
     throw new GatewayError(AUTH_REVOKED, '缺少 access token', 401);
@@ -128,18 +129,29 @@ export async function authenticate(ctx: GatewayContext, req: IncomingMessage): P
     payload = verifyAccessToken(token, ctx.config.signingKey, ctx.clock.now());
   } catch (error) {
     if (error instanceof AccessTokenError && error.reason === 'expired') {
-      throw new GatewayError(AUTH_EXPIRED, 'access token 已过期', 401, false, { reason: 'expired' });
+      throw new GatewayError(AUTH_EXPIRED, 'access token 已过期', 401, false, {
+        reason: 'expired',
+      });
     }
     throw new GatewayError(AUTH_REVOKED, 'access token 无效', 401);
   }
   const session = await loadActiveSession(ctx.pool, payload.sid, ctx.clock.now());
-  if (session.userId !== payload.uid || session.orgId !== payload.oid || session.deviceId !== payload.dev) {
+  if (
+    session.userId !== payload.uid ||
+    session.orgId !== payload.oid ||
+    session.deviceId !== payload.dev
+  ) {
     throw new GatewayError(AUTH_REVOKED, 'access token 与会话不匹配', 401);
   }
   return session;
 }
 
-async function dispatch(routes: readonly Route[], ctx: GatewayContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function dispatch(
+  routes: readonly Route[],
+  ctx: GatewayContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
   const traceId = randomUUID();
   const url = new URL(req.url ?? '/', 'http://gateway.local');
   const ip = req.socket.remoteAddress ?? 'unknown';
@@ -150,7 +162,12 @@ async function dispatch(routes: readonly Route[], ctx: GatewayContext, req: Inco
     return;
   }
   try {
-    await route.handler(ctx, req, res, { pathname: url.pathname, query: url.searchParams, ip, traceId });
+    await route.handler(ctx, req, res, {
+      pathname: url.pathname,
+      query: url.searchParams,
+      ip,
+      traceId,
+    });
     ctx.logger.info('http.request', {
       method: req.method,
       path: url.pathname,

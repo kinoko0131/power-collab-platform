@@ -341,7 +341,9 @@ describe('M3 错误码与 contracts 注册表对齐', () => {
     const providerOwned = ERROR_CODES.filter(
       (code) => code.startsWith('ASTER-MODEL-') && !HOST_OWNED.has(code),
     ).sort();
-    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toEqual(providerOwned);
+    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toEqual(
+      providerOwned,
+    );
     expect(modelledInSource.filter((code) => code.startsWith('ASTER-DEP-'))).toEqual([
       'ASTER-DEP-CREDENTIAL-MISSING',
     ]);

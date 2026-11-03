@@ -103,7 +103,10 @@ async function request(url: string, init: RequestInit, timeoutMs: number): Promi
   }
 }
 
-export function createDingtalkProvider(config: DingtalkConfig, timeoutMs: number): DingtalkProvider {
+export function createDingtalkProvider(
+  config: DingtalkConfig,
+  timeoutMs: number,
+): DingtalkProvider {
   const authUrl = (path: string): string => `${config.authBaseUrl.replace(/\/$/, '')}${path}`;
   const apiUrl = (path: string): string => `${config.apiBaseUrl.replace(/\/$/, '')}${path}`;
   const corpUrl = (path: string): string => `${config.corpBaseUrl.replace(/\/$/, '')}${path}`;
@@ -124,7 +127,12 @@ export function createDingtalkProvider(config: DingtalkConfig, timeoutMs: number
     exchangeUserCode: async (code) => {
       const raw = await postJson(
         apiUrl('/v1.0/oauth2/userAccessToken'),
-        { clientId: config.appKey, clientSecret: config.appSecret, code, grantType: 'authorization_code' },
+        {
+          clientId: config.appKey,
+          clientSecret: config.appSecret,
+          code,
+          grantType: 'authorization_code',
+        },
         timeoutMs,
       );
       const parsed = userTokenSchema.safeParse(raw);

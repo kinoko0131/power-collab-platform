@@ -79,26 +79,40 @@ describe('按身份与许可过滤市场内容', () => {
     ]);
 
     const pro = await login('u-1001');
-    const proPlugins = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', { bearer: pro.accessToken });
+    const proPlugins = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', {
+      bearer: pro.accessToken,
+    });
     expect(proPlugins.status).toBe(200);
-    expect(itemIds(proPlugins).sort()).toEqual(['pc.plugin.basic', 'pc.plugin.docs', 'pc.plugin.pro']);
+    expect(itemIds(proPlugins).sort()).toEqual([
+      'pc.plugin.basic',
+      'pc.plugin.docs',
+      'pc.plugin.pro',
+    ]);
 
-    const proSkills = await httpCall(gateway.baseUrl, 'GET', '/market/skills', { bearer: pro.accessToken });
+    const proSkills = await httpCall(gateway.baseUrl, 'GET', '/market/skills', {
+      bearer: pro.accessToken,
+    });
     expect(itemIds(proSkills).sort()).toEqual(['pc.skill.basic', 'pc.skill.review']);
 
     const basic = await login('u-1002');
-    const basicPlugins = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', { bearer: basic.accessToken });
+    const basicPlugins = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', {
+      bearer: basic.accessToken,
+    });
     expect(itemIds(basicPlugins)).toEqual(['pc.plugin.basic']);
     expect(basicPlugins.text).not.toContain('pc.plugin.pro');
     expect(basicPlugins.text).not.toContain('pc.plugin.docs');
 
-    const basicSkills = await httpCall(gateway.baseUrl, 'GET', '/market/skills', { bearer: basic.accessToken });
+    const basicSkills = await httpCall(gateway.baseUrl, 'GET', '/market/skills', {
+      bearer: basic.accessToken,
+    });
     expect(itemIds(basicSkills)).toEqual(['pc.skill.basic']);
     expect(basicSkills.text).not.toContain('pc.skill.review');
     expect(basicPlugins.json['total']).toBe(1);
 
     // 组织快照的 licenses 也只含「org 级 ∪ 当前请求者」，不得泄露其他成员许可
-    const basicSync = await httpCall(gateway.baseUrl, 'GET', '/org/sync/full', { bearer: basic.accessToken });
+    const basicSync = await httpCall(gateway.baseUrl, 'GET', '/org/sync/full', {
+      bearer: basic.accessToken,
+    });
     expect(basicSync.json['licenses']).not.toContain('license.pro');
     expect(basicSync.json['licenses']).not.toContain('license.docs');
   });
@@ -115,11 +129,15 @@ describe('按身份与许可过滤市场内容', () => {
     expect(loginResult.body['deptId']).toBe(7);
     expect(loginResult.body['deptPath']).toBe('示例集团/研发部');
 
-    const current = await httpCall(gateway.baseUrl, 'GET', '/auth/session', { bearer: loginResult.accessToken });
+    const current = await httpCall(gateway.baseUrl, 'GET', '/auth/session', {
+      bearer: loginResult.accessToken,
+    });
     expect(current.json['roles']).toEqual(['analyst']);
     expect(current.json['clearance']).toBe('L3');
 
-    const market = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', { bearer: loginResult.accessToken });
+    const market = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', {
+      bearer: loginResult.accessToken,
+    });
     const haystack = market.text + current.text + gateway.logs.join('\n');
     for (const secret of [
       'appSecret',
@@ -140,11 +158,15 @@ describe('按身份与许可过滤市场内容', () => {
       { orgId: ORG_ID, subjectType: 'user', subjectId: 'u-1001', licenseKey: 'license.pro' },
     ]);
     const loginResult = await login('u-1001');
-    const before = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', { bearer: loginResult.accessToken });
+    const before = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', {
+      bearer: loginResult.accessToken,
+    });
     expect(itemIds(before)).toContain('pc.plugin.pro');
 
     await pool.query('DELETE FROM idp.entitlements WHERE license_key = $1', ['license.pro']);
-    const after = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', { bearer: loginResult.accessToken });
+    const after = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', {
+      bearer: loginResult.accessToken,
+    });
     expect(itemIds(after)).not.toContain('pc.plugin.pro');
     expect(after.text).not.toContain('pc.plugin.pro');
   });
@@ -156,18 +178,31 @@ describe('组织全量同步', () => {
       { orgId: ORG_ID, subjectType: 'org', subjectId: ORG_ID, licenseKey: 'license.base' },
     ]);
     const loginResult = await login('u-1001');
-    const sync = await httpCall(gateway.baseUrl, 'GET', '/org/sync/full', { bearer: loginResult.accessToken });
+    const sync = await httpCall(gateway.baseUrl, 'GET', '/org/sync/full', {
+      bearer: loginResult.accessToken,
+    });
     expect(sync.status).toBe(200);
     expect(sync.json['orgId']).toBe(ORG_ID);
     expect(sync.json['requester']).toBe('u-1001');
     expect(String(sync.json['orgVersion'])).toMatch(/^[0-9a-f]{64}$/);
 
-    const departments = sync.json['departments'] as { deptId: number; name: string; parentId: number; path: string; order: number }[];
+    const departments = sync.json['departments'] as {
+      deptId: number;
+      name: string;
+      parentId: number;
+      path: string;
+      order: number;
+    }[];
     expect(departments.map((dept) => dept.deptId).sort()).toEqual([1, 7, 8]);
     expect(departments.find((dept) => dept.deptId === 7)?.path).toBe('示例集团/研发部');
     expect(departments.find((dept) => dept.deptId === 8)?.path).toBe('示例集团/研发部/运维组');
 
-    const members = sync.json['members'] as { userId: string; displayName: string; status: string; modifiedAt: number }[];
+    const members = sync.json['members'] as {
+      userId: string;
+      displayName: string;
+      status: string;
+      modifiedAt: number;
+    }[];
     expect(members.map((member) => member.userId).sort()).toEqual(['u-1001', 'u-1002']);
     expect(members.find((member) => member.userId === 'u-1001')?.displayName).toBe('张三');
     expect(members.every((member) => member.status === 'active')).toBe(true);
@@ -183,7 +218,9 @@ describe('组织全量同步', () => {
 describe('响应安全头', () => {
   it('令牌与市场响应禁止缓存，核对页禁止内联脚本以外的资源', async () => {
     const loginResult = await login('u-1001');
-    const market = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', { bearer: loginResult.accessToken });
+    const market = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', {
+      bearer: loginResult.accessToken,
+    });
     expect(market.headers.get('cache-control')).toBe('no-store');
     expect(market.headers.get('x-content-type-options')).toBe('nosniff');
     expect(market.headers.get('x-frame-options')).toBe('DENY');

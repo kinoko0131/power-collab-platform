@@ -10,7 +10,13 @@ import type { DbPool } from './db.js';
 import { createLogger, type Logger } from './logger.js';
 import { createDingtalkProvider, type DingtalkProvider } from './idp/dingtalk.js';
 import { LIMITS } from './config.js';
-import { createHttpServer, startHttpServer, stopHttpServer, type GatewayContext, type Route } from './http.js';
+import {
+  createHttpServer,
+  startHttpServer,
+  stopHttpServer,
+  type GatewayContext,
+  type Route,
+} from './http.js';
 import { sendJson } from './http.js';
 import {
   deviceCodeHandler,
@@ -37,7 +43,12 @@ export interface AppOptions {
 }
 
 const ROUTES: readonly Route[] = [
-  { method: 'GET', path: '/healthz', handler: async (ctx, _req, res) => sendJson(res, 200, { ok: true, mode: ctx.config.dingtalk.mode }) },
+  {
+    method: 'GET',
+    path: '/healthz',
+    handler: async (ctx, _req, res) =>
+      sendJson(res, 200, { ok: true, mode: ctx.config.dingtalk.mode }),
+  },
   { method: 'POST', path: '/auth/device/code', handler: deviceCodeHandler },
   { method: 'POST', path: '/auth/device/token', handler: deviceTokenHandler },
   { method: 'GET', path: '/auth/device/verify', handler: verifyPageHandler },
@@ -52,7 +63,11 @@ const ROUTES: readonly Route[] = [
   { method: 'GET', path: '/market/skills', handler: marketSkillsHandler },
 ];
 
-export function buildGateway(config: GatewayConfig, pool: DbPool, options: AppOptions = {}): GatewayApp {
+export function buildGateway(
+  config: GatewayConfig,
+  pool: DbPool,
+  options: AppOptions = {},
+): GatewayApp {
   const ctx: GatewayContext = {
     config,
     pool,

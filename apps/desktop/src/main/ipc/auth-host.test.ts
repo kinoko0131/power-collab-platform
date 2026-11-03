@@ -163,11 +163,9 @@ describe('M1 AuthService 装配', () => {
           reject(new DomainError('AUTH-2005'));
           return;
         }
-        options.signal?.addEventListener(
-          'abort',
-          () => reject(new DomainError('AUTH-2005')),
-          { once: true },
-        );
+        options.signal?.addEventListener('abort', () => reject(new DomainError('AUTH-2005')), {
+          once: true,
+        });
       });
       throw new Error('unreachable');
     });

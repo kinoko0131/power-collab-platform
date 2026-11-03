@@ -46,11 +46,17 @@ describe('loadConfig', () => {
   });
 
   it('缺少签名密钥直接失败', () => {
-    expectConfigError({ ...OK_ENV, IDP_TOKEN_SIGNING_KEY: undefined }, 'ASTER-DEP-CREDENTIAL-MISSING');
+    expectConfigError(
+      { ...OK_ENV, IDP_TOKEN_SIGNING_KEY: undefined },
+      'ASTER-DEP-CREDENTIAL-MISSING',
+    );
   });
 
   it('签名密钥过短直接失败', () => {
-    expectConfigError({ ...OK_ENV, IDP_TOKEN_SIGNING_KEY: 'short-key' }, 'ASTER-DEP-CREDENTIAL-MISSING');
+    expectConfigError(
+      { ...OK_ENV, IDP_TOKEN_SIGNING_KEY: 'short-key' },
+      'ASTER-DEP-CREDENTIAL-MISSING',
+    );
   });
 
   it('生产环境解析出 mock 触发 ASTER-DEP-MODE-ILLEGAL', () => {
@@ -132,7 +138,10 @@ describe('loadConfig', () => {
       }),
     );
     try {
-      expectConfigError({ ...OK_ENV, IDP_DEP_MANIFEST_PATH: manifestPath }, 'ASTER-DEP-MODE-ILLEGAL');
+      expectConfigError(
+        { ...OK_ENV, IDP_DEP_MANIFEST_PATH: manifestPath },
+        'ASTER-DEP-MODE-ILLEGAL',
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

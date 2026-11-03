@@ -108,7 +108,10 @@ export function resolveEnvironment(env: NodeJS.ProcessEnv): Environment {
  * 从清单解析模式；清单不存在时返回 undefined（由调用方按环境缺省）。
  * 硬性规则：manifest.modes 的 production/default 不得为 mock。
  */
-export function resolveManifestMode(environment: Environment, manifestPath: string): DepMode | undefined {
+export function resolveManifestMode(
+  environment: Environment,
+  manifestPath: string,
+): DepMode | undefined {
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -140,9 +143,15 @@ function resolveMode(environment: Environment, env: NodeJS.ProcessEnv): DepMode 
     environment,
     readEnv(env, 'IDP_DEP_MANIFEST_PATH') ?? 'config/external-deps.manifest.json',
   );
-  const mode = (explicit as DepMode | undefined) ?? fromManifest ?? (environment === 'production' ? 'real' : 'mock');
+  const mode =
+    (explicit as DepMode | undefined) ??
+    fromManifest ??
+    (environment === 'production' ? 'real' : 'mock');
   if (environment === 'production' && mode === 'mock') {
-    throw new ConfigError('ASTER-DEP-MODE-ILLEGAL', '生产环境禁止 mock 身份源，必须配置真实钉钉凭证');
+    throw new ConfigError(
+      'ASTER-DEP-MODE-ILLEGAL',
+      '生产环境禁止 mock 身份源，必须配置真实钉钉凭证',
+    );
   }
   return mode;
 }
@@ -152,7 +161,10 @@ function resolveDatabase(env: NodeJS.ProcessEnv): DatabaseConfig {
   if (connectionString !== undefined) return { connectionString, max: 10 };
   const host = readEnv(env, 'PGHOST');
   if (host === undefined) {
-    throw new ConfigError('ASTER-DEP-CREDENTIAL-MISSING', '缺少 IDP_DATABASE_URL / DATABASE_URL / PGHOST');
+    throw new ConfigError(
+      'ASTER-DEP-CREDENTIAL-MISSING',
+      '缺少 IDP_DATABASE_URL / DATABASE_URL / PGHOST',
+    );
   }
   return {
     host,
@@ -178,7 +190,10 @@ function resolveSigningKey(env: NodeJS.ProcessEnv): Buffer {
 function resolvePublicBaseUrl(environment: Environment, env: NodeJS.ProcessEnv): string {
   const raw = readEnv(env, 'IDP_PUBLIC_BASE_URL');
   if (raw === undefined) {
-    throw new ConfigError('ASTER-DEP-CREDENTIAL-MISSING', '缺少 IDP_PUBLIC_BASE_URL（钉钉回调必须由服务端公网地址接收）');
+    throw new ConfigError(
+      'ASTER-DEP-CREDENTIAL-MISSING',
+      '缺少 IDP_PUBLIC_BASE_URL（钉钉回调必须由服务端公网地址接收）',
+    );
   }
   let url: URL;
   try {
@@ -209,7 +224,9 @@ function resolveDingtalk(environment: Environment, env: NodeJS.ProcessEnv): Ding
   const appKey =
     readEnv(env, 'ASTER_DEP_IDP_DINGTALK_APP_ID') ?? readEnv(env, 'IDP_DINGTALK_APP_KEY') ?? '';
   const appSecret =
-    readEnv(env, 'ASTER_DEP_IDP_DINGTALK_APP_SECRET') ?? readEnv(env, 'IDP_DINGTALK_APP_SECRET') ?? '';
+    readEnv(env, 'ASTER_DEP_IDP_DINGTALK_APP_SECRET') ??
+    readEnv(env, 'IDP_DINGTALK_APP_SECRET') ??
+    '';
   if (mode === 'real' && (appKey === '' || appSecret === '')) {
     throw new ConfigError('ASTER-DEP-CREDENTIAL-MISSING', 'real 模式缺少钉钉 AppKey/AppSecret');
   }
@@ -230,7 +247,9 @@ function resolveDingtalk(environment: Environment, env: NodeJS.ProcessEnv): Ding
       : REAL_ENDPOINTS;
   if (
     mode === 'mock' &&
-    (baseUrls.authBaseUrl === undefined || baseUrls.apiBaseUrl === undefined || baseUrls.corpBaseUrl === undefined)
+    (baseUrls.authBaseUrl === undefined ||
+      baseUrls.apiBaseUrl === undefined ||
+      baseUrls.corpBaseUrl === undefined)
   ) {
     throw new ConfigError(
       'ASTER-DEP-CONTRACT-MISMATCH',

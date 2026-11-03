@@ -13,7 +13,12 @@ import { createLogger } from './logger.js';
 
 const migrationsDir = fileURLToPath(new URL('../migrations/', import.meta.url));
 
-function describeDatabase(connection: { connectionString?: string; host?: string; port?: number; database?: string }): string {
+function describeDatabase(connection: {
+  connectionString?: string;
+  host?: string;
+  port?: number;
+  database?: string;
+}): string {
   if (connection.connectionString !== undefined) {
     try {
       const url = new URL(connection.connectionString);

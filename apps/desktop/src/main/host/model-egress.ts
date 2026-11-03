@@ -75,7 +75,10 @@ export function isHostAllowed(
 }
 
 /** 主进程按打包态判定 profile；显式环境变量可覆盖（仅用于运维排障） */
-export function resolveModelProfile(isPackaged: boolean, env: NodeJS.ProcessEnv = process.env): ModelProfile {
+export function resolveModelProfile(
+  isPackaged: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): ModelProfile {
   const override = env['ASTER_MODEL_PROFILE']?.trim().toLowerCase();
   if (override === 'production' || override === 'dev') return override;
   return isPackaged ? 'production' : 'dev';

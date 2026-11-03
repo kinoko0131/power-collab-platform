@@ -203,9 +203,12 @@ function currentInvokeKey() {
 /** 所有读取都带一次性的 invokeId；main 侧按 invoke 重算授权与审计 */
 function makeFsProxy() {
   const readFile = (filePath) =>
-    callMain({ type: 'fs', op: 'readFile', invokeId: currentInvokeKey(), path: String(filePath) }).then(
-      (data) => Buffer.from(data.base64, 'base64'),
-    );
+    callMain({
+      type: 'fs',
+      op: 'readFile',
+      invokeId: currentInvokeKey(),
+      path: String(filePath),
+    }).then((data) => Buffer.from(data.base64, 'base64'));
   const stat = (filePath) =>
     callMain({ type: 'fs', op: 'stat', invokeId: currentInvokeKey(), path: String(filePath) });
   const lstat = (filePath) =>

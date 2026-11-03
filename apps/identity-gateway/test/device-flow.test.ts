@@ -29,13 +29,20 @@ let fake: TestFake;
 let gateway: TestGateway;
 let clock: ManualClock;
 
-const USER_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
+const USER_CODE_PATTERN =
+  /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
 
-async function createCode(deviceId = 'dev-flow'): Promise<{ deviceCode: string; userCode: string; reply: Awaited<ReturnType<typeof httpCall>> }> {
+async function createCode(
+  deviceId = 'dev-flow',
+): Promise<{ deviceCode: string; userCode: string; reply: Awaited<ReturnType<typeof httpCall>> }> {
   const reply = await httpCall(gateway.baseUrl, 'POST', '/auth/device/code', {
     json: { deviceId, deviceName: '测试设备', appVersion: '0.1.0' },
   });
-  return { deviceCode: String(reply.json['deviceCode']), userCode: String(reply.json['userCode']), reply };
+  return {
+    deviceCode: String(reply.json['deviceCode']),
+    userCode: String(reply.json['userCode']),
+    reply,
+  };
 }
 
 beforeAll(async () => {
@@ -78,7 +85,9 @@ describe('设备码创建', () => {
   });
 
   it('请求体非法返回 AUTH-2001', async () => {
-    const reply = await httpCall(gateway.baseUrl, 'POST', '/auth/device/code', { json: { deviceId: '' } });
+    const reply = await httpCall(gateway.baseUrl, 'POST', '/auth/device/code', {
+      json: { deviceId: '' },
+    });
     expect(reply.status).toBe(400);
     expect(reply.json['code']).toBe('AUTH-2001');
   });
@@ -116,7 +125,10 @@ describe('核对页', () => {
 
   it('未知核对码统一返回 AUTH-2003，不区分不存在与格式错误', async () => {
     for (const code of ['ZZZZ-ZZZZ', 'ABCD1234', '']) {
-      const target = code === '' ? '/auth/device/verify' : `/auth/device/verify?user_code=${encodeURIComponent(code)}`;
+      const target =
+        code === ''
+          ? '/auth/device/verify'
+          : `/auth/device/verify?user_code=${encodeURIComponent(code)}`;
       const reply = await httpCall(gateway.baseUrl, 'GET', target);
       // 空参数渲染手输表单，其余非法码渲染 400 状态页
       expect(reply.status).toBe(code === '' ? 200 : 400);
@@ -149,16 +161,22 @@ describe('轮询状态机', () => {
 
   it('pending → slow_down → 间隔后可再次 pending', async () => {
     const { deviceCode } = await createCode();
-    const first = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const first = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(first.json['status']).toBe('pending');
 
-    const tooFast = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const tooFast = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(tooFast.status).toBe(429);
     expect(tooFast.json['status']).toBe('slow_down');
     expect(tooFast.json['interval']).toBe(LIMITS.pollIntervalSec);
 
     clock.advance(LIMITS.pollIntervalSec * 1000);
-    const again = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const again = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(again.json['status']).toBe('pending');
   });
 
@@ -169,7 +187,9 @@ describe('轮询状态机', () => {
     expect(login.body['deviceCode']).toBeUndefined();
     expect(JSON.stringify(login.body)).not.toContain(login.deviceCode);
 
-    const second = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode: login.deviceCode } });
+    const second = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode: login.deviceCode },
+    });
     expect(second.json['status']).toBe('used');
     expect(second.json['tokens']).toBeUndefined();
 
@@ -182,9 +202,13 @@ describe('轮询状态机', () => {
 
   it('拒绝授权后轮询返回 denied，且不签发令牌', async () => {
     const { deviceCode, userCode } = await createCode();
-    const deny = await httpCall(gateway.baseUrl, 'POST', '/auth/device/verify/deny', { form: { user_code: userCode } });
+    const deny = await httpCall(gateway.baseUrl, 'POST', '/auth/device/verify/deny', {
+      form: { user_code: userCode },
+    });
     expect(deny.status).toBe(200);
-    const polled = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const polled = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(polled.json['status']).toBe('denied');
     expect(polled.json['tokens']).toBeUndefined();
   });
@@ -192,14 +216,20 @@ describe('轮询状态机', () => {
   it('超过 5 分钟 TTL 后返回 expired', async () => {
     const { deviceCode } = await createCode();
     clock.advance((LIMITS.deviceTtlSec + 1) * 1000);
-    const polled = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', { json: { deviceCode } });
+    const polled = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', {
+      json: { deviceCode },
+    });
     expect(polled.json['status']).toBe('expired');
   });
 
   it('过期事务的核对页返回 410', async () => {
     const { userCode } = await createCode();
     clock.advance((LIMITS.deviceTtlSec + 1) * 1000);
-    const page = await httpCall(gateway.baseUrl, 'GET', `/auth/device/verify?user_code=${userCode}`);
+    const page = await httpCall(
+      gateway.baseUrl,
+      'GET',
+      `/auth/device/verify?user_code=${userCode}`,
+    );
     expect(page.status).toBe(410);
   });
 });

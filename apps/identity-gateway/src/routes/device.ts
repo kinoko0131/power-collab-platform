@@ -6,14 +6,33 @@
 import { z } from 'zod';
 import type { ServerResponse } from 'node:http';
 import { LIMITS } from '../config.js';
-import { pollDevice, createDeviceTransaction, findByUserCode, registerVerifyAttempt, markDenied, markAuthorized, consumeOAuthState } from '../devices.js';
-import { AUTH_EXPIRED, AUTH_INVALID_REQUEST, AUTH_ORG_DENIED, AUTH_VERIFY_FAILED, GatewayError } from '../errors.js';
+import {
+  pollDevice,
+  createDeviceTransaction,
+  findByUserCode,
+  registerVerifyAttempt,
+  markDenied,
+  markAuthorized,
+  consumeOAuthState,
+} from '../devices.js';
+import {
+  AUTH_EXPIRED,
+  AUTH_INVALID_REQUEST,
+  AUTH_ORG_DENIED,
+  AUTH_VERIFY_FAILED,
+  GatewayError,
+} from '../errors.js';
 import type { GatewayContext, RouteHandler } from '../http.js';
 import { readBody, redirect, sendHtml, sendJson } from '../http.js';
 import { findMemberByUnionId, resolveIdentity, syncOrgSnapshot } from '../org.js';
 import { createSession } from '../sessions.js';
 import { issueAccessToken } from '../tokens.js';
-import { renderCallbackSuccess, renderConfirmPage, renderStatusPage, renderVerifyForm } from '../pages.js';
+import {
+  renderCallbackSuccess,
+  renderConfirmPage,
+  renderStatusPage,
+  renderVerifyForm,
+} from '../pages.js';
 import { consumeRateLimit } from '../rate-limit.js';
 
 const codeRequestSchema = z.object({
@@ -88,7 +107,11 @@ export const deviceTokenHandler: RouteHandler = async (ctx, req, res, meta) => {
     }
     throw error;
   }
-  if (polled.status !== 'authorized' || polled.identity === undefined || polled.deviceId === undefined) {
+  if (
+    polled.status !== 'authorized' ||
+    polled.identity === undefined ||
+    polled.deviceId === undefined
+  ) {
     sendPoll(res, polled.status, { interval: polled.intervalSec });
     return;
   }
@@ -154,7 +177,10 @@ export const verifyPageHandler: RouteHandler = async (ctx, req, res, meta) => {
   }
 };
 
-async function readUserCode(ctx: GatewayContext, req: import('node:http').IncomingMessage): Promise<string> {
+async function readUserCode(
+  ctx: GatewayContext,
+  req: import('node:http').IncomingMessage,
+): Promise<string> {
   const body = await readBody(req, LIMITS.bodyLimitBytes);
   const value = body['user_code'];
   if (typeof value !== 'string' || value.trim() === '') {

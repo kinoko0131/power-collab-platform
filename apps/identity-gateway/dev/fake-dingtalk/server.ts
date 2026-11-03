@@ -123,7 +123,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     issuedCodes.delete(code);
     const accessToken = `uat_${randomUUID()}`;
     userTokens.set(accessToken, userId);
-    json(res, 200, { accessToken, refreshToken: `frt_${randomUUID()}`, expireIn: 7200, corpId: fixture.corpId });
+    json(res, 200, {
+      accessToken,
+      refreshToken: `frt_${randomUUID()}`,
+      expireIn: 7200,
+      corpId: fixture.corpId,
+    });
     return;
   }
   if (req.method === 'GET' && url.pathname === '/v1.0/contact/users/me') {
@@ -134,7 +139,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return;
     }
     const user = userById(userId);
-    json(res, 200, { nick: user.name, unionId: user.unionid, openId: `open-${user.userid}`, avatarUrl: '' });
+    json(res, 200, {
+      nick: user.name,
+      unionId: user.unionid,
+      openId: `open-${user.userid}`,
+      avatarUrl: '',
+    });
     return;
   }
   if (req.method === 'POST' && url.pathname === '/v1.0/oauth2/accessToken') {
@@ -161,10 +171,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
 const port = Number(process.env['FAKE_DINGTALK_PORT'] ?? '4319');
 const host = process.env['FAKE_DINGTALK_HOST'] ?? '127.0.0.1';
-const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isMain =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const server = createFakeDingtalkServer();
   server.listen(port, host, () => {
-    process.stdout.write(`fake-dingtalk 已启动：http://${host}:${port}（默认用户 ${currentUserId}）\n`);
+    process.stdout.write(
+      `fake-dingtalk 已启动：http://${host}:${port}（默认用户 ${currentUserId}）\n`,
+    );
   });
 }

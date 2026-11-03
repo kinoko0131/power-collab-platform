@@ -43,7 +43,9 @@ export async function getFreePort(): Promise<number> {
   const server = createNetServer();
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
   const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
   return port;
 }
 
@@ -205,15 +207,24 @@ export async function loginViaDeviceFlow(
   if (created.status !== 200) throw new Error(`设备码创建失败：${created.status}`);
   const deviceCode = String(created.json['deviceCode']);
   const userCode = String(created.json['userCode']);
-  const verify = await httpCall(gatewayBase, 'GET', `/auth/device/verify?user_code=${encodeURIComponent(userCode)}`);
+  const verify = await httpCall(
+    gatewayBase,
+    'GET',
+    `/auth/device/verify?user_code=${encodeURIComponent(userCode)}`,
+  );
   if (verify.status !== 200) throw new Error(`核对页失败：${verify.status}`);
-  const confirm = await httpCall(gatewayBase, 'POST', '/auth/device/verify/confirm', { form: { user_code: userCode } });
+  const confirm = await httpCall(gatewayBase, 'POST', '/auth/device/verify/confirm', {
+    form: { user_code: userCode },
+  });
   if (confirm.status !== 302 || confirm.location === undefined) throw new Error('确认未跳转');
   const authorize = await httpCall(fakeBase, 'GET', confirm.location);
   if (authorize.status !== 302 || authorize.location === undefined) throw new Error('假钉钉未回调');
   const callback = await httpCall(gatewayBase, 'GET', authorize.location);
-  if (callback.status !== 200) throw new Error(`回调失败：${callback.status} ${callback.text.slice(0, 80)}`);
-  const polled = await httpCall(gatewayBase, 'POST', '/auth/device/token', { json: { deviceCode } });
+  if (callback.status !== 200)
+    throw new Error(`回调失败：${callback.status} ${callback.text.slice(0, 80)}`);
+  const polled = await httpCall(gatewayBase, 'POST', '/auth/device/token', {
+    json: { deviceCode },
+  });
   const tokens = polled.json['tokens'] as Record<string, unknown> | undefined;
   if (polled.status !== 200 || polled.json['status'] !== 'authorized' || tokens === undefined) {
     throw new Error(`轮询未授权：${polled.status} ${polled.text.slice(0, 120)}`);
@@ -231,7 +242,12 @@ export async function loginViaDeviceFlow(
 
 export async function seedEntitlements(
   pool: DbPool,
-  rows: readonly { orgId: string; subjectType: 'org' | 'user'; subjectId: string; licenseKey: string }[],
+  rows: readonly {
+    orgId: string;
+    subjectType: 'org' | 'user';
+    subjectId: string;
+    licenseKey: string;
+  }[],
 ): Promise<void> {
   for (const row of rows) {
     await pool.query(

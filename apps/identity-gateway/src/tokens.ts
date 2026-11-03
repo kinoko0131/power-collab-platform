@@ -67,7 +67,9 @@ export function generateUserCode(random: (size: number) => Buffer = randomBytes)
 /** 大小写不敏感，仅接受 ABCD-1234 形制 */
 export function normalizeUserCode(input: string): string | undefined {
   const normalized = input.trim().toUpperCase();
-  return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/.test(normalized)
+  return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/.test(
+    normalized,
+  )
     ? normalized
     : undefined;
 }
@@ -80,7 +82,10 @@ function sign(versionAndPayload: string, key: Buffer): string {
   return createHmac('sha256', key).update(versionAndPayload).digest('base64url');
 }
 
-export function issueAccessToken(input: AccessTokenInput): { token: string; payload: AccessTokenPayload } {
+export function issueAccessToken(input: AccessTokenInput): {
+  token: string;
+  payload: AccessTokenPayload;
+} {
   const iat = Math.floor(input.now.getTime() / 1000);
   const payload: AccessTokenPayload = {
     sid: input.sessionId,
@@ -109,7 +114,9 @@ export function verifyAccessToken(token: string, key: Buffer, now: Date): Access
   }
   let payload: AccessTokenPayload;
   try {
-    payload = JSON.parse(Buffer.from(parts[1] ?? '', 'base64url').toString('utf8')) as AccessTokenPayload;
+    payload = JSON.parse(
+      Buffer.from(parts[1] ?? '', 'base64url').toString('utf8'),
+    ) as AccessTokenPayload;
   } catch {
     throw new AccessTokenError('invalid');
   }

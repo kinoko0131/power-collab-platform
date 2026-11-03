@@ -38,9 +38,13 @@ const MAX_DEPTH = 4;
  * 上游失败统一转换为 ORG-3001（保留 retryable），避免把网关错误码泄露给客户端。
  */
 export async function syncOrgSnapshot(pool: DbPool, input: SyncOrgInput): Promise<string> {
-  const departments: { deptId: number; name: string; parentId: number; path: string; order: number }[] = [
-    { deptId: 1, name: input.orgName, parentId: 0, path: input.orgName, order: 0 },
-  ];
+  const departments: {
+    deptId: number;
+    name: string;
+    parentId: number;
+    path: string;
+    order: number;
+  }[] = [{ deptId: 1, name: input.orgName, parentId: 0, path: input.orgName, order: 0 }];
   const queue: { deptId: number; path: string; depth: number }[] = [
     { deptId: 1, path: input.orgName, depth: 0 },
   ];
@@ -74,7 +78,12 @@ export async function syncOrgSnapshot(pool: DbPool, input: SyncOrgInput): Promis
   }
 
   const orgVersion = createHash('sha256')
-    .update(departments.map((dept) => dept.deptId).sort((a, b) => a - b).join(','))
+    .update(
+      departments
+        .map((dept) => dept.deptId)
+        .sort((a, b) => a - b)
+        .join(','),
+    )
     .update('|')
     .update([...members.keys()].sort().join(','))
     .digest('hex');
@@ -162,13 +171,16 @@ export async function loadEntitlements(
 /**
  * 由数据库快照解析登录身份；成员不存在或已停用直接拒绝，不签发令牌。
  */
-export async function resolveIdentity(pool: DbPool, input: {
-  orgId: string;
-  orgName: string;
-  userId: string;
-  unionId: string;
-  nick: string;
-}): Promise<FrozenIdentity> {
+export async function resolveIdentity(
+  pool: DbPool,
+  input: {
+    orgId: string;
+    orgName: string;
+    userId: string;
+    unionId: string;
+    nick: string;
+  },
+): Promise<FrozenIdentity> {
   const member = await pool.query<MemberRow>(
     `SELECT user_id, union_id, display_name, title, dept_ids, status
      FROM idp.members WHERE org_id = $1 AND user_id = $2`,
@@ -190,8 +202,11 @@ export async function resolveIdentity(pool: DbPool, input: {
   const deptPath = dept.rows[0]?.path ?? input.orgName;
   const entitlements = await loadEntitlements(pool, input.orgId, input.userId);
   const licenses = entitlements.map((item) => item.license_key);
-  const roles = licenses.filter((key) => key.startsWith('role.')).map((key) => key.slice('role.'.length));
-  const clearance = licenses.find((key) => key.startsWith('clearance.'))?.slice('clearance.'.length) ?? 'L1';
+  const roles = licenses
+    .filter((key) => key.startsWith('role.'))
+    .map((key) => key.slice('role.'.length));
+  const clearance =
+    licenses.find((key) => key.startsWith('clearance.'))?.slice('clearance.'.length) ?? 'L1';
   return {
     user: {
       userId: row.user_id,
@@ -246,9 +261,10 @@ export async function loadOrgSnapshot(
     parent_id: string;
     path: string;
     order_index: number;
-  }>('SELECT dept_id, name, parent_id, path, order_index FROM idp.departments WHERE org_id = $1 ORDER BY path', [
-    orgId,
-  ]);
+  }>(
+    'SELECT dept_id, name, parent_id, path, order_index FROM idp.departments WHERE org_id = $1 ORDER BY path',
+    [orgId],
+  );
   const members = await pool.query<MemberRow>(
     `SELECT user_id, union_id, display_name, title, dept_ids, status
      FROM idp.members WHERE org_id = $1 ORDER BY user_id`,

@@ -12,7 +12,12 @@
 import { randomUUID } from 'node:crypto';
 import type { DbPool } from './db.js';
 import type { FrozenIdentity } from './identity-types.js';
-import { AUTH_DEVICE_LOCKED, AUTH_RATE_LIMITED, AUTH_VERIFY_FAILED, GatewayError } from './errors.js';
+import {
+  AUTH_DEVICE_LOCKED,
+  AUTH_RATE_LIMITED,
+  AUTH_VERIFY_FAILED,
+  GatewayError,
+} from './errors.js';
 import { LIMITS } from './config.js';
 import { generateUserCode, normalizeUserCode, randomToken, sha256Hex } from './tokens.js';
 
@@ -65,7 +70,10 @@ const COLUMNS = `id, device_code_hash, user_code, device_id, device_name, status
 /**
  * 创建设备事务。user_code 冲突时重试（唯一约束兜底），最多 5 次。
  */
-export async function createDeviceTransaction(pool: DbPool, input: CreateDeviceInput): Promise<CreatedDevice> {
+export async function createDeviceTransaction(
+  pool: DbPool,
+  input: CreateDeviceInput,
+): Promise<CreatedDevice> {
   const deviceCode = randomToken('dc_');
   const hash = sha256Hex(deviceCode);
   const expiresAt = new Date(input.now.getTime() + LIMITS.deviceTtlSec * 1000);
@@ -122,7 +130,11 @@ export interface VerifyTarget {
  * 按核对码查找事务（大小写不敏感）。
  * 未知码统一返回 AUTH-2003，不区分“格式错误”与“不存在”，减少枚举信号。
  */
-export async function findByUserCode(pool: DbPool, rawCode: string, now: Date): Promise<VerifyTarget> {
+export async function findByUserCode(
+  pool: DbPool,
+  rawCode: string,
+  now: Date,
+): Promise<VerifyTarget> {
   const normalized = normalizeUserCode(rawCode);
   if (normalized === undefined) {
     throw new GatewayError(AUTH_VERIFY_FAILED, '核对码无效或已过期', 400);
@@ -189,7 +201,11 @@ export async function markDenied(pool: DbPool, transactionId: string, now: Date)
 /**
  * 消费 OAuth state：一次性使用，绑定到设备事务；过期或已用直接拒绝。
  */
-export async function consumeOAuthState(pool: DbPool, state: string, now: Date): Promise<DeviceRow> {
+export async function consumeOAuthState(
+  pool: DbPool,
+  state: string,
+  now: Date,
+): Promise<DeviceRow> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -269,18 +285,32 @@ export async function pollDevice(
         [row.id, now],
       );
       await client.query('COMMIT');
-      return { status: 'authorized', identity: row.identity, deviceId: row.device_id, intervalSec: row.interval_sec };
+      return {
+        status: 'authorized',
+        identity: row.identity,
+        deviceId: row.device_id,
+        intervalSec: row.interval_sec,
+      };
     }
-    const elapsed = row.last_polled_at === null ? Number.POSITIVE_INFINITY : now.getTime() - row.last_polled_at.getTime();
+    const elapsed =
+      row.last_polled_at === null
+        ? Number.POSITIVE_INFINITY
+        : now.getTime() - row.last_polled_at.getTime();
     if (elapsed < row.interval_sec * 1000) {
-      await client.query('UPDATE idp.device_transactions SET last_polled_at = $2 WHERE id = $1', [row.id, now]);
+      await client.query('UPDATE idp.device_transactions SET last_polled_at = $2 WHERE id = $1', [
+        row.id,
+        now,
+      ]);
       await client.query('COMMIT');
       throw new GatewayError(AUTH_RATE_LIMITED, '轮询过快', 429, true, {
         status: 'slow_down',
         interval: row.interval_sec,
       });
     }
-    await client.query('UPDATE idp.device_transactions SET last_polled_at = $2 WHERE id = $1', [row.id, now]);
+    await client.query('UPDATE idp.device_transactions SET last_polled_at = $2 WHERE id = $1', [
+      row.id,
+      now,
+    ]);
     await client.query('COMMIT');
     return { status: 'pending', intervalSec: row.interval_sec };
   } catch (error) {

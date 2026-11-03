@@ -93,7 +93,13 @@ export async function createSession(
   }
 }
 
-async function revokeFamily(client: DbClient, familyId: string, sessionId: string, reason: string, now: Date): Promise<void> {
+async function revokeFamily(
+  client: DbClient,
+  familyId: string,
+  sessionId: string,
+  reason: string,
+  now: Date,
+): Promise<void> {
   await client.query(
     `UPDATE idp.refresh_families SET revoked_at = $2, revoked_reason = $3
      WHERE id = $1 AND revoked_at IS NULL`,
@@ -142,7 +148,9 @@ export async function rotateRefresh(
     const token = found.rows[0];
     if (token === undefined) {
       await client.query('COMMIT');
-      throw new GatewayError(AUTH_REVOKED, 'refresh token 无效', 401, false, { reason: 'unknown-token' });
+      throw new GatewayError(AUTH_REVOKED, 'refresh token 无效', 401, false, {
+        reason: 'unknown-token',
+      });
     }
     const session = await client.query<SessionRow>(
       'SELECT id, user_id, org_id, device_id, identity, created_at, last_seen_at, expires_at, revoked_at FROM idp.sessions WHERE id = $1 FOR UPDATE',
@@ -161,9 +169,15 @@ export async function rotateRefresh(
     if (replay) {
       await revokeFamily(client, token.family_id, token.session_id, 'refresh-replay', now);
       await client.query('COMMIT');
-      throw new GatewayError(AUTH_REVOKED, '检测到 refresh 重放，家族已撤销，请重新登录', 401, false, {
-        reason: 'refresh-replay',
-      });
+      throw new GatewayError(
+        AUTH_REVOKED,
+        '检测到 refresh 重放，家族已撤销，请重新登录',
+        401,
+        false,
+        {
+          reason: 'refresh-replay',
+        },
+      );
     }
     const nextRefresh = randomToken('rt_');
     const nextExpires = new Date(now.getTime() + LIMITS.refreshTokenTtlSec * 1000);
@@ -177,7 +191,10 @@ export async function rotateRefresh(
       'UPDATE idp.refresh_tokens SET retired_at = $2, replaced_by = $3 WHERE token_hash = $1',
       [hash, now, newId],
     );
-    await client.query('UPDATE idp.sessions SET last_seen_at = $2 WHERE id = $1', [token.session_id, now]);
+    await client.query('UPDATE idp.sessions SET last_seen_at = $2 WHERE id = $1', [
+      token.session_id,
+      now,
+    ]);
     await client.query('COMMIT');
     return {
       sessionId: token.session_id,
@@ -197,7 +214,11 @@ export async function rotateRefresh(
 }
 
 /** 登出：按 refresh token 定位家族并彻底吊销；未知 token 视为幂等成功 */
-export async function revokeByRefreshToken(pool: DbPool, refreshToken: string, now: Date): Promise<boolean> {
+export async function revokeByRefreshToken(
+  pool: DbPool,
+  refreshToken: string,
+  now: Date,
+): Promise<boolean> {
   const hash = sha256Hex(refreshToken);
   const client = await pool.connect();
   try {
@@ -224,7 +245,11 @@ export async function revokeByRefreshToken(pool: DbPool, refreshToken: string, n
 }
 
 /** 携带 access token 登出：按 session 吊销全部家族 */
-export async function revokeBySessionId(pool: DbPool, sessionId: string, now: Date): Promise<boolean> {
+export async function revokeBySessionId(
+  pool: DbPool,
+  sessionId: string,
+  now: Date,
+): Promise<boolean> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -250,7 +275,11 @@ export async function revokeBySessionId(pool: DbPool, sessionId: string, now: Da
 }
 
 /** 会话恢复：签名有效之外，还必须确认会话未被吊销 */
-export async function loadActiveSession(pool: DbPool, sessionId: string, now: Date): Promise<SessionRecord> {
+export async function loadActiveSession(
+  pool: DbPool,
+  sessionId: string,
+  now: Date,
+): Promise<SessionRecord> {
   const result = await pool.query<SessionRow>(
     `SELECT id, user_id, org_id, device_id, identity, created_at, last_seen_at, expires_at, revoked_at
      FROM idp.sessions WHERE id = $1`,
@@ -302,14 +331,15 @@ export async function loadSessionByRefreshToken(
       [hash],
     );
     const token = found.rows[0];
-    const session = token === undefined
-      ? undefined
-      : (
-          await client.query<SessionRow>(
-            'SELECT id, user_id, org_id, device_id, identity, created_at, last_seen_at, expires_at, revoked_at FROM idp.sessions WHERE id = $1 FOR UPDATE',
-            [token.session_id],
-          )
-        ).rows[0];
+    const session =
+      token === undefined
+        ? undefined
+        : (
+            await client.query<SessionRow>(
+              'SELECT id, user_id, org_id, device_id, identity, created_at, last_seen_at, expires_at, revoked_at FROM idp.sessions WHERE id = $1 FOR UPDATE',
+              [token.session_id],
+            )
+          ).rows[0];
     const sessionRow = session;
     const invalid =
       token === undefined ||
@@ -324,7 +354,10 @@ export async function loadSessionByRefreshToken(
       await client.query('COMMIT');
       throw new GatewayError(AUTH_REVOKED, '会话已失效，请重新登录', 401);
     }
-    await client.query('UPDATE idp.sessions SET last_seen_at = $2 WHERE id = $1', [sessionRow.id, now]);
+    await client.query('UPDATE idp.sessions SET last_seen_at = $2 WHERE id = $1', [
+      sessionRow.id,
+      now,
+    ]);
     await client.query('COMMIT');
     return {
       refreshToken,

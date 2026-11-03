@@ -70,7 +70,9 @@ async function call(
     parsed = {};
   }
   const location = response.headers.get('location');
-  return location === null ? { status: response.status, body: parsed, text } : { status: response.status, body: parsed, text, location };
+  return location === null
+    ? { status: response.status, body: parsed, text }
+    : { status: response.status, body: parsed, text, location };
 }
 
 async function waitFor(url: string, attempts = 40): Promise<void> {
@@ -95,7 +97,10 @@ interface LoginResult {
 }
 
 async function loginWithFakeDingtalk(fakeUserId: string): Promise<LoginResult> {
-  await call('POST', '/__fake/user', { json: { userId: fakeUserId }, base: `http://127.0.0.1:${FAKE_PORT}` });
+  await call('POST', '/__fake/user', {
+    json: { userId: fakeUserId },
+    base: `http://127.0.0.1:${FAKE_PORT}`,
+  });
 
   const created = await call('POST', '/auth/device/code', {
     json: { deviceId: `demo-device-${fakeUserId}`, deviceName: '演示设备', appVersion: '0.1.0' },
@@ -104,21 +109,41 @@ async function loginWithFakeDingtalk(fakeUserId: string): Promise<LoginResult> {
   const deviceCode = String(created.body['deviceCode']);
   const userCode = String(created.body['userCode']);
 
-  const verify = await call('GET', `/auth/device/verify?user_code=${encodeURIComponent(userCode.toLowerCase())}`);
-  check(`[${fakeUserId}] 核对页可访问且展示核对码（大小写不敏感）`, verify.status === 200 && verify.text.includes(userCode));
+  const verify = await call(
+    'GET',
+    `/auth/device/verify?user_code=${encodeURIComponent(userCode.toLowerCase())}`,
+  );
+  check(
+    `[${fakeUserId}] 核对页可访问且展示核对码（大小写不敏感）`,
+    verify.status === 200 && verify.text.includes(userCode),
+  );
   check(`[${fakeUserId}] 核对页不回显 device_code 明文`, !verify.text.includes(deviceCode));
 
-  const confirm = await call('POST', '/auth/device/verify/confirm', { form: { user_code: userCode } });
-  check(`[${fakeUserId}] 确认后跳转钉钉授权`, confirm.status === 302 && typeof confirm.location === 'string');
+  const confirm = await call('POST', '/auth/device/verify/confirm', {
+    form: { user_code: userCode },
+  });
+  check(
+    `[${fakeUserId}] 确认后跳转钉钉授权`,
+    confirm.status === 302 && typeof confirm.location === 'string',
+  );
   const authorize = await call('GET', confirm.location ?? '');
-  check(`[${fakeUserId}] 假钉钉授权码回调 302`, authorize.status === 302 && typeof authorize.location === 'string');
+  check(
+    `[${fakeUserId}] 假钉钉授权码回调 302`,
+    authorize.status === 302 && typeof authorize.location === 'string',
+  );
   const callbackUrl = authorize.location ?? '';
   const callback = await call('GET', callbackUrl);
-  check(`[${fakeUserId}] 服务端完成换 token 与组织同步`, callback.status === 200 && callback.text.includes('登录已确认'));
+  check(
+    `[${fakeUserId}] 服务端完成换 token 与组织同步`,
+    callback.status === 200 && callback.text.includes('登录已确认'),
+  );
 
   const polled = await call('POST', '/auth/device/token', { json: { deviceCode } });
   const tokens = polled.body['tokens'] as Record<string, unknown> | undefined;
-  check(`[${fakeUserId}] 轮询返回 authorized 且下发令牌`, polled.status === 200 && polled.body['status'] === 'authorized' && tokens !== undefined);
+  check(
+    `[${fakeUserId}] 轮询返回 authorized 且下发令牌`,
+    polled.status === 200 && polled.body['status'] === 'authorized' && tokens !== undefined,
+  );
   return {
     accessToken: String(tokens?.['accessToken']),
     refreshToken: String(tokens?.['refreshToken']),
@@ -129,7 +154,10 @@ async function loginWithFakeDingtalk(fakeUserId: string): Promise<LoginResult> {
 }
 
 async function main(): Promise<void> {
-  const config = loadConfig({ ...process.env, IDP_PUBLIC_BASE_URL: `http://127.0.0.1:${GATEWAY_PORT}` });
+  const config = loadConfig({
+    ...process.env,
+    IDP_PUBLIC_BASE_URL: `http://127.0.0.1:${GATEWAY_PORT}`,
+  });
   const pool = createPool(config.database);
   await assertDatabaseReachable(pool);
   await runMigrations(pool, migrationsDir);
@@ -155,19 +183,30 @@ async function main(): Promise<void> {
     );
     check(
       'device_code 仅以 SHA-256 入库（长度 64 且非明文）',
-      tokenRow.rows[0]?.device_code_hash.length === 64 && tokenRow.rows[0]?.device_code_hash !== first.deviceCode,
+      tokenRow.rows[0]?.device_code_hash.length === 64 &&
+        tokenRow.rows[0]?.device_code_hash !== first.deviceCode,
     );
 
     const session = await call('GET', '/auth/session', { bearer: first.accessToken });
-    check('会话恢复返回已认证身份', session.status === 200 && session.body['authenticated'] === true);
+    check(
+      '会话恢复返回已认证身份',
+      session.status === 200 && session.body['authenticated'] === true,
+    );
     const pluginsPro = await call('GET', '/market/plugins', { bearer: first.accessToken });
     const idsPro = (pluginsPro.body['items'] as { id: string }[]).map((item) => item.id);
     check('u-1001 可见需 license.pro 的插件', idsPro.includes('pc.plugin.pro'), idsPro.join(','));
     const skillsPro = await call('GET', '/market/skills', { bearer: first.accessToken });
-    check('u-1001 可见需 license.pro 的技能', (skillsPro.body['items'] as { id: string }[]).some((item) => item.id === 'pc.skill.review'));
+    check(
+      'u-1001 可见需 license.pro 的技能',
+      (skillsPro.body['items'] as { id: string }[]).some((item) => item.id === 'pc.skill.review'),
+    );
 
     const org = await call('GET', '/org/sync/full', { bearer: first.accessToken });
-    const orgBody = org.body as { departments?: unknown[]; members?: unknown[]; licenses?: unknown[] };
+    const orgBody = org.body as {
+      departments?: unknown[];
+      members?: unknown[];
+      licenses?: unknown[];
+    };
     check(
       '组织全量同步包含部门/成员/许可',
       org.status === 200 &&
@@ -181,21 +220,42 @@ async function main(): Promise<void> {
     const second = await loginWithFakeDingtalk('u-1002');
     const pluginsFree = await call('GET', '/market/plugins', { bearer: second.accessToken });
     const idsFree = (pluginsFree.body['items'] as { id: string }[]).map((item) => item.id);
-    check('u-1002 看不到需 license.pro 的插件', !idsFree.includes('pc.plugin.pro'), idsFree.join(','));
+    check(
+      'u-1002 看不到需 license.pro 的插件',
+      !idsFree.includes('pc.plugin.pro'),
+      idsFree.join(','),
+    );
     check('无许可用户仍可见公开插件', idsFree.includes('pc.plugin.basic'));
 
-    const rotated = await call('POST', '/auth/refresh', { json: { refreshToken: first.refreshToken, deviceId: 'demo-device-u-1001' } });
+    const rotated = await call('POST', '/auth/refresh', {
+      json: { refreshToken: first.refreshToken, deviceId: 'demo-device-u-1001' },
+    });
     const rotatedTokens = rotated.body['tokens'] as Record<string, unknown> | undefined;
-    check('refresh 轮换成功并返回新 refresh', rotated.status === 200 && rotatedTokens?.['refreshToken'] !== first.refreshToken);
+    check(
+      'refresh 轮换成功并返回新 refresh',
+      rotated.status === 200 && rotatedTokens?.['refreshToken'] !== first.refreshToken,
+    );
 
-    const replay = await call('POST', '/auth/refresh', { json: { refreshToken: first.refreshToken, deviceId: 'demo-device-u-1001' } });
+    const replay = await call('POST', '/auth/refresh', {
+      json: { refreshToken: first.refreshToken, deviceId: 'demo-device-u-1001' },
+    });
     check('旧 refresh 重放被拒绝（401）', replay.status === 401, String(replay.body['code']));
-    const afterReplay = await call('POST', '/auth/refresh', { json: { refreshToken: String(rotatedTokens?.['refreshToken']), deviceId: 'demo-device-u-1001' } });
+    const afterReplay = await call('POST', '/auth/refresh', {
+      json: {
+        refreshToken: String(rotatedTokens?.['refreshToken']),
+        deviceId: 'demo-device-u-1001',
+      },
+    });
     check('重放后整个家族被撤销（新 refresh 同样 401）', afterReplay.status === 401);
-    const sessionAfterReplay = await call('GET', '/auth/session', { bearer: String(rotatedTokens?.['accessToken']) });
+    const sessionAfterReplay = await call('GET', '/auth/session', {
+      bearer: String(rotatedTokens?.['accessToken']),
+    });
     check('家族撤销后会话立即失效', sessionAfterReplay.status === 401);
 
-    const logout = await call('POST', '/auth/logout', { json: { refreshToken: second.refreshToken }, bearer: second.accessToken });
+    const logout = await call('POST', '/auth/logout', {
+      json: { refreshToken: second.refreshToken },
+      bearer: second.accessToken,
+    });
     check('登出调用网关并返回成功', logout.status === 200 && logout.body['ok'] === true);
     const sessionAfterLogout = await call('GET', '/auth/session', { bearer: second.accessToken });
     check('登出后会话失效（访问 /auth/session 返回 401）', sessionAfterLogout.status === 401);
