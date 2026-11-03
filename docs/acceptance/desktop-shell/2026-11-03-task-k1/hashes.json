@@ -17,8 +17,9 @@
     "logs/model-key-missing.log": "cc0eeee7eb919efbb3d759ec05b030461baf085cfa19b7cf251aab3bee097be7",
     "logs/model-mock-e2e.log": "b44979f56324eb67e7264d4caba89fd10c2a1c910d1e3167452cded38e5a1184",
     "logs/model-samples.log": "366784e92a7d1278ac481c133a31784277cf5b0708a3bcb83d0d3bb474388680",
-    "report.md": "fbd4e3745883c37cfcbab9b6bbeb508d365d548d69c9780f657debb261f7f19c",
+    "report.md": "ca9d78b1dcba444389814b44cbf3f0ef806f05fd694a291dcecdc01f624fbc24",
     "tools/error-code-sites.mjs": "469a835b1504fc440be90e2ad0b0a3f6d3ab81d4cecbeaf03504b63783f0ee86",
-    "tools/prefix-allowlist.json": "4dbc641297af0e812f48b8d763165f5ab9782935e5a5bb81ddee6beac2638e02"
+    "tools/prefix-allowlist.json": "4dbc641297af0e812f48b8d763165f5ab9782935e5a5bb81ddee6beac2638e02",
+    "logs/bridge-v1-redgreen.log": "b3428411658eaf740bcd068f5f0580d46cc135d9dc7e51487def53b1f9d588d5"
   }
 }

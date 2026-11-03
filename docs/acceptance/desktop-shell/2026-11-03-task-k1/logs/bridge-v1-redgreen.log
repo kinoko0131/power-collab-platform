@@ -1,0 +1,32 @@
+# 断言「preload 暴露的 v1 键集合 == 契约通道集合」先红后绿
+# 红灯手法：临时删除 preload/api.ts 的 session.load（其余不动）
+
+## RED-1 编译期（tsc -p tsconfig.node.json）
+apps/desktop/src/preload/api.ts(148,3): error TS2322: Type 'Readonly<{ app: Readonly<{ getVersion(): Promise<IpcResult<{ version: string; buildId: string; }>>; health(): Promise<IpcResult<{ status: "ok" | "degraded"; uptimeMs: number; startedAt: number; agent: { ...; }; }>>; }>; ... 6 more ...; model: Readonly<...>; }>' is not assignable to type 'PreloadApi'.
+  Types of property 'session' are incompatible.
+    Property 'load' is missing in type 'Readonly<{ list(): Promise<IpcResult<{ sessions: { name: string; id: string; createdAt: number; updatedAt: number; }[]; }>>; create(input?: InputOf<IpcChannelDefinition<ZodObject<{ traceId: ZodString; name: ZodOptional<...>; }, "strip", ZodTypeAny, { ...; }, { ...; }>, ZodObject<...>> & { ...; }> | undefined): Promi...' but required in type '{ list(): Promise<IpcResult<{ sessions: { name: string; id: string; createdAt: number; updatedAt: number; }[]; }>>; load(input: RequestInput<IpcChannelDefinition<ZodObject<{ traceId: ZodString; taskId: ZodString; }, "strip", ZodTypeAny, { ...; }, { ...; }>, ZodObject<...>> & { ...; }>): Promise<...>; create(input?: ...'.
+tsc_red_exit=2
+
+## RED-2 运行期（vitest api.test.ts -t 双向差集）
+     → expected { missing: [ 'session.load' ], …(1) } to deeply equal { missing: [], extra: [] }
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  apps/desktop/src/preload/api.test.ts > preload API 暴露面 > v1 暴露面与契约通道集合双向差集为 0
+AssertionError: expected { missing: [ 'session.load' ], …(1) } to deeply equal { missing: [], extra: [] }
+    "extra": Array [],
+-   "missing": Array [],
++   "missing": Array [
+    281|       missing: [...contract].filter((path) => !exposed.has(path)),
+    282|       extra: [...exposed].filter((path) => !contract.has(path)),
+    283|     }).toEqual({ missing: [], extra: [] });
+ Test Files  1 failed (1)
+      Tests  1 failed | 42 skipped (43)
+vitest_red_exit=1
+
+## GREEN-1 编译期（恢复 session.load 后）
+tsc_green_exit=0
+
+## GREEN-2 运行期
+ ✓ apps/desktop/src/preload/api.test.ts (43 tests | 42 skipped) 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 42 skipped (43)
+vitest_green_exit=0

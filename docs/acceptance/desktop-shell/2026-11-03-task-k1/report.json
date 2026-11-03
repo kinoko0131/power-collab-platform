@@ -658,6 +658,54 @@
   },
   "artifacts": [
     {
+      "type": "coverage",
+      "path": "coverage/coverage-summary.json",
+      "sha256": "1b14e55a182f7f297c1c3ac5494889c11db09e6bba950bcf3863bc3ff24bdc01",
+      "bytes": 48527
+    },
+    {
+      "type": "log",
+      "path": "logs/bridge-shape-selftest.log",
+      "sha256": "99ca558c90a157a1c405275189538e57d3328d4d4eb4f8f4562ec2aead1482b8",
+      "bytes": 324
+    },
+    {
+      "type": "log",
+      "path": "logs/bridge-shape.log",
+      "sha256": "83a7f157407a5b871b5c1de748df385442e574aafc714bca129a93fb9f10f6dd",
+      "bytes": 1656
+    },
+    {
+      "type": "log",
+      "path": "logs/bridge-v1-redgreen.log",
+      "sha256": "b3428411658eaf740bcd068f5f0580d46cc135d9dc7e51487def53b1f9d588d5",
+      "bytes": 2395
+    },
+    {
+      "type": "log",
+      "path": "logs/coverage.log",
+      "sha256": "fbd3cb88d670ba9f83096bbf49f2adeb37d7721dec0a23dc3815ba706ff59cfd",
+      "bytes": 29519
+    },
+    {
+      "type": "log",
+      "path": "logs/error-code-sites-selftest.log",
+      "sha256": "006b899a2ecd7933c6c206e3e8add4a676c0556f7f44785019b7e9e71c0d0b5a",
+      "bytes": 48385
+    },
+    {
+      "type": "log",
+      "path": "logs/error-code-sites.log",
+      "sha256": "7353ce1071711de45772f8ee85d0ae8f636f9042c5acb07b62fb2bab1f802494",
+      "bytes": 15873
+    },
+    {
+      "type": "log",
+      "path": "logs/evidence-verify.log",
+      "sha256": "aaef5f862519e15baea14baf00c564cb1a823c12831c2f3bc0bd11a990e2b908",
+      "bytes": 388
+    },
+    {
       "type": "log",
       "path": "logs/g0.log",
       "sha256": "6e83f96631e5b21140d5e9e8d3c04998d6b5c35081612f3aa1eafe3d87afb3d5",
@@ -671,33 +719,15 @@
     },
     {
       "type": "log",
-      "path": "logs/coverage.log",
-      "sha256": "fbd3cb88d670ba9f83096bbf49f2adeb37d7721dec0a23dc3815ba706ff59cfd",
-      "bytes": 29519
-    },
-    {
-      "type": "log",
       "path": "logs/ipc-ledger.log",
       "sha256": "6f0d6299382aaf1c4efe421dfb73ce44f9b5f021f721121a79ecdf7444ab5e70",
       "bytes": 1261
     },
     {
       "type": "log",
-      "path": "logs/bridge-shape.log",
-      "sha256": "83a7f157407a5b871b5c1de748df385442e574aafc714bca129a93fb9f10f6dd",
-      "bytes": 1656
-    },
-    {
-      "type": "log",
-      "path": "logs/bridge-shape-selftest.log",
-      "sha256": "99ca558c90a157a1c405275189538e57d3328d4d4eb4f8f4562ec2aead1482b8",
-      "bytes": 324
-    },
-    {
-      "type": "log",
-      "path": "logs/model-samples.log",
-      "sha256": "366784e92a7d1278ac481c133a31784277cf5b0708a3bcb83d0d3bb474388680",
-      "bytes": 596
+      "path": "logs/lock-diff.log",
+      "sha256": "5a38c19db82edef061ece5eab670d285c881f50ea4ef0060bf6e76df52974936",
+      "bytes": 1523
     },
     {
       "type": "log",
@@ -713,27 +743,9 @@
     },
     {
       "type": "log",
-      "path": "logs/error-code-sites.log",
-      "sha256": "7353ce1071711de45772f8ee85d0ae8f636f9042c5acb07b62fb2bab1f802494",
-      "bytes": 15873
-    },
-    {
-      "type": "log",
-      "path": "logs/error-code-sites-selftest.log",
-      "sha256": "006b899a2ecd7933c6c206e3e8add4a676c0556f7f44785019b7e9e71c0d0b5a",
-      "bytes": 48385
-    },
-    {
-      "type": "log",
-      "path": "logs/lock-diff.log",
-      "sha256": "5a38c19db82edef061ece5eab670d285c881f50ea4ef0060bf6e76df52974936",
-      "bytes": 1523
-    },
-    {
-      "type": "coverage",
-      "path": "coverage/coverage-summary.json",
-      "sha256": "1b14e55a182f7f297c1c3ac5494889c11db09e6bba950bcf3863bc3ff24bdc01",
-      "bytes": 48527
+      "path": "logs/model-samples.log",
+      "sha256": "366784e92a7d1278ac481c133a31784277cf5b0708a3bcb83d0d3bb474388680",
+      "bytes": 596
     },
     {
       "type": "tool",
@@ -746,17 +758,11 @@
       "path": "tools/prefix-allowlist.json",
       "sha256": "4dbc641297af0e812f48b8d763165f5ab9782935e5a5bb81ddee6beac2638e02",
       "bytes": 234
-    },
-    {
-      "type": "log",
-      "path": "logs/evidence-verify.log",
-      "sha256": "aaef5f862519e15baea14baf00c564cb1a823c12831c2f3bc0bd11a990e2b908",
-      "bytes": 388
     }
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "abfa6a17f60695937ae4b9e08ac7fa68d23100c17cd43b50323dce2867e48740"
+    "bundleSelfSha256": "ceb0739d555233b5597f412b154a9699e817a00bc23bc8da23c6333dfa6e804b"
   },
   "signoff": {
     "implementer": {

@@ -209,11 +209,11 @@ M5 四条通道的链路用例（[apps/desktop/src/main/ipc/host-channels.test.t
 
 ## 9. 证据包完整性
 
-- `report.json`、`report.md`、`hashes.json`、`logs/{g0,g1,coverage,ipc-ledger,bridge-shape,bridge-shape-selftest,evidence-verify,model-samples,model-key-missing,model-mock-e2e,error-code-sites,error-code-sites-selftest,lock-diff}.log`、`coverage/coverage-summary.json`、`tools/error-code-sites.mjs`（源码派生闭集 + 引用点计数 + 反向扫描 + `--self-test` 三段红/绿夹具）、`tools/prefix-allowlist.json`（显式前缀白名单，当前 `entries=[]`）。
+- `report.json`、`report.md`、`hashes.json`、`logs/{g0,g1,coverage,ipc-ledger,bridge-shape,bridge-shape-selftest,bridge-v1-redgreen,evidence-verify,model-samples,model-key-missing,model-mock-e2e,error-code-sites,error-code-sites-selftest,lock-diff}.log`、`coverage/coverage-summary.json`、`tools/error-code-sites.mjs`（源码派生闭集 + 引用点计数 + 反向扫描 + `--self-test` 三段红/绿夹具）、`tools/prefix-allowlist.json`（显式前缀白名单，当前 `entries=[]`）。
 - **M3 强制入库**：`logs/error-code-sites.log`、`logs/error-code-sites-selftest.log`、`logs/lock-diff.log` 命中 `.gitignore:45`（`logs/`）被忽略，干净树曾因此 `evidence-verify` exit 1、artifacts 缺 2/11；本轮用 `git add -f` 强制入库，未改 `.gitignore`。第五轮新增的 `logs/bridge-shape*.log` 同样以 `git add -f` 入库。
 - `hashes.json` 覆盖除自身、`report.json`、`bundle.sig` 外的全部文件；`hashes.bundleSelfSha256` 记录 `hashes.json` 自身的 sha256（具体值以 `report.json` 为准）。
 - `tests.lock.json` 哈希记录在 `report.json.hashes.testsLockSha256`，文件本身未改动。
-- 自引用说明：`logs/evidence-verify.log` 记录的是“尚未纳入该日志自身与 `GATE-EVIDENCE-VERIFY`”时同一棵树的校验结果（`checked.artifacts=15`、`checked.gates=6`、`ok=true`）；finalize 追加该日志与门禁记录并重签后，再复跑一次确认 `ok=true`（`checked.artifacts=16`、`checked.gates=7`）。复跑输出不纳入哈希，避免自引用环。
+- 自引用说明：`logs/evidence-verify.log` 记录的是“尚未纳入该日志自身与 `GATE-EVIDENCE-VERIFY`”时同一棵树的校验结果（`checked.artifacts=15`、`checked.gates=6`、`ok=true`）；finalize 追加该日志与门禁记录并重签后，再复跑一次确认 `ok=true`。随后又追加 [logs/bridge-v1-redgreen.log](logs/bridge-v1-redgreen.log)（`window.aster.v1` 断言的先红后绿原始输出），最终包内 `artifacts=17`、`gates=7`、`cases=12`。复跑输出不纳入哈希，避免自引用环。
 
 ## 10. 降级与偏离（如实登记）
 
