@@ -49,7 +49,9 @@ function collectContractGaps() {
   const contractRel = relOf(MARKET_CONTRACT);
   const range = marketSchemaRange(marketText);
   const missingAt =
-    range === null ? `${contractRel} MarketItemSchema` : `${contractRel}:${range.startLine}-${range.endLine}`;
+    range === null
+      ? `${contractRel} MarketItemSchema`
+      : `${contractRel}:${range.startLine}-${range.endLine}`;
   const checks = [
     ['kind', '条目类型无法在 IPC 层区分；索引下发时会被 schema 剥掉'],
     ['requiredLicense', '许可键无法随列表下发'],
@@ -66,12 +68,15 @@ function collectContractGaps() {
   }
   const adminText = readFileSync(ADMIN_CONTRACT, 'utf8');
   const typeEnum = /PackageTypeSchema\s*=\s*z\.enum\(\[([^\]]+)\]\)/u.exec(adminText);
-  const kinds = typeEnum === null ? [] : typeEnum[1].split(',').map((item) => item.trim().replace(/'/g, ''));
+  const kinds =
+    typeEnum === null ? [] : typeEnum[1].split(',').map((item) => item.trim().replace(/'/g, ''));
   gaps.push({
     field: 'PackageTypeSchema',
     present: kinds.includes('template'),
     at: `${relOf(ADMIN_CONTRACT)} PackageTypeSchema`,
-    note: kinds.includes('template') ? '已支持 template' : '缺失 template：模板类资产无法进入管理端包列表契约',
+    note: kinds.includes('template')
+      ? '已支持 template'
+      : '缺失 template：模板类资产无法进入管理端包列表契约',
   });
   gaps.push({
     field: 'type-vs-kind',
@@ -112,7 +117,9 @@ function main() {
         : {}),
     });
   }
-  items.sort((left, right) => Buffer.compare(Buffer.from(String(left.id), 'utf8'), Buffer.from(String(right.id), 'utf8')));
+  items.sort((left, right) =>
+    Buffer.compare(Buffer.from(String(left.id), 'utf8'), Buffer.from(String(right.id), 'utf8')),
+  );
 
   const contractGaps = collectContractGaps();
   const index = {
@@ -132,7 +139,9 @@ function main() {
   }
   process.stdout.write('\n契约缺口（不改 schema，仅回报）：\n');
   for (const gap of contractGaps) {
-    process.stdout.write(`${gap.present ? 'OK  ' : 'GAP '} ${gap.field.padEnd(18)} ${gap.at} — ${gap.note}\n`);
+    process.stdout.write(
+      `${gap.present ? 'OK  ' : 'GAP '} ${gap.field.padEnd(18)} ${gap.at} — ${gap.note}\n`,
+    );
   }
 }
 

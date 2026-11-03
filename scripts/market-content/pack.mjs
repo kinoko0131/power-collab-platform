@@ -22,7 +22,14 @@
  *
  * 信任边界：打包器**只读**信任环，绝不写 `fixtures/`。私钥只落 `$TMPDIR/pc-market-pack-keys/`。
  */
-import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  sign,
+  verify,
+} from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -49,7 +56,19 @@ const FORBIDDEN_FIELDS = ['entry', 'commands', 'permissions', 'activationEvents'
 const CLASSIFICATION_MAP = { public: 'L1', internal: 'L2', secret: 'L3', confidential: 'L4' };
 const DIGEST_RE = /^sha256:[0-9a-f]{64}$/u;
 const HASH_RE = /^[0-9a-f]{64}$/u;
-const MANIFEST_REQUIRED = ['schemaVersion', 'kind', 'id', 'name', 'version', 'publisher', 'engine', 'integrity', 'classification', 'owner', 'review'];
+const MANIFEST_REQUIRED = [
+  'schemaVersion',
+  'kind',
+  'id',
+  'name',
+  'version',
+  'publisher',
+  'engine',
+  'integrity',
+  'classification',
+  'owner',
+  'review',
+];
 const EXCLUDED = new Set(['signature.json']);
 
 function fail(message) {
@@ -80,9 +99,11 @@ function listFiles(dir) {
       if (!info.isFile()) fail(`拒绝非常规文件：${relOf(full)}`);
       if (info.nlink > 1) fail(`拒绝硬链接：${relOf(full)}`);
       const relative = path.relative(dir, full).split(path.sep).join('/');
-      if (relative.startsWith('../') || path.isAbsolute(relative)) fail(`拒绝越界路径：${relative}`);
+      if (relative.startsWith('../') || path.isAbsolute(relative))
+        fail(`拒绝越界路径：${relative}`);
       const lower = relative.toLowerCase();
-      if (seenLower.has(lower)) fail(`拒绝仅大小写不同的重复路径：${relative} / ${seenLower.get(lower)}`);
+      if (seenLower.has(lower))
+        fail(`拒绝仅大小写不同的重复路径：${relative} / ${seenLower.get(lower)}`);
       seenLower.set(lower, relative);
       files.push(relative);
     }
@@ -95,12 +116,18 @@ function listFiles(dir) {
 
 function singleHash(packageDir, relative) {
   const content = readFileSync(path.join(packageDir, relative));
-  return createHash('sha256').update(Buffer.from(relative, 'utf8')).update(Buffer.from([0])).update(content).digest('hex');
+  return createHash('sha256')
+    .update(Buffer.from(relative, 'utf8'))
+    .update(Buffer.from([0]))
+    .update(content)
+    .digest('hex');
 }
 
 /** §6.2.1 终值：先算单项 hex，再按序拼 "relPath\0hex\n" 求 sha256 */
 function digestOf(packageDir, files) {
-  const manifestLines = files.map((relative) => `${relative}\0${singleHash(packageDir, relative)}\n`);
+  const manifestLines = files.map(
+    (relative) => `${relative}\0${singleHash(packageDir, relative)}\n`,
+  );
   const hash = createHash('sha256');
   for (const line of manifestLines) hash.update(Buffer.from(line, 'utf8'));
   return `sha256:${hash.digest('hex')}`;
@@ -146,7 +173,11 @@ function parseYaml(text, file) {
         continue;
       }
       const next = lines[cursor];
-      if (next === undefined || next.indent < indent || (next.indent === indent && !next.text.startsWith('- '))) {
+      if (
+        next === undefined ||
+        next.indent < indent ||
+        (next.indent === indent && !next.text.startsWith('- '))
+      ) {
         result[key] = null;
         continue;
       }
@@ -242,7 +273,10 @@ function parseScalar(value, where) {
     }
     return result;
   }
-  if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
     return value.slice(1, -1);
   }
   if (value === 'true' || value === 'false') return value === 'true';
@@ -253,7 +287,8 @@ function parseScalar(value, where) {
 
 function readAssetItem(assetDir) {
   const file = path.join(assetDir, 'market-item.json');
-  if (!existsSync(file)) fail(`缺少 market-item.json，无法推导 id/kind/version：${relOf(assetDir)}`);
+  if (!existsSync(file))
+    fail(`缺少 market-item.json，无法推导 id/kind/version：${relOf(assetDir)}`);
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
@@ -287,7 +322,10 @@ function classificationOf(meta) {
  * skill/template 绝不生成 entry/commands/permissions/activationEvents。
  */
 function buildManifest(item, meta, integrityHash, options) {
-  const name = typeof meta?.['name'] === 'object' && meta['name'] !== null ? meta['name'] : { 'zh-CN': item['name'] };
+  const name =
+    typeof meta?.['name'] === 'object' && meta['name'] !== null
+      ? meta['name']
+      : { 'zh-CN': item['name'] };
   const owner = meta?.['owner'];
   if (owner === undefined || typeof owner !== 'object') {
     fail(`${META_FILE[item['kind']]} 缺 owner，无法生成合规 manifest（不伪造负责人）`);
@@ -306,7 +344,8 @@ function buildManifest(item, meta, integrityHash, options) {
     owner: { deptId: owner['deptId'], userId: owner['userId'], contact: owner['contact'] },
     review: { required: review?.['required'] === true || review?.['required'] === 'true' },
   };
-  if (typeof item['summary'] === 'string' && item['summary'] !== '') manifest.summary = item['summary'];
+  if (typeof item['summary'] === 'string' && item['summary'] !== '')
+    manifest.summary = item['summary'];
   for (const field of FORBIDDEN_FIELDS) {
     if (field in manifest) fail(`manifest 出现禁止字段 ${field}（kind=${manifest.kind}，PKG-003）`);
   }
@@ -336,7 +375,14 @@ function sameJson(left, right) {
 }
 
 /** signature.json 的字段集是闭集；签名载荷按此顺序取**声明值** */
-const SIGNATURE_FIELDS = ['schemaVersion', 'algorithm', 'keyId', 'digest', 'manifestHash', 'signedAt'];
+const SIGNATURE_FIELDS = [
+  'schemaVersion',
+  'algorithm',
+  'keyId',
+  'digest',
+  'manifestHash',
+  'signedAt',
+];
 
 /** 签名载荷：只取 signature.json 里声明的字段，缺失的键按规范省略，绝不用实算值顶替 */
 function signaturePayloadFields(signature) {
@@ -375,7 +421,9 @@ function writeVariables(outDir, variables) {
       fail(`variables.json 不是合法 JSON：${relOf(target)}`);
     }
     if (!sameJson(existing, variables)) {
-      fail(`variables.json 与 template.yaml.variables 不一致（PKG-003，删除该文件由打包器生成）：${relOf(target)}`);
+      fail(
+        `variables.json 与 template.yaml.variables 不一致（PKG-003，删除该文件由打包器生成）：${relOf(target)}`,
+      );
     }
   }
   writeJson(target, variables);
@@ -406,7 +454,9 @@ function writeDerived(outDir, relative, content) {
 /** 模板包结构派生：TEMPLATE.md → content/main.md，changeNote → CHANGELOG.md，并移除根级旧文件 */
 function deriveTemplate(outDir, assetDir, meta, item) {
   if (meta?.['renderEngine'] !== TEMPLATE_ENGINE) {
-    fail(`template.yaml renderEngine=${meta?.['renderEngine']}：当前仅支持 ${TEMPLATE_ENGINE}（TEMPLATE.md 为 markdown 源）`);
+    fail(
+      `template.yaml renderEngine=${meta?.['renderEngine']}：当前仅支持 ${TEMPLATE_ENGINE}（TEMPLATE.md 为 markdown 源）`,
+    );
   }
   const templateBody = readFileSync(path.join(assetDir, 'TEMPLATE.md'), 'utf8');
   writeDerived(outDir, 'content/main.md', templateBody);
@@ -434,7 +484,9 @@ function ensureKeyPair() {
   if (!existsSync(privateFile)) {
     mkdirSync(KEY_DIR, { recursive: true, mode: 0o700 });
     const pair = generateKeyPairSync('ed25519');
-    writeFileSync(privateFile, pair.privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+    writeFileSync(privateFile, pair.privateKey.export({ type: 'pkcs8', format: 'pem' }), {
+      mode: 0o600,
+    });
     writeFileSync(publicFile, pair.publicKey.export({ type: 'spki', format: 'pem' }), 'utf8');
   }
   const privateKey = createPrivateKey(readFileSync(privateFile, 'utf8'));
@@ -510,7 +562,12 @@ function verifyPackage(packageDir, trust) {
     notes.push(`信任环缺少 keyId=${signature.keyId}`);
   } else {
     const payload = `${canonicalJson(signaturePayloadFields(signature))}\n`;
-    signatureOk = verify(null, Buffer.from(payload, 'utf8'), createPublicKey(publicPem), Buffer.from(String(signature.signature ?? ''), 'base64'));
+    signatureOk = verify(
+      null,
+      Buffer.from(payload, 'utf8'),
+      createPublicKey(publicPem),
+      Buffer.from(String(signature.signature ?? ''), 'base64'),
+    );
     if (!signatureOk) notes.push('Ed25519 验签失败');
   }
   // 先验签（spec/23 §6.2.3）：失败即 PKG-006，直接返回，不再打完整性差异，
@@ -530,17 +587,26 @@ function verifyPackage(packageDir, trust) {
   for (const field of MANIFEST_REQUIRED) {
     if (manifest[field] === undefined) notes.push(`manifest 缺必填字段 ${field}`);
   }
-  if (manifest.integrity?.algorithm !== 'sha256') notes.push(`integrity.algorithm=${manifest.integrity?.algorithm} 应为 "sha256"`);
-  if (!['skill', 'template'].includes(manifest.kind)) notes.push(`kind=${manifest.kind} 不在 skill/template`);
-  if (signature.schemaVersion !== 1) notes.push(`signature.schemaVersion=${signature.schemaVersion} 应为 1`);
-  if (signature.digest !== digest) notes.push(`INTEGRITY_MISMATCH signature.digest=${signature.digest} != ${digest}`);
-  if (!DIGEST_RE.test(String(signature.digest))) notes.push(`signature.digest 格式非法：${signature.digest}`);
-  if (signature.manifestHash !== manifestHash) notes.push(`INTEGRITY_MISMATCH signature.manifestHash=${signature.manifestHash} != ${manifestHash}`);
+  if (manifest.integrity?.algorithm !== 'sha256')
+    notes.push(`integrity.algorithm=${manifest.integrity?.algorithm} 应为 "sha256"`);
+  if (!['skill', 'template'].includes(manifest.kind))
+    notes.push(`kind=${manifest.kind} 不在 skill/template`);
+  if (signature.schemaVersion !== 1)
+    notes.push(`signature.schemaVersion=${signature.schemaVersion} 应为 1`);
+  if (signature.digest !== digest)
+    notes.push(`INTEGRITY_MISMATCH signature.digest=${signature.digest} != ${digest}`);
+  if (!DIGEST_RE.test(String(signature.digest)))
+    notes.push(`signature.digest 格式非法：${signature.digest}`);
+  if (signature.manifestHash !== manifestHash)
+    notes.push(
+      `INTEGRITY_MISMATCH signature.manifestHash=${signature.manifestHash} != ${manifestHash}`,
+    );
   if (signature.algorithm !== 'ed25519') notes.push(`signature.algorithm=${signature.algorithm}`);
   if (typeof signature.signedAt !== 'string' || Number.isNaN(Date.parse(signature.signedAt))) {
     notes.push('signature.signedAt 缺失或不是 ISO-8601');
   }
-  if (manifest.schemaVersion !== '1.0') notes.push(`schemaVersion=${manifest.schemaVersion} 应为 "1.0"`);
+  if (manifest.schemaVersion !== '1.0')
+    notes.push(`schemaVersion=${manifest.schemaVersion} 应为 "1.0"`);
   for (const field of FORBIDDEN_FIELDS) {
     if (field in manifest) notes.push(`禁止字段 ${field}（PKG-003）`);
   }
@@ -558,7 +624,8 @@ function verifyPackage(packageDir, trust) {
         }
         const mainFile = path.join(packageDir, 'content/main.md');
         if (!existsSync(mainFile)) notes.push('kind=template 缺 content/main.md');
-        if (existsSync(path.join(packageDir, 'TEMPLATE.md'))) notes.push('根级 TEMPLATE.md 应已改名为 content/main.md');
+        if (existsSync(path.join(packageDir, 'TEMPLATE.md')))
+          notes.push('根级 TEMPLATE.md 应已改名为 content/main.md');
         const changelog = path.join(packageDir, 'CHANGELOG.md');
         if (!existsSync(changelog)) notes.push('kind=template 缺 CHANGELOG.md');
         else if (readFileSync(changelog, 'utf8') !== changelogText(meta, manifest.version)) {
@@ -596,7 +663,9 @@ function parseArgs(argv) {
     else fail(`多余参数：${arg}`);
   }
   if (options.assetDir === undefined) {
-    fail('用法：node scripts/market-content/pack.mjs <资产目录|包目录> [--out <包目录>] [--verify] (--trust-ring <信任环JSON> | --self-trust)');
+    fail(
+      '用法：node scripts/market-content/pack.mjs <资产目录|包目录> [--out <包目录>] [--verify] (--trust-ring <信任环JSON> | --self-trust)',
+    );
   }
   return options;
 }
@@ -609,7 +678,9 @@ function main() {
   if (!existsSync(assetDir)) fail(`资产目录不存在：${assetDir}`);
 
   // 输入已是包时 --verify 只校验，不重打包；重打包会重新签名，掩盖篡改
-  const packed = existsSync(path.join(assetDir, 'manifest.json')) && existsSync(path.join(assetDir, 'signature.json'));
+  const packed =
+    existsSync(path.join(assetDir, 'manifest.json')) &&
+    existsSync(path.join(assetDir, 'signature.json'));
   if (packed) {
     if (!options.verify) fail('输入已是安装包；请加 --verify 做验签，或换资产目录重新打包');
     const manifest = JSON.parse(readFileSync(path.join(assetDir, 'manifest.json'), 'utf8'));
@@ -632,18 +703,21 @@ function main() {
   if (existsSync(authorManifest)) {
     const raw = JSON.parse(readFileSync(authorManifest, 'utf8'));
     for (const field of FORBIDDEN_FIELDS) {
-      if (field in raw) fail(`asset 自带 manifest.json 出现禁止字段 ${field}（PKG-003）：${relOf(assetDir)}`);
+      if (field in raw)
+        fail(`asset 自带 manifest.json 出现禁止字段 ${field}（PKG-003）：${relOf(assetDir)}`);
     }
   }
   for (const field of ['id', 'packageId', 'kind', 'name', 'version']) {
     if (typeof item[field] !== 'string' || item[field] === '') fail(`market-item.json 缺 ${field}`);
   }
   if (item['id'] !== item['packageId']) fail('id 与 packageId 不一致');
-  if (!['skill', 'template'].includes(item['kind'])) fail(`pack.mjs 只打包 skill/template，收到 kind=${item['kind']}`);
+  if (!['skill', 'template'].includes(item['kind']))
+    fail(`pack.mjs 只打包 skill/template，收到 kind=${item['kind']}`);
   if (!/^\d+\.\d+\.\d+$/u.test(item['version'])) fail(`version 非法：${item['version']}`);
 
   const outDir = path.resolve(options.out ?? path.join(DEFAULT_OUT_ROOT, item['id']));
-  if (outDir.startsWith(`${assetDir}${path.sep}`) || outDir === assetDir) fail('输出目录不得位于资产目录内');
+  if (outDir.startsWith(`${assetDir}${path.sep}`) || outDir === assetDir)
+    fail('输出目录不得位于资产目录内');
 
   const keys = ensureKeyPair();
   const trust = resolveTrust(options, keys.publicPem);
@@ -651,8 +725,10 @@ function main() {
   copyAsset(assetDir, outDir);
 
   const meta = readMetaYaml(assetDir, item['kind']);
-  if (meta?.['id'] !== item['id']) fail(`${META_FILE[item['kind']]} id=${meta?.['id']} 与 market-item id 不一致`);
-  if (meta?.['version'] !== item['version']) fail(`${META_FILE[item['kind']]} version 与 market-item 不一致`);
+  if (meta?.['id'] !== item['id'])
+    fail(`${META_FILE[item['kind']]} id=${meta?.['id']} 与 market-item id 不一致`);
+  if (meta?.['version'] !== item['version'])
+    fail(`${META_FILE[item['kind']]} version 与 market-item 不一致`);
   if (item['kind'] === 'template' && !existsSync(path.join(assetDir, 'TEMPLATE.md'))) {
     fail('kind=template 必须带 TEMPLATE.md（核心文件）');
   }
@@ -668,7 +744,9 @@ function main() {
   writeJson(path.join(outDir, 'manifest.json'), buildManifest(item, meta, contentHash, options));
   const digest = digestOf(outDir, listFiles(outDir));
   // manifestHash 取 manifest 原始字节（不做 JSON 规范化），与 spec/23 §6.2 v0.13 一致
-  const manifestHash = `sha256:${createHash('sha256').update(readFileSync(path.join(outDir, 'manifest.json'))).digest('hex')}`;
+  const manifestHash = `sha256:${createHash('sha256')
+    .update(readFileSync(path.join(outDir, 'manifest.json')))
+    .digest('hex')}`;
   const signatureFields = {
     schemaVersion: 1,
     algorithm: 'ed25519',

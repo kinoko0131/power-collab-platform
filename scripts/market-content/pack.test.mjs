@@ -119,7 +119,10 @@ test('2. 改内容一行 → integrity.hash + digest 两段报错，Ed25519 仍 
   const asset = skillAsset(root);
   const out = path.join(root, 'out');
   assert.equal(run([asset, '--out', out, '--self-trust']).status, 0);
-  writeFile(path.join(out, 'SKILL.md'), `${readFileSync(path.join(out, 'SKILL.md'), 'utf8')}\n篡改一行\n`);
+  writeFile(
+    path.join(out, 'SKILL.md'),
+    `${readFileSync(path.join(out, 'SKILL.md'), 'utf8')}\n篡改一行\n`,
+  );
   const result = run([out, '--verify', '--self-trust']);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   // 两段完整性比对失败：integrity.hash（内容段）与 signature.digest（整包段）
@@ -134,7 +137,11 @@ test('2. 改内容一行 → integrity.hash + digest 两段报错，Ed25519 仍 
 
 test('3. 派生 variables.json 与 template.yaml 不一致 → PKG-003', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-'));
-  const asset = templateAsset(root, 'pc.template.demo.sample', '[{"key":"forged","label":{"zh-CN":"伪造"},"type":"text","required":true}]\n');
+  const asset = templateAsset(
+    root,
+    'pc.template.demo.sample',
+    '[{"key":"forged","label":{"zh-CN":"伪造"},"type":"text","required":true}]\n',
+  );
   const out = path.join(root, 'out');
   const result = run([asset, '--out', out, '--self-trust']);
   assert.equal(result.status, 1, result.stdout + result.stderr);
@@ -147,7 +154,10 @@ test('4. 打包器不写 fixtures/', () => {
   const asset = skillAsset(root);
   const out = path.join(root, 'out');
   assert.equal(run([asset, '--out', out, '--self-trust']).status, 0);
-  const status = spawnSync('git', ['status', '--porcelain', '--', 'fixtures'], { cwd: ROOT, encoding: 'utf8' });
+  const status = spawnSync('git', ['status', '--porcelain', '--', 'fixtures'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
   assert.equal(status.status, 0, status.stderr);
   assert.equal(status.stdout.trim(), '', `fixtures/ 被改动：${status.stdout}`);
   rmSync(root, { recursive: true, force: true });

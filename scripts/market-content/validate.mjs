@@ -274,7 +274,11 @@ function checkSkillDoc(asset) {
   const fields = parseFrontmatter(text);
   if (kind === 'template') {
     if (fields === null) {
-      warn(docRel, 'frontmatter-missing', 'TEMPLATE.md 无 frontmatter（模板类不强制，但建议标注 id/version）');
+      warn(
+        docRel,
+        'frontmatter-missing',
+        'TEMPLATE.md 无 frontmatter（模板类不强制，但建议标注 id/version）',
+      );
     }
     return;
   }
@@ -284,7 +288,8 @@ function checkSkillDoc(asset) {
   }
   for (const key of ['name', 'description', 'version', 'license', 'domain', 'tags']) {
     const value = fields[key];
-    const empty = value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+    const empty =
+      value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
     if (empty) error(docRel, 'frontmatter-field', `frontmatter 缺少 \`${key}\``);
   }
   if (typeof fields['name'] === 'string' && fields['name'] !== item['id']) {
@@ -294,7 +299,11 @@ function checkSkillDoc(asset) {
     error(docRel, 'frontmatter-version', `frontmatter version 与 market-item.json 不一致`);
   }
   if (typeof fields['description'] === 'string' && fields['description'].length > 400) {
-    warn(docRel, 'frontmatter-length', `description 超过 400 字符（${fields['description'].length}）`);
+    warn(
+      docRel,
+      'frontmatter-length',
+      `description 超过 400 字符（${fields['description'].length}）`,
+    );
   }
 }
 
@@ -303,7 +312,11 @@ function checkAcceptance(asset) {
   // 模板与技能的验收结构不共用（spec/26 §3.1）：模板用 tests/render-cases.yaml
   if (item['kind'] === 'template') {
     if (!existsSync(path.join(dir, 'tests', 'render-cases.yaml'))) {
-      error(rel, 'acceptance-missing', '模板验收缺 tests/render-cases.yaml（spec/26 §3.1，不是 cases.yaml）');
+      error(
+        rel,
+        'acceptance-missing',
+        '模板验收缺 tests/render-cases.yaml（spec/26 §3.1，不是 cases.yaml）',
+      );
     }
     if (existsSync(path.join(dir, 'tests', 'cases.yaml'))) {
       warn(rel, 'legacy-cases', '仍有旧形态 tests/cases.yaml，模板应改用 render-cases.yaml');
@@ -315,7 +328,11 @@ function checkAcceptance(asset) {
   }
   const found = findAcceptanceFiles(dir);
   if (found.length === 0) {
-    error(rel, 'acceptance-missing', '没有验收用例：samples/ 或 tests/ 下需至少 1 个 acceptance-case.md');
+    error(
+      rel,
+      'acceptance-missing',
+      '没有验收用例：samples/ 或 tests/ 下需至少 1 个 acceptance-case.md',
+    );
     return;
   }
   const underSamples = found.some((file) => relOf(file).includes('/samples/'));
@@ -327,7 +344,11 @@ function checkAcceptance(asset) {
     );
   }
   if (!readdirSync(dir).includes('skill.yaml')) {
-    warn(rel, 'skill-yaml-missing', 'spec/24 §1 要求 skill.yaml（元数据）；当前仅有 SKILL.md frontmatter');
+    warn(
+      rel,
+      'skill-yaml-missing',
+      'spec/24 §1 要求 skill.yaml（元数据）；当前仅有 SKILL.md frontmatter',
+    );
   }
 }
 
@@ -397,7 +418,9 @@ function printGrouped(assets) {
 function main() {
   const argRoot = process.argv.indexOf('--root');
   const root =
-    argRoot === -1 ? DEFAULT_CONTENT_ROOT : path.resolve(process.argv[argRoot + 1] ?? DEFAULT_CONTENT_ROOT);
+    argRoot === -1
+      ? DEFAULT_CONTENT_ROOT
+      : path.resolve(process.argv[argRoot + 1] ?? DEFAULT_CONTENT_ROOT);
 
   if (!statSync(root, { throwIfNoEntry: false })) {
     process.stderr.write(`内容根不存在：${root}\n`);
@@ -424,8 +447,10 @@ function main() {
   checkDuplicates(assets);
   checkLineLimit(root);
 
-  for (const item of errors) process.stdout.write(`ERROR ${item.rel} [${item.rule}] ${item.message}\n`);
-  for (const item of warnings) process.stdout.write(`WARN  ${item.rel} [${item.rule}] ${item.message}\n`);
+  for (const item of errors)
+    process.stdout.write(`ERROR ${item.rel} [${item.rule}] ${item.message}\n`);
+  for (const item of warnings)
+    process.stdout.write(`WARN  ${item.rel} [${item.rule}] ${item.message}\n`);
   printGrouped(assets);
 
   process.stdout.write(
