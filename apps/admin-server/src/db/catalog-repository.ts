@@ -3,9 +3,8 @@
  * 过滤在应用层完成：本服务数据量小，且能保持 SQL 可移植；换 Postgres 且数据上量后应下推为 WHERE。
  * 作者：Sam（@sam）
  */
-import type { DatabaseSync } from 'node:sqlite';
 import type { PackageSummary, TemplateItem } from '@aster/contracts';
-import { parseJsonArray, queryAll } from './sql.js';
+import { parseJsonArray, queryAll, type Queryable } from './sql.js';
 
 interface PackageRow {
   readonly packageId: string;
@@ -95,18 +94,18 @@ function toPackage(row: PackageRow): PackageSummary {
   };
 }
 
-export function listPackages(db: DatabaseSync): PackageSummary[] {
-  const rows = queryAll<PackageRow>(
+export async function listPackages(db: Queryable): Promise<PackageSummary[]> {
+  const rows = await queryAll<PackageRow>(
     db,
-    `SELECT package_id AS packageId, type, display_name_zh AS displayNameZh,
-            display_name_en AS displayNameEn, summary_zh AS summaryZh, summary_en AS summaryEn,
-            latest_version AS latestVersion, publisher_id AS publisherId,
-            publisher_name AS publisherName, publisher_verified AS publisherVerified,
-            classification, downloads, rating, updated_at AS updatedAt, status,
-            tags AS tagsJson, compatible, category,
-            signature_status AS signatureStatus, signature_key_id AS signatureKeyId,
-            visibility_scope AS visibilityScope, dept_ids AS deptIdsJson,
-            roles AS rolesJson, source
+    `SELECT package_id AS "packageId", type, display_name_zh AS "displayNameZh",
+            display_name_en AS "displayNameEn", summary_zh AS "summaryZh", summary_en AS "summaryEn",
+            latest_version AS "latestVersion", publisher_id AS "publisherId",
+            publisher_name AS "publisherName", publisher_verified AS "publisherVerified",
+            classification, downloads, rating, updated_at AS "updatedAt", status,
+            tags AS "tagsJson", compatible, category,
+            signature_status AS "signatureStatus", signature_key_id AS "signatureKeyId",
+            visibility_scope AS "visibilityScope", dept_ids AS "deptIdsJson",
+            roles AS "rolesJson", source
        FROM package ORDER BY updated_at DESC, package_id`,
   );
   return rows.map(toPackage);
@@ -125,23 +124,27 @@ function matchesPackage(row: PackageSummary, filter: PackageFilter): boolean {
   );
 }
 
-export function queryPackages(db: DatabaseSync, filter: PackageFilter): PackageSummary[] {
-  return listPackages(db).filter((row) => matchesPackage(row, filter));
+export async function queryPackages(
+  db: Queryable,
+  filter: PackageFilter,
+): Promise<PackageSummary[]> {
+  const all = await listPackages(db);
+  return all.filter((row) => matchesPackage(row, filter));
 }
 
-export function queryTemplates(
-  db: DatabaseSync,
+export async function queryTemplates(
+  db: Queryable,
   filter: { readonly q?: string | undefined; readonly category?: string | undefined },
-): TemplateItem[] {
-  const rows = queryAll<TemplateRow>(
+): Promise<TemplateItem[]> {
+  const rows = await queryAll<TemplateRow>(
     db,
-    `SELECT template_id AS templateId, title_zh AS titleZh, title_en AS titleEn,
-            summary_zh AS summaryZh, summary_en AS summaryEn,
-            category_primary AS categoryPrimary, category_secondary AS categorySecondaryJson,
-            classification, version, status, owner_dept_id AS ownerDeptId,
-            owner_dept_name AS ownerDeptName, owner_user_id AS ownerUserId,
-            owner_name AS ownerName, dept_scope AS deptScopeJson,
-            updated_at AS updatedAt, preview_lines AS previewLinesJson
+    `SELECT template_id AS "templateId", title_zh AS "titleZh", title_en AS "titleEn",
+            summary_zh AS "summaryZh", summary_en AS "summaryEn",
+            category_primary AS "categoryPrimary", category_secondary AS "categorySecondaryJson",
+            classification, version, status, owner_dept_id AS "ownerDeptId",
+            owner_dept_name AS "ownerDeptName", owner_user_id AS "ownerUserId",
+            owner_name AS "ownerName", dept_scope AS "deptScopeJson",
+            updated_at AS "updatedAt", preview_lines AS "previewLinesJson"
        FROM template ORDER BY updated_at DESC, template_id`,
   );
   const items = rows.map(

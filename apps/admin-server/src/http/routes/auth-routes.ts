@@ -31,17 +31,20 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function loginPageHtml(ctx: RequestContext): string {
+async function loginPageHtml(ctx: RequestContext): Promise<string> {
   const redirect = ctx.url.searchParams.get('redirect') ?? '#/workbench';
   // 只渲染白名单身份：不得默认枚举全部成员，尤其不得默认出现超管
-  const rows = ctx.config.devLoginUsers
-    .map((userId) => {
-      const member = getMemberRow(ctx.db, userId);
-      if (!member) return '';
-      const roles = rolesOf(ctx.db, member.userId).join(' / ') || '无角色';
-      const href = `/api/v1/auth/dev/session?as=${encodeURIComponent(member.userId)}&redirect=${encodeURIComponent(redirect)}`;
-      return `<li><a href="${href}"><em>${escapeHtml(roles)}</em><strong>${escapeHtml(member.name)}</strong> <span>${escapeHtml(member.title)}</span></a></li>`;
-    })
+  const rows = (
+    await Promise.all(
+      ctx.config.devLoginUsers.map(async (userId) => {
+        const member = await getMemberRow(ctx.db, userId);
+        if (!member) return '';
+        const roles = (await rolesOf(ctx.db, member.userId)).join(' / ') || '无角色';
+        const href = `/api/v1/auth/dev/session?as=${encodeURIComponent(member.userId)}&redirect=${encodeURIComponent(redirect)}`;
+        return `<li><a href="${href}"><em>${escapeHtml(roles)}</em><strong>${escapeHtml(member.name)}</strong> <span>${escapeHtml(member.title)}</span></a></li>`;
+      }),
+    )
+  )
     .filter((row) => row.length > 0)
     .join('\n');
   return `<!doctype html>
@@ -62,15 +65,15 @@ function loginPageHtml(ctx: RequestContext): string {
 }
 
 /** 根路径：开发模式出人物选择页；关闭开发登录后只告知服务已启动，不给任何取巧入口 */
-export const rootPageHandler: Handler = (ctx) => {
+export const rootPageHandler: Handler = async (ctx) => {
   const html = ctx.config.devLogin
-    ? loginPageHtml(ctx)
+    ? await loginPageHtml(ctx)
     : '<!doctype html><html lang="zh-CN"><body><h1>管理后台服务已启动</h1><p>本机开发登录已关闭，请通过钉钉 OIDC 登录。</p></body></html>';
   sendHtml(ctx.res, 200, html, ctx.traceId);
   return { status: 200, body: null, written: true };
 };
 
-const dingtalkStart: Handler = (ctx) => {
+const dingtalkStart: Handler = async (ctx) => {
   if (!ctx.config.devLogin) {
     throw new HttpProblem(
       'SERVICE_BUSY',
@@ -83,7 +86,7 @@ const dingtalkStart: Handler = (ctx) => {
   return { status: 302, body: null, written: true };
 };
 
-const devSession: Handler = (ctx) => {
+const devSession: Handler = async (ctx) => {
   if (!ctx.config.devLogin) {
     throw new HttpProblem('SERVICE_BUSY', '本机开发登录已关闭（ADMIN_DEV_LOGIN=0）');
   }
@@ -92,7 +95,7 @@ const devSession: Handler = (ctx) => {
   if (!ctx.config.devLoginUsers.includes(userId)) {
     throw new HttpProblem('SCOPE_DENIED', `开发登录白名单未包含该身份：${userId}`);
   }
-  const issued = issueSession(ctx.db, ctx.config, userId, new Date());
+  const issued = await issueSession(ctx.db, ctx.config, userId, new Date());
   if (!issued) throw new HttpProblem('NOT_FOUND', `用户不存在或已停用：${userId}`);
   const rawRedirect = ctx.url.searchParams.get('redirect') ?? '';
   // 请求来自控制台同源（vite 代理）时用相对跳转，避免 consoleOrigin 与实际访问主机不一致导致跳错端口；
@@ -110,10 +113,10 @@ const devSession: Handler = (ctx) => {
   return { status: 302, body: null, written: true };
 };
 
-const logout: Handler = (ctx) => {
+const logout: Handler = async (ctx) => {
   // 撤销与会话查询都从 sid 出发；畸形 Cookie 已在解析层丢弃，不会抛 5xx
   const sid = parseCookies(ctx.req.headers.cookie)[SESSION_COOKIE];
-  if (sid) revokeSession(ctx.db, sid, new Date().toISOString());
+  if (sid) await revokeSession(ctx.db, sid, new Date().toISOString());
   return {
     status: 200,
     body: { ok: true },

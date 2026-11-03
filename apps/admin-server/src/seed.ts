@@ -9,9 +9,11 @@
  * - 王强审批自己的申请 → 自审冲突；审批生产运营部的申请 → 超出部门范围
  * 作者：Sam（@sam）
  */
-import { openDatabase } from './db/database.js';
-import { execute, type SqlParam } from './db/sql.js';
+import type { Pool } from 'pg';
 import { loadConfig } from './config.js';
+import { runMigrations } from './db/migrate.js';
+import { createPool } from './db/pool.js';
+import { execute, queryAll, withTransaction, type Queryable, type SqlParam } from './db/sql.js';
 import { pathToFileURL } from 'node:url';
 
 const NOW = Date.now();
@@ -225,29 +227,29 @@ const REQUESTS: readonly RequestSeed[] = [
   },
 ];
 
-function seedOrganization(db: ReturnType<typeof openDatabase>): void {
-  execute(
+async function seedOrganization(db: Queryable): Promise<void> {
+  await execute(
     db,
     `INSERT INTO org (org_id, name, status, include_children, synced_at, sync_delay_seconds)
-     VALUES ('org-hy', '华源能源集团', 'active', 1, ?, 300)`,
+     VALUES ('org-hy', '华源能源集团', 'active', 1, $1, 300)`,
     [iso(-5 * MIN)],
   );
   for (const dept of DEPARTMENTS) {
-    execute(
+    await execute(
       db,
       `INSERT INTO department (dept_id, org_id, name, parent_id, order_index, path)
-       VALUES (?, 'org-hy', ?, ?, ?, ?)`,
+       VALUES ($1, 'org-hy', $2, $3, $4, $5)`,
       [dept.deptId, dept.name, dept.parentId, dept.order, JSON.stringify(dept.path)],
     );
   }
 }
 
-function seedMembers(db: ReturnType<typeof openDatabase>): void {
+async function seedMembers(db: Queryable): Promise<void> {
   for (const member of MEMBERS) {
-    execute(
+    await execute(
       db,
       `INSERT INTO member (user_id, person_id, org_id, name, title, primary_dept_id, status, joined_at, last_synced_at)
-       VALUES (?, ?, 'org-hy', ?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, 'org-hy', $3, $4, $5, $6, $7, $8)`,
       [
         member.userId,
         member.personId,
@@ -260,24 +262,25 @@ function seedMembers(db: ReturnType<typeof openDatabase>): void {
       ],
     );
     const depts = [member.deptId, ...(member.extraDeptIds ?? [])];
-    depts.forEach((deptId, index) => {
-      execute(db, 'INSERT INTO member_dept (user_id, dept_id, is_primary) VALUES (?, ?, ?)', [
-        member.userId,
-        deptId,
-        index === 0 ? 1 : 0,
-      ]);
-    });
-    for (const role of member.roles) {
-      execute(
+    // 逐条 await：事务内不能留下未等待的写入
+    for (const [index, deptId] of depts.entries()) {
+      await execute(
         db,
-        'INSERT INTO role_binding (user_id, role, org_id, granted_at) VALUES (?, ?, ?, ?)',
+        'INSERT INTO member_dept (user_id, dept_id, is_primary) VALUES ($1, $2, $3)',
+        [member.userId, deptId, index === 0 ? 1 : 0],
+      );
+    }
+    for (const role of member.roles) {
+      await execute(
+        db,
+        'INSERT INTO role_binding (user_id, role, org_id, granted_at) VALUES ($1, $2, $3, $4)',
         [member.userId, role, 'org-hy', iso(-300 * DAY)],
       );
     }
   }
 }
 
-function seedLicenses(db: ReturnType<typeof openDatabase>): void {
+async function seedLicenses(db: Queryable): Promise<void> {
   const rows: readonly (readonly [
     string,
     string,
@@ -330,26 +333,26 @@ function seedLicenses(db: ReturnType<typeof openDatabase>): void {
     ],
   ];
   for (const row of rows) {
-    execute(
+    await execute(
       db,
       `INSERT INTO license (license_id, subject_type, subject_id, resource_type, resource_id, label, effect, reason)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [...row],
     );
   }
 }
 
-function seedEntitlements(db: ReturnType<typeof openDatabase>): void {
+async function seedEntitlements(db: Queryable): Promise<void> {
   for (const request of REQUESTS) {
     const member = MEMBERS.find((candidate) => candidate.userId === request.applicantUserId);
     const dept = DEPARTMENTS.find((candidate) => candidate.deptId === member?.deptId);
     if (!member || !dept) throw new Error(`种子数据引用不存在的成员：${request.applicantUserId}`);
-    execute(
+    await execute(
       db,
       `INSERT INTO entitlement_request (request_id, applicant_user_id, applicant_name, applicant_dept_id,
          applicant_dept_name, resource_type, resource_id, resource_label, reason, submitted_at, sla_due_at,
          status, required_role, block_reason, simulate_first_failure)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 0)`,
       [
         request.requestId,
         member.userId,
@@ -369,18 +372,18 @@ function seedEntitlements(db: ReturnType<typeof openDatabase>): void {
     );
   }
   // 一条历史生效记录：证明 approved 的申请一定有对应 grant
-  execute(
+  await execute(
     db,
     `INSERT INTO entitlement_grant (grant_id, request_id, user_id, user_name, resource_type, resource_id,
        resource_label, effect, org_id, dept_ids, granted_at, expires_at, granted_by)
      VALUES ('grant-his-001', 'req-his-001', 'u-user', '周洋', 'plugin', 'pkg-pdf', 'PDF 精读插件',
-       'allow', 'org-hy', ?, ?, ?, 'u-org')`,
+       'allow', 'org-hy', $1, $2, $3, 'u-org')`,
     [JSON.stringify(['dept-it-ai']), iso(-2 * DAY), iso(178 * DAY)],
   );
 }
 
 /** 市场包与模板：让 4 条收敛端点（packages/templates）有真实可读数据 */
-function seedCatalog(db: ReturnType<typeof openDatabase>): void {
+async function seedCatalog(db: Queryable): Promise<void> {
   const packages: readonly (readonly SqlParam[])[] = [
     [
       'pkg-ocr',
@@ -436,13 +439,13 @@ function seedCatalog(db: ReturnType<typeof openDatabase>): void {
     ],
   ];
   for (const row of packages) {
-    execute(
+    await execute(
       db,
       `INSERT INTO package (package_id, type, display_name_zh, display_name_en, summary_zh, summary_en,
          latest_version, publisher_id, publisher_name, publisher_verified, classification, downloads,
          rating, updated_at, status, tags, compatible, category, signature_status, signature_key_id,
          visibility_scope, dept_ids, roles, source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
       row,
     );
   }
@@ -488,18 +491,18 @@ function seedCatalog(db: ReturnType<typeof openDatabase>): void {
     ],
   ];
   for (const row of templates) {
-    execute(
+    await execute(
       db,
       `INSERT INTO template (template_id, title_zh, title_en, summary_zh, summary_en, category_primary,
          category_secondary, classification, version, status, owner_dept_id, owner_dept_name,
          owner_user_id, owner_name, dept_scope, updated_at, preview_lines)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
       row,
     );
   }
 }
 
-export function seedAll(db: ReturnType<typeof openDatabase>): void {
+export async function seedAll(db: Queryable): Promise<void> {
   for (const table of [
     'entitlement_grant',
     'entitlement_request',
@@ -514,20 +517,20 @@ export function seedAll(db: ReturnType<typeof openDatabase>): void {
     'audit_event',
     'session',
   ]) {
-    execute(db, `DELETE FROM ${table}`);
+    await execute(db, `DELETE FROM ${table}`);
   }
-  seedOrganization(db);
-  seedMembers(db);
-  seedLicenses(db);
-  seedEntitlements(db);
-  seedCatalog(db);
+  await seedOrganization(db);
+  await seedMembers(db);
+  await seedLicenses(db);
+  await seedEntitlements(db);
+  await seedCatalog(db);
 }
 
-if (process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const config = loadConfig();
-  const db = openDatabase(config.dbPath);
-  seedAll(db);
-  const counts = [
+/** 独立运行：建池 → 迁移 → 单事务重建种子；任何一步失败都 exit≠0 */
+async function runSeedCli(pool: Pool): Promise<void> {
+  await runMigrations(pool);
+  await withTransaction(pool, (client) => seedAll(client));
+  const tables = [
     'org',
     'department',
     'member',
@@ -536,12 +539,24 @@ if (process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === imp
     'entitlement_request',
     'package',
     'template',
-  ].map((table) => {
-    const row = db.prepare(`SELECT COUNT(*) AS total FROM ${table}`).get() as unknown as {
-      total: number;
-    };
-    return `${table}=${row.total}`;
-  });
-  db.close();
-  process.stdout.write(`种子数据已写入 ${config.dbPath}\n${counts.join(' ')}\n`);
+  ];
+  const counts: string[] = [];
+  for (const table of tables) {
+    const rows = await queryAll<{ total: number }>(
+      pool,
+      `SELECT COUNT(*)::int AS total FROM ${table}`,
+    );
+    counts.push(`${table}=${rows[0]?.total ?? 0}`);
+  }
+  process.stdout.write(`种子数据已写入 Postgres\n${counts.join(' ')}\n`);
+}
+
+if (process.argv[1] !== undefined && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const config = loadConfig();
+  const pool = createPool(config.database);
+  try {
+    await runSeedCli(pool);
+  } finally {
+    await pool.end();
+  }
 }

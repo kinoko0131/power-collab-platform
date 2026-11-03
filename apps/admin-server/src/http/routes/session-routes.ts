@@ -6,7 +6,7 @@
 import { HttpProblem } from '../errors.js';
 import type { HandlerResult, RequestContext, RouteDef } from '../types.js';
 
-function handleSession(ctx: RequestContext): HandlerResult {
+async function handleSession(ctx: RequestContext): Promise<HandlerResult> {
   // 本端点的授权客体就是「本人会话」：只要能取到会话即可读，
   // 不需要任何资源角色——否则无角色的普通用户连页面都进不去。
   const session = ctx.session;

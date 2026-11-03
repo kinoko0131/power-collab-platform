@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "author": "Sam (@sam)",
-  "description": "管理后台最小可跑服务端：/api/v1 共 12 个契约端点、SQLite 持久化、服务端权威鉴权",
+  "description": "管理后台最小可跑服务端：/api/v1 共 12 个契约端点、Postgres 持久化、服务端权威鉴权",
   "scripts": {
     "start": "node --import ./src/ts-resolve.mjs src/main.ts",
+    "migrate": "node --import ./src/ts-resolve.mjs src/db/migrate-cli.ts",
     "seed": "node --import ./src/ts-resolve.mjs src/seed.ts",
     "verify:audit-csv": "node scripts/verify-audit-csv.mjs",
+    "verify:concurrency": "node --import ./src/ts-resolve.mjs scripts/verify-audit-concurrency.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

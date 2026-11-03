@@ -2,7 +2,7 @@
  * HTTP 层共享类型。放在独立文件，避免路由模块与守卫模块互相 import 造成循环。
  * 作者：Sam（@sam）
  */
-import type { DatabaseSync } from 'node:sqlite';
+import type { Pool } from 'pg';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { CurrentUser, LicenseItem, OrgSummary } from '@aster/contracts';
 import type { ServerConfig } from '../config.js';
@@ -19,7 +19,7 @@ export interface RequestSession {
 export interface RequestContext {
   readonly req: IncomingMessage;
   readonly res: ServerResponse;
-  readonly db: DatabaseSync;
+  readonly db: Pool;
   readonly config: ServerConfig;
   readonly traceId: string;
   readonly url: URL;
@@ -37,7 +37,7 @@ export interface HandlerResult {
 }
 
 export type HttpMethod = 'GET' | 'POST';
-export type Handler = (ctx: RequestContext) => HandlerResult;
+export type Handler = (ctx: RequestContext) => Promise<HandlerResult>;
 
 /**
  * 路由声明。`id` 必须与 ADMIN_ENDPOINTS 的 id 一致（启动时校验，不一致直接起不来），

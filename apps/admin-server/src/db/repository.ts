@@ -1,12 +1,13 @@
 /**
- * 组织 / 部门 / 成员 / 角色 / 许可的读写。
- * SQL 只用 SQLite 与 Postgres 的公共子集（SELECT/INSERT/UPDATE + 显式列别名），
- * 换库时本文件改动集中在方言细节（如布尔与时间类型）。
+ * 组织 / 部门 / 成员 / 角色 / 许可的读写（Postgres）。
+ *
+ * 这一层是 SQL 的唯一出口：路由与 handler 只调用本文件导出的函数，不出现裸 SQL。
+ * 全部函数为异步：`await pool.query(...)` 的失败必须冒泡到 handler，
+ * 事务内的每条语句都必须 await（否则并发下会出现「事务已提交、写入还没发生」）。
  * 作者：Sam（@sam）
  */
-import type { DatabaseSync } from 'node:sqlite';
 import type { AdminRole, LicenseItem, Member } from '@aster/contracts';
-import { parseJsonArray, queryAll, queryOne, type SqlParam } from './sql.js';
+import { parseJsonArray, queryAll, queryOne, type Queryable, type SqlParam } from './sql.js';
 
 export interface OrgRow {
   readonly orgId: string;
@@ -50,37 +51,37 @@ export interface LicenseRow {
   readonly reason: string | null;
 }
 
-export function getOrg(db: DatabaseSync): OrgRow | null {
+export async function getOrg(db: Queryable): Promise<OrgRow | null> {
   return queryOne<OrgRow>(
     db,
-    `SELECT org_id AS orgId, name, status, include_children AS includeChildren,
-            synced_at AS syncedAt, sync_delay_seconds AS syncDelaySeconds
+    `SELECT org_id AS "orgId", name, status, include_children AS "includeChildren",
+            synced_at AS "syncedAt", sync_delay_seconds AS "syncDelaySeconds"
        FROM org ORDER BY org_id LIMIT 1`,
   );
 }
 
-export function getDepartment(db: DatabaseSync, deptId: string): DeptRow | null {
+export async function getDepartment(db: Queryable, deptId: string): Promise<DeptRow | null> {
   return queryOne<DeptRow>(
     db,
-    `SELECT dept_id AS deptId, org_id AS orgId, name, parent_id AS parentId,
-            order_index AS orderIndex, path AS pathJson
-       FROM department WHERE dept_id = ?`,
+    `SELECT dept_id AS "deptId", org_id AS "orgId", name, parent_id AS "parentId",
+            order_index AS "orderIndex", path AS "pathJson"
+       FROM department WHERE dept_id = $1`,
     [deptId],
   );
 }
 
-export function listDepartments(db: DatabaseSync): DeptRow[] {
+export async function listDepartments(db: Queryable): Promise<DeptRow[]> {
   return queryAll<DeptRow>(
     db,
-    `SELECT dept_id AS deptId, org_id AS orgId, name, parent_id AS parentId,
-            order_index AS orderIndex, path AS pathJson
+    `SELECT dept_id AS "deptId", org_id AS "orgId", name, parent_id AS "parentId",
+            order_index AS "orderIndex", path AS "pathJson"
        FROM department ORDER BY order_index, dept_id`,
   );
 }
 
 /** 部门子树（含自身），用于 ADM-DEPT 的数据范围裁剪 */
-export function departmentSubtreeIds(db: DatabaseSync, rootDeptId: string): string[] {
-  const rows = listDepartments(db);
+export async function departmentSubtreeIds(db: Queryable, rootDeptId: string): Promise<string[]> {
+  const rows = await listDepartments(db);
   const ids = new Set<string>([rootDeptId]);
   let changed = true;
   while (changed) {
@@ -95,42 +96,44 @@ export function departmentSubtreeIds(db: DatabaseSync, rootDeptId: string): stri
   return [...ids];
 }
 
-export function listMembers(db: DatabaseSync): MemberRow[] {
+export async function listMembers(db: Queryable): Promise<MemberRow[]> {
   return queryAll<MemberRow>(
     db,
-    `SELECT m.user_id AS userId, m.person_id AS personId, m.org_id AS orgId, m.name,
-            m.title, m.primary_dept_id AS primaryDeptId,
-            d.name AS primaryDeptName, m.status,
-            m.joined_at AS joinedAt, m.last_synced_at AS lastSyncedAt
+    `SELECT m.user_id AS "userId", m.person_id AS "personId", m.org_id AS "orgId", m.name,
+            m.title, m.primary_dept_id AS "primaryDeptId",
+            d.name AS "primaryDeptName", m.status,
+            m.joined_at AS "joinedAt", m.last_synced_at AS "lastSyncedAt"
        FROM member m JOIN department d ON d.dept_id = m.primary_dept_id
       ORDER BY m.user_id`,
   );
 }
 
 /** 每个部门（member_dept 直接挂载）的成员数，用于部门树 memberCount */
-export function countMembersByDept(db: DatabaseSync): Map<string, number> {
-  const rows = queryAll<{ deptId: string; total: number }>(
+export async function countMembersByDept(db: Queryable): Promise<Map<string, number>> {
+  const rows = await queryAll<{ deptId: string; total: number }>(
     db,
-    'SELECT dept_id AS deptId, COUNT(*) AS total FROM member_dept GROUP BY dept_id',
+    'SELECT dept_id AS "deptId", COUNT(*)::int AS total FROM member_dept GROUP BY dept_id',
   );
   return new Map(rows.map((row) => [row.deptId, row.total]));
 }
 
-export function memberDeptIds(db: DatabaseSync, userId: string): string[] {
-  const rows = queryAll<{ deptId: string }>(
+export async function memberDeptIds(db: Queryable, userId: string): Promise<string[]> {
+  const rows = await queryAll<{ deptId: string }>(
     db,
-    'SELECT dept_id AS deptId FROM member_dept WHERE user_id = ? ORDER BY is_primary DESC, dept_id',
+    'SELECT dept_id AS "deptId" FROM member_dept WHERE user_id = $1 ORDER BY is_primary DESC, dept_id',
     [userId],
   );
   return rows.map((row) => row.deptId);
 }
 
-export function deptNamesOf(db: DatabaseSync, deptIds: readonly string[]): string[] {
+export async function deptNamesOf(db: Queryable, deptIds: readonly string[]): Promise<string[]> {
   if (deptIds.length === 0) return [];
+  // 占位符从 $1 起逐个对齐 deptIds，个数与顺序必须与参数数组一致
+  const placeholders = deptIds.map((_, index) => `$${index + 1}`).join(', ');
   const params: SqlParam[] = [...deptIds];
-  const rows = queryAll<{ deptId: string; name: string }>(
+  const rows = await queryAll<{ deptId: string; name: string }>(
     db,
-    `SELECT dept_id AS deptId, name FROM department WHERE dept_id IN (${deptIds.map(() => '?').join(',')})`,
+    `SELECT dept_id AS "deptId", name FROM department WHERE dept_id IN (${placeholders})`,
     params,
   );
   return deptIds
@@ -138,32 +141,38 @@ export function deptNamesOf(db: DatabaseSync, deptIds: readonly string[]): strin
     .filter((name): name is string => typeof name === 'string');
 }
 
-export function rolesOf(db: DatabaseSync, userId: string): AdminRole[] {
-  const rows = queryAll<{ role: AdminRole }>(
+export async function rolesOf(db: Queryable, userId: string): Promise<AdminRole[]> {
+  const rows = await queryAll<{ role: AdminRole }>(
     db,
-    'SELECT role FROM role_binding WHERE user_id = ? ORDER BY role',
+    'SELECT role FROM role_binding WHERE user_id = $1 ORDER BY role',
     [userId],
   );
   return rows.map((row) => row.role);
 }
 
 /** 用户直接许可 + 其角色许可（角色许可是「给这个角色的人」） */
-export function licensesOf(
-  db: DatabaseSync,
+export async function licensesOf(
+  db: Queryable,
   userId: string,
   roles: readonly AdminRole[],
-): LicenseRow[] {
-  const rows = queryAll<LicenseRow>(
+): Promise<LicenseRow[]> {
+  // 角色列表为空时不能生成空的 IN ()，整段 OR 分支直接省略（只查用户级许可）
+  const roleClause =
+    roles.length > 0
+      ? `OR (subject_type = 'role' AND subject_id IN (${roles
+          .map((_, index) => `$${index + 2}`)
+          .join(', ')}))`
+      : '';
+  return queryAll<LicenseRow>(
     db,
-    `SELECT license_id AS licenseId, subject_type AS subjectType, subject_id AS subjectId,
-            resource_type AS resourceType, resource_id AS resourceId, label, effect, reason
+    `SELECT license_id AS "licenseId", subject_type AS "subjectType", subject_id AS "subjectId",
+            resource_type AS "resourceType", resource_id AS "resourceId", label, effect, reason
        FROM license
-      WHERE (subject_type = 'user' AND subject_id = ?)
-         OR (subject_type = 'role' AND subject_id IN (${roles.length > 0 ? roles.map(() => '?').join(',') : "''"}))
+      WHERE (subject_type = 'user' AND subject_id = $1)
+         ${roleClause}
       ORDER BY license_id`,
     [userId, ...roles],
   );
-  return rows;
 }
 
 export function toLicenseItem(row: LicenseRow): LicenseItem {
@@ -177,10 +186,11 @@ export function toLicenseItem(row: LicenseRow): LicenseItem {
 }
 
 /** 组装契约 Member；deptIds 为空时回落到主部门 */
-export function toMember(db: DatabaseSync, row: MemberRow): Member {
-  const deptIds = memberDeptIds(db, row.userId);
+export async function toMember(db: Queryable, row: MemberRow): Promise<Member> {
+  const deptIds = await memberDeptIds(db, row.userId);
   const effectiveDeptIds = deptIds.length > 0 ? deptIds : [row.primaryDeptId];
-  const roles = rolesOf(db, row.userId);
+  const roles = await rolesOf(db, row.userId);
+  const licenses = await licensesOf(db, row.userId, roles);
   return {
     userId: row.userId,
     personId: row.personId,
@@ -188,25 +198,25 @@ export function toMember(db: DatabaseSync, row: MemberRow): Member {
     primaryDeptId: row.primaryDeptId,
     primaryDeptName: row.primaryDeptName,
     deptIds: effectiveDeptIds,
-    deptNames: deptNamesOf(db, effectiveDeptIds),
+    deptNames: await deptNamesOf(db, effectiveDeptIds),
     title: row.title,
     status: row.status,
     roles,
     joinedAt: row.joinedAt,
     lastSyncedAt: row.lastSyncedAt,
-    entitlements: licensesOf(db, row.userId, roles).map(toLicenseItem),
+    entitlements: licenses.map(toLicenseItem),
   };
 }
 
-export function getMemberRow(db: DatabaseSync, userId: string): MemberRow | null {
+export async function getMemberRow(db: Queryable, userId: string): Promise<MemberRow | null> {
   return queryOne<MemberRow>(
     db,
-    `SELECT m.user_id AS userId, m.person_id AS personId, m.org_id AS orgId, m.name,
-            m.title, m.primary_dept_id AS primaryDeptId,
-            d.name AS primaryDeptName, m.status,
-            m.joined_at AS joinedAt, m.last_synced_at AS lastSyncedAt
+    `SELECT m.user_id AS "userId", m.person_id AS "personId", m.org_id AS "orgId", m.name,
+            m.title, m.primary_dept_id AS "primaryDeptId",
+            d.name AS "primaryDeptName", m.status,
+            m.joined_at AS "joinedAt", m.last_synced_at AS "lastSyncedAt"
        FROM member m JOIN department d ON d.dept_id = m.primary_dept_id
-      WHERE m.user_id = ?`,
+      WHERE m.user_id = $1`,
     [userId],
   );
 }

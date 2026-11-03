@@ -1,11 +1,25 @@
 /**
  * 进程入口。
  * 一条命令起服务：`pnpm --filter @powercollab/admin-server start`
- * 配置非法（如生产态开启开发登录）时**拒绝启动**：只打印明确原因、exit≠0，不打印堆栈。
+ * 配置非法（生产态开启开发登录、缺数据库连接、数据库连不上）时**拒绝启动**：
+ * 只打印明确原因、exit≠0，不打印堆栈，也不回落到本地文件库。
  * 作者：Sam（@sam）
  */
 import { loadConfig } from './config.js';
 import { startAdminServer } from './http/server.js';
+
+/** 打印连接目标时脱敏：只给 host:port/database 或 DSN 的 host，不打印口令 */
+function describeDatabase(config: ReturnType<typeof loadConfig>): string {
+  if (config.database.connectionString !== undefined) {
+    try {
+      const url = new URL(config.database.connectionString);
+      return `postgres://${url.hostname}:${url.port || '5432'}${url.pathname}`;
+    } catch {
+      return 'postgres://(DATABASE_URL)';
+    }
+  }
+  return `postgres://${config.database.host}:${config.database.port}/${config.database.database}`;
+}
 
 async function main(): Promise<void> {
   try {
@@ -19,7 +33,7 @@ async function main(): Promise<void> {
           config.devLogin ? `开启（白名单 ${config.devLoginUsers.join(',')}）` : '关闭'
         }`,
         `登录入口：http://${config.host}:${running.port}/dev-login`,
-        `SQLite 库文件：${config.dbPath}`,
+        `Postgres：${describeDatabase(config)}`,
         '',
       ].join('\n'),
     );

@@ -22,53 +22,57 @@ function requireSession(ctx: RequestContext): RequestSession {
 }
 
 /** dept 范围时返回「本人主部门子树」；all 范围返回 null（不裁剪） */
-function visibleDeptIds(ctx: RequestContext, scope: 'all' | 'dept' | 'self'): Set<string> | null {
+async function visibleDeptIds(
+  ctx: RequestContext,
+  scope: 'all' | 'dept' | 'self',
+): Promise<Set<string> | null> {
   if (scope !== 'dept') return null;
   const session = requireSession(ctx);
-  return new Set(departmentSubtreeIds(ctx.db, session.user.primaryDeptId));
+  return new Set(await departmentSubtreeIds(ctx.db, session.user.primaryDeptId));
 }
 
 /**
  * 成员可见范围（`/admin/members` 与快照必须**同一套**）：
  * self=仅本人；dept=主部门子树；all=不裁剪。
  */
-function memberScope(
+async function memberScope(
   ctx: RequestContext,
   session: RequestSession,
   scope: 'all' | 'dept' | 'self',
-): { onlyUserId: string | null; deptIds: Set<string> | null } {
+): Promise<{ onlyUserId: string | null; deptIds: Set<string> | null }> {
   if (scope === 'self') return { onlyUserId: session.user.userId, deptIds: null };
   return {
     onlyUserId: null,
-    deptIds: visibleDeptIds(ctx, scope),
+    deptIds: await visibleDeptIds(ctx, scope),
   };
 }
 
 /** 快照里的部门同样裁剪：self=本人所属部门；dept=子树；all=全量 */
-function snapshotDeptIds(
+async function snapshotDeptIds(
   ctx: RequestContext,
   session: RequestSession,
   scope: 'all' | 'dept' | 'self',
-): Set<string> | null {
+): Promise<Set<string> | null> {
   if (scope === 'all') return null;
   if (scope === 'dept') return visibleDeptIds(ctx, scope);
   const own = session.user.deptIds.length > 0 ? session.user.deptIds : [session.user.primaryDeptId];
   return new Set(own);
 }
 
-function handleDepartments(ctx: RequestContext): { status: number; body: unknown } {
-  const decision = requireAccess(ctx, 'dept', 'read');
-  const scope = scopeOf(ctx.db, requireSession(ctx), decision);
-  return { status: 200, body: buildDepartmentTree(ctx.db, visibleDeptIds(ctx, scope)) };
+async function handleDepartments(ctx: RequestContext): Promise<{ status: number; body: unknown }> {
+  const decision = await requireAccess(ctx, 'dept', 'read');
+  const session = requireSession(ctx);
+  const scope = await scopeOf(ctx.db, session, decision);
+  return { status: 200, body: await buildDepartmentTree(ctx.db, await visibleDeptIds(ctx, scope)) };
 }
 
-function handleMembers(ctx: RequestContext): { status: number; body: unknown } {
+async function handleMembers(ctx: RequestContext): Promise<{ status: number; body: unknown }> {
   const session = requireSession(ctx);
-  const decision = requireAccess(ctx, 'member', 'read');
+  const decision = await requireAccess(ctx, 'member', 'read');
   const query = parseWith(MemberQuerySchema, queryToObject(ctx.url), '成员查询');
-  const scope = scopeOf(ctx.db, session, decision);
-  const visible = memberScope(ctx, session, scope);
-  const page = queryMembers(ctx.db, {
+  const scope = await scopeOf(ctx.db, session, decision);
+  const visible = await memberScope(ctx, session, scope);
+  const page = await queryMembers(ctx.db, {
     q: query.q,
     deptId: query.deptId,
     role: query.role,
@@ -81,26 +85,26 @@ function handleMembers(ctx: RequestContext): { status: number; body: unknown } {
   return { status: 200, body: page };
 }
 
-function handleSnapshot(ctx: RequestContext): { status: number; body: unknown } {
+async function handleSnapshot(ctx: RequestContext): Promise<{ status: number; body: unknown }> {
   const session = requireSession(ctx);
   // 目录结构按 dept 读权判定（组织名等元数据在 /me 已对本人可见）；
   // 成员明细另由 member:read 判定——ADM-DEPT 对 org 无权限，但本部门快照必须可读
-  requireAccess(ctx, 'dept', 'read');
-  const org = getOrg(ctx.db);
+  await requireAccess(ctx, 'dept', 'read');
+  const org = await getOrg(ctx.db);
   if (!org) throw new HttpProblem('SERVICE_BUSY', '组织数据尚未同步');
 
   // 快照与 `/admin/members` 用同一套成员范围，避免「列表 1 人、快照 10 人」的越权
-  const memberDecision = requireAccess(ctx, 'member', 'read');
-  const scope = scopeOf(ctx.db, session, memberDecision);
-  const visible = memberScope(ctx, session, scope);
-  const page = queryMembers(ctx.db, {
+  const memberDecision = await requireAccess(ctx, 'member', 'read');
+  const scope = await scopeOf(ctx.db, session, memberDecision);
+  const visible = await memberScope(ctx, session, scope);
+  const page = await queryMembers(ctx.db, {
     limit: 100,
     visibleDeptIds: visible.deptIds,
     onlyUserId: visible.onlyUserId,
   });
   const members = page.items;
 
-  recordAudit(ctx.db, ctx.traceId, {
+  await recordAudit(ctx.db, ctx.traceId, {
     actorId: session.user.userId,
     actorName: session.user.name,
     actorRole: session.user.roles[0] ?? 'ANON',
@@ -124,17 +128,17 @@ function handleSnapshot(ctx: RequestContext): { status: number; body: unknown } 
         syncedAt: org.syncedAt,
         syncDelaySeconds: org.syncDelaySeconds,
       },
-      departments: buildDepartmentTree(ctx.db, snapshotDeptIds(ctx, session, scope)),
+      departments: await buildDepartmentTree(ctx.db, await snapshotDeptIds(ctx, session, scope)),
       members,
       syncedAt: org.syncedAt,
     },
   };
 }
 
-function handlePackages(ctx: RequestContext): { status: number; body: unknown } {
-  requireAccess(ctx, 'package', 'read');
+async function handlePackages(ctx: RequestContext): Promise<{ status: number; body: unknown }> {
+  await requireAccess(ctx, 'package', 'read');
   const query = parseWith(PackageQuerySchema, queryToObject(ctx.url), '包查询');
-  const all = queryPackages(ctx.db, {
+  const all = await queryPackages(ctx.db, {
     type: query.type,
     q: query.q,
     status: query.status,
@@ -151,10 +155,13 @@ function handlePackages(ctx: RequestContext): { status: number; body: unknown } 
   };
 }
 
-function handleTemplates(ctx: RequestContext): { status: number; body: unknown } {
-  requireAccess(ctx, 'template', 'read');
+async function handleTemplates(ctx: RequestContext): Promise<{ status: number; body: unknown }> {
+  await requireAccess(ctx, 'template', 'read');
   const query = parseWith(TemplateQuerySchema, queryToObject(ctx.url), '模板查询');
-  return { status: 200, body: queryTemplates(ctx.db, { q: query.q, category: query.category }) };
+  return {
+    status: 200,
+    body: await queryTemplates(ctx.db, { q: query.q, category: query.category }),
+  };
 }
 
 export const directoryRoutes: RouteDef[] = [

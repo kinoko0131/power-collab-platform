@@ -5,8 +5,8 @@
  * 本文件不含任何 SQL：部门计数等取数一律经由仓储层（`db/repository.ts`）。
  * 作者：Sam（@sam）
  */
-import type { DatabaseSync } from 'node:sqlite';
 import type { AdminRole, DepartmentNode, Member } from '@aster/contracts';
+import type { Queryable } from '../db/sql.js';
 import {
   countMembersByDept,
   departmentSubtreeIds,
@@ -21,12 +21,14 @@ import {
  * 装配部门树。visible=null 表示全量；非 null 时只输出该集合内的节点，
  * 若父节点不在集合内，该节点升级为根（ADM-DEPT 只看到自己子树时不会出现「半棵树」）。
  */
-export function buildDepartmentTree(
-  db: DatabaseSync,
+export async function buildDepartmentTree(
+  db: Queryable,
   visible: Set<string> | null,
-): DepartmentNode[] {
-  const rows = listDepartments(db).filter((row) => visible === null || visible.has(row.deptId));
-  const counts = countMembersByDept(db);
+): Promise<DepartmentNode[]> {
+  const rows = (await listDepartments(db)).filter(
+    (row) => visible === null || visible.has(row.deptId),
+  );
+  const counts = await countMembersByDept(db);
   const childrenOf = new Map<string, DeptRow[]>();
   const roots: DeptRow[] = [];
 
@@ -98,12 +100,13 @@ function matches(member: Member, filter: MemberFilter, deptSubtree: Set<string> 
   return true;
 }
 
-export function queryMembers(db: DatabaseSync, filter: MemberFilter): MemberPage {
+export async function queryMembers(db: Queryable, filter: MemberFilter): Promise<MemberPage> {
   const deptSubtree =
-    filter.deptId !== undefined ? new Set(departmentSubtreeIds(db, filter.deptId)) : null;
-  const members = listMembers(db)
-    .map((row) => toMember(db, row))
-    .filter((member) => matches(member, filter, deptSubtree));
+    filter.deptId !== undefined ? new Set(await departmentSubtreeIds(db, filter.deptId)) : null;
+  const rows = await listMembers(db);
+  const members = (await Promise.all(rows.map((row) => toMember(db, row)))).filter((member) =>
+    matches(member, filter, deptSubtree),
+  );
 
   const limit = filter.limit ?? 20;
   const offset = filter.cursor === undefined ? 0 : Number.parseInt(filter.cursor, 10);

@@ -4,9 +4,9 @@
  * 作者：Sam（@sam）
  */
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
 import type { CurrentUser, OrgSummary } from '@aster/contracts';
 import type { ServerConfig } from '../config.js';
+import type { Queryable } from '../db/sql.js';
 import {
   getMemberRow,
   getOrg,
@@ -93,8 +93,8 @@ export function buildClearedCookie(secure: boolean): string {
   return `${SESSION_COOKIE}=; Path=/; HttpOnly${secureFlag}; SameSite=Lax; Max-Age=0`;
 }
 
-function toOrgSummary(db: DatabaseSync): OrgSummary | null {
-  const org = getOrg(db);
+async function toOrgSummary(db: Queryable): Promise<OrgSummary | null> {
+  const org = await getOrg(db);
   if (!org) return null;
   return {
     orgId: org.orgId,
@@ -106,20 +106,20 @@ function toOrgSummary(db: DatabaseSync): OrgSummary | null {
   };
 }
 
-export function loadRequestSession(
-  db: DatabaseSync,
+export async function loadRequestSession(
+  db: Queryable,
   sid: string,
   now: string,
-): RequestSession | null {
-  const row = findSession(db, sid, now);
+): Promise<RequestSession | null> {
+  const row = await findSession(db, sid, now);
   if (!row) return null;
-  const member = getMemberRow(db, row.userId);
-  const org = toOrgSummary(db);
+  const member = await getMemberRow(db, row.userId);
+  const org = await toOrgSummary(db);
   if (!member || !org) return null;
   if (member.status !== 'active') return null;
 
-  const roles = rolesOf(db, row.userId);
-  const licenses = licensesOf(db, row.userId, roles).map(toLicenseItem);
+  const roles = await rolesOf(db, row.userId);
+  const licenses = (await licensesOf(db, row.userId, roles)).map(toLicenseItem);
   const user: CurrentUser = {
     userId: member.userId,
     personId: member.personId,
@@ -127,7 +127,7 @@ export function loadRequestSession(
     title: member.title,
     primaryDeptId: member.primaryDeptId,
     primaryDeptName: member.primaryDeptName,
-    deptIds: memberDeptIds(db, row.userId),
+    deptIds: await memberDeptIds(db, row.userId),
     roles,
   };
   return { sid: row.sid, user, org, licenses, loginAt: row.createdAt };
@@ -139,18 +139,18 @@ export interface IssuedSession {
 }
 
 /** 开发登录签发会话；用户不存在或已停用则返回 null（不伪造身份） */
-export function issueSession(
-  db: DatabaseSync,
+export async function issueSession(
+  db: Queryable,
   config: ServerConfig,
   userId: string,
   now: Date,
-): IssuedSession | null {
-  const member = getMemberRow(db, userId);
+): Promise<IssuedSession | null> {
+  const member = await getMemberRow(db, userId);
   if (!member || member.status !== 'active') return null;
   const sid = randomUUID();
   const createdAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + config.sessionTtlSeconds * 1000).toISOString();
-  createSession(db, { sid, userId, createdAt, expiresAt });
-  const session = loadRequestSession(db, sid, createdAt);
+  await createSession(db, { sid, userId, createdAt, expiresAt });
+  const session = await loadRequestSession(db, sid, createdAt);
   return session ? { sid, session } : null;
 }

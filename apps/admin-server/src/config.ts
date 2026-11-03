@@ -9,16 +9,26 @@
  *
  * 作者：Sam（@sam）
  */
-import { fileURLToPath } from 'node:url';
-
 export type DeploymentMode = 'production' | 'development';
 /** auto=请求为 https 时加 Secure；always/never 为显式覆盖 */
 export type CookieSecureMode = 'auto' | 'always' | 'never';
 
+/** 数据库连接配置：只允许来自 env，且必须显式可用（fail-closed） */
+export interface DatabaseConfig {
+  /** 完整 DSN；给出时优先于分散的 PG* 变量 */
+  readonly connectionString?: string | undefined;
+  readonly host?: string | undefined;
+  readonly port?: number | undefined;
+  readonly user?: string | undefined;
+  readonly password?: string | undefined;
+  readonly database?: string | undefined;
+}
+
 export interface ServerConfig {
   readonly port: number;
   readonly host: string;
-  readonly dbPath: string;
+  /** Postgres 连接配置（缺失即启动失败，不回落任何本地文件库） */
+  readonly database: DatabaseConfig;
   /** 部署态：无法判定即视为 production */
   readonly deployment: DeploymentMode;
   /** 本机开发登录入口开关：默认关闭，开启需非生产 + 显式白名单 */
@@ -31,8 +41,6 @@ export interface ServerConfig {
   readonly bodyLimitBytes: number;
   readonly cookieSecure: CookieSecureMode;
 }
-
-const DEFAULT_DB_URL = new URL('../var/admin.db', import.meta.url);
 
 /** 配置非法（启动即失败，进程 exit≠0） */
 export class ConfigError extends Error {
@@ -85,11 +93,45 @@ export function assertDevLoginSafe(config: ServerConfig): void {
   }
 }
 
+/**
+ * 数据库连接配置：**只从 env 读**，缺失即抛错。
+ * 这是本轮的 fail-closed 关键——宁可起不来，也不能悄悄退回 SQLite / 内存库。
+ */
+export function readDatabaseConfig(env: NodeJS.ProcessEnv): DatabaseConfig {
+  const dsn = (env['DATABASE_URL'] ?? '').trim();
+  if (dsn.length > 0) {
+    if (!/^postgres(ql)?:\/\//i.test(dsn)) {
+      throw new ConfigError(
+        `DATABASE_URL 必须是 postgres:// 或 postgresql:// 连接串（收到 ${dsn.split(':')[0]}://...）`,
+      );
+    }
+    return { connectionString: dsn };
+  }
+
+  const host = (env['PGHOST'] ?? '').trim();
+  const database = (env['PGDATABASE'] ?? '').trim();
+  const user = (env['PGUSER'] ?? '').trim();
+  if (host.length === 0 || database.length === 0 || user.length === 0) {
+    throw new ConfigError(
+      '缺少数据库连接配置：请设置 DATABASE_URL，或同时设置 PGHOST / PGDATABASE / PGUSER' +
+        '（可选 PGPORT / PGPASSWORD）。本服务已迁移到 Postgres，不存在 SQLite 或内存库回落。',
+    );
+  }
+  const password = (env['PGPASSWORD'] ?? '').trim();
+  return {
+    host,
+    port: readInt(env, 'PGPORT', 5432),
+    user,
+    database,
+    ...(password.length > 0 ? { password } : {}),
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const config: ServerConfig = {
     port: readInt(env, 'ADMIN_SERVER_PORT', 8787),
     host: (env['ADMIN_SERVER_HOST'] ?? '127.0.0.1').trim(),
-    dbPath: (env['ADMIN_DB_PATH'] ?? '').trim() || fileURLToPath(DEFAULT_DB_URL),
+    database: readDatabaseConfig(env),
     deployment: detectDeployment(env),
     devLogin: readFlag(env, 'ADMIN_DEV_LOGIN'),
     devLoginUsers: (env['ADMIN_DEV_LOGIN_USERS'] ?? '')

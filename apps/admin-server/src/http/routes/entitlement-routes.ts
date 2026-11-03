@@ -16,19 +16,23 @@ import {
   type RequestRow,
 } from '../../db/entitlement-repository.js';
 import { departmentSubtreeIds } from '../../db/repository.js';
-import { roleRank } from '../../domain/policy.js';
+import { roleRank, type DataScope } from '../../domain/policy.js';
 import { recordAudit } from '../audit-writer.js';
 import { HttpProblem } from '../errors.js';
 import { denyAccess, requireAccess, scopeOf } from '../guard.js';
 import { parseWith, queryToObject } from '../query.js';
 import type { HandlerResult, RequestContext, RouteDef } from '../types.js';
 
-function assertActorIsSession(ctx: RequestContext, actorId: string, actorName: string): void {
+async function assertActorIsSession(
+  ctx: RequestContext,
+  actorId: string,
+  actorName: string,
+): Promise<void> {
   const session = ctx.session;
   if (!session) throw new HttpProblem('UNAUTHENTICATED', '需要先登录');
   // 契约要求请求体带 actorId/actorName，但只用于「比对」：不一致说明客户端试图冒充
   if (actorId !== session.user.userId || actorName !== session.user.name) {
-    denyAccess(
+    await denyAccess(
       ctx,
       'entitlement',
       'approve',
@@ -37,11 +41,11 @@ function assertActorIsSession(ctx: RequestContext, actorId: string, actorName: s
   }
 }
 
-function assertCanDecide(
+async function assertCanDecide(
   ctx: RequestContext,
   row: RequestRow,
-  scope: ReturnType<typeof scopeOf>,
-): void {
+  scope: DataScope,
+): Promise<void> {
   const session = ctx.session;
   if (!session) throw new HttpProblem('UNAUTHENTICATED', '需要先登录');
   if (row.status !== 'pending') {
@@ -52,7 +56,7 @@ function assertCanDecide(
   }
   if (row.applicantUserId === session.user.userId) {
     // 自审冲突：契约有独立错误码，不能降级成普通 403
-    denyAccess(
+    await denyAccess(
       ctx,
       'entitlement',
       'approve',
@@ -62,7 +66,7 @@ function assertCanDecide(
   }
   const myRank = Math.max(...session.user.roles.map((role) => roleRank(role)), 0);
   if (roleRank(row.requiredRole) > myRank) {
-    denyAccess(
+    await denyAccess(
       ctx,
       'entitlement',
       'approve',
@@ -71,9 +75,9 @@ function assertCanDecide(
     );
   }
   if (scope === 'dept') {
-    const subtree = new Set(departmentSubtreeIds(ctx.db, session.user.primaryDeptId));
+    const subtree = new Set(await departmentSubtreeIds(ctx.db, session.user.primaryDeptId));
     if (!subtree.has(row.applicantDeptId)) {
-      denyAccess(
+      await denyAccess(
         ctx,
         'entitlement',
         'approve',
@@ -83,7 +87,7 @@ function assertCanDecide(
   }
 }
 
-function decide(ctx: RequestContext, requestId: string): HandlerResult {
+async function decide(ctx: RequestContext, requestId: string): Promise<HandlerResult> {
   const rawBody = (ctx.body ?? {}) as Record<string, unknown>;
   const reason = typeof rawBody['reason'] === 'string' ? rawBody['reason'].trim() : '';
   if (reason.length < 5) throw new HttpProblem('REASON_REQUIRED', '审批理由至少 5 个字');
@@ -96,14 +100,14 @@ function decide(ctx: RequestContext, requestId: string): HandlerResult {
     );
   }
 
-  const decision = requireAccess(ctx, 'entitlement', 'approve');
+  const decision = await requireAccess(ctx, 'entitlement', 'approve');
   const session = ctx.session;
   if (!session) throw new HttpProblem('UNAUTHENTICATED', '需要先登录');
-  const row = getRequest(ctx.db, requestId);
+  const row = await getRequest(ctx.db, requestId);
   if (!row) throw new HttpProblem('NOT_FOUND', `申请不存在：${requestId}`);
 
-  assertActorIsSession(ctx, input.actorId, input.actorName);
-  assertCanDecide(ctx, row, scopeOf(ctx.db, session, decision));
+  await assertActorIsSession(ctx, input.actorId, input.actorName);
+  await assertCanDecide(ctx, row, await scopeOf(ctx.db, session, decision));
 
   const now = new Date();
   const effectiveAt = now.toISOString();
@@ -126,9 +130,9 @@ function decide(ctx: RequestContext, requestId: string): HandlerResult {
         }
       : null;
 
-  applyDecision(ctx.db, requestId, status, grant);
+  await applyDecision(ctx.db, requestId, status, grant);
 
-  const auditEventId = recordAudit(ctx.db, ctx.traceId, {
+  const auditEventId = await recordAudit(ctx.db, ctx.traceId, {
     actorId: session.user.userId,
     actorName: session.user.name,
     actorRole: session.user.roles[0] ?? 'ANON',
@@ -148,31 +152,31 @@ function decide(ctx: RequestContext, requestId: string): HandlerResult {
   };
 }
 
-function scopeFilter(
+async function scopeFilter(
   ctx: RequestContext,
-  decision: ReturnType<typeof requireAccess>,
-): {
+  decision: Awaited<ReturnType<typeof requireAccess>>,
+): Promise<{
   visible: Set<string> | null;
   onlyUserId: string | null;
-} {
+}> {
   const session = ctx.session;
   if (!session) throw new HttpProblem('UNAUTHENTICATED', '需要先登录');
-  const scope = scopeOf(ctx.db, session, decision);
+  const scope = await scopeOf(ctx.db, session, decision);
   if (scope === 'all') return { visible: null, onlyUserId: null };
   if (scope === 'dept') {
     return {
-      visible: new Set(departmentSubtreeIds(ctx.db, session.user.primaryDeptId)),
+      visible: new Set(await departmentSubtreeIds(ctx.db, session.user.primaryDeptId)),
       onlyUserId: null,
     };
   }
   return { visible: null, onlyUserId: session.user.userId };
 }
 
-function listRequestsHandler(ctx: RequestContext): HandlerResult {
-  const decision = requireAccess(ctx, 'entitlement', 'read');
+async function listRequestsHandler(ctx: RequestContext): Promise<HandlerResult> {
+  const decision = await requireAccess(ctx, 'entitlement', 'read');
   const query = parseWith(EntitlementRequestsQuerySchema, queryToObject(ctx.url), '申请查询');
-  const { visible, onlyUserId } = scopeFilter(ctx, decision);
-  const rows = listRequests(ctx.db).filter((row) => {
+  const { visible, onlyUserId } = await scopeFilter(ctx, decision);
+  const rows = (await listRequests(ctx.db)).filter((row) => {
     if (onlyUserId !== null) return row.applicantUserId === onlyUserId;
     if (visible !== null) return visible.has(row.applicantDeptId);
     return true;
@@ -183,10 +187,10 @@ function listRequestsHandler(ctx: RequestContext): HandlerResult {
   return { status: 200, body: items };
 }
 
-function listGrantsHandler(ctx: RequestContext): HandlerResult {
-  const decision = requireAccess(ctx, 'entitlement', 'read');
-  const { visible, onlyUserId } = scopeFilter(ctx, decision);
-  const rows = listGrants(ctx.db).filter((row) => {
+async function listGrantsHandler(ctx: RequestContext): Promise<HandlerResult> {
+  const decision = await requireAccess(ctx, 'entitlement', 'read');
+  const { visible, onlyUserId } = await scopeFilter(ctx, decision);
+  const rows = (await listGrants(ctx.db)).filter((row) => {
     if (onlyUserId !== null) return row.userId === onlyUserId;
     if (visible !== null) return [...visible].some((deptId) => row.deptIdsJson.includes(deptId));
     return true;

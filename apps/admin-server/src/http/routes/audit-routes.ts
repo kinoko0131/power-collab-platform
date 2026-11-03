@@ -52,14 +52,14 @@ function toEvent(row: AuditChainRow): AuditEvent {
   return event;
 }
 
-function handleList(ctx: RequestContext): HandlerResult {
-  const decision = requireAccess(ctx, 'audit', 'read');
+async function handleList(ctx: RequestContext): Promise<HandlerResult> {
+  const decision = await requireAccess(ctx, 'audit', 'read');
   const session = requireSession(ctx);
   const query = parseWith(AuditQuerySchema, queryToObject(ctx.url), '审计查询');
   // 范围收窄由服务端按 actor 部门子树强制注入，前端参数无法绕过
-  const scope = scopeOf(ctx.db, session, decision);
-  const page = queryAuditRows(ctx.db, query, visibleActorIds(ctx.db, session, scope));
-  const chain = verifyChain(allAuditRows(ctx.db));
+  const scope = await scopeOf(ctx.db, session, decision);
+  const page = await queryAuditRows(ctx.db, query, await visibleActorIds(ctx.db, session, scope));
+  const chain = verifyChain(await allAuditRows(ctx.db));
   return {
     status: 200,
     body: {
@@ -129,15 +129,15 @@ function toCsv(rows: readonly AuditChainRow[]): string {
   return [CSV_HEADER.map(csvCell).join(','), ...lines].join('\n');
 }
 
-function handleExport(ctx: RequestContext): HandlerResult {
+async function handleExport(ctx: RequestContext): Promise<HandlerResult> {
   const query = parseWith(AuditExportQuerySchema, queryToObject(ctx.url), '导出查询');
   const session = requireSession(ctx);
 
   // 导出 = audit 读 + report 导出，两条都要过；任一 deny 都不得出 CSV
-  const auditDecision = requireAccess(ctx, 'audit', 'read');
+  const auditDecision = await requireAccess(ctx, 'audit', 'read');
   // 声明角色必须真实持有；且该角色自身就要够导出权，不能用别的角色「借道」
   if (!session.user.roles.includes(query.role)) {
-    denyAccess(
+    await denyAccess(
       ctx,
       'report',
       'export',
@@ -145,9 +145,14 @@ function handleExport(ctx: RequestContext): HandlerResult {
     );
   }
   if (!authorize([query.role], 'report', 'export').allowed) {
-    denyAccess(ctx, 'report', 'export', `角色 ${query.role} 不具备审计导出权限（需要 C 或 F）`);
+    await denyAccess(
+      ctx,
+      'report',
+      'export',
+      `角色 ${query.role} 不具备审计导出权限（需要 C 或 F）`,
+    );
   }
-  requireAccess(ctx, 'report', 'export');
+  await requireAccess(ctx, 'report', 'export');
 
   const auditQuery: AuditQuery = {
     from: query.from,
@@ -157,15 +162,15 @@ function handleExport(ctx: RequestContext): HandlerResult {
     result: query.result,
   };
   // 升序 + 全量：导出文件必须能按行序独立复算哈希链
-  const rows = listAuditRows(
+  const rows = await listAuditRows(
     ctx.db,
     auditQuery,
-    visibleActorIds(ctx.db, session, scopeOf(ctx.db, session, auditDecision)),
+    await visibleActorIds(ctx.db, session, await scopeOf(ctx.db, session, auditDecision)),
   );
   const csv = toCsv(rows);
   const filename = `audit-${new Date().toISOString().slice(0, 10)}.csv`;
 
-  recordAudit(ctx.db, ctx.traceId, {
+  await recordAudit(ctx.db, ctx.traceId, {
     actorId: session.user.userId,
     actorName: session.user.name,
     actorRole: query.role,
@@ -182,13 +187,13 @@ function handleExport(ctx: RequestContext): HandlerResult {
   return { status: 200, body: { filename, csv, rowCount: rows.length, traceId: ctx.traceId } };
 }
 
-function handleWrite(ctx: RequestContext): HandlerResult {
+async function handleWrite(ctx: RequestContext): Promise<HandlerResult> {
   const session = requireSession(ctx);
   // 许可 deny(audit) 一票否决；矩阵里 audit 只有读级别，故以「全量审计范围」作为写入门槛：
   // 写入会污染全组织证据链，ADM-DEPT（dept）与 ADM-USER（self）不得写
-  const decision = requireAccess(ctx, 'audit', 'read');
+  const decision = await requireAccess(ctx, 'audit', 'read');
   if (decision.scope !== 'all') {
-    denyAccess(
+    await denyAccess(
       ctx,
       'audit',
       'approve',
@@ -196,7 +201,7 @@ function handleWrite(ctx: RequestContext): HandlerResult {
     );
   }
   const input = parseWith(AuditEventWriteSchema, ctx.body, '审计补记');
-  recordAudit(ctx.db, ctx.traceId, {
+  await recordAudit(ctx.db, ctx.traceId, {
     actorId: session.user.userId,
     actorName: session.user.name,
     actorRole: session.user.roles[0] ?? 'ANON',
