@@ -34,18 +34,27 @@ export const MarketCommandSchema = z.object({
   title: z.string().min(1),
 });
 
-export const MarketItemSchema = z.object({
-  packageId: z.string().min(1),
-  name: z.string().min(1),
-  version: z.string().min(1),
-  summary: z.string(),
-  installed: z.boolean(),
-  installedVersion: z.string().nullable(),
-  /** 网关下发的许可键（如 `license.pro`）；公开条目为 null */
-  requiredLicense: z.string().nullable().optional(),
-  /** 只有已安装条目能回填命令列表；未安装时不提供 */
-  commands: z.array(MarketCommandSchema).optional(),
-});
+export const MarketItemSchema = z
+  .object({
+    packageId: z.string().min(1),
+    name: z.string().min(1),
+    version: z.string().min(1),
+    summary: z.string(),
+    installed: z.boolean(),
+    installedVersion: z.string().nullable(),
+    /**
+     * 网关下发的许可键（如 `license.pro`）。可选：缺省表示公开条目，无需许可；
+     * 登录态不足时网关可能不下发，UI 按「无许可标记」处理，不视为错误。
+     */
+    requiredLicense: z.string().optional(),
+    /** 只有已安装条目能回填声明式命令列表；未安装条目不得携带此字段 */
+    commands: z.array(MarketCommandSchema).optional(),
+  })
+  // 命令只来自本地已验签 manifest，未安装条目携带即为契约违约
+  .refine((item) => item.installed || item.commands === undefined, {
+    message: '未安装条目不得携带 commands',
+    path: ['commands'],
+  });
 
 export const marketList = defineIpcChannel({
   name: 'aster.v1.market.list',

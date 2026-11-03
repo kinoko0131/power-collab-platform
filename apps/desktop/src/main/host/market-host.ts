@@ -132,7 +132,10 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
             summary: item.summary,
             installed: local !== undefined,
             installedVersion: local?.version ?? null,
-            requiredLicense: item.requiredLicense ?? null,
+            // 公开条目没有许可键（网关可能回 null 或省略），统一按省略处理，不用 null 顶替 optional
+            ...(typeof item.requiredLicense !== 'string'
+              ? {}
+              : { requiredLicense: item.requiredLicense }),
             // 命令列表只从本地已验签 manifest 读取，未安装条目无法提供
             ...(local === undefined
               ? {}

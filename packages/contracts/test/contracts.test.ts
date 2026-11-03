@@ -36,6 +36,7 @@ import {
   isAppError,
   marketInstall,
   marketInvoke,
+  marketList,
   modelChat,
   modelList,
   projectList,
@@ -241,6 +242,56 @@ describe('响应 schema', () => {
     expect(agentPing.response.safeParse({ ...valid, seq: 0 }).success).toBe(false);
     expect(agentPing.response.safeParse({ ...valid, agentPid: 0 }).success).toBe(false);
     expect(agentPing.response.safeParse({ ...valid, agentPid: -1 }).success).toBe(false);
+  });
+});
+
+describe('市场列表响应 schema（v0.11 可选字段）', () => {
+  /** 既有 6 字段基线：不含两个新增可选字段时也必须能解析 */
+  const baseItem = {
+    packageId: 'pc.plugin.pro',
+    name: 'Pro 插件',
+    version: '1.0.0',
+    summary: '一句话用途',
+    installed: false,
+    installedVersion: null,
+  };
+
+  it('含 requiredLicense 与已安装条目的 commands 时解析通过，且字段不被 strip', () => {
+    const parsed = marketList.response.parse({
+      items: [
+        {
+          ...baseItem,
+          installed: true,
+          installedVersion: '1.0.0',
+          requiredLicense: 'license.pro',
+          commands: [{ id: 'greet', title: '打招呼' }],
+        },
+      ],
+    });
+
+    // parse 是响应唯一校验边界（preload parseIpcResult），此处直接证明字段能活到渲染层
+    expect(parsed.items[0]?.requiredLicense).toBe('license.pro');
+    expect(parsed.items[0]?.commands).toEqual([{ id: 'greet', title: '打招呼' }]);
+  });
+
+  it('不含两个可选字段时解析通过，向后兼容既有 6 字段条目', () => {
+    const parsed = marketList.response.parse({ items: [baseItem] });
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]?.requiredLicense).toBeUndefined();
+    expect(parsed.items[0]?.commands).toBeUndefined();
+  });
+
+  it('commands 只允许出现在已安装条目', () => {
+    const commands = [{ id: 'greet', title: '打招呼' }];
+
+    expect(marketList.response.safeParse({ items: [{ ...baseItem, commands }] }).success).toBe(
+      false,
+    );
+    expect(
+      marketList.response.safeParse({
+        items: [{ ...baseItem, installed: true, installedVersion: '1.0.0', commands }],
+      }).success,
+    ).toBe(true);
   });
 });
 

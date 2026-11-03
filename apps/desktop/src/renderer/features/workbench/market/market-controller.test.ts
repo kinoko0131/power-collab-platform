@@ -15,7 +15,6 @@ const hello: MarketItem = {
   summary: '把一个文本文件读成摘要。',
   installed: false,
   installedVersion: null,
-  requiredLicense: null,
 };
 
 const pro: MarketItem = {
