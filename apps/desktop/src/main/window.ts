@@ -22,7 +22,7 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
     width: 1120,
     height: 760,
     show: false,
-    title: 'Aster',
+    title: '电力协作平台',
     backgroundColor: '#0b1220',
     webPreferences: {
       // 以下开关关闭任意一项都会直接削弱渲染进程隔离，禁止在功能开发中放宽
