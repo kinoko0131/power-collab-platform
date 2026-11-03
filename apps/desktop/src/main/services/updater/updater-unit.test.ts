@@ -234,6 +234,8 @@ describe('config-loader / device', () => {
           {
             depId: 'updater',
             kind: 'update-feed',
+            adapterRef: '@aster/desktop/updater',
+            modes: { development: 'mock', test: 'mock', production: 'real', default: 'real' },
             baseUrl: 'http://127.0.0.1:4319',
             channel: 'stable',
             installSizeBytes: 100,
@@ -254,6 +256,51 @@ describe('config-loader / device', () => {
       JSON.stringify({ deps: [{ depId: 'updater', kind: 'model-endpoint', baseUrl: 'x' }] }),
     );
     expect(loadUpdaterConfig(path)).toBeNull();
+
+    // v0.2：adapterRef 只认 @aster/desktop/updater；modes 四键齐全且 production/default 必须 real
+    const base = {
+      depId: 'updater',
+      kind: 'update-feed',
+      adapterRef: '@aster/desktop/updater',
+      baseUrl: 'http://127.0.0.1:4319',
+      channel: 'stable',
+      installSizeBytes: 100,
+    };
+    writeFileSync(path, JSON.stringify({ deps: [{ ...base, adapterRef: '@aster/desktop/auth' }] }));
+    expect(loadUpdaterConfig(path)).toBeNull();
+
+    writeFileSync(
+      path,
+      JSON.stringify({
+        deps: [
+          {
+            ...base,
+            modes: { development: 'mock', test: 'mock', production: 'mock', default: 'real' },
+          },
+        ],
+      }),
+    );
+    expect(() => loadUpdaterConfig(path)).toThrow(/ASTER-DEP-MODE-ILLEGAL/);
+
+    writeFileSync(
+      path,
+      JSON.stringify({ deps: [{ ...base, modes: { development: 'mock', test: 'mock' } }] }),
+    );
+    expect(() => loadUpdaterConfig(path)).toThrow(/ASTER-DEP-MODE-ILLEGAL/);
+
+    writeFileSync(
+      path,
+      JSON.stringify({
+        deps: [
+          {
+            ...base,
+            modes: { development: 'mock', test: 'mock', production: 'real', default: 'real' },
+          },
+        ],
+      }),
+    );
+    expect(loadUpdaterConfig(path, 'production')?.mode).toBe('real');
+    expect(loadUpdaterConfig(path, 'development')?.mode).toBe('mock');
 
     const keyPath = join(dir, 'keys.json');
     writeFileSync(keyPath, JSON.stringify({ keys: [{ keyId: 'k1', publicKeyPem }, { keyId: 2 }] }));

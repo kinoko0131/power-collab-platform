@@ -17,7 +17,11 @@ import { createLogger } from './lifecycle/logger.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
-import { loadTrustedKeys, loadUpdaterConfig } from './services/updater/config-loader.js';
+import {
+  loadTrustedKeys,
+  loadUpdaterConfig,
+  resolveEnvName,
+} from './services/updater/config-loader.js';
 import { resolveDeviceId } from './services/updater/device.js';
 import { UpdateService } from './services/updater/update-service.js';
 import { createMainWindow } from './window.js';
@@ -131,7 +135,16 @@ async function start(): Promise<void> {
   // 更新服务：URL 来自 config/external-deps.manifest.json；密钥环由发布流水线注入。
   // start() 只安排首次检查（30s±20%），不阻塞窗口加载与登录。
   const updaterConfigPath = resolveExternalDepsPath();
-  const updaterConfig = updaterConfigPath === null ? null : loadUpdaterConfig(updaterConfigPath);
+  // envName 由运行形态决定（打包态恒 production），清单按 modes[envName] 解析；违规即 fail-closed
+  const depEnvName = resolveEnvName(app.isPackaged, process.env['ASTER_ENV']);
+  let updaterConfig: ReturnType<typeof loadUpdaterConfig> = null;
+  try {
+    updaterConfig =
+      updaterConfigPath === null ? null : loadUpdaterConfig(updaterConfigPath, depEnvName);
+  } catch (error) {
+    // ASTER-DEP-MODE-ILLEGAL：不回落、不重试，直接禁用更新（fail-closed）
+    logger.error('外部依赖清单非法，更新功能已禁用', { error: String(error) });
+  }
   const updater: UpdateService | null =
     updaterConfig === null || updaterConfigPath === null
       ? null
