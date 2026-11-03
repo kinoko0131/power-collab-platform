@@ -99,7 +99,7 @@ async function writeAtomic(file: string, content: string): Promise<void> {
   await rename(temp, file);
 }
 
-export function createSettingsService(options: SettingsServiceOptions): SettingsService {
+export function createApiKeySettings(options: SettingsServiceOptions): SettingsService {
   const file = path.join(options.dir, 'model-endpoints.json');
   const auditFile = path.join(options.dir, 'settings-audit.jsonl');
 

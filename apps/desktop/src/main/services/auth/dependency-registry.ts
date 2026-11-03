@@ -94,7 +94,10 @@ function parseMode(value: string | undefined, source: string): DepMode | undefin
   throw new DependencyError('ASTER-DEP-CONTRACT-MISMATCH', `${source}: 非法 mode=${value}`);
 }
 
-async function readManifestMode(file: string | undefined): Promise<DepMode | undefined> {
+async function readManifestMode(
+  file: string | undefined,
+  envName: string,
+): Promise<DepMode | undefined> {
   if (file === undefined) return undefined;
   try {
     const parsed = JSON.parse(await readFile(file, 'utf8')) as unknown;
@@ -103,7 +106,15 @@ async function readManifestMode(file: string | undefined): Promise<DepMode | und
     if (typeof deps !== 'object' || deps === null) return undefined;
     const entry = (deps as Record<string, unknown>)[DINGTALK_DEP_ID];
     if (typeof entry !== 'object' || entry === null) return undefined;
-    const mode = (entry as Record<string, unknown>)['mode'];
+    const record = entry as Record<string, unknown>;
+    // 推荐写法：按环境给出 modes 映射，避免把单一 mode 写死导致生产误用 mock
+    const modes = record['modes'];
+    if (typeof modes === 'object' && modes !== null) {
+      const map = modes as Record<string, unknown>;
+      const scoped = map[envName] ?? map['default'];
+      return parseMode(typeof scoped === 'string' ? scoped : undefined, file);
+    }
+    const mode = record['mode'];
     return parseMode(typeof mode === 'string' ? mode : undefined, file);
   } catch (error) {
     if (isDependencyError(error)) throw error;
@@ -114,7 +125,8 @@ async function readManifestMode(file: string | undefined): Promise<DepMode | und
 async function resolveMode(options: ResolveIdentityOptions): Promise<DepMode> {
   const env = options.env ?? process.env;
   const envMode = parseMode(env[MODE_ENV_KEY], MODE_ENV_KEY);
-  const configMode = await readManifestMode(options.configManifestPath);
+  const envName = env['ASTER_ENV'] ?? 'development';
+  const configMode = await readManifestMode(options.configManifestPath, envName);
   const fallback: DepMode = env['ASTER_ENV'] === 'production' ? 'real' : 'mock';
   return (
     options.mode ??

@@ -16,7 +16,7 @@ import {
   SecretOperationError,
   SettingsStoreError,
   createSettingsHostAdapter,
-  createSettingsService,
+  createApiKeySettings,
 } from './api-key-settings.js';
 
 interface BackendState {
@@ -179,9 +179,9 @@ describe('SettingsService', () => {
     state = { available: true, locked: false };
   });
 
-  function service(): ReturnType<typeof createSettingsService> {
+  function service(): ReturnType<typeof createApiKeySettings> {
     const secrets = createSecretStore({ dir, backend: createTestBackend(state), clock });
-    return createSettingsService({
+    return createApiKeySettings({
       dir,
       secrets,
       clock,

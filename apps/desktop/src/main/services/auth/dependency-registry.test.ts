@@ -170,6 +170,56 @@ describe('profile 解析', () => {
   });
 });
 
+describe('config manifest modes 映射', () => {
+  const fragment = {
+    dependencies: {
+      'idp.dingtalk': {
+        modes: { development: 'mock', test: 'mock', production: 'real', default: 'real' },
+        profile: 'dingtalk-v1',
+        contractVersion: '2026-11-03.1',
+        requiredEnv: ['ASTER_DEP_IDP_DINGTALK_APP_ID', 'ASTER_DEP_IDP_DINGTALK_APP_SECRET'],
+      },
+    },
+  };
+
+  async function writeFragment(): Promise<string> {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-modes-'));
+    const file = path.join(dir, 'external-deps.manifest.json');
+    await writeFile(file, JSON.stringify(fragment), 'utf8');
+    return file;
+  }
+
+  it('production 解析为 real，development 解析为 mock', async () => {
+    const file = await writeFragment();
+    const dev = await resolveIdentityDependency({
+      env: { ASTER_ENV: 'development' },
+      configManifestPath: file,
+      clock,
+    });
+    expect(dev.mode).toBe('mock');
+
+    const prod = await resolveIdentityDependency({
+      env: { ASTER_ENV: 'production' },
+      configManifestPath: file,
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(prod.mode).toBe('real');
+    expect(prod.profileId).toBeNull();
+  });
+
+  it('production 下被强制 mock 必须抛 ASTER-DEP-MODE-ILLEGAL', async () => {
+    const file = await writeFragment();
+    await expect(
+      resolveIdentityDependency({
+        env: { ASTER_ENV: 'production', [MODE_ENV]: 'mock' },
+        configManifestPath: file,
+        clock,
+      }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+  });
+});
+
 describe('DependencyRegistry.resolve', () => {
   it('未知依赖 → CONTRACT-MISMATCH', () => {
     const registry = new DependencyRegistry({ env: DEV, clock });
