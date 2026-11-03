@@ -213,11 +213,12 @@ const NAMESPACES = [
   'project',
   'session',
   'settings',
+  'update',
   'workspace',
 ] as const;
 
 describe('preload API 暴露面', () => {
-  it('只暴露 9 个白名单命名空间，方法与对象全部冻结', () => {
+  it('只暴露 10 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),
@@ -250,6 +251,7 @@ describe('preload API 暴露面', () => {
     expect(Object.keys(api.fs).sort()).toEqual(['readDir', 'readFile', 'save', 'unwatch', 'watch']);
     expect(Object.keys(api.settings).sort()).toEqual(['get', 'set']);
     expect(Object.keys(api.model).sort()).toEqual(['chat', 'list']);
+    expect(Object.keys(api.update).sort()).toEqual(['check', 'download', 'install', 'status']);
 
     expect(Object.isFrozen(api)).toBe(true);
     // 每层命名空间都必须冻结，防止渲染进程替换方法绕过白名单

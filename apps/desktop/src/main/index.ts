@@ -7,7 +7,8 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, dialog, shell, type BrowserWindow } from 'electron';
+import { app, dialog, powerMonitor, shell, type BrowserWindow } from 'electron';
+import type { UpdateCheckRequest, UpdateInstallRequest } from '@aster/contracts';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,6 +22,13 @@ import { assembleAuth } from './ipc/auth-host.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
+import {
+  loadTrustedKeys,
+  loadUpdaterConfig,
+  resolveEnvName,
+} from './services/updater/config-loader.js';
+import { resolveDeviceId } from './services/updater/device.js';
+import { UpdateService } from './services/updater/update-service.js';
 import { createMainWindow } from './window.js';
 
 /**
@@ -41,6 +49,7 @@ const allowedUrlPrefixes = createAllowedUrlPrefixes(rendererHtmlPath);
 let mainWindow: BrowserWindow | null = null;
 let supervisor: AgentSupervisor | null = null;
 let hostAdapters: HostAdapters | null = null;
+let updaterService: UpdateService | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -61,6 +70,7 @@ function firstExisting(candidates: readonly string[]): string | undefined {
  */
 function registerQuitHandlers(): void {
   app.on('before-quit', () => {
+    updaterService?.stop();
     if (stopPromise !== null) {
       return;
     }
@@ -212,6 +222,59 @@ async function start(): Promise<void> {
     mainWindow = null;
   });
 
+  // 更新服务：URL 来自 config/external-deps.manifest.json；密钥环由发布流水线注入。
+  // start() 只安排首次检查（30s±20%），不阻塞窗口加载与登录。
+  const updaterConfigPath = resolveExternalDepsPath();
+  // envName 由运行形态决定（打包态恒 production），清单按 modes[envName] 解析；违规即 fail-closed
+  const depEnvName = resolveEnvName(app.isPackaged, process.env['ASTER_ENV']);
+  let updaterConfig: ReturnType<typeof loadUpdaterConfig> = null;
+  try {
+    updaterConfig =
+      updaterConfigPath === null
+        ? null
+        : loadUpdaterConfig(updaterConfigPath, depEnvName, {
+            // real 模式下这是唯一来源；缺失则 loadUpdaterConfig 返回 null → 更新被禁用
+            baseUrlEnv: process.env['ASTER_UPDATE_BASE_URL'],
+          });
+  } catch (error) {
+    // ASTER-DEP-MODE-ILLEGAL：不回落、不重试，直接禁用更新（fail-closed）
+    logger.error('外部依赖清单非法，更新功能已禁用', { error: String(error) });
+  }
+  const updater: UpdateService | null =
+    updaterConfig === null || updaterConfigPath === null
+      ? null
+      : new UpdateService({
+          baseUrl: updaterConfig.baseUrl,
+          channel: updaterConfig.channel,
+          currentVersion: version,
+          currentBuild: Number(process.env['ASTER_BUILD_NUMBER'] ?? 0),
+          appPath:
+            process.env['ASTER_APP_BUNDLE_PATH'] ?? path.resolve(app.getPath('exe'), '../../..'),
+          workDir: path.join(app.getPath('userData'), 'updater'),
+          deviceId: resolveDeviceId(path.join(app.getPath('userData'), 'updater')),
+          platform: process.platform,
+          arch: process.arch,
+          trustedKeys: loadTrustedKeys(
+            updaterConfig.keyringPath === null
+              ? null
+              : path.join(path.dirname(updaterConfigPath), updaterConfig.keyringPath),
+          ),
+          emit: (event) => {
+            if (mainWindow !== null && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send(event.name, event);
+            }
+          },
+          logger: (message) => logger.info('updater', { message }),
+        });
+  if (updater !== null) {
+    updaterService = updater;
+    void updater.start();
+    // 睡眠唤醒通常伴随网络恢复：清退避窗口并立即重试（渲染层 online 事件同样走 manual check）
+    powerMonitor.on('resume', () => {
+      void updater.networkRecovered();
+    });
+  }
+
   registerIpcRouter({
     logger,
     getMainWindow: () => mainWindow,
@@ -221,8 +284,23 @@ async function start(): Promise<void> {
       buildId,
       startedAt,
       agent: agentSupervisor,
-      // K3 身份端口并入宿主适配器：auth 缺省时登录通道返回 UNIMPLEMENTED
-      host: authHost === undefined ? host : { ...host, auth: authHost },
+      // 宿主适配器并入 K3 身份端口与 K8 更新端口：缺省对应通道保持 UNIMPLEMENTED
+      host: {
+        ...host,
+        ...(authHost === undefined ? {} : { auth: authHost }),
+        ...(updater === null
+          ? {}
+          : {
+              update: {
+                check: (request: UpdateCheckRequest) =>
+                  updater.check({ manual: request.manual === true }),
+                status: async () => updater.getStatus(),
+                download: async () => ({ status: await updater.download() }),
+                install: (request: UpdateInstallRequest) =>
+                  updater.install({ confirmQuit: request.confirmQuit === true }),
+              },
+            }),
+      },
       approvals: approvalService,
       events,
       // 会话/回合端口在装配根注入：session.load / agent.runStep 等走真实实现
@@ -242,6 +320,22 @@ async function start(): Promise<void> {
   });
 
   await window.loadFile(rendererHtmlPath);
+  // 窗口成功加载视为启动成功，清空崩溃计数与 pending 安装标记
+  updater?.recordStartupSuccess();
+}
+
+/** 依次尝试环境变量、打包后 resources、开发仓库路径；找不到则更新通道不启用 */
+function resolveExternalDepsPath(): string | null {
+  const candidates = [
+    process.env['ASTER_EXTERNAL_DEPS_PATH'],
+    path.join(process.resourcesPath, 'config', 'external-deps.manifest.json'),
+    path.join(app.getAppPath(), 'config', 'external-deps.manifest.json'),
+  ];
+  return (
+    candidates.find(
+      (candidate): candidate is string => candidate !== undefined && existsSync(candidate),
+    ) ?? null
+  );
 }
 
 registerQuitHandlers();

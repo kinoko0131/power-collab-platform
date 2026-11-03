@@ -195,6 +195,30 @@ const AUTH_ERROR_CODES = [
 
 const ORG_ERROR_CODES = ['ORG-3001', 'ORG-3002', 'ORG-3003', 'ORG-3004'] as const;
 
+/**
+ * 客户端更新（spec/29 §11）。错误码与界面恢复动作一一对应：
+ * 签名/重放/降级属于"拒绝信任"，不可重试；网络/磁盘可重试或走人工。
+ */
+const UPDATE_ERROR_CODES = [
+  'ASTER-UPD-NETWORK',
+  'ASTER-UPD-CHANNEL-MISMATCH',
+  'ASTER-UPD-MANIFEST-STALE',
+  'ASTER-UPD-SIGNATURE-INVALID',
+  'ASTER-UPD-INTEGRITY',
+  'ASTER-UPD-DOWNGRADE-BLOCKED',
+  'ASTER-UPD-KEY-UNKNOWN',
+  'ASTER-UPD-DISK-FULL',
+  'ASTER-UPD-BUSY',
+  'ASTER-UPD-NOT-READY',
+  'ASTER-UPD-INSTALL-READONLY',
+  'ASTER-UPD-INSTALL-DENIED',
+  'ASTER-UPD-INSTALL-FAILED',
+  'ASTER-UPD-REVOKED',
+  'ASTER-UPD-ROLLBACK-SUGGESTED',
+  'ASTER-UPD-SECRET-CHECK',
+  'ASTER-UPD-INTERNAL',
+] as const;
+
 export const ERROR_CODES = [
   ...CORE_ERROR_CODES,
   ...IPC_ERROR_CODES,
@@ -211,6 +235,7 @@ export const ERROR_CODES = [
   ...SETTINGS_ERROR_CODES,
   ...AUTH_ERROR_CODES,
   ...ORG_ERROR_CODES,
+  ...UPDATE_ERROR_CODES,
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -466,6 +491,51 @@ const ORG_ERROR_META = [
   ['ORG-3004', '组织同步权限不足', false, ['contact_admin'], false],
 ] as const satisfies readonly ErrorMetaRow[];
 
+/** spec/29 §11 客户端更新错误元数据 */
+const UPDATE_ERROR_META = [
+  ['ASTER-UPD-NETWORK', '更新源不可达或下载中断', true, ['retry'], true],
+  ['ASTER-UPD-CHANNEL-MISMATCH', '更新包与当前通道不匹配', false, ['copy_diagnostics'], true],
+  [
+    'ASTER-UPD-MANIFEST-STALE',
+    '更新清单序号不递增，疑似重放',
+    false,
+    ['copy_diagnostics', 'contact_admin'],
+    true,
+  ],
+  [
+    'ASTER-UPD-SIGNATURE-INVALID',
+    '更新清单签名校验失败',
+    false,
+    ['copy_diagnostics', 'contact_admin'],
+    true,
+  ],
+  ['ASTER-UPD-INTEGRITY', '更新包哈希与大小校验失败', false, ['retry'], true],
+  ['ASTER-UPD-DOWNGRADE-BLOCKED', '拒绝安装低于当前版本的包', false, ['copy_diagnostics'], true],
+  ['ASTER-UPD-KEY-UNKNOWN', '更新清单使用了未受信任的密钥', false, ['contact_admin'], true],
+  ['ASTER-UPD-DISK-FULL', '磁盘可用空间不足，无法安全更新', true, ['retry'], false],
+  ['ASTER-UPD-BUSY', '已有更新任务在进行', true, ['retry'], false],
+  ['ASTER-UPD-NOT-READY', '更新包尚未下载或校验', true, ['retry_step'], false],
+  [
+    'ASTER-UPD-INSTALL-READONLY',
+    '安装目录不可写，已切换为手动安装',
+    false,
+    ['manual_takeover'],
+    false,
+  ],
+  ['ASTER-UPD-INSTALL-DENIED', '设备策略禁止自更新，请联系管理员', false, ['contact_admin'], false],
+  ['ASTER-UPD-INSTALL-FAILED', '更新安装失败', true, ['retry', 'manual_takeover'], true],
+  ['ASTER-UPD-REVOKED', '该版本已被发布方撤销', false, ['retry'], true],
+  ['ASTER-UPD-ROLLBACK-SUGGESTED', '连续启动失败，可回滚到上一版本', true, ['rollback'], true],
+  [
+    'ASTER-UPD-SECRET-CHECK',
+    '更新后密钥不可用，请立即联系管理员',
+    false,
+    ['contact_admin', 'copy_diagnostics'],
+    true,
+  ],
+  ['ASTER-UPD-INTERNAL', '更新流程内部错误', false, ['copy_diagnostics'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
 /** 与 `ERROR_CODES` 的分组顺序一一对应，便于逐域核对 */
 const ERROR_META = [
   ...CORE_ERROR_META,
@@ -483,6 +553,7 @@ const ERROR_META = [
   ...SETTINGS_ERROR_META,
   ...AUTH_ERROR_META,
   ...ORG_ERROR_META,
+  ...UPDATE_ERROR_META,
 ] as const;
 
 /**

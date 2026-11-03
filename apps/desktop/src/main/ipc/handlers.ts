@@ -41,6 +41,10 @@ import {
   sessionRename,
   settingsGet,
   settingsSet,
+  updateCheck,
+  updateDownload,
+  updateInstall,
+  updateStatus,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -125,6 +129,13 @@ export interface HostServiceAdapters {
   readonly model?: {
     readonly chat?: HostCall<z.infer<typeof modelChat.request>>;
     readonly list?: HostCall<z.infer<typeof modelList.request>>;
+  };
+  /** K8 更新服务适配器；未注入时四个更新通道返回 UNIMPLEMENTED */
+  readonly update?: {
+    readonly check?: HostCall<z.infer<typeof updateCheck.request>>;
+    readonly status?: HostCall<z.infer<typeof updateStatus.request>>;
+    readonly download?: HostCall<z.infer<typeof updateDownload.request>>;
+    readonly install?: HostCall<z.infer<typeof updateInstall.request>>;
   };
 }
 
@@ -390,5 +401,9 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [agentRunStep.name, handleAgentRunStep],
     [agentApplyDiff.name, handleAgentApplyDiff],
     [agentRevertDiff.name, handleAgentRevertDiff],
+    [updateCheck.name, bind(updateCheck, host, (h) => h.update?.check)],
+    [updateStatus.name, bind(updateStatus, host, (h) => h.update?.status)],
+    [updateDownload.name, bind(updateDownload, host, (h) => h.update?.download)],
+    [updateInstall.name, bind(updateInstall, host, (h) => h.update?.install)],
   ]);
 }

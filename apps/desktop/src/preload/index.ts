@@ -35,6 +35,7 @@ const api = createPreloadApi(invoke, events);
 /**
  * 桥形状按契约通道名对齐：`aster.v1.<domain>.<method>`。
  * 构造逻辑在 bridge.ts 中保持纯函数，编译器与运行时各有一道防线。
+ * 唯一形状：不再额外暴露 `asterUpdates` 等第二全局对象（K8 更新事件后续经 agent.subscribeEvents 收敛）。
  */
 const bridge = createAsterBridge(api);
 

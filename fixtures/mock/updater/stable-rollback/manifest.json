@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "sequence": 21,
+  "channel": "stable",
+  "platform": "darwin",
+  "arch": "arm64",
+  "version": "0.1.0",
+  "build": 10,
+  "minimumVersion": "0.1.0",
+  "rollout": {
+    "percent": 100
+  },
+  "notes": "显式签名回滚指令夹具。",
+  "artifactName": "PowerCollab-0.1.0-arm64.zip",
+  "artifact": "packages/PowerCollab-0.1.0-arm64.zip",
+  "rollback": {
+    "toVersion": "0.1.0",
+    "sequence": 21
+  },
+  "fixture": {
+    "packageSha256": "6311eb07a6fcb55df847507509c0559aac48c856193ea338f6d50a37db514678",
+    "packageSize": 499
+  }
+}

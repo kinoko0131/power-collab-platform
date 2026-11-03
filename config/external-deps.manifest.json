@@ -17,6 +17,30 @@
       "requiredEnv": ["ASTER_DEP_IDP_DINGTALK_APP_ID", "ASTER_DEP_IDP_DINGTALK_APP_SECRET"],
       "missingCredentialPolicy": "fail-closed",
       "gates": ["G-MOCK", "G-REAL"]
+    },
+    {
+      "depId": "updater",
+      "kind": "update-feed",
+      "adapterRef": "@aster/desktop/updater",
+      "modes": {
+        "development": "mock",
+        "test": "mock",
+        "production": "real",
+        "default": "real"
+      },
+      "mockProfileId": "stable-normal",
+      "contractVersion": "2026-11-03.1",
+      "credentialKeys": [],
+      "baseUrl": "http://127.0.0.1:4319",
+      "channel": "stable",
+      "publish": {
+        "provider": "generic",
+        "channel": "stable"
+      },
+      "keyring": "resources/update-keyring.json",
+      "missingCredentialPolicy": "fail-closed",
+      "gates": ["G-MOCK", "G-REAL"],
+      "notes": "baseUrl 仅为 development/test 的本地 mock 源；production（real）只认构建期 ASTER_UPDATE_BASE_URL，缺失即禁用更新（fail-closed），禁止回落。磁盘 2.5× 预检使用签名清单的 size 字段，不设静态包大小。生产公钥由发布流水线注入 resources/update-keyring.json。"
     }
   ]
 }

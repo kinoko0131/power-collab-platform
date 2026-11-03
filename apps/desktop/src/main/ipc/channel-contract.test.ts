@@ -43,6 +43,7 @@ describe('preload 静态暴露面', () => {
     expect(apiSource).not.toMatch(/\bProxy\b/);
     expect(indexSource).not.toMatch(/\bProxy\b/);
 
+    // 唯一形状：只允许一个 exposeInMainWorld('aster', …)，禁止第二全局桥（K8 asterUpdates 已收敛）
     expect(indexSource.match(/exposeInMainWorld\(/g) ?? []).toHaveLength(1);
     expect(indexSource).toMatch(/contextBridge\.exposeInMainWorld\('aster',\s*bridge\)/);
     // M4：桥必须是 `{ v1: api }`，由 createAsterBridge 显式标注 AsterBridge；

@@ -171,9 +171,9 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 34 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）；K8 的 update.* 与 K2 接线在后续节点并入
-    expect(IPC_CHANNELS).toHaveLength(34);
+  it('登记 38 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）= 38
+    expect(IPC_CHANNELS).toHaveLength(38);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);

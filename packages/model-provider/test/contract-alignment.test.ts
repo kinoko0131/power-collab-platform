@@ -106,6 +106,12 @@ const RESERVED_REGISTERED_CODES = [
   // （workspace.ts resolveWorkspacePath），未映射成独立码。归属：M1 workspace-fs / M2 审批门。
   // 到期：UI 需要按码引导「信任工作区」时补抛出点，否则删除登记。
   'ASTER-WORKSPACE-UNTRUSTED',
+  // 安装目录只读：K8 仅在契约中声明，UpdateService 的安装路径尚未把 EACCES/EROFS 映射成该码。
+  // 归属：M4 updater（K8）。到期：install 失败分类接入后补抛出点，否则删除登记。
+  'ASTER-UPD-INSTALL-READONLY',
+  // 版本被撤回：K8 仅在契约中声明，清单/发布台账尚无撤回流（rollout.revoked 未消费）。
+  // 归属：M4 updater（K8）。到期：撤回策略落地后补抛出点，否则删除登记。
+  'ASTER-UPD-REVOKED',
 ] as const;
 
 const ALL_SRC_ROOTS = ['packages', 'apps', 'services'];

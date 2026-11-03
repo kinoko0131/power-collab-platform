@@ -15,6 +15,7 @@ export * from './ipc/auth.js';
 export * from './ipc/host.js';
 export * from './ipc/product.js';
 export * from './ipc/task-view.js';
+export * from './ipc/update.js';
 export * from './ipc/registry.js';
 export * from './ipc/public-api.js';
 export * from './agent-protocol.js';
