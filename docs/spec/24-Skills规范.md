@@ -163,22 +163,47 @@
 
 ```yaml
 cases:
-  - id: "T-01"                      # 包内唯一
-    kind: "trigger"                 # 闭集：trigger | no-trigger
+  - id: "T-01"                        # 包内唯一
+    kind: "trigger"                   # 闭集：trigger | no-trigger
     input: "帮我把这份周报合并成月报"
-    expect: "命中 whenToUse 第 1 条，得分 ≥ 0.6"
-    judge: "score>=0.6 && matchedRule=='whenToUse[0]'"
+    expect:                           # 对象，不是字符串
+      skill: "pc.skill.official-doc.summary"
+      matchedRule: "whenToUse[0]"
+    judge: "score >= 0.6 && matchedRule == 'whenToUse[0]'"
+
+  - id: "N-01"
+    kind: "no-trigger"
+    input: "把这份 PDF 转成图片"
+    reason: "本 skill 只处理 Word/Excel 文档合并；PDF 转图片属图像转换职责，与 whenToUse 场景不符"
+    expect:
+      skill: "pc.skill.official-doc.summary"
+      matchedRule: null
+    judge: "score < 0.6"
 ```
 
-| 字段 | 必填 | 说明 |
-|---|---|---|
-| `id` | 是 | `T-xx`，包内唯一，失败信息以此定位 |
-| `kind` | 是 | `trigger`（应命中）/ `no-trigger`（应不命中），闭集 |
-| `input` | 是 | 自然语言样例；需要文件时写 fixture 相对路径 |
-| `expect` | 是 | 期望结论的自然语言描述，供人审 |
-| `judge` | 是 | **可执行判据**：阈值或规则 ID（`score>=0.6`、`matchedRule=='whenToUse[0]'`），由 §3 打分器输出比对；禁止写成"感觉合适"这类不可判定的描述 |
+| 字段 | 必填 | 类型 | 说明 |
+|---|---|---|---|
+| `id` | 是 | string | `T-xx` / `N-xx`，包内唯一，失败信息以此定位 |
+| `kind` | 是 | enum | `trigger`（应命中）/ `no-trigger`（应不命中），闭集 |
+| `input` | 是 | string | 自然语言样例；需要文件时写 fixture 相对路径。**禁止**出现任何 skill id，**禁止**"请调用 / 请使用 / 交给某 skill"这类元指令 → `PKG-003` |
+| `reason` | `kind=no-trigger` 时必填 | string | 一句话说明**为什么不该触发**；不得为空串，不得写"无关"“不适用”这类空话；`kind=trigger` 时可缺省 |
+| `expect` | 是 | **object** | **必须是对象而不是字符串**：字符串只能给人看，无法机器比对 `matchedRule` |
+| `expect.skill` | 是 | string | 必须等于**当前包自身 `id`**；写别的 skill id 即 `PKG-003`（防止用例指向他人资产） |
+| `expect.matchedRule` | 是 | enum \| null | `whenToUse[0]` … `whenToUse[N-1]`（`N` 为该 skill `whenToUse` 条数，闭集）；`kind=no-trigger` 时**必须为 `null`** |
+| `judge` | 是 | enum expression | **闭集表达式**，不接受任意字符串：`kind=trigger` → `score >= 0.6 && matchedRule == 'whenToUse[N]'`；`kind=no-trigger` → `score < 0.6` |
 
-**判定依据**：`judge` 为真即该条 PASS；`kind=no-trigger` 要求 `score < 阈值`。用例数 ≥ 8，且 `trigger` / `no-trigger` 各 ≥ 3；缺字段、`kind` 越界、`judge` 不可执行 → 校验失败（PKG-003）。
+**判定依据**：`judge` 表达式由 §3 打分器输出的 `score` 与 `matchedRule` 求值，为真即 PASS。用例数 ≥ 8，`trigger` 与 `no-trigger` 各 ≥ 3（推荐各 4）。缺字段、`kind` 越界、`matchedRule` 越界或与 `kind` 不匹配、`expect.skill` 不等于包 id、`judge` 不在闭集 → 校验失败（`PKG-003`）。
+
+**三条机器可校验口径（v0.3 裁定）**：
+
+1. **`judge` 必填，不生成默认值**：缺 `judge` 直接 `PKG-003`。允许"缺省时按 `kind` 生成"等于把判定逻辑藏进实现——各实现生成不同表达式，用例便无法互验；缺 `judge` 的资产由内容侧补齐，规范不放宽。
+2. **`matchedRule` 序列化为字面字符串 `"whenToUse[N]"`，`N` 从 0 起（0-based）**：不接受索引数字（`0`），也不接受 1-based（`whenToUse[1]` 即"第 1 条"）。不写死这条，与打分器输出逐字比对永远对不上。
+3. **`expect.skill` 与 `skill.yaml` 的 `id` 比对（内容层为准）**：`manifest.json` 的 `id` 只做"必须与 `skill.yaml.id` 相同"的一致性校验，两处不一致 → `PKG-003`。理由：`manifest.json` 是打包产物，不能拿产物校验产物。
+4. **`reason` 只有一条可机器判定**：`kind=no-trigger` 时必须存在且为非空串；"不许写空话"保留为**人审抽样项**，**这一条不可自动判定**。
+
+**为什么 `expect` 必须是对象（v0.3）**：历史写法是自然语言字符串（“命中 whenToUse 第 1 条”），机器无法判定"第 1 条"是否真被命中，只能靠人读；改为对象后 `matchedRule` 可直接与打分器输出逐字比对，`skill` 还能拦住"用例写错资产"。
+
+**反作弊约束（`input` 元指令禁令）**：`input` 中出现任何 skill id，或出现"请调用 / 请使用 / 交给 xxx skill"这类元指令，一律 `PKG-003`。理由：自动触发要由**用户自然表达**激活；在 `input` 里点名 skill 等于先把答案写进题面，任何资产都能被"点名命中"，不构成触发能力证据。
 
 **template 不适用本节（v0.13）**：模板没有 `whenToUse`，不参与自动触发，也就没有可执行的触发 `judge`。template 改走 spec/26 §3.1 的 `tests/render-cases.yaml`（渲染测试）；**两者不共用 `judge`，也不共用字段名**，不得把 skill 的 `score>=0.6` 套到模板上。
 
@@ -197,7 +222,7 @@ cases:
 | 步骤 | 规则 |
 |---|---|
 | 1 预检 | 解压前按 spec/47 §2.4 校验路径、条目数、体积、解压比；符号链接／`..`／绝对路径／大小写冲突 → `PKG-001`，不落盘 |
-| 2 验签 | 按 spec/23 §6.2.1 算整包 `digest`，先比对 `signature.json.digest`，再验 Ed25519；任一不符 → `PKG-005/006`，不落盘 |
+| 2 验签 | 先用 `signature.json` 的**声明字段**重建规范化载荷验 Ed25519（`PKG-006`）；通过后再比对实算整包 `digest` 与 `integrity.hash`（`PKG-005`）。顺序不得颠倒，任一不符不落盘（见 spec/23 §6.2.3） |
 | 3 落盘 | `<appData>/market/skills/<packageId>/<version>/`，包内文件**原样保留**（不改写、不剥离、不重命名） |
 | 4 登记 | 已安装表写 `(packageId, version, digest, kind='skill', scope, installedAt)`；`skills.lock` 同步 |
 | 5 生效 | 同一 `packageId` 只有 1 个 `active` 版本；切版本只改登记指针，不覆盖旧目录 |
@@ -228,7 +253,8 @@ cases:
 
 **防哈希自指（写死）**：`digest` 覆盖含 `manifest.json` 的全部文件；若 `integrity.hash` 也覆盖 `manifest.json`，则 manifest 需要包含自身哈希，不可解。因此：
 
-- `integrity.hash` 的子集 = **排除 `manifest.json` 与 `signature.json` 后的全部内容文件**；**沿用与 `digest` 完全相同的行格式**：按相对路径 UTF-8 字节序升序，单项 `sha256(relPath + "\0" + 文件字节)`，清单项 `relPath + "\0" + <hex> + "\n"`，终值 `hex(sha256(全部清单项按序拼接))`；值写作 **`sha256:<hex>`**（与 `digest` 同格式）。**理由**：只拼 hex 不含路径，会让“换名/增删同名文件”不改变 `integrity`，等于给完整性校验留后门；两套名单格式不一致则打包与验签各算各的，全部包验签失败。
+- `integrity.hash` 的子集 = **排除 `manifest.json` 与 `signature.json` 后的全部内容文件**；**沿用与 `digest` 完全相同的行格式**：按相对路径 UTF-8 字节序升序，单项 `sha256(relPath + "\0" + 文件字节)`，清单项 `relPath + "\0" + <hex> + "\n"`，终值 `hex(sha256(全部清单项按序拼接))`；值写作 **裸 64 位 hex（不带 `sha256:` 前缀）**。**理由**：只拼 hex 不含路径，会让“换名/增删同名文件”不改变 `integrity`，等于给完整性校验留后门；两套名单格式不一致则打包与验签各算各的，全部包验签失败。
+- **`integrity.hash` 与 `digest` 格式不同（v0.3 裁定，写死）**：`integrity.hash` = 裸 64 位 hex；`digest` = `sha256:<hex>`。理由：`manifest.json` 已有独立 `algorithm: "sha256"` 字段，值再带前缀属重复声明；`digest` 是签名对象、需跨系统传递，前缀起自描述作用。两者语义不同，就该长得不一样——不得为“统一好看”给 `hash` 加前缀，也不得给 `digest` 去前缀。
 - `digest`（`signature.json` 内）= 除 `signature.json` 外全部文件（**含 `manifest.json`**）按同一算序计算的 sha256，值同为 `sha256:<hex>`，是最终签名对象。
 
 **入哈希的是字节原文，不做 JSON 规范化（写死）**：`manifest.json` 与其它文件一样，按 zip 内**原始字节**参与 `integrity` 与 `digest`——不按键排序、不去空白、不重写换行。理由：`digest` 必须是“交付物字节”的纯函数，验签只依赖 zip 内容而不依赖解析器；一旦对 manifest 先做规范化，安装器解析出的对象与签名时构造的对象在重复键、数字格式、Unicode 转义上稍有差异，就会出现“哈希相同、语义不同”。规范化只用于**签名载荷 JSON**（见 spec/23 §6.2），不用于文件。
