@@ -14,7 +14,7 @@
 | 第二轮合入 | `origin/main` = `9b862b9`（M3 `a1b7ca2`、CR-09 `9b862b9`、admin-console `11dd004`） |
 | 合并提交 | `7a4a6aa`（Merge remote-tracking branch 'origin/main' into feat/host-assembly，第二父 `9b862b9`） |
 | 代码 head | 第四轮 `a0b19aa`（M2）；**第五轮 `a0d7c22`（M4/M5/B1–B3）**，见 `report.json.git.codeHeadSha` |
-| 证据 head | 证据包随分支后续提交；`report.json.git.evidenceHeadSha` 区分记录（生成时不可自引用，回填提交写入实际 sha） |
+| 证据 head | `aeb8385`（本轮证据包首次提交；`report.json.git.evidenceHeadSha` 记录该提交，`headSha`/`codeHeadSha` 记录代码提交） |
 | 需求 | F-WKS-02/03/04/08、F-AGT-03/08、F-SET-02 |
 | 合并状态 | 未合并，PR #14 待评审；本轮不开新 PR |
 
