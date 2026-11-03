@@ -615,12 +615,19 @@ async function main() {
     for (const commandId of escapeCommands) {
       try {
         await escapeHost.invoke({ packageId: 'pc.plugin.escape', commandId });
-        escapeResults.push([commandId, '未拦截 (FAIL)']);
+        escapeResults.push([commandId, '未拦截 (FAIL) [layer=none]']);
       } catch (error) {
-        escapeResults.push([
-          commandId,
-          `${String(error?.code ?? error?.name ?? 'ERR')}: ${String(error?.message ?? error)}`,
-        ]);
+        const code = String(error?.code ?? error?.name ?? 'ERR');
+        const message = String(error?.message ?? error);
+        // B6：标出来源层，避免把 OS 层 ERR_ACCESS_DENIED 误当成拦截生效
+        const layer = message.includes('Access to this API has been restricted')
+          ? 'OS/permission'
+          : code === 'ASTER-MKT-FILE-NOT-GRANTED'
+            ? 'broker'
+            : message.includes('插件调用超时')
+              ? 'main-SIGKILL'
+              : 'loader';
+        escapeResults.push([commandId, `${code}: ${message} [layer=${layer}]`]);
       }
     }
   }
@@ -631,7 +638,10 @@ async function main() {
         detail.startsWith('ASTER-MKT-') &&
         !detail.includes('/etc/hosts') &&
         !detail.includes('localhost') &&
-        !detail.includes('127.0.0.1'),
+        !detail.includes('127.0.0.1') &&
+        // 假阳性排除：permission model 的 OS 拒绝说明拦截根本没轮到，不能算通过
+        !detail.includes('Access to this API has been restricted') &&
+        !detail.includes('layer=none'),
     ) &&
     escapeResults
       .find(([id]) => id === 'probe-async-spin')?.[1]
