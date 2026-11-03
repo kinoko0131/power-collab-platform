@@ -1,0 +1,750 @@
+/**
+ * 工作模式状态机（纯函数）。
+ *
+ * 只做界面投影与本地交互状态，不产生运行时事实：
+ * - `toWorkState` 把 spec/12 的 11 个运行时状态映射为 spec/37 的 6 个界面状态；
+ * - 审批窗口 300s / 软提醒 90s、预授权 30 分钟全部来自契约常量，不由视图估算；
+ * - 自动推进只发生在「计划批准后」与「步骤完成后的下一个 pending 步骤」，
+ *   遇到 approval/diff 由 gateway 返回的事件停在 W-GATE（D-37-01）。
+ *
+ * 作者：Sam（@sam）
+ */
+import type {
+  ActivityLine,
+  ApprovalDecision,
+  ApprovalRecord,
+  ApprovalScope,
+  ChatMessage,
+  ComposerState,
+  HunkDecision,
+  ModelOption,
+  PendingApproval,
+  Plan,
+  PlanStep,
+  ProjectSummary,
+  RuntimeStatus,
+  SessionSummary,
+  TaskView,
+  TerminalLine,
+  TerminalState,
+  ToolStatus,
+  UiError,
+  UiPreferences,
+  WorkState,
+  WorkbenchState,
+} from './types.js';
+
+/** 审批等待窗口（spec/12 §5.6，硬超时；到期即 denied(reason=timeout)） */
+export const APPROVAL_WINDOW_MS = 300_000;
+/** 90s 只是软提醒，不改变决定、不写事件、不刷新 expiresAt */
+export const APPROVAL_SOFT_REMIND_MS = 90_000;
+/** 任务级预授权有效期（D-37-02 / spec/37 v0.2，自批准时刻起算） */
+export const PREAUTH_WINDOW_MS = 30 * 60 * 1000;
+
+const TERMINAL_LINE_LIMIT = 500;
+
+export type WorkbenchAction =
+  | { readonly type: 'page'; readonly page: WorkbenchState['page'] }
+  | { readonly type: 'draft'; readonly value: string }
+  | { readonly type: 'busy'; readonly value: boolean }
+  | { readonly type: 'cancel.requested'; readonly value: boolean }
+  | { readonly type: 'clock'; readonly now: number }
+  | { readonly type: 'composer.patch'; readonly patch: Partial<ComposerState> }
+  | { readonly type: 'models'; readonly models: readonly ModelOption[] }
+  | { readonly type: 'preferences'; readonly preferences: UiPreferences }
+  | { readonly type: 'palette'; readonly open: boolean }
+  | { readonly type: 'projects.loaded'; readonly projects: readonly ProjectSummary[] }
+  | { readonly type: 'project.selected'; readonly projectId: string }
+  | { readonly type: 'project.expanded'; readonly projectId: string; readonly expanded: boolean }
+  | { readonly type: 'project.filter'; readonly value: string }
+  | { readonly type: 'projects.collapse'; readonly collapsed: boolean }
+  | { readonly type: 'sessions.loaded'; readonly sessions: readonly SessionSummary[] }
+  | { readonly type: 'session.created'; readonly session: SessionSummary }
+  | { readonly type: 'task.created'; readonly task: TaskView }
+  | { readonly type: 'task.restored'; readonly task: TaskView }
+  | { readonly type: 'plan.ready'; readonly plan: Plan }
+  | { readonly type: 'plan.approved'; readonly at: number }
+  | { readonly type: 'plan.rejected'; readonly at: number }
+  | {
+      readonly type: 'step.completed';
+      readonly stepId: string;
+      readonly summary: string;
+      readonly at: number;
+    }
+  | {
+      readonly type: 'step.failed';
+      readonly stepId: string;
+      readonly error: UiError;
+      readonly at: number;
+    }
+  | { readonly type: 'approval.requested'; readonly request: PendingApproval['request'] }
+  | {
+      readonly type: 'approval.decided';
+      readonly decision: ApprovalDecision;
+      readonly scope: ApprovalScope;
+      readonly at: number;
+    }
+  | { readonly type: 'preauth.revoked'; readonly at: number }
+  | { readonly type: 'diff.proposed'; readonly diff: NonNullable<TaskView['diff']> }
+  | { readonly type: 'diff.hunk'; readonly hunkId: string; readonly decision: HunkDecision }
+  | { readonly type: 'diff.applied'; readonly at: number }
+  | { readonly type: 'diff.reverted'; readonly at: number }
+  | { readonly type: 'task.paused'; readonly at: number }
+  | { readonly type: 'task.resumed'; readonly at: number }
+  | {
+      readonly type: 'task.settled';
+      readonly status: 'completed' | 'failed' | 'cancelled';
+      readonly summary: string;
+      readonly at: number;
+    }
+  | { readonly type: 'agent.text'; readonly taskId: string; readonly delta: string }
+  | { readonly type: 'agent.text.end'; readonly taskId: string }
+  | { readonly type: 'agent.activity'; readonly taskId: string; readonly line: ActivityLine }
+  | { readonly type: 'agent.terminal'; readonly taskId: string; readonly terminal: TerminalState }
+  | { readonly type: 'terminal.lines'; readonly lines: readonly TerminalLine[] }
+  | { readonly type: 'terminal.cancelled'; readonly at: number }
+  | { readonly type: 'session.selected'; readonly taskId: string }
+  | { readonly type: 'new.task'; readonly at: number }
+  | { readonly type: 'toast'; readonly message: string | null }
+  | { readonly type: 'error'; readonly error: UiError | null };
+
+export function createInitialState(
+  now: number,
+  channelAvailable: boolean,
+  source: 'host' | 'demo' = 'host',
+): WorkbenchState {
+  return {
+    page: 'workbench',
+    projects: [],
+    activeProjectId: null,
+    expandedProjectIds: [],
+    projectFilter: '',
+    projectsCollapsed: false,
+    sessions: [],
+    tasks: [],
+    activeTaskId: null,
+    draft: '',
+    now,
+    busy: false,
+    cancelRequested: false,
+    lastDiffAt: null,
+    toast: null,
+    error: null,
+    channelAvailable,
+    composer: {
+      permission: 'standard',
+      modelId: 'deepseek-chat',
+      attachments: [],
+      workspacePath: null,
+      openMenu: null,
+    },
+    models: [{ id: 'deepseek-chat', label: 'DeepSeek Chat', detail: 'deepseek.com' }],
+    preferences: { plugins: true, skills: true, theme: 'light', motion: 'full' },
+    paletteOpen: false,
+    dataSource: source,
+  };
+}
+
+/** 运行时 → 呈现层：多对一映射，禁止新增第七态（PBC A-01） */
+export function toWorkState(task: TaskView): WorkState {
+  const status = task.runtimeStatus;
+  if (status === 'created' || status === 'planning') return 'W-DRAFT';
+  if (status === 'awaiting_plan_approval') return 'W-PLAN';
+  if (status === 'executing') return 'W-RUN';
+  if (status === 'awaiting_tool_approval' || status === 'reviewing_diff') return 'W-GATE';
+  if (status === 'paused' || status === 'recovering') return 'W-HOLD';
+  return 'W-SETTLED';
+}
+
+export function activeTask(state: WorkbenchState): TaskView | null {
+  if (state.activeTaskId === null) return null;
+  return state.tasks.find((task) => task.taskId === state.activeTaskId) ?? null;
+}
+
+export function remainingApprovalMs(pending: PendingApproval | null, now: number): number {
+  if (pending === null) return 0;
+  return Math.max(0, pending.request.expiresAt - now);
+}
+
+export function currentStep(task: TaskView | null): PlanStep | null {
+  if (task?.plan === null || task?.plan === undefined) return null;
+  return task.plan.steps.find((step) => step.status === 'running') ?? null;
+}
+
+function messageId(task: TaskView, suffix: string): string {
+  return `${task.taskId}-m${String(task.messages.length + 1)}-${suffix}`;
+}
+
+function activityId(task: TaskView): string {
+  return `${task.taskId}-a${String(task.activities.length + 1)}`;
+}
+
+function addMessage(
+  task: TaskView,
+  role: ChatMessage['role'],
+  text: string,
+  at: number,
+  streaming = false,
+): TaskView {
+  const message: ChatMessage = {
+    id: messageId(task, role),
+    role,
+    text,
+    at,
+    streaming,
+  };
+  return { ...task, messages: [...task.messages, message], updatedAt: at };
+}
+
+function addActivity(
+  task: TaskView,
+  kind: ActivityLine['kind'],
+  text: string,
+  status: ActivityLine['status'],
+  at: number,
+): TaskView {
+  const line: ActivityLine = { id: activityId(task), kind, text, at, status };
+  return { ...task, activities: [...task.activities, line], updatedAt: at };
+}
+
+function updateSteps(task: TaskView, steps: readonly PlanStep[], at: number): TaskView {
+  if (task.plan === null) return task;
+  return { ...task, plan: { ...task.plan, steps }, updatedAt: at };
+}
+
+function setStepStatus(
+  task: TaskView,
+  stepId: string,
+  status: PlanStep['status'],
+  at: number,
+): TaskView {
+  if (task.plan === null) return task;
+  return updateSteps(
+    task,
+    task.plan.steps.map((step) => (step.stepId === stepId ? { ...step, status } : step)),
+    at,
+  );
+}
+
+/** 开始下一个 pending 步骤；没有剩余步骤即收尾（D-37-01 的自动继续） */
+function advance(task: TaskView, at: number): TaskView {
+  if (task.plan === null) return task;
+  const next = task.plan.steps.find((step) => step.status === 'pending');
+  if (next === undefined) {
+    const summary = '全部步骤已完成，变更已应用并保留回退点。';
+    return addMessage(
+      { ...task, runtimeStatus: 'completed', summary, updatedAt: at },
+      'assistant',
+      summary,
+      at,
+    );
+  }
+  const index = task.plan.steps.findIndex((step) => step.stepId === next.stepId);
+  const started = setStepStatus(task, next.stepId, 'running', at);
+  return addActivity(
+    started,
+    'step',
+    `步骤 ${String(index + 1)}/${String(task.plan.steps.length)} · ${next.title}`,
+    'running',
+    at,
+  );
+}
+
+function sessionOf(task: TaskView, projectId: string): SessionSummary {
+  return {
+    taskId: task.taskId,
+    projectId,
+    title: task.title,
+    state: toWorkState(task),
+    updatedAt: task.updatedAt,
+    pendingDecision: task.pendingApproval === null ? 0 : 1,
+  };
+}
+
+function mapTask(state: WorkbenchState, fn: (task: TaskView) => TaskView): WorkbenchState {
+  const task = activeTask(state);
+  if (task === null) return state;
+  const updated = fn(task);
+  const tasks = state.tasks.map((item) => (item.taskId === updated.taskId ? updated : item));
+  const existing = state.sessions.find((item) => item.taskId === updated.taskId);
+  const sessions = state.sessions.map((item) =>
+    item.taskId === updated.taskId
+      ? sessionOf(updated, existing?.projectId ?? state.activeProjectId ?? 'local')
+      : item,
+  );
+  return { ...state, tasks, sessions };
+}
+
+/** 按 taskId 更新，不要求该任务处于激活态（流式事件可能来自后台会话） */
+function mapTaskById(
+  state: WorkbenchState,
+  taskId: string,
+  fn: (task: TaskView) => TaskView,
+): WorkbenchState {
+  const target = state.tasks.find((item) => item.taskId === taskId);
+  if (target === undefined) return state;
+  const updated = fn(target);
+  const tasks = state.tasks.map((item) => (item.taskId === taskId ? updated : item));
+  const existing = state.sessions.find((item) => item.taskId === taskId);
+  const sessions = state.sessions.map((item) =>
+    item.taskId === taskId
+      ? sessionOf(updated, existing?.projectId ?? state.activeProjectId ?? 'local')
+      : item,
+  );
+  return { ...state, tasks, sessions };
+}
+
+function recordApproval(
+  task: TaskView,
+  decision: ApprovalDecision,
+  scope: ApprovalScope,
+  reason: ApprovalRecord['reason'],
+  at: number,
+): TaskView {
+  const request = task.pendingApproval?.request;
+  if (request === undefined) return task;
+  const record: ApprovalRecord = {
+    approvalRequestId: request.approvalRequestId,
+    decision,
+    scope,
+    reason,
+    at,
+  };
+  return { ...task, approvals: [...task.approvals, record], pendingApproval: null, updatedAt: at };
+}
+
+function timeoutApproval(task: TaskView, now: number): TaskView {
+  const pending = task.pendingApproval;
+  if (pending === null) return task;
+  const recorded = recordApproval(task, 'denied', 'once', 'timeout', now);
+  const failed = setStepStatus(recorded, findRunningStepId(task), 'failed', now);
+  const noted = addActivity(failed, 'approval', '审批超时（300s），已按拒绝处理', 'denied', now);
+  return { ...noted, runtimeStatus: 'executing' };
+}
+
+function findRunningStepId(task: TaskView): string {
+  if (task.plan === null) return '';
+  return task.plan.steps.find((step) => step.status === 'running')?.stepId ?? '';
+}
+
+function clock(state: WorkbenchState, now: number): WorkbenchState {
+  const task = activeTask(state);
+  if (task === null || task.pendingApproval === null) {
+    return { ...state, now };
+  }
+  if (now >= task.pendingApproval.request.expiresAt) {
+    return mapTask({ ...state, now }, (item) => timeoutApproval(item, now));
+  }
+  const softReminder = task.pendingApproval.request.expiresAt - now <= APPROVAL_SOFT_REMIND_MS;
+  return mapTask({ ...state, now }, (item) => ({
+    ...item,
+    pendingApproval:
+      item.pendingApproval === null ? null : { ...item.pendingApproval, softReminder },
+  }));
+}
+
+function approvalDecided(
+  state: WorkbenchState,
+  action: Extract<WorkbenchAction, { type: 'approval.decided' }>,
+): WorkbenchState {
+  return mapTask(state, (task) => {
+    const pending = task.pendingApproval;
+    if (pending === null) return task;
+    if (action.decision === 'denied') {
+      const recorded = recordApproval(task, 'denied', 'once', 'user', action.at);
+      const failed = setStepStatus(recorded, pending.request.stepId, 'failed', action.at);
+      const planned: TaskView = { ...failed, runtimeStatus: 'planning' };
+      const noted = addActivity(planned, 'approval', '已拒绝，正在调整方案', 'denied', action.at);
+      return addMessage(
+        noted,
+        'assistant',
+        '已拒绝该操作，我会调整方案后重新给出计划。',
+        action.at,
+      );
+    }
+    const recorded = recordApproval(task, 'allowed', action.scope, 'user', action.at);
+    const resumed: TaskView = { ...recorded, runtimeStatus: 'executing' };
+    const granted: TaskView =
+      action.scope === 'task'
+        ? {
+            ...resumed,
+            preauth: {
+              tool: pending.request.tool,
+              risk: pending.request.risk,
+              grantedAt: action.at,
+              expiresAt: action.at + PREAUTH_WINDOW_MS,
+            },
+          }
+        : resumed;
+    const text = action.scope === 'task' ? '本任务内允许，后续同参数调用不再询问' : '已允许一次';
+    return addActivity(granted, 'approval', text, 'success', action.at);
+  });
+}
+
+function appendDelta(task: TaskView, delta: string, at: number): TaskView {
+  const last = task.messages[task.messages.length - 1];
+  if (last !== undefined && last.role === 'assistant' && last.streaming === true) {
+    const messages = task.messages.map((message, index) =>
+      index === task.messages.length - 1 ? { ...message, text: message.text + delta } : message,
+    );
+    return { ...task, messages, updatedAt: at };
+  }
+  const message: ChatMessage = {
+    id: messageId(task, 'stream'),
+    role: 'assistant',
+    text: delta,
+    at,
+    streaming: true,
+  };
+  return { ...task, messages: [...task.messages, message], updatedAt: at };
+}
+
+function endStream(task: TaskView, at: number): TaskView {
+  if (task.messages.length === 0) return task;
+  const messages = task.messages.map((message, index) =>
+    index === task.messages.length - 1 && message.streaming === true
+      ? { ...message, streaming: false }
+      : message,
+  );
+  return { ...task, messages, updatedAt: at };
+}
+
+export function reduce(state: WorkbenchState, action: WorkbenchAction): WorkbenchState {
+  switch (action.type) {
+    case 'page':
+      return { ...state, page: action.page, composer: { ...state.composer, openMenu: null } };
+    case 'draft':
+      return { ...state, draft: action.value };
+    case 'busy':
+      return { ...state, busy: action.value };
+    case 'cancel.requested':
+      return { ...state, cancelRequested: action.value };
+    case 'clock':
+      return clock(state, action.now);
+    case 'toast':
+      return { ...state, toast: action.message };
+    case 'error':
+      return { ...state, error: action.error };
+    case 'composer.patch':
+      return { ...state, composer: { ...state.composer, ...action.patch } };
+    case 'models':
+      return { ...state, models: action.models };
+    case 'preferences':
+      return { ...state, preferences: action.preferences };
+    case 'palette':
+      return { ...state, paletteOpen: action.open };
+    case 'projects.loaded':
+      return {
+        ...state,
+        projects: action.projects,
+        activeProjectId: state.activeProjectId ?? action.projects[0]?.projectId ?? null,
+        expandedProjectIds:
+          state.expandedProjectIds.length === 0 && action.projects[0] !== undefined
+            ? [action.projects[0].projectId]
+            : state.expandedProjectIds,
+      };
+    case 'project.selected':
+      return { ...state, activeProjectId: action.projectId };
+    case 'project.expanded':
+      return {
+        ...state,
+        expandedProjectIds: action.expanded
+          ? [...state.expandedProjectIds.filter((id) => id !== action.projectId), action.projectId]
+          : state.expandedProjectIds.filter((id) => id !== action.projectId),
+      };
+    case 'project.filter':
+      return { ...state, projectFilter: action.value };
+    case 'projects.collapse':
+      return { ...state, projectsCollapsed: action.collapsed };
+    case 'sessions.loaded': {
+      const others = state.sessions.filter(
+        (session) => session.projectId !== (action.sessions[0]?.projectId ?? state.activeProjectId),
+      );
+      return { ...state, sessions: [...action.sessions, ...others] };
+    }
+    case 'session.created':
+      return { ...state, sessions: [action.session, ...state.sessions] };
+    case 'task.created': {
+      const task: TaskView = { ...action.task, pendingApproval: null, preauth: null };
+      const projectId = state.activeProjectId ?? 'local';
+      const sessions = [
+        sessionOf(task, projectId),
+        ...state.sessions.filter((item) => item.taskId !== task.taskId),
+      ];
+      return {
+        ...state,
+        page: 'chat',
+        tasks: [...state.tasks.filter((item) => item.taskId !== task.taskId), task],
+        sessions,
+        activeTaskId: task.taskId,
+        draft: '',
+        lastDiffAt: null,
+        error: null,
+        busy: false,
+        cancelRequested: false,
+      };
+    }
+    case 'task.restored': {
+      const task = action.task;
+      return {
+        ...state,
+        page: 'chat',
+        tasks: [...state.tasks.filter((item) => item.taskId !== task.taskId), task],
+        activeTaskId: task.taskId,
+        busy: false,
+        error: null,
+        composer: { ...state.composer, openMenu: null },
+      };
+    }
+    case 'plan.ready':
+      return mapTask(state, (task) => {
+        const cleaned = endStream(task, action.plan.createdAt);
+        const planned: TaskView = {
+          ...cleaned,
+          plan: {
+            ...action.plan,
+            steps: action.plan.steps.map((step) => ({ ...step, status: 'pending' as const })),
+          },
+          runtimeStatus: 'awaiting_plan_approval',
+          updatedAt: action.plan.createdAt,
+        };
+        if (cleaned.messages.length > 0) return planned;
+        return addMessage(
+          planned,
+          'assistant',
+          `已生成计划，共 ${String(action.plan.steps.length)} 步。批准后我会自动执行到下一个需要你决策的位置。`,
+          action.plan.createdAt,
+        );
+      });
+    case 'plan.approved':
+      return mapTask(state, (task) => {
+        if (task.plan === null) return task;
+        const reset = updateSteps(
+          task,
+          task.plan.steps.map((step) => ({ ...step, status: 'pending' as const })),
+          action.at,
+        );
+        const approved: TaskView = { ...reset, runtimeStatus: 'executing', updatedAt: action.at };
+        const noted = addActivity(
+          approved,
+          'note',
+          '计划已批准 · 自动执行到下一个 L0',
+          'note',
+          action.at,
+        );
+        return advance(noted, action.at);
+      });
+    case 'plan.rejected':
+      return mapTask(state, (task) => {
+        const rejected: TaskView = {
+          ...task,
+          runtimeStatus: 'cancelled',
+          summary: '计划已取消，未执行任何步骤。',
+          updatedAt: action.at,
+        };
+        return addMessage(rejected, 'system', rejected.summary ?? '', action.at);
+      });
+    case 'step.completed':
+      return mapTask(state, (task) => {
+        const done = setStepStatus(task, action.stepId, 'done', action.at);
+        const noted = addActivity(done, 'tool', action.summary, 'success', action.at);
+        return advance(noted, action.at);
+      });
+    case 'step.failed':
+      return mapTask(state, (task) => {
+        const failed = setStepStatus(task, action.stepId, 'failed', action.at);
+        const noted = addActivity(failed, 'tool', action.error.message, 'failed', action.at);
+        return { ...noted, runtimeStatus: 'failed', summary: action.error.message };
+      });
+    case 'approval.requested':
+      return mapTask(state, (task) => {
+        const requested: TaskView = {
+          ...task,
+          runtimeStatus: 'awaiting_tool_approval',
+          pendingApproval: { request: action.request, softReminder: false },
+          updatedAt: action.request.askedAt,
+        };
+        return addActivity(
+          requested,
+          'approval',
+          `等待审批 · ${action.request.tool}`,
+          'running',
+          action.request.askedAt,
+        );
+      });
+    case 'approval.decided':
+      return approvalDecided(state, action);
+    case 'preauth.revoked':
+      return mapTask(state, (task) => {
+        const cleared: TaskView = { ...task, preauth: null, updatedAt: action.at };
+        return addActivity(
+          cleared,
+          'note',
+          '本任务授权已撤销，后续调用将重新询问',
+          'note',
+          action.at,
+        );
+      });
+    case 'diff.proposed':
+      return mapTask(state, (task) => {
+        const proposed: TaskView = {
+          ...task,
+          diff: action.diff,
+          diffAppliedAt: null,
+          diffRevertedAt: null,
+          runtimeStatus: 'reviewing_diff',
+          updatedAt: action.diff.createdAt,
+        };
+        const noted = addActivity(
+          proposed,
+          'note',
+          `变更已生成 · ${String(action.diff.files.length)} 个文件`,
+          'note',
+          action.diff.createdAt,
+        );
+        return addMessage(
+          noted,
+          'assistant',
+          '变更集已生成，请在变更审阅中应用或回退。',
+          action.diff.createdAt,
+        );
+      });
+    case 'diff.hunk':
+      return mapTask(state, (task) => {
+        if (task.diff === null) return task;
+        const files = task.diff.files.map((file) => ({
+          ...file,
+          hunks: file.hunks.map((hunk) =>
+            hunk.hunkId === action.hunkId ? { ...hunk, decision: action.decision } : hunk,
+          ),
+        }));
+        return { ...task, diff: { ...task.diff, files } };
+      });
+    case 'diff.applied':
+      return {
+        ...mapTask(state, (task) => ({
+          ...task,
+          runtimeStatus: 'executing',
+          diffAppliedAt: action.at,
+          updatedAt: action.at,
+        })),
+        lastDiffAt: action.at,
+        toast: '变更已原子应用，回退点已保留',
+      };
+    case 'diff.reverted':
+      return {
+        ...mapTask(state, (task) => ({
+          ...task,
+          diffRevertedAt: action.at,
+          diffAppliedAt: null,
+          updatedAt: action.at,
+        })),
+        toast: '已回退到应用前的回退点',
+      };
+    case 'task.paused':
+      return mapTask(state, (task) => {
+        const paused: TaskView = { ...task, runtimeStatus: 'paused', updatedAt: action.at };
+        return addActivity(paused, 'note', '任务已暂停 · 仍占用活动名额', 'note', action.at);
+      });
+    case 'task.resumed':
+      return mapTask(state, (task) => {
+        const resumed: TaskView = { ...task, runtimeStatus: 'executing', updatedAt: action.at };
+        return addActivity(resumed, 'note', '任务已继续', 'note', action.at);
+      });
+    case 'task.settled':
+      return mapTask(state, (task) => {
+        const settled: TaskView = {
+          ...task,
+          runtimeStatus: action.status,
+          summary: action.summary,
+          updatedAt: action.at,
+        };
+        return addMessage(settled, 'system', action.summary, action.at);
+      });
+    case 'agent.text':
+      return mapTaskById(state, action.taskId, (task) =>
+        appendDelta(task, action.delta, state.now),
+      );
+    case 'agent.text.end':
+      return mapTaskById(state, action.taskId, (task) => endStream(task, state.now));
+    case 'agent.activity':
+      return mapTaskById(state, action.taskId, (task) => ({
+        ...task,
+        activities: [...task.activities, action.line],
+        updatedAt: action.line.at,
+      }));
+    case 'agent.terminal':
+      return mapTaskById(state, action.taskId, (task) => ({
+        ...task,
+        terminal: action.terminal,
+        updatedAt: action.terminal.lines.at(-1)?.at ?? task.updatedAt,
+      }));
+    case 'terminal.lines':
+      return mapTask(state, (task) => {
+        if (task.terminal === null) return task;
+        return {
+          ...task,
+          terminal: {
+            ...task.terminal,
+            lines: [...task.terminal.lines, ...action.lines].slice(-TERMINAL_LINE_LIMIT),
+          },
+        };
+      });
+    case 'terminal.cancelled':
+      return mapTask(state, (task) => {
+        if (task.terminal === null) return task;
+        const line: TerminalLine = {
+          seq: task.terminal.lines.length + 1,
+          stream: 'system',
+          text: '已请求取消命令；在途输出可能继续到达。',
+          at: action.at,
+        };
+        return {
+          ...task,
+          terminal: {
+            ...task.terminal,
+            running: false,
+            cancelledAt: action.at,
+            lines: [...task.terminal.lines, line],
+          },
+        };
+      });
+    case 'session.selected': {
+      const task = state.tasks.find((item) => item.taskId === action.taskId);
+      return {
+        ...state,
+        page: task === undefined ? state.page : 'chat',
+        activeTaskId: task === undefined ? state.activeTaskId : task.taskId,
+        error: task === undefined ? state.error : null,
+      };
+    }
+    case 'new.task':
+      return {
+        ...state,
+        page: 'workbench',
+        activeTaskId: null,
+        draft: '',
+        error: null,
+        toast: null,
+        busy: false,
+        cancelRequested: false,
+        now: action.at,
+        composer: { ...state.composer, openMenu: null },
+      };
+    default:
+      return state;
+  }
+}
+
+/** 工具状态 → 呈现层图标语义（不得只靠颜色表达） */
+export function toolStatusLabel(status: ToolStatus): string {
+  if (status === 'running') return '执行中';
+  if (status === 'success') return '成功';
+  if (status === 'failed') return '失败';
+  if (status === 'denied') return '已拒绝';
+  return '未执行';
+}
+
+export function runtimeLabel(status: RuntimeStatus): string {
+  return status;
+}

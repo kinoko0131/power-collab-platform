@@ -1,0 +1,585 @@
+/**
+ * 工作台控制器：把视图事件接到状态机与网关。
+ *
+ * 自动推进（D-37-01）由 `pump()` 体现：计划批准后循环执行 running 步骤，
+ * 直到网关返回审批或 diff 事件（进入 W-GATE）、步骤失败或全部完成。
+ * 文本增量与计划就绪来自网关事件流（K1: aster.v1.agent.events），
+ * 所有副作用都经过网关；网关不可用时只进入错误态，不伪造结果。
+ *
+ * 作者：Sam（@sam）
+ */
+import { activeTask, createInitialState, currentStep, reduce } from './machine.js';
+import type { WorkbenchAction } from './machine.js';
+import type {
+  AgentUiEvent,
+  AppGateway,
+  ApprovalScope,
+  AttachmentChip,
+  PageId,
+  PermissionMode,
+  StepOutcome,
+  TaskView,
+  UiError,
+  UiPreferences,
+  WorkbenchState,
+} from './types.js';
+
+export interface ControllerOptions {
+  readonly now?: () => number;
+  readonly autoTick?: boolean;
+  /** 模型切换持久化（本机偏好，非运行时真相） */
+  readonly persistModel?: (modelId: string) => void;
+}
+
+const TOAST_MS = 3_000;
+const MODEL_STORAGE_KEY = 'aster.ui.model';
+
+export class WorkbenchController {
+  private state: WorkbenchState;
+  private readonly listeners = new Set<(state: WorkbenchState) => void>();
+  private readonly now: () => number;
+  private readonly gateway: AppGateway;
+  private readonly unsubscribe: () => void;
+  private pumping = false;
+  private ticker: ReturnType<typeof setInterval> | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(gateway: AppGateway, options: ControllerOptions = {}) {
+    this.gateway = gateway;
+    this.now = options.now ?? (() => Date.now());
+    this.state = createInitialState(this.now(), gateway.available, gateway.source);
+    const savedModel = readSavedModel();
+    if (savedModel !== null) {
+      this.state = reduce(this.state, { type: 'composer.patch', patch: { modelId: savedModel } });
+    }
+    this.unsubscribe = gateway.subscribe((event) => this.applyEvent(event));
+    if (options.autoTick === true) {
+      this.ticker = setInterval(() => {
+        this.commit({ type: 'clock', now: this.now() });
+      }, 1_000);
+    }
+    this.persistModel = options.persistModel ?? writeSavedModel;
+  }
+
+  private readonly persistModel: (modelId: string) => void;
+
+  getState(): WorkbenchState {
+    return this.state;
+  }
+
+  get gatewayAvailable(): boolean {
+    return this.gateway.available;
+  }
+
+  subscribe(listener: (state: WorkbenchState) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  destroy(): void {
+    if (this.ticker !== null) clearInterval(this.ticker);
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
+    this.unsubscribe();
+    this.listeners.clear();
+  }
+
+  setPage(page: PageId): void {
+    this.commit({ type: 'page', page });
+  }
+
+  setDraft(value: string): void {
+    this.commit({ type: 'draft', value });
+  }
+
+  /** 启动装载：项目、会话、模型都来自宿主；失败只记录原因，不清空已有界面 */
+  async boot(): Promise<void> {
+    const models = await this.gateway.listModels();
+    if (models.ok) {
+      this.commit({ type: 'models', models: models.value });
+      if (!models.value.some((model) => model.id === this.state.composer.modelId)) {
+        const first = models.value[0];
+        if (first !== undefined) {
+          this.commit({ type: 'composer.patch', patch: { modelId: first.id } });
+        }
+      }
+    }
+    const projects = await this.gateway.listProjects();
+    if (!projects.ok) {
+      this.commit({ type: 'toast', message: projects.error.message });
+      return;
+    }
+    this.commit({ type: 'projects.loaded', projects: projects.value });
+    const first = projects.value[0];
+    if (first !== undefined) await this.loadSessions(first.projectId);
+  }
+
+  private async loadSessions(projectId: string): Promise<void> {
+    const result = await this.gateway.listSessions(projectId);
+    if (!result.ok) {
+      this.commit({ type: 'toast', message: result.error.message });
+      return;
+    }
+    this.commit({ type: 'sessions.loaded', sessions: result.value });
+  }
+
+  async refreshProjects(): Promise<void> {
+    this.commit({ type: 'error', error: null });
+    const projects = await this.gateway.listProjects();
+    if (!projects.ok) {
+      this.commit({ type: 'error', error: projects.error });
+      return;
+    }
+    this.commit({ type: 'projects.loaded', projects: projects.value });
+    const active = this.state.activeProjectId ?? projects.value[0]?.projectId;
+    if (active !== undefined) await this.loadSessions(active);
+    this.commit({ type: 'toast', message: '项目列表已刷新' });
+  }
+
+  async selectProject(projectId: string): Promise<void> {
+    this.commit({ type: 'project.selected', projectId });
+    this.commit({ type: 'project.expanded', projectId, expanded: true });
+    await this.loadSessions(projectId);
+  }
+
+  async toggleProject(projectId: string): Promise<void> {
+    const expanded = !this.state.expandedProjectIds.includes(projectId);
+    this.commit({ type: 'project.expanded', projectId, expanded });
+    if (expanded) await this.loadSessions(projectId);
+  }
+
+  filterProjects(value: string): void {
+    this.commit({ type: 'project.filter', value });
+  }
+
+  setProjectsCollapsed(collapsed: boolean): void {
+    this.commit({ type: 'projects.collapse', collapsed });
+  }
+
+  async selectSession(taskId: string): Promise<void> {
+    const existing = this.state.tasks.find((task) => task.taskId === taskId);
+    if (existing !== undefined) {
+      this.commit({ type: 'session.selected', taskId });
+      return;
+    }
+    const result = await this.gateway.loadTask(taskId);
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    this.commit({ type: 'task.restored', task: result.value });
+  }
+
+  /** 新建任务：立即回到空输入态；会话落库需要宿主通道，失败时明确提示 */
+  async newTask(): Promise<void> {
+    this.commit({ type: 'new.task', at: this.now() });
+    const result = await this.gateway.createSession(this.state.activeProjectId, '未命名任务');
+    if (result.ok) {
+      this.commit({ type: 'session.created', session: result.value });
+      return;
+    }
+    this.commit({ type: 'toast', message: result.error.message });
+  }
+
+  tick(now: number): void {
+    this.commit({ type: 'clock', now });
+  }
+
+  async send(): Promise<void> {
+    const goal = this.state.draft.trim();
+    if (goal.length === 0 || this.state.busy) return;
+    this.commit({ type: 'error', error: null });
+    this.commit({ type: 'busy', value: true });
+    this.commit({ type: 'cancel.requested', value: false });
+    const result = await this.gateway.startTask(
+      goal,
+      {
+        permission: this.state.composer.permission,
+        modelId: this.state.composer.modelId,
+        workspacePath: this.state.composer.workspacePath,
+        attachments: this.state.composer.attachments,
+      },
+      this.now(),
+    );
+    this.commit({ type: 'busy', value: false });
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    // task.created 会重置 cancelRequested，先暂存用户点“停止”的意图
+    const cancelledWhileSending = this.state.cancelRequested;
+    this.commit({ type: 'task.created', task: result.value.task });
+    this.commit({ type: 'composer.patch', patch: { attachments: [] } });
+    if (cancelledWhileSending) {
+      const created = activeTask(this.state);
+      if (created !== null) await this.halt(created);
+    }
+  }
+
+  async stop(): Promise<void> {
+    if (!this.state.busy) return;
+    const task = activeTask(this.state);
+    if (task === null) {
+      // agent.send 仍在途、任务尚未建立：先记取消意图，回包后立即中止，避免“停止”变成空按钮
+      this.commit({ type: 'cancel.requested', value: true });
+      return;
+    }
+    await this.halt(task);
+  }
+
+  /** 中止已建任务并落到 cancelled，供 stop 与“在途发送后立即取消”共用 */
+  private async halt(task: TaskView): Promise<void> {
+    this.commit({ type: 'cancel.requested', value: true });
+    const result = await this.gateway.cancelTurn(task.taskId, this.now());
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      this.commit({ type: 'cancel.requested', value: false });
+      return;
+    }
+    this.commit({
+      type: 'task.settled',
+      status: 'cancelled',
+      summary: '本轮已中止，未完成的步骤不会继续执行。',
+      at: this.now(),
+    });
+    this.commit({ type: 'busy', value: false });
+    this.commit({ type: 'cancel.requested', value: false });
+  }
+
+  async approvePlan(): Promise<void> {
+    const task = activeTask(this.state);
+    if (task?.plan === null || task?.plan === undefined) return;
+    const result = await this.gateway.approvePlan(task.taskId, task.plan.planId, this.now());
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    this.commit({ type: 'plan.approved', at: this.now() });
+    await this.pump();
+  }
+
+  async rejectPlan(): Promise<void> {
+    const task = activeTask(this.state);
+    if (task?.plan === null || task?.plan === undefined) return;
+    const result = await this.gateway.rejectPlan(task.taskId, task.plan.planId, this.now());
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    this.commit({ type: 'plan.rejected', at: this.now() });
+  }
+
+  async allowOnce(): Promise<void> {
+    await this.decide('allowed', 'once');
+  }
+
+  async allowTask(): Promise<void> {
+    await this.decide('allowed', 'task');
+  }
+
+  async deny(): Promise<void> {
+    await this.decide('denied', 'once');
+  }
+
+  private async decide(decision: 'allowed' | 'denied', scope: ApprovalScope): Promise<void> {
+    const task = activeTask(this.state);
+    const request = task?.pendingApproval?.request;
+    if (task === null || request === undefined) return;
+    const result = await this.gateway.decideApproval(
+      task.taskId,
+      request.approvalRequestId,
+      decision,
+      scope,
+      this.now(),
+    );
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    this.commit({ type: 'approval.decided', decision, scope, at: this.now() });
+    if (decision === 'allowed') await this.pump();
+  }
+
+  revokePreauth(): void {
+    this.commit({ type: 'preauth.revoked', at: this.now() });
+  }
+
+  /** 关闭错误/轻提示，不改变任务状态 */
+  dismissFeedback(): void {
+    this.commit({ type: 'error', error: null });
+    this.commit({ type: 'toast', message: null });
+    this.commit({ type: 'composer.patch', patch: { openMenu: null } });
+  }
+
+  setHunkDecision(hunkId: string, decision: 'accepted' | 'rejected'): void {
+    this.commit({ type: 'diff.hunk', hunkId, decision });
+  }
+
+  async applyDiff(): Promise<void> {
+    const task = activeTask(this.state);
+    if (task?.diff === null || task?.diff === undefined) return;
+    if (task.diffAppliedAt !== null || task.diffRevertedAt !== null) return;
+    const result = await this.gateway.applyDiff(
+      task.taskId,
+      task.diff.diffId,
+      task.diff.checkpointId,
+      this.now(),
+    );
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    this.commit({ type: 'diff.applied', at: this.now() });
+    const step = currentStep(task);
+    if (step !== null) {
+      this.commit({
+        type: 'step.completed',
+        stepId: step.stepId,
+        summary: '变更已应用',
+        at: this.now(),
+      });
+    }
+    await this.pump();
+  }
+
+  async revertDiff(): Promise<void> {
+    const task = activeTask(this.state);
+    if (task?.diff === null || task?.diff === undefined || task.diffAppliedAt === null) return;
+    const result = await this.gateway.revertDiff(
+      task.taskId,
+      task.diff.diffId,
+      task.diff.checkpointId,
+      this.now(),
+    );
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    this.commit({ type: 'diff.reverted', at: this.now() });
+  }
+
+  async cancelTerminal(): Promise<void> {
+    const task = activeTask(this.state);
+    if (task?.terminal === null || task?.terminal === undefined || !task.terminal.running) return;
+    const result = await this.gateway.cancelTerminal(task.taskId, this.now());
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    this.commit({ type: 'terminal.cancelled', at: this.now() });
+  }
+
+  setPermission(permission: PermissionMode): void {
+    this.commit({ type: 'composer.patch', patch: { permission, openMenu: null } });
+  }
+
+  setModel(modelId: string): void {
+    this.commit({ type: 'composer.patch', patch: { modelId, openMenu: null } });
+    this.persistModel(modelId);
+    this.commit({ type: 'toast', message: `已切换模型：${modelId}` });
+  }
+
+  toggleMenu(menu: WorkbenchState['composer']['openMenu']): void {
+    this.commit({
+      type: 'composer.patch',
+      patch: { openMenu: this.state.composer.openMenu === menu ? null : menu },
+    });
+  }
+
+  closeMenu(): void {
+    this.commit({ type: 'composer.patch', patch: { openMenu: null } });
+  }
+
+  addAttachments(files: readonly File[]): void {
+    const chips: AttachmentChip[] = files.map((file, index) => ({
+      id: `${String(this.now())}-${String(index)}-${file.name}`,
+      name: file.name,
+      sizeBytes: file.size,
+    }));
+    this.commit({
+      type: 'composer.patch',
+      patch: { attachments: [...this.state.composer.attachments, ...chips] },
+    });
+  }
+
+  removeAttachment(id: string): void {
+    this.commit({
+      type: 'composer.patch',
+      patch: {
+        attachments: this.state.composer.attachments.filter((chip) => chip.id !== id),
+      },
+    });
+  }
+
+  async pickWorkspace(): Promise<void> {
+    const result = await this.gateway.pickFolder();
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return;
+    }
+    this.commit({ type: 'composer.patch', patch: { workspacePath: result.value, openMenu: null } });
+    this.commit({ type: 'toast', message: `工作区已切换：${result.value}` });
+  }
+
+  setPreferences(preferences: UiPreferences): void {
+    this.commit({ type: 'preferences', preferences });
+  }
+
+  openPalette(): void {
+    this.commit({ type: 'palette', open: true });
+  }
+
+  closePalette(): void {
+    this.commit({ type: 'palette', open: false });
+  }
+
+  async runPaletteAction(action: string): Promise<void> {
+    this.commit({ type: 'palette', open: false });
+    if (action === 'new-task') {
+      await this.newTask();
+      return;
+    }
+    if (action === 'open-settings') {
+      this.setPage('settings');
+      return;
+    }
+    if (action === 'open-diff') {
+      this.setPage('diff');
+      return;
+    }
+    if (action === 'open-terminal') {
+      this.setPage('terminal');
+      return;
+    }
+    if (action === 'cancel-turn') {
+      await this.stop();
+      return;
+    }
+    if (action === 'refresh-projects') {
+      await this.refreshProjects();
+    }
+  }
+
+  private applyEvent(event: AgentUiEvent): void {
+    const at = this.now();
+    switch (event.type) {
+      case 'text':
+        this.commit({ type: 'agent.text', taskId: event.taskId, delta: event.delta });
+        break;
+      case 'text.end':
+        this.commit({ type: 'agent.text.end', taskId: event.taskId });
+        break;
+      case 'plan':
+        if (this.state.activeTaskId === event.taskId) {
+          this.commit({ type: 'plan.ready', plan: event.plan });
+        }
+        break;
+      case 'activity':
+        this.commit({ type: 'agent.activity', taskId: event.taskId, line: event.line });
+        break;
+      case 'terminal':
+        this.commit({ type: 'agent.terminal', taskId: event.taskId, terminal: event.terminal });
+        break;
+      case 'settled':
+        this.commit({
+          type: 'task.settled',
+          status: 'completed',
+          summary: event.summary,
+          at,
+        });
+        break;
+      default:
+        break;
+    }
+  }
+
+  private async pump(): Promise<void> {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      for (let guard = 0; guard < 64; guard += 1) {
+        const task = activeTask(this.state);
+        if (task === null || task.runtimeStatus !== 'executing') break;
+        const step = currentStep(task);
+        if (step === null) break;
+        const result = await this.gateway.runStep(task.taskId, step.stepId, this.now());
+        if (!result.ok) {
+          this.commit({
+            type: 'step.failed',
+            stepId: step.stepId,
+            error: result.error,
+            at: this.now(),
+          });
+          this.commit({ type: 'error', error: result.error });
+          break;
+        }
+        if (!this.applyOutcome(step.stepId, result.value)) break;
+      }
+    } finally {
+      this.pumping = false;
+    }
+  }
+
+  /** 返回 true 表示可继续自动推进 */
+  private applyOutcome(stepId: string, outcome: StepOutcome): boolean {
+    const at = this.now();
+    if (outcome.kind === 'done') {
+      this.commit({ type: 'step.completed', stepId, summary: outcome.summary, at });
+      return true;
+    }
+    if (outcome.kind === 'approval') {
+      this.commit({ type: 'approval.requested', request: outcome.request });
+      return false;
+    }
+    if (outcome.kind === 'diff') {
+      this.commit({ type: 'diff.proposed', diff: outcome.diff });
+      return false;
+    }
+    this.commit({ type: 'step.failed', stepId, error: outcome.error, at });
+    this.commit({ type: 'error', error: outcome.error });
+    return false;
+  }
+
+  private commit(action: WorkbenchAction): void {
+    this.state = reduce(this.state, action);
+    if (action.type === 'toast' || action.type === 'diff.applied') {
+      this.scheduleToastClear();
+    }
+    for (const listener of this.listeners) listener(this.state);
+  }
+
+  private scheduleToastClear(): void {
+    if (this.state.toast === null) return;
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      this.commit({ type: 'toast', message: null });
+    }, TOAST_MS);
+  }
+
+  /** 轻提示（不进任务状态），用于“未启用语音”等明确反馈 */
+  notify(message: string): void {
+    this.commit({ type: 'toast', message });
+  }
+
+  /** 测试/接入方可直接派发契约错误，呈错误态占位 */
+  showError(error: UiError): void {
+    this.commit({ type: 'error', error });
+  }
+}
+
+function readSavedModel(): string | null {
+  try {
+    return localStorage.getItem(MODEL_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedModel(modelId: string): void {
+  try {
+    localStorage.setItem(MODEL_STORAGE_KEY, modelId);
+  } catch {
+    // 隐私模式忽略
+  }
+}

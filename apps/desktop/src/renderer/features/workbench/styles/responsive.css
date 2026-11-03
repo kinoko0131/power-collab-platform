@@ -1,0 +1,43 @@
+/**
+ * 窄窗口降级：优先保留对话与输入器，其次收窄侧栏。
+ * 作者：Sam（@sam）
+ */
+
+@media (max-width: 1180px) {
+  .pc-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pc-taskpanel {
+    display: none;
+  }
+
+  .pc-chat__title {
+    max-width: 48vw;
+  }
+}
+
+@media (max-width: 900px) {
+  .pc-app {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+
+  .pc-hero {
+    padding: 0 24px 6vh;
+  }
+
+  .pc-hero__title {
+    font-size: 26px;
+  }
+
+  .pc-chat__head,
+  .pc-chat__scroll,
+  .pc-chat__composer {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .pc-diff__body {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}

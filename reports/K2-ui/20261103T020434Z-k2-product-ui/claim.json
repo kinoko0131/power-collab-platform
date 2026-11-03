@@ -1,0 +1,21 @@
+{
+  "taskId": "K2-UI",
+  "claimPath": "reports/K2-ui/20261103T020434Z-k2-product-ui/claim.json",
+  "owner": "implementer:K2-product-ui",
+  "paths": {
+    "write": [
+      "apps/desktop/src/renderer/**",
+      "packages/ui-kit/**",
+      "reports/K2-ui/**"
+    ],
+    "read": [
+      "docs/**",
+      "apps/desktop/src/main/**",
+      "apps/desktop/src/preload/**",
+      "packages/contracts/**",
+      "packages/agent-runtime/**"
+    ]
+  },
+  "note": "K2 桌面端产品界面：仅在 renderer 与 ui-kit 内新增工作台/对话/变更/终端/设置五页与六态呈现；main/preload/contracts 由 K1 负责，本任务只读不改。",
+  "leaseUntil": "2026-11-06T00:00:00Z"
+}
