@@ -11,7 +11,7 @@
 | 分支 | `feat/host-assembly` |
 | worktree | `/tmp/host-assembly` |
 | 基线 | `15d8f20`（用户指定；fetch 时 `origin/main` 已前进到 `11dd004`） |
-| 头提交 | `e1f6352` |
+| 头提交 | 实现 `e1f6352`；证据包随分支后续提交 |
 | 需求 | F-WKS-02/03/04/08、F-AGT-03/08、F-SET-02 |
 | 合并状态 | 未合并，PR 待评审 |
 
@@ -27,7 +27,7 @@
 
 | 门禁 | 命令 | 退出码 | 耗时 | 日志 |
 | --- | --- | --- | --- | --- |
-| G0 静态 | `pnpm g0` | **1** | 4538 ms | [logs/g0.log](logs/g0.log) |
+| G0 静态 | `pnpm g0` | **1** | 4759 ms | [logs/g0.log](logs/g0.log) |
 | G1 单测/契约 | `pnpm g1` | **0** | 1923 ms | [logs/g1.log](logs/g1.log) |
 | G1 覆盖率 | `pnpm test:coverage` | **0** | 2324 ms | [logs/coverage.log](logs/coverage.log) |
 | G0 IPC 台账 | `pnpm gate:ipc-ledger` | **0** | 183 ms | [logs/ipc-ledger.log](logs/ipc-ledger.log) |
