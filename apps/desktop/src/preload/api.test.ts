@@ -146,9 +146,9 @@ describe('preload API 防伪造 traceId', () => {
       (api) => api.model.chat({ request: { traceId: 'inner' }, traceId: 'attacker' } as never),
     ],
     [
-      'settings.save',
+      'settings.set',
       'attacker',
-      (api) => api.settings.save({ input: { endpointId: 'ep-1' }, traceId: 'attacker' } as never),
+      (api) => api.settings.set({ input: { endpointId: 'ep-1' }, traceId: 'attacker' } as never),
     ],
   ];
 
@@ -189,7 +189,7 @@ describe('preload API 暴露面', () => {
       'setTrust',
     ]);
     expect(Object.keys(api.fs).sort()).toEqual(['readDir', 'readFile', 'save', 'unwatch', 'watch']);
-    expect(Object.keys(api.settings).sort()).toEqual(['get', 'save']);
+    expect(Object.keys(api.settings).sort()).toEqual(['get', 'set']);
     expect(Object.keys(api.model)).toEqual(['chat']);
 
     expect(Object.isFrozen(api)).toBe(true);
@@ -247,9 +247,9 @@ describe('M1/M3 通道映射', () => {
     ['aster.v1.fs.unwatch', (api) => api.fs.unwatch({ subscriptionId: 'sub-1' })],
     ['aster.v1.settings.get', (api) => api.settings.get()],
     [
-      'aster.v1.settings.save',
+      'aster.v1.settings.set',
       (api) =>
-        api.settings.save({
+        api.settings.set({
           input: {
             endpointId: 'ep-1',
             label: '默认端点',

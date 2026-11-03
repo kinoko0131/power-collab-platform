@@ -27,6 +27,8 @@
     "config/external-deps.manifest.json 采用唯一结构 deps[]（spec/30 §2.2），$schema 已删除；合体时需把 K8 updater 条目并入同一结构",
     "本 claim 随仓交付，干净克隆可直接复现 scope 门禁",
     "开发态（isPackaged=false）同样装配 AuthService：manifest development/test=mock，自模拟回环回调跑通 login→me→logout；打包态缺 manifest 仍 fail-closed（ASTER-DEP-CONTRACT-MISMATCH）",
-    "实现按 manifest 的 modes（按环境映射），spec/30 §2.3 仍写单值 mode：冲突列为待裁，未单方修改 spec"
+    "实现按 manifest 的 modes（按环境映射），spec/30 §2.3 仍写单值 mode：冲突列为待裁，未单方修改 spec",
+    "spec/30 规则 5：清单 production/default=mock 在解析期静态拒绝（ASTER-DEP-MODE-ILLEGAL），与 envName、是否打包无关",
+    "settings.save 已按权威通道表退役为 settings.set（契约/主进程/preload/测试同步，源码 0 命中旧名）"
   ]
 }

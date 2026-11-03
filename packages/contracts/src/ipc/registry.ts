@@ -19,7 +19,7 @@ import {
   fsWatch,
   modelChat,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -50,7 +50,7 @@ export const IPC_CHANNELS = [
   fsWatch,
   fsUnwatch,
   settingsGet,
-  settingsSave,
+  settingsSet,
   modelChat,
 ] as const;
 

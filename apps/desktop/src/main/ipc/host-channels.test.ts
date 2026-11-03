@@ -21,7 +21,7 @@ import {
   fsWatch,
   modelChat,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -159,7 +159,7 @@ const CASES: readonly {
     value: { records: [RECORD] },
   },
   {
-    channel: settingsSave,
+    channel: settingsSet,
     request: {
       traceId: TRACE_ID,
       input: {
@@ -220,7 +220,7 @@ function createAdapters(): HostServiceAdapters {
       watch: pick(fsWatch),
       unwatch: pick(fsUnwatch),
     },
-    settings: { get: pick(settingsGet), save: pick(settingsSave) },
+    settings: { get: pick(settingsGet), set: pick(settingsSet) },
     model: { chat: pick(modelChat) },
   };
 }

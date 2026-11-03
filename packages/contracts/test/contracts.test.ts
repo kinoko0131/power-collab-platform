@@ -26,7 +26,7 @@ import {
   isAppError,
   modelChat,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -89,7 +89,7 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, paths: ['src'] };
     case settingsGet.name:
       return { traceId: VALID_TRACE_ID };
-    case settingsSave.name:
+    case settingsSet.name:
       return {
         traceId: VALID_TRACE_ID,
         input: {

@@ -27,7 +27,7 @@ import {
   modelChat,
   parseIpcResult,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -195,15 +195,9 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
         const traceId = createTraceId();
         return invokeChecked(invoke, settingsGet.name, settingsGet, { traceId }, traceId);
       },
-      async save(input: InputOf<typeof settingsSave>) {
+      async set(input: InputOf<typeof settingsSet>) {
         const traceId = createTraceId();
-        return invokeChecked(
-          invoke,
-          settingsSave.name,
-          settingsSave,
-          { ...input, traceId },
-          traceId,
-        );
+        return invokeChecked(invoke, settingsSet.name, settingsSet, { ...input, traceId }, traceId);
       },
     }),
     model: Object.freeze({

@@ -155,6 +155,22 @@ async function readManifestMode(
     const modes = record['modes'];
     if (typeof modes === 'object' && modes !== null) {
       const map = modes as Record<string, unknown>;
+      // spec/30 规则 5（终局规则）：production 或 default 为 mock 一律静态拒绝，
+      // 与 envName、是否打包无关；必须在解析期 fail-closed，不能依赖运行期 mode 判定。
+      const declaredProduction = parseMode(
+        typeof map['production'] === 'string' ? map['production'] : undefined,
+        file,
+      );
+      const declaredDefault = parseMode(
+        typeof map['default'] === 'string' ? map['default'] : undefined,
+        file,
+      );
+      if (declaredProduction === 'mock' || declaredDefault === 'mock') {
+        throw new DependencyError(
+          'ASTER-DEP-MODE-ILLEGAL',
+          `${file}: production/default 禁止使用 mock（spec/30 规则 5）`,
+        );
+      }
       const scoped = map[envName] ?? map['default'];
       // fail-closed：环境与 default 都未命中时兜底 real，绝不允许回落到 mock
       return parseMode(typeof scoped === 'string' ? scoped : undefined, file) ?? 'real';

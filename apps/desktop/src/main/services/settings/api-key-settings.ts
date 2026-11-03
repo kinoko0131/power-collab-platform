@@ -1,9 +1,9 @@
 /**
  * 模型端点设置服务：记录落盘不含明文；apiKey 只进 safeStorage。
  *
- * 契约对齐 packages/contracts/src/ipc/host.ts 的 settings.get/save：
+ * 契约对齐 packages/contracts/src/ipc/host.ts 的 settings.get/set：
  * - get 返回 `records`，其中只有 keyRef（safeStorage://...），永远没有 apiKey；
- * - save 的 `input.apiKey` 只用于写入密钥库，不落设置文件、不落审计。
+ * - set 的 `input.apiKey` 只用于写入密钥库，不落设置文件、不落审计。
  *
  * 作者：Sam（@sam）
  */
@@ -12,7 +12,7 @@ import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises
 import path from 'node:path';
 
 import { createAppError } from '@aster/contracts';
-import type { SettingsSaveResult, SettingsSnapshot } from '@aster/contracts';
+import type { SettingsSetResult, SettingsSnapshot } from '@aster/contracts';
 
 import type { SecretResult, SecretStore } from './secret-types.js';
 
@@ -30,7 +30,7 @@ export interface SettingsRecord {
   readonly updatedAt: number;
 }
 
-export interface SettingsSaveInput {
+export interface SettingsSetInput {
   readonly endpointId: string;
   readonly label: string;
   readonly provider: 'deepseek' | 'openai-compatible';
@@ -57,7 +57,7 @@ export interface SettingsServiceOptions {
 /** K3 API Key 设置服务（密钥只进 safeStorage）；与 M3 的 AppSettings 明确区分 */
 export interface ApiKeySettings {
   snapshot(): Promise<SettingsSnapshot>;
-  save(input: SettingsSaveInput): Promise<SettingsSaveResult>;
+  set(input: SettingsSetInput): Promise<SettingsSetResult>;
   /** 仅供主进程模型网关取用；禁止把返回值放入任何 IPC 响应 */
   readApiKey(endpointId: string): Promise<SecretResult<string | null>>;
 }
@@ -146,7 +146,7 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
       return { records: [...(await load())] };
     },
 
-    async save(input: SettingsSaveInput): Promise<SettingsSaveResult> {
+    async set(input: SettingsSetInput): Promise<SettingsSetResult> {
       const existing = (await load()).find((record) => record.endpointId === input.endpointId);
       const secretId = secretIdFor(input.endpointId);
       let keyRef = existing?.keyRef;
@@ -203,10 +203,10 @@ export interface SettingsHostAdapter {
     request: { readonly traceId: string },
     signal: AbortSignal,
   ) => Promise<SettingsSnapshot>;
-  readonly save: (
-    request: { readonly traceId: string; readonly input: SettingsSaveInput },
+  readonly set: (
+    request: { readonly traceId: string; readonly input: SettingsSetInput },
     signal: AbortSignal,
-  ) => Promise<SettingsSaveResult>;
+  ) => Promise<SettingsSetResult>;
 }
 
 export function createSettingsHostAdapter(service: ApiKeySettings): SettingsHostAdapter {
@@ -222,10 +222,10 @@ export function createSettingsHostAdapter(service: ApiKeySettings): SettingsHost
         throw error;
       }
     },
-    save: async (request, signal) => {
+    set: async (request, signal) => {
       signal.throwIfAborted();
       try {
-        return await service.save(request.input);
+        return await service.set(request.input);
       } catch (error) {
         if (error instanceof SecretOperationError) {
           throw createAppError(error.code, request.traceId, { secretId: error.secretId });

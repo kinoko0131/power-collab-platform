@@ -252,6 +252,53 @@ describe('config manifest modes 映射', () => {
   });
 });
 
+/** spec/30 规则 5：production/default 为 mock 一律启动期静态拒绝，与 envName、是否打包无关 */
+describe('spec/30 规则 5：production/default 为 mock 静态拒绝', () => {
+  async function writeModes(modes: Record<string, string>): Promise<string> {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-rule5-'));
+    const file = path.join(dir, 'external-deps.manifest.json');
+    await writeFile(
+      file,
+      JSON.stringify({ schemaVersion: 1, deps: [{ depId: 'idp.dingtalk', modes }] }),
+      'utf8',
+    );
+    return file;
+  }
+
+  it('default=mock + production=real → MODE-ILLEGAL（dev/packaged 均拒绝）', async () => {
+    const file = await writeModes({
+      development: 'mock',
+      test: 'mock',
+      production: 'real',
+      default: 'mock',
+    });
+    await expect(
+      resolveIdentityDependency({ isPackaged: false, env: {}, configManifestPath: file, clock }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+    await expect(
+      resolveIdentityDependency({
+        isPackaged: true,
+        env: {},
+        configManifestPath: file,
+        ...REAL_CREDS,
+        clock,
+      }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+  });
+
+  it('production=mock + default=real → MODE-ILLEGAL（未打包也拒绝）', async () => {
+    const file = await writeModes({
+      development: 'mock',
+      test: 'mock',
+      production: 'mock',
+      default: 'real',
+    });
+    await expect(
+      resolveIdentityDependency({ isPackaged: false, env: {}, configManifestPath: file, clock }),
+    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+  });
+});
+
 describe('运行形态决定环境（fail-closed）', () => {
   const manifestWithDefault = {
     schemaVersion: 1,

@@ -191,7 +191,7 @@ describe('SettingsService', () => {
 
   it('保存 apiKey 后快照/设置文件/审计均无明文，主进程可读回', async () => {
     const target = service();
-    const saved = await target.save({
+    const saved = await target.set({
       endpointId: 'deepseek-main',
       label: '主力模型',
       provider: 'deepseek',
@@ -226,11 +226,11 @@ describe('SettingsService', () => {
       contextWindowLimit: 8192,
       enabled: true,
     };
-    await target.save({ ...base, apiKey: 'key-one-value' });
-    const kept = await target.save({ ...base, label: 'B' });
+    await target.set({ ...base, apiKey: 'key-one-value' });
+    const kept = await target.set({ ...base, label: 'B' });
     expect(kept.record.keyRef).toBeDefined();
     expect(await target.readApiKey('ep-1')).toEqual({ ok: true, value: 'key-one-value' });
-    const rotated = await target.save({ ...base, apiKey: 'key-two-value' });
+    const rotated = await target.set({ ...base, apiKey: 'key-two-value' });
     expect(rotated.record.keyRef).toBeDefined();
     expect(await target.readApiKey('ep-1')).toEqual({ ok: true, value: 'key-two-value' });
   });
@@ -239,7 +239,7 @@ describe('SettingsService', () => {
     state.available = false;
     const target = service();
     await expect(
-      target.save({
+      target.set({
         endpointId: 'ep-2',
         label: 'A',
         provider: 'deepseek',
@@ -253,7 +253,7 @@ describe('SettingsService', () => {
 
     const adapter = createSettingsHostAdapter(target);
     await expect(
-      adapter.save(
+      adapter.set(
         {
           traceId: 'trace-secret',
           input: {
@@ -273,7 +273,7 @@ describe('SettingsService', () => {
 
     state.available = true;
     state.locked = false;
-    const placeholder = await target.save({
+    const placeholder = await target.set({
       endpointId: 'ep-1',
       label: 'A',
       provider: 'openai-compatible',

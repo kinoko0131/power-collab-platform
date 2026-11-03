@@ -289,8 +289,8 @@ export const settingsGet = defineIpcChannel({
   idempotent: true,
 });
 
-export const settingsSave = defineIpcChannel({
-  name: 'aster.v1.settings.save',
+export const settingsSet = defineIpcChannel({
+  name: 'aster.v1.settings.set',
   version: 1,
   request: z.object({
     traceId: TraceIdSchema,
@@ -446,5 +446,5 @@ export type OpenedTextFileResult = z.infer<typeof fsReadFile.response>;
 export type SavedTextFileResult = z.infer<typeof fsSave.response>;
 export type WatchSubscriptionResult = z.infer<typeof fsWatch.response>;
 export type SettingsSnapshot = z.infer<typeof settingsGet.response>;
-export type SettingsSaveResult = z.infer<typeof settingsSave.response>;
+export type SettingsSetResult = z.infer<typeof settingsSet.response>;
 export type ModelChatResult = z.infer<typeof modelChat.response>;
