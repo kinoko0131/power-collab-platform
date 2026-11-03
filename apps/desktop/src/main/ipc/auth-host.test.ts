@@ -12,6 +12,7 @@ import { assembleAuth, createAuthRuntime } from './auth-host.js';
 import { createIpcHandlers } from './handlers.js';
 import {
   AuthService,
+  CALLBACK_REDIRECT_URI_ENV,
   DependencyRegistry,
   resolveIdentityDependency,
   systemClock,
@@ -348,6 +349,29 @@ describe('M8 packaged 下 mock 不开浏览器', () => {
     await expect(
       handlers.get('aster.v1.auth.login')?.({ traceId }, { traceId, signal }),
     ).rejects.toMatchObject({ code: 'ASTER-IPC-UNIMPLEMENTED' });
+    expect(openBrowser).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * 回调端点配置：非法 redirect_uri 必须在装配期（启动时）失败，且不触发任何浏览器打开。
+ */
+describe('R1 回调端点装配期校验', () => {
+  it('非法 redirect_uri → assembleAuth 抛 AUTH-2013，openBrowser 0 次', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-auth-callback-'));
+    const openBrowser = vi.fn(async () => undefined);
+    await expect(
+      assembleAuth({
+        isPackaged: false,
+        configManifestPath: manifestPath,
+        fixturesRoot,
+        dir,
+        deviceId: 'dev-device',
+        logger,
+        openBrowser,
+        env: { [CALLBACK_REDIRECT_URI_ENV]: 'ftp://example.com/auth/callback' },
+      }),
+    ).rejects.toMatchObject({ code: 'AUTH-2013' });
     expect(openBrowser).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,15 @@
  */
 export { AuthService } from './auth-service.js';
 export type { AuthServiceOptions, LoginOptions, LoginResult } from './auth-service.js';
+export {
+  CALLBACK_HOST_ENV,
+  CALLBACK_PORT_ENV,
+  CALLBACK_REDIRECT_URI_ENV,
+  DEFAULT_CALLBACK_HOST,
+  DEFAULT_CALLBACK_PORT,
+  resolveCallbackEndpoint,
+} from './callback-endpoint.js';
+export type { CallbackEndpointConfig } from './callback-endpoint.js';
 export { AUTH_ERRORS, ORG_ERRORS, DomainError, isDomainError } from './auth-errors.js';
 export type { DomainErrorCode } from './auth-errors.js';
 export {

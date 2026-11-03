@@ -174,7 +174,7 @@ const SETTINGS_ERROR_CODES = [
 ] as const;
 
 /**
- * 身份登录与组织同步（K3 契约申请，16 项）。
+ * 身份登录与组织同步（K3 契约申请，17 项）。
  * 与 `apps/desktop/src/main/services/auth/auth-errors.ts` 的 DomainError 语义一一对应；
  * 登记后 K3 可改为从 contracts 导入，避免字符串码与契约漂移。
  */
@@ -191,6 +191,8 @@ const AUTH_ERROR_CODES = [
   'AUTH-2010',
   'AUTH-2011',
   'AUTH-2012',
+  // 启动期回调端点不可用（固定端口被占用或 redirect_uri 配置非法）
+  'AUTH-2013',
 ] as const;
 
 const ORG_ERROR_CODES = ['ORG-3001', 'ORG-3002', 'ORG-3003', 'ORG-3004'] as const;
@@ -481,6 +483,14 @@ const AUTH_ERROR_META = [
   ['AUTH-2010', '设备因多次失败被临时锁定', false, ['contact_admin'], false],
   ['AUTH-2011', '设备时钟偏移超出允许范围', true, ['retry', 'open_settings'], false],
   ['AUTH-2012', '身份服务维护中', true, ['retry'], true],
+  // 启动期即拒绝：固定回调端口被占用或 redirect_uri/端口配置非法，不静默换端口
+  [
+    'AUTH-2013',
+    '登录回调地址不可用，请检查端口占用或回调配置',
+    true,
+    ['retry', 'contact_admin'],
+    true,
+  ],
 ] as const satisfies readonly ErrorMetaRow[];
 
 /** K3 组织同步失败路径 */

@@ -1,9 +1,12 @@
 /**
- * AUTH-2001…2012 / ORG-3001…3004 的唯一映射表（spec/27 §9）。
+ * AUTH-2001…2013 / ORG-3001…3004 的唯一映射表（spec/27 §9）。
  *
  * 契约尚未登记这组码（K1 负责 packages/contracts），因此本模块先以领域错误
  * `AuthError` 表达完整语义（码、HTTP、可重试、恢复动作、用户文案），
  * 由 PR 描述中的「契约请求」推动登记；禁止在调用点自行拼接错误文案。
+ *
+ * AUTH-2013 为 K3 新增：启动期回调端点不可用（固定端口被占用 / redirect_uri 配置非法），
+ * spec/27 §9 码表需同步补一行（本分支未改 spec，交集成方）。
  *
  * 作者：Sam（@sam）
  */
@@ -92,6 +95,12 @@ export const AUTH_ERRORS: Readonly<Record<AuthErrorCode, DomainErrorDefinition>>
     message: '身份服务维护中，请稍后重试',
     retryable: true,
     recoverActions: ['retry'],
+  },
+  'AUTH-2013': {
+    httpStatus: 503,
+    message: '登录回调地址不可用，请检查端口占用或回调配置',
+    retryable: true,
+    recoverActions: ['retry', 'contact_admin'],
   },
 };
 
