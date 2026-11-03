@@ -81,6 +81,11 @@ function callbackToFailure(params: CallbackParams, expectedState: string): never
   throw new DomainError('AUTH-2001');
 }
 
+/** 独立的 abort 读取，避免 TS 对 readonly 属性的控制流窄化把第二次判断判成死代码 */
+function isAborted(signal?: AbortSignal): boolean {
+  return signal?.aborted === true;
+}
+
 export class AuthService {
   constructor(private readonly options: AuthServiceOptions) {}
 
@@ -214,12 +219,20 @@ export class AuthService {
       const orgSnapshot = await this.resolveOrgSnapshot(result.identity, false);
       return {
         status: 'authorized',
-        result: await this.establishFromGateway(result.identity, orgSnapshot),
+        result: await this.establishFromGateway(result.identity, orgSnapshot, false, signal),
       };
     } catch (error) {
       this.recordLoginFailure(error);
       throw error;
     }
+  }
+
+  /**
+   * 取消进行中的登录：作废本地设备码事务。
+   * 幂等，不触碰任何已建立的会话；会话清理由 establish 阶段的 abort 检查兜底。
+   */
+  cancelLogin(): void {
+    this.options.deviceFlow?.cancel();
   }
 
   /** 统一失败记账与日志：AUTH-2005/2010 不计入锁定窗口 */
@@ -247,14 +260,22 @@ export class AuthService {
     identity: GatewayIdentity,
     orgSnapshot: OrgSnapshot,
     restored = false,
+    signal?: AbortSignal,
   ): Promise<LoginResult> {
     if (identity.user.status !== 'active') throw new DomainError('AUTH-2006');
+    // 取消可能发生在轮询返回与建会话之间：先拦截，避免建立任何会话
+    if (isAborted(signal)) throw new DomainError('AUTH-2005');
     const session = await this.options.sessions.establish({
       user: identity.user,
       orgId: identity.orgId,
       deptPath: identity.deptPath,
       tokens: identity.tokens,
     });
+    // 取消也可能恰好落在落盘 await 期间：丢弃刚建立的会话（含待吊销标记）
+    if (isAborted(signal)) {
+      await this.options.sessions.discard();
+      throw new DomainError('AUTH-2005');
+    }
     this.options.sessions.recordSuccess();
     this.options.logger.log({
       level: 'info',
@@ -331,7 +352,7 @@ export class AuthService {
       });
       const identity = await flow.waitForAuthorization(options.signal);
       const orgSnapshot = await this.resolveOrgSnapshot(identity, false);
-      return await this.establishFromGateway(identity, orgSnapshot);
+      return await this.establishFromGateway(identity, orgSnapshot, false, options.signal);
     } catch (error) {
       this.recordLoginFailure(error);
       throw error;

@@ -233,14 +233,36 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
   const taskGate = createTaskGate({ sessions, clock, startup: startupAuth });
 
   const mode = modeOf(options.dependency);
+  // 进行中的登录控制器：cancelLogin 据此中断轮询；同一时刻只允许一条登录
+  let activeLogin: AbortController | null = null;
   const host: NonNullable<HostServiceAdapters['auth']> = {
-    async login(request) {
+    async login(request, signal) {
+      const controller = new AbortController();
+      const relayAbort = (): void => {
+        controller.abort();
+      };
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener('abort', relayAbort, { once: true });
+      activeLogin = controller;
       try {
-        const result = await authService.login({ openExternal: options.openExternal });
+        const result = await authService.login({
+          openExternal: options.openExternal,
+          signal: controller.signal,
+        });
         return { mode, session: toSessionView(result.session) };
       } catch (error) {
         return rethrowMapped(error, request.traceId);
+      } finally {
+        signal.removeEventListener('abort', relayAbort);
+        if (activeLogin === controller) activeLogin = null;
       }
+    },
+    async cancelLogin() {
+      // 无进行中登录时也返回成功：幂等且不改动任何会话
+      activeLogin?.abort();
+      // 同时作废本地设备码事务，避免残留的轮询凭据
+      authService.cancelLogin();
+      return { ok: true as const };
     },
     async logout(request) {
       try {
@@ -257,6 +279,10 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
         mode,
         session: session === null ? null : toSessionView(session),
       };
+    },
+    async startupState() {
+      // 只读内存状态，不做任何网络探测，不携带凭证
+      return { state: startupAuth.state() };
     },
   };
 

@@ -99,6 +99,17 @@ export class SessionManager {
     return stored.value !== null;
   }
 
+  /**
+   * 取消登录时丢弃刚建立的会话：清内存与 refresh 密文，并清掉待吊销标记。
+   * 不发起网关吊销（登录事务本就未成立），确保取消后不残留任何登录状态。
+   */
+  async discard(): Promise<void> {
+    this.current = null;
+    this.lastFailure = null;
+    await this.options.secrets.delete(refreshSecretId(this.options.deviceId));
+    await this.options.secrets.delete(pendingRevokeSecretId(this.options.deviceId));
+  }
+
   async establish(input: EstablishInput): Promise<Session> {
     const saved = await this.options.secrets.put(
       refreshSecretId(this.options.deviceId),

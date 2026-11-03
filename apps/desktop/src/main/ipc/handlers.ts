@@ -72,6 +72,10 @@ export interface HostServiceAdapters {
     readonly login?: HostCall<z.infer<typeof authLogin.request>>;
     readonly logout?: HostCall<z.infer<typeof authLogout.request>>;
     readonly me?: HostCall<z.infer<typeof authMe.request>>;
+    /** 取消进行中的登录（契约版通道 auth.login.cancel）；幂等 */
+    readonly cancelLogin?: HostCall<{ readonly traceId: string }>;
+    /** 启动恢复状态只读视图（契约版通道 auth.startupState） */
+    readonly startupState?: HostCall<{ readonly traceId: string }>;
   };
   readonly workspace?: {
     readonly open?: HostCall<z.infer<typeof workspaceOpen.request>>;
