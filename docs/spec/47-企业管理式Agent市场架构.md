@@ -1454,6 +1454,8 @@ effective(u, p):
 
 通道台账影响：**40 → 48**（补入 `market.invoke` 与 `skills.load`）。门禁生效集合（spec/15 §7 的 **43**，即 40 + M1 三条市场通道）→ **44**。必须同步更新 `packages/contracts/src/ipc/registry.ts`、preload、main handler、`gate:ipc-ledger` 三面计数，并在 spec/15 §7 对账表登记。**本文只提出契约申请，不实现。**
 
+**实现现状对账（实测 `gate:ipc-ledger` @ `343890c`）**：契约 43 条、preload 43 条、差集 0。上表 8 条新增中，仅 `market.list` / `market.install` / `market.invoke` 已接线；`market.detail` / `market.uninstall` / `market.update` / `market.events` / `skills.load` 为**已登记未接线**（`skills.load` 属数据资产通路，见 spec/24 §3.5，**不得因"代码没有"而删登记**）。**48 与 44 是含未接线项的目标值，不是当前实测值**；当前实测值 = 43（与 spec/15 §7.2 清单行数一致）。
+
 **`market.list` 响应字段扩展（v0.11 登记：纯字段，不新增通道、不改错误码）**：`MarketItemSchema` 新增两个**可选**字段——`requiredLicense?: string`（缺省即"公开条目"，无需许可即可见）、`commands?: { id: string; title: string }[]`（**仅 `installed === true` 的条目可携带**；`installed === false` 却携带 `commands` 即**违约**，由契约测试拒绝）。两字段**不新增通道**（通道台账仍 48，本段不新增）、**不改错误码**（`market.list` 仍用 `MARKET_ERRORS`）。与 §6.1 兼容别名 `GET /market/plugins` 无关：别名响应保持 `id/name/version/summary/kind/requiredLicense/updatedAt`。
 
 **`market.list` 响应字段缺口（v0.13 登记：真缺口，仅 `kind`）**：网关 `idp.market_items` 已下发 `kind`，但 `MarketItemSchema`（`packages/contracts/src/ipc/market.ts:34-53`）未声明 `kind`，`RemoteMarketItem`（`apps/desktop/src/main/host/market-host.ts:35-40`）也未声明——过 IPC 时 `kind` 被 schema 剥离，renderer 永远拿不到资产类型，无法区分 plugin/skill/template。v0.13 起 `kind` 为**必填** `enum(['plugin','skill','template'])`。**纠正**：`requiredLicense` 与 `commands` 已在 `market.ts:49/51` 落码，v0.11“三字段都缺”的登记作废，不再重复计入缺口。
@@ -1496,6 +1498,8 @@ effective(u, p):
 | `ASTER-MKT-FILE-NOT-GRANTED` | 无本次 invoke 授权却读 `inputs/**`（含写） | 403 |
 | `ASTER-MKT-SKILL-NOT-EXECUTABLE` | 对 `kind=skill` 调用 `market.invoke`；不启动进程、不回落 `HOST-START-REJECTED`（spec/24 §3.5） | 403 |
 | `ASTER-MKT-SKILL-LOAD-FAILED` | `skills.load` 失败：未安装（`reason=notInstalled`）/缺 `SKILL.md`/超长/两文件 `id`、`version` 不一致 | 422 |
+
+**实现现状对账（`packages/contracts/src/errors.ts:233-241` @ `343890c`）**：表内 22 个码已落码 9 个（`NOT-ENTITLED` / `UNSIGNED-REJECTED` / `INTEGRITY-MISMATCH` / `KEY-UNKNOWN` / `INSTALL-FAILED` / `HOST-START-REJECTED` / `FILE-NOT-GRANTED` / `FILE-REJECTED` / `PLUGIN-ERROR`），余 13 个（含 `SKILL-NOT-EXECUTABLE` / `SKILL-LOAD-FAILED`）为**已登记未落码**。码表以本规范为准，实现补齐前不删登记。
 
 映射规则：服务端 `MK-*` 内部码不得直接透传给渲染层；网关/主进程负责映射为符号码。对外用户提示只展示语义，不展示内部码与堆栈。
 
