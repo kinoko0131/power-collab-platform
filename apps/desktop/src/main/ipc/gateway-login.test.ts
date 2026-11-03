@@ -13,7 +13,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Logger } from '../lifecycle/logger.js';
 import { createAuthRuntime } from './auth-host.js';
@@ -69,6 +69,8 @@ interface FakeGateway {
   readonly url: string;
   readonly requests: readonly { path: string; body: Record<string, unknown> }[];
   setStates(states: readonly PollState[]): void;
+  /** 让 /auth/device/token 永不应答：用于验证 cancelLogin 能中断在途轮询 */
+  holdTokens(): void;
   close(): Promise<void>;
 }
 
@@ -99,6 +101,7 @@ const AUTHORIZED_BODY = {
 async function startFakeGateway(): Promise<FakeGateway> {
   const requests: { path: string; body: Record<string, unknown> }[] = [];
   let states: PollState[] = [];
+  let holdTokens = false;
   let baseUrl = '';
 
   const reply = (res: ServerResponse, body: unknown): void => {
@@ -126,6 +129,8 @@ async function startFakeGateway(): Promise<FakeGateway> {
         return;
       }
       if (url.pathname === '/auth/device/token') {
+        // 持有应答让请求停在传输层，供取消用例确定性中断
+        if (holdTokens) return;
         const state = states.shift() ?? 'unknown';
         reply(res, state === 'authorized' ? AUTHORIZED_BODY : { status: state });
         return;
@@ -159,6 +164,9 @@ async function startFakeGateway(): Promise<FakeGateway> {
     requests,
     setStates(next) {
       states = [...next];
+    },
+    holdTokens() {
+      holdTokens = true;
     },
     close: () =>
       new Promise<void>((resolve, reject) => {
@@ -304,6 +312,70 @@ describe('设备码登录闭环（假网关）', () => {
     await h.runtime.authService.beginDeviceLogin();
     await expect(h.runtime.authService.pollDeviceLogin()).rejects.toMatchObject({ code });
     expect(h.runtime.sessions.currentSession()).toBeNull();
+    await gateway.close();
+  });
+});
+
+describe('取消登录（auth.login.cancel）', () => {
+  it('无进行中登录时幂等返回成功，且不发起请求、不改会话', async () => {
+    const gateway = await startFakeGateway();
+    const h = await createHarness({ gatewayUrl: gateway.url });
+    const traceId = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+    const signal = new AbortController().signal;
+    const cancel = h.runtime.host.cancelLogin;
+    if (cancel === undefined) throw new Error('cancelLogin 未装配');
+    const before = gateway.requests.length;
+
+    await expect(cancel({ traceId }, signal)).resolves.toEqual({ ok: true });
+    await expect(cancel({ traceId }, signal)).resolves.toEqual({ ok: true });
+
+    expect(gateway.requests).toHaveLength(before);
+    expect(h.runtime.sessions.currentSession()).toBeNull();
+    await gateway.close();
+  });
+
+  it('中断在途轮询：登录以 AUTH-2005 结束，不建会话、不留凭证与待吊销标记', async () => {
+    const gateway = await startFakeGateway();
+    gateway.holdTokens();
+    const h = await createHarness({ gatewayUrl: gateway.url });
+    const traceId = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+    const signal = new AbortController().signal;
+    const login = h.runtime.host.login;
+    const cancel = h.runtime.host.cancelLogin;
+    if (login === undefined || cancel === undefined) throw new Error('auth 通道未装配');
+
+    const pending = login({ traceId }, signal);
+    // 等首个 /auth/device/token 真正在途，再取消，保证覆盖"轮询中断"而非"未开始"
+    await vi.waitFor(() => {
+      expect(gateway.requests.some((request) => request.path === '/auth/device/token')).toBe(true);
+    });
+    await cancel({ traceId }, signal);
+
+    await expect(pending).rejects.toMatchObject({ code: 'AUTH-2005' });
+    expect(h.runtime.sessions.currentSession()).toBeNull();
+    // 取消不得留下 refresh 密文，也不得产生待吊销标记
+    await expect(h.runtime.sessions.hasStoredSession()).resolves.toBe(false);
+    await expect(h.runtime.sessions.retryPendingRevocations()).resolves.toBe('none');
+    // 取消不是登出：不调用吊销，也不记登录成功
+    expect(gateway.requests.some((request) => request.path === '/auth/logout')).toBe(false);
+    expect(h.logs.some((entry) => entry.event === 'auth.login.success')).toBe(false);
+    await gateway.close();
+  });
+});
+
+describe('启动状态只读视图（auth.startupState）', () => {
+  it('直接返回内存五态，不触发网络探测、不带凭证', async () => {
+    const gateway = await startFakeGateway();
+    const h = await createHarness({ gatewayUrl: gateway.url });
+    const traceId = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+    const signal = new AbortController().signal;
+    const read = h.runtime.host.startupState;
+    if (read === undefined) throw new Error('startupState 未装配');
+    const before = gateway.requests.length;
+
+    expect(await read({ traceId }, signal)).toEqual({ state: 'idle' });
+    expect(gateway.requests).toHaveLength(before);
+    expect(JSON.stringify(await read({ traceId }, signal))).not.toContain('token');
     await gateway.close();
   });
 });

@@ -184,19 +184,30 @@ function parseDepartment(value: unknown, label: string): Department {
   };
 }
 
-function parseMember(value: unknown, label: string): Member {
+function parseMember(
+  value: unknown,
+  label: string,
+  onUnknownStatus: (userId: string) => void,
+): Member {
   const record = asRecord(value, label);
   const deptIds = record['deptIds'];
   if (!Array.isArray(deptIds)) {
     throw new DependencyError('ASTER-DEP-CONTRACT-MISMATCH', `${label}: deptIds 不是数组`);
   }
-  const status = record['status'];
+  const userId = asString(record, 'userId', label);
+  const rawStatus = record['status'];
+  const knownStatus: Member['status'] | null =
+    rawStatus === 'active' || rawStatus === 'left' || rawStatus === 'disabled' ? rawStatus : null;
+  if (knownStatus === null) {
+    // 未知/缺失状态按最保守的 disabled：绝不允许被禁用的成员以在职身份进入目录
+    onUnknownStatus(userId);
+  }
   return {
-    userId: asString(record, 'userId', label),
+    userId,
     displayName: asString(record, 'displayName', label),
     title: typeof record['title'] === 'string' ? record['title'] : '',
     deptIds: deptIds.filter((id): id is number => typeof id === 'number'),
-    status: status === 'left' || status === 'disabled' ? status : 'active',
+    status: knownStatus ?? 'disabled',
     modifiedAt: typeof record['modifiedAt'] === 'number' ? record['modifiedAt'] : 0,
   };
 }
@@ -205,7 +216,11 @@ function parseMember(value: unknown, label: string): Member {
  * 组织全量响应解析：任一元素缺字段即整体抛错（不落半成品）。
  * 许可列表是后续市场可见性判断的唯一输入，缺失按空集合处理。
  */
-function parseOrgSnapshot(body: Record<string, unknown>, now: number): OrgSnapshot {
+function parseOrgSnapshot(
+  body: Record<string, unknown>,
+  now: number,
+  onUnknownMemberStatus: (userId: string) => void,
+): OrgSnapshot {
   const label = 'org/sync/full';
   const licenses = body['licenses'] ?? [];
   if (!Array.isArray(licenses)) {
@@ -223,7 +238,9 @@ function parseOrgSnapshot(body: Record<string, unknown>, now: number): OrgSnapsh
     departments: asArray(body, 'departments', label).map((item) =>
       parseDepartment(item, `${label}/department`),
     ),
-    members: asArray(body, 'members', label).map((item) => parseMember(item, `${label}/member`)),
+    members: asArray(body, 'members', label).map((item) =>
+      parseMember(item, `${label}/member`, onUnknownMemberStatus),
+    ),
   };
 }
 
@@ -232,9 +249,14 @@ export function createGatewayClient(options: {
   readonly baseUrl: string;
   readonly clock: Clock;
   readonly requestTimeoutMs?: number;
+  /** 组织同步的异常状态需要留痕：只接受主进程 logger 的 warn */
+  readonly logger?: { warn(event: string, fields?: Record<string, unknown>): void };
 }): GatewayClient {
   const timeoutMs = options.requestTimeoutMs ?? 10_000;
   const base = options.baseUrl.replace(/\/+$/u, '');
+  const warnUnknownMemberStatus = (userId: string): void => {
+    options.logger?.warn('org.sync.member_status_unknown', { userId, result: 'disabled' });
+  };
 
   /** 低层请求：只做传输与 JSON 解析，不判定状态码语义（由各端点各自决定） */
   async function raw(
@@ -421,7 +443,7 @@ export function createGatewayClient(options: {
       if (response.status === 403) throw new DomainError('ORG-3004');
       if (response.status === 401) throw new DomainError('AUTH-2003');
       if (response.status >= 400) throw new DomainError('ORG-3001');
-      return parseOrgSnapshot(response.body, options.clock.now());
+      return parseOrgSnapshot(response.body, options.clock.now(), warnUnknownMemberStatus);
     },
   };
 }

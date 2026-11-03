@@ -40,9 +40,12 @@ describe('AUTH/ORG 错误映射', () => {
     [423, 'lock', 'AUTH-2010'],
     [503, 'maintenance', 'AUTH-2012'],
     [409, 'conflict', 'AUTH-2007'],
+    [401, 'AUTH-2008', 'AUTH-2008'],
+    [401, 'auth-2008', 'AUTH-2008'],
     [401, 'session_revoked', 'AUTH-2008'],
     [401, 'other', 'AUTH-2003'],
     [400, 'invalid_grant', 'AUTH-2004'],
+    [400, 'invalid_grant_x', 'AUTH-2001'],
     [400, 'bad_request', 'AUTH-2001'],
     [500, 'boom', 'AUTH-2002'],
     [418, 'teapot', 'AUTH-2002'],
@@ -54,6 +57,24 @@ describe('AUTH/ORG 错误映射', () => {
     });
     expect(error.code).toBe(expected);
     expect(error).toBeInstanceOf(DomainError);
+  });
+
+  it('401 只按完整 AUTH-2008 或 details.reason=refresh-replay 判定撤销，不做子串匹配', () => {
+    expect(
+      classifyHttpFailure({
+        phase: 'auth',
+        status: 401,
+        body: { details: { reason: 'refresh-replay' } },
+      }).code,
+    ).toBe('AUTH-2008');
+    // 含 revoked 字样但不是完整码：不再误映射为 AUTH-2008
+    expect(
+      classifyHttpFailure({ phase: 'auth', status: 401, body: { code: 'token_not_revoked' } }).code,
+    ).toBe('AUTH-2003');
+    expect(
+      classifyHttpFailure({ phase: 'auth', status: 401, body: { details: { reason: 'other' } } })
+        .code,
+    ).toBe('AUTH-2003');
   });
 
   it('403 按阶段区分账号不可用与组织权限不足', () => {

@@ -62,11 +62,6 @@ export type DeviceLoginPollResult =
   | { readonly status: 'pending' }
   | { readonly status: 'authorized'; readonly result: LoginResult };
 
-/** 中断信号可能在其他异步步骤中变更，用函数读取避免控制流收窄误判 */
-function isAborted(signal: AbortSignal | undefined): boolean {
-  return signal?.aborted === true;
-}
-
 function mapCallbackFailure(error: unknown, signal: AbortSignal | undefined): DomainError {
   if (isDomainError(error)) return error;
   if (signal?.aborted === true) return new DomainError('AUTH-2005');
@@ -84,6 +79,11 @@ function callbackToFailure(params: CallbackParams, expectedState: string): never
   }
   // 正常回调不应进入本函数；作为兜底仍抛领域错误，避免返回半成品
   throw new DomainError('AUTH-2001');
+}
+
+/** 独立的 abort 读取，避免 TS 对 readonly 属性的控制流窄化把第二次判断判成死代码 */
+function isAborted(signal?: AbortSignal): boolean {
+  return signal?.aborted === true;
 }
 
 export class AuthService {
@@ -156,6 +156,7 @@ export class AuthService {
       });
       const deptPath = this.resolveDeptPath(orgSnapshot, user, orgName);
 
+      // 取消可能发生在换取凭证/同步组织等前置 await 期间：建会话前先判定
       if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
       const session = await this.options.sessions.establish({
         user,
@@ -163,7 +164,7 @@ export class AuthService {
         deptPath,
         tokens,
       });
-      // 与设备码路径一致：取消发生在落盘 await 期间时丢弃刚建立的会话
+      // 取消落在 establish 落盘 await 期间：丢弃刚建立的会话，避免半成品会话残留
       if (isAborted(options.signal)) {
         await this.options.sessions.discard();
         throw new DomainError('AUTH-2005');
@@ -228,9 +229,30 @@ export class AuthService {
         result: await this.establishFromGateway(result.identity, orgSnapshot, false, signal),
       };
     } catch (error) {
-      this.recordLoginFailure(error);
-      throw error;
+      // 用户取消时底层抛 AbortError：统一收尾为 AUTH-2005，且不计入失败计数
+      throw this.normalizeCancel(error, signal);
     }
+  }
+
+  /**
+   * 把取消信号/AbortError 归一为领域错误 AUTH-2005，其余错误原样透传（保留网关码）。
+   * 取消不计入失败计数：recordLoginFailure 已对 AUTH-2005 跳过。
+   */
+  private normalizeCancel(error: unknown, signal?: AbortSignal): unknown {
+    const normalized =
+      isAborted(signal) || (error instanceof Error && error.name === 'AbortError')
+        ? new DomainError('AUTH-2005')
+        : error;
+    this.recordLoginFailure(normalized);
+    return normalized;
+  }
+
+  /**
+   * 取消进行中的登录：作废本地设备码事务。
+   * 幂等，不触碰任何已建立的会话；会话清理由 establish 阶段的 abort 检查兜底。
+   */
+  cancelLogin(): void {
+    this.options.deviceFlow?.cancel();
   }
 
   /** 统一失败记账与日志：AUTH-2005/2010 不计入锁定窗口 */
@@ -261,6 +283,7 @@ export class AuthService {
     signal?: AbortSignal,
   ): Promise<LoginResult> {
     if (identity.user.status !== 'active') throw new DomainError('AUTH-2006');
+    // 取消可能发生在轮询返回与建会话之间：先拦截，避免建立任何会话
     if (isAborted(signal)) throw new DomainError('AUTH-2005');
     const session = await this.options.sessions.establish({
       user: identity.user,
@@ -268,7 +291,7 @@ export class AuthService {
       deptPath: identity.deptPath,
       tokens: identity.tokens,
     });
-    // 取消可能恰好发生在落盘 await 期间：丢弃刚建立的会话，避免"取消后仍有会话"
+    // 取消也可能恰好落在落盘 await 期间：丢弃刚建立的会话（含待吊销标记）
     if (isAborted(signal)) {
       await this.options.sessions.discard();
       throw new DomainError('AUTH-2005');
@@ -344,22 +367,15 @@ export class AuthService {
     if (flow === undefined) throw new DomainError('AUTH-2001', '未配置身份网关');
     try {
       const begun = await this.beginDeviceLogin();
-      if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
       await options.openExternal(begun.verificationUri).catch(() => {
         throw new DomainError('AUTH-2001', '无法打开验证页');
       });
       const identity = await flow.waitForAuthorization(options.signal);
-      // 取消后不得继续组织同步/建会话：在长耗时步骤前后各校验一次中断信号
-      if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
       const orgSnapshot = await this.resolveOrgSnapshot(identity, false);
-      if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
       return await this.establishFromGateway(identity, orgSnapshot, false, options.signal);
     } catch (error) {
-      this.recordLoginFailure(error);
-      throw error;
-    } finally {
-      // 无论成功/失败/取消，都不在 DeviceFlow 中遗留 deviceCode 或过期时间
-      flow.cancel();
+      // 设备码轮询/等待授权被取消时同为 AUTH-2005，避免把 AbortError 直接冒到 IPC
+      throw this.normalizeCancel(error, options.signal);
     }
   }
 
@@ -375,6 +391,10 @@ export class AuthService {
    */
   async restore(): Promise<RestoreResult> {
     this.options.sessions.assertNotLocked();
+    // 没有任何本地凭证时直接判定未登录，既不发无用请求，也不产生错误噪声
+    if (!(await this.options.sessions.hasStoredSession())) {
+      return { status: 'unauthenticated' };
+    }
     const gateway = this.options.gateway;
     if (gateway === undefined) {
       return { status: 'restored', result: await this.restoreViaAdapter() };
@@ -408,7 +428,7 @@ export class AuthService {
         this.options.logger.log({
           level: 'warn',
           event: 'auth.session.restore.offline',
-          message: '网关不可达，保留本地会话',
+          message: '离线，稍后重试（本地凭证已保留，无需重新扫码）',
           fields: { code: 'AUTH-2002', mode: this.dependency.mode },
         });
         return { status: 'offline' };

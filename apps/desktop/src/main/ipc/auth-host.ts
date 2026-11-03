@@ -70,10 +70,10 @@ export interface AuthRuntime {
   /** 同一个实例既用于 IPC 端口，也保留给后续会话恢复/诊断使用 */
   readonly authService: AuthService;
   readonly sessions: SessionManager;
+  /** 启动期恢复状态机：入口负责异步调用 restore()，不得阻塞界面 */
+  readonly startupAuth: StartupAuth;
   /** 发起 agent 任务前的统一鉴权门禁（未登录/过期/锁定直接拒绝） */
   readonly taskGate: TaskGate;
-  /** 启动期会话恢复状态机；`auth.startupState` 直接映射其状态 */
-  readonly startup: StartupAuth;
   readonly host: NonNullable<HostServiceAdapters['auth']>;
 }
 
@@ -146,6 +146,7 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
           transport: createFetchTransport(),
           baseUrl: gatewayBaseUrl,
           clock,
+          logger: options.logger,
         });
 
   const secrets = createSecretStore({
@@ -228,17 +229,18 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
     deviceId: options.deviceId,
   });
 
-  const taskGate = createTaskGate({ sessions, clock });
-  // 启动恢复只驱动状态机，不阻塞窗口；状态经 auth.startupState 只读暴露
-  const startup = createStartupAuth({ auth: authService });
+  const startupAuth = createStartupAuth({ auth: authService });
+  const taskGate = createTaskGate({ sessions, clock, startup: startupAuth });
 
   const mode = modeOf(options.dependency);
-  // 进行中的登录控制器：cancel 通道据此中断设备码轮询；同一时刻只允许一条登录
+  // 进行中的登录控制器：cancelLogin 据此中断轮询；同一时刻只允许一条登录
   let activeLogin: AbortController | null = null;
   const host: NonNullable<HostServiceAdapters['auth']> = {
     async login(request, signal) {
       const controller = new AbortController();
-      const relayAbort = () => controller.abort();
+      const relayAbort = (): void => {
+        controller.abort();
+      };
       if (signal.aborted) controller.abort();
       else signal.addEventListener('abort', relayAbort, { once: true });
       activeLogin = controller;
@@ -256,8 +258,10 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
       }
     },
     async cancelLogin() {
-      // 无进行中登录时也返回成功：幂等且不改任何状态
+      // 无进行中登录时也返回成功：幂等且不改动任何会话
       activeLogin?.abort();
+      // 同时作废本地设备码事务，避免残留的轮询凭据
+      authService.cancelLogin();
       return { ok: true as const };
     },
     async logout(request) {
@@ -277,12 +281,12 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
       };
     },
     async startupState() {
-      // 只读内存状态，不做任何网络探测
-      return { state: startup.state() };
+      // 只读内存状态，不做任何网络探测，不携带凭证
+      return { state: startupAuth.state() };
     },
   };
 
-  return { authService, sessions, taskGate, startup, host };
+  return { authService, sessions, startupAuth, taskGate, host };
 }
 
 /**
@@ -370,21 +374,6 @@ export async function assembleAuth(options: AssembleAuthOptions): Promise<Assemb
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.env === undefined ? {} : { env: options.env }),
   });
-
-  // 启动补吊销：上次登出时网关不可达会留下待吊销条目，这里补一次；
-  // 失败不阻断启动，保留下次再试。
-  try {
-    const retried = await runtime.sessions.retryPendingRevocations();
-    if (retried === 'revoked') {
-      options.logger.info('auth.logout.revoke_retry', { result: 'revoked' });
-    } else if (retried === 'pending') {
-      options.logger.warn('auth.logout.revoke_retry', { code: 'AUTH-2002' });
-    }
-  } catch (error) {
-    options.logger.warn('auth.logout.revoke_retry', {
-      code: isDomainError(error) ? error.code : 'ASTER-SECRET-UNAVAILABLE',
-    });
-  }
 
   return { ...runtime, resolved };
 }

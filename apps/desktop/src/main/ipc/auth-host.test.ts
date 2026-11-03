@@ -201,13 +201,13 @@ describe('M1 AuthService 装配', () => {
   it('auth.startupState 只读映射启动恢复状态机', async () => {
     const { runtime } = await buildRuntime();
     const signal = new AbortController().signal;
-    expect(runtime.startup.state()).toBe('idle');
+    expect(runtime.startupAuth.state()).toBe('idle');
     expect(await runtime.host.startupState?.({ traceId: createTraceId() }, signal)).toEqual({
       state: 'idle',
     });
 
     vi.spyOn(runtime.authService, 'restore').mockResolvedValue({ status: 'offline' });
-    await expect(runtime.startup.restore()).resolves.toBe('offline');
+    await expect(runtime.startupAuth.restore()).resolves.toBe('offline');
     expect(await runtime.host.startupState?.({ traceId: createTraceId() }, signal)).toEqual({
       state: 'offline',
     });

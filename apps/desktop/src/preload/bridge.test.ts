@@ -22,6 +22,10 @@ function collectPaths(prefix: string, node: Record<string, unknown>, out: string
     const path = `${prefix}.${key}`;
     if (typeof value === 'function') {
       out.push(path);
+      // 可调用对象上的子方法（如 auth.login.cancel）同样计入暴露面
+      for (const [subKey, subValue] of Object.entries(value)) {
+        if (typeof subValue === 'function') out.push(`${path}.${subKey}`);
+      }
     } else if (typeof value === 'object' && value !== null) {
       collectPaths(path, value as Record<string, unknown>, out);
     }

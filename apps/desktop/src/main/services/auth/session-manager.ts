@@ -90,9 +90,18 @@ export class SessionManager {
     return this.lastFailure;
   }
 
+  /** 本地是否存有 refresh 密文：启动恢复前先判断，避免无凭证时的无效网络请求 */
+  async hasStoredSession(): Promise<boolean> {
+    const stored: SecretResult<string | null> = await this.options.secrets.get(
+      refreshSecretId(this.options.deviceId),
+    );
+    if (!stored.ok) throw new SessionPersistenceError(stored.code);
+    return stored.value !== null;
+  }
+
   /**
-   * 取消登录时丢弃刚建立的会话：清内存与 refresh 密文，
-   * 不发起网关吊销，也不写待吊销标记，确保客户端不持有任何登录状态。
+   * 取消登录时丢弃刚建立的会话：清内存与 refresh 密文，并清掉待吊销标记。
+   * 不发起网关吊销（登录事务本就未成立），确保取消后不残留任何登录状态。
    */
   async discard(): Promise<void> {
     this.current = null;

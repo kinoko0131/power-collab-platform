@@ -459,6 +459,52 @@ describe('会话恢复 restore：消费 GET /auth/session', () => {
     await gateway.close();
   });
 
+  it('装配层门禁读取启动态：restoring 期间无会话 → AUTH-2002，恢复完成后放行', async () => {
+    const gateway = await startFakeGateway();
+    const first = await createHarness({ gatewayUrl: gateway.url });
+    await login(first.runtime);
+
+    const restarted = await createHarness({
+      gatewayUrl: gateway.url,
+      dir: first.dir,
+      clock: first.clock,
+    });
+    // restore 同步进入 restoring；此时任务必须被启动态门禁拦截（可重试而非"未登录"）
+    const pending = restarted.runtime.startupAuth.restore();
+    expect(restarted.runtime.startupAuth.state()).toBe('restoring');
+    expect(() => restarted.runtime.taskGate.assertCanStartTask()).toThrow(
+      expect.objectContaining({ code: 'AUTH-2002' }),
+    );
+
+    await expect(pending).resolves.toBe('ready');
+    expect(restarted.runtime.sessions.currentSession()).not.toBeNull();
+    expect(() => restarted.runtime.taskGate.assertCanStartTask()).not.toThrow();
+    await gateway.close();
+  });
+
+  it('只有 refreshToken 能完成恢复：accessToken 不落盘，恢复请求只带 refreshToken', async () => {
+    const gateway = await startFakeGateway();
+    const first = await createHarness({ gatewayUrl: gateway.url });
+    await login(first.runtime);
+
+    // 本地只有 refreshToken 密文，accessToken 从不落盘
+    const raw = await readSecretFile(first.dir);
+    expect(raw).toContain('auth.refresh.');
+    expect(raw).not.toContain('gw-access-1');
+
+    const restarted = await createHarness({
+      gatewayUrl: gateway.url,
+      dir: first.dir,
+      clock: first.clock,
+    });
+    const outcome = await restarted.runtime.authService.restore();
+    expect(outcome.status).toBe('restored');
+
+    const check = gateway.requests.find((item) => item.path === '/auth/session');
+    expect(check?.authorization).toBe('Bearer gw-refresh-1');
+    await gateway.close();
+  });
+
   it('网关判定无效 → authenticated:false，不弹错误，且清本地密文', async () => {
     const gateway = await startFakeGateway();
     const first = await createHarness({ gatewayUrl: gateway.url });

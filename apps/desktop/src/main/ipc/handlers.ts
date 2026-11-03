@@ -114,6 +114,7 @@ export interface HostServiceAdapters {
     readonly cancelLogin?: HostCall<z.infer<typeof authLoginCancel.request>>;
     readonly logout?: HostCall<z.infer<typeof authLogout.request>>;
     readonly me?: HostCall<z.infer<typeof authMe.request>>;
+    /** 启动恢复状态只读视图（契约版通道 auth.startupState）；cancelLogin 已在同组按契约声明 */
     readonly startupState?: HostCall<z.infer<typeof authStartupState.request>>;
   };
   readonly workspace?: {
