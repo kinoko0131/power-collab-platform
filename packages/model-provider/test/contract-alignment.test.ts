@@ -106,6 +106,12 @@ const RESERVED_REGISTERED_CODES = [
   // （workspace.ts resolveWorkspacePath），未映射成独立码。归属：M1 workspace-fs / M2 审批门。
   // 到期：UI 需要按码引导「信任工作区」时补抛出点，否则删除登记。
   'ASTER-WORKSPACE-UNTRUSTED',
+  // 安装目录只读：K8 仅在契约中声明，UpdateService 的安装路径尚未把 EACCES/EROFS 映射成该码。
+  // 归属：M4 updater（K8）。到期：install 失败分类接入后补抛出点，否则删除登记。
+  'ASTER-UPD-INSTALL-READONLY',
+  // 版本被撤回：K8 仅在契约中声明，清单/发布台账尚无撤回流（rollout.revoked 未消费）。
+  // 归属：M4 updater（K8）。到期：撤回策略落地后补抛出点，否则删除登记。
+  'ASTER-UPD-REVOKED',
 ] as const;
 
 const ALL_SRC_ROOTS = ['packages', 'apps', 'services'];
@@ -278,6 +284,18 @@ describe('M3 错误码与 contracts 注册表对齐', () => {
 
   it('依赖域双向对账：ASTER-DEP-* 源码派生集合 === 登记集合', () => {
     expect([...depDomainInSource].sort()).toEqual(registeredDep);
+    // K1 合入的 5 个 ASTER-DEP-* 必须全部登记（数量由登记集合派生，不写死）
+    const depCodes = ERROR_CODES.filter((code) => code.startsWith('ASTER-DEP-'));
+    expect(depCodes).toHaveLength(registeredDep.length);
+    expect(depCodes).toEqual(
+      expect.arrayContaining([
+        'ASTER-DEP-CREDENTIAL-MISSING',
+        'ASTER-DEP-CONTRACT-MISMATCH',
+        'ASTER-DEP-MODE-ILLEGAL',
+        'ASTER-DEP-PROFILE-NOT-FOUND',
+        'ASTER-DEP-ZEROCHANGE-VIOLATION',
+      ]),
+    );
   });
 
   it('本地分类表每个码都在契约闭集内，且 retryableHint 与注册表逐项一致', () => {
@@ -312,9 +330,18 @@ describe('M3 错误码与 contracts 注册表对齐', () => {
     }
   });
 
-  it('源码派生的码数量与归域口径一致（模型域 17 个 MODEL + 1 个 DEP）', () => {
+  it('源码派生的码数量与归域口径一致（模型域数量由登记集合派生）', () => {
     // STREAM-STALLED 已由网关计时器与断流判定产生抛出点，重新纳入登记
-    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toHaveLength(17);
+    // 这两个码由 desktop 宿主抛出（无密钥/端点未知、用量漂移），不属于 provider 内建分类表
+    const HOST_OWNED = new Set([
+      'ASTER-MODEL-TOKEN-DRIFT',
+      'ASTER-MODEL-UNAVAILABLE',
+      'ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED',
+    ]);
+    const providerOwned = ERROR_CODES.filter(
+      (code) => code.startsWith('ASTER-MODEL-') && !HOST_OWNED.has(code),
+    ).sort();
+    expect(modelledInSource.filter((code) => code.startsWith('ASTER-MODEL-'))).toEqual(providerOwned);
     expect(modelledInSource.filter((code) => code.startsWith('ASTER-DEP-'))).toEqual([
       'ASTER-DEP-CREDENTIAL-MISSING',
     ]);

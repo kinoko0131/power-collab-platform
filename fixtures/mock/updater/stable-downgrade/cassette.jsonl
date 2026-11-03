@@ -1,0 +1,3 @@
+{"request":{"method":"GET","path":"/stable/manifest.json"},"response":{"status":200,"body":"signed-manifest","sha256":"6311eb07a6fcb55df847507509c0559aac48c856193ea338f6d50a37db514678"}}
+{"request":{"method":"GET","path":"/stable/PowerCollab-0.1.0-arm64.zip"},"response":{"status":200,"headers":{"accept-ranges":"bytes"},"bytes":499}}
+{"request":{"method":"GET","path":"/stable/manifest.json","headers":{"if-none-match":"W/\"fixture\""}},"response":{"status":304}}

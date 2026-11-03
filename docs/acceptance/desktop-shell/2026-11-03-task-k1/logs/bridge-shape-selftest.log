@@ -1,0 +1,15 @@
+[bridge-shape] 自测 negative=1(missing=app.getVersion) positive=0
+{
+  "ok": true,
+  "negative": {
+    "expected": 1,
+    "actual": 1,
+    "missing": [
+      "app.getVersion"
+    ]
+  },
+  "positive": {
+    "expected": 0,
+    "actual": 0
+  }
+}

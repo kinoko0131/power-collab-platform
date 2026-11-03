@@ -30,6 +30,7 @@
     "gate:no-skip": "node scripts/gates/no-skip.mjs",
     "gate:tests-lock": "node scripts/gates/tests-lock.mjs",
     "gate:ipc-ledger": "node scripts/gates/ipc-ledger.mjs",
+    "gate:bridge-shape": "node scripts/gates/bridge-shape.mjs",
     "gate:secrets": "node scripts/gates/secrets.mjs",
     "gate:scope": "node scripts/gates/scope.mjs",
     "gate:evidence-verify": "node scripts/gates/evidence-verify.mjs",

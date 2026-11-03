@@ -1,0 +1,11 @@
+
+> @aster/desktop@0.1.0 build /Users/samqiu/Downloads/LocalAgent/apps/desktop
+> node scripts/build.mjs
+
+dist/main/index.js  565694 bytes
+dist/preload/index.js  220721 bytes
+dist/workers/agent/index.js  217532 bytes
+dist/renderer/renderer.js  218430 bytes
+dist/renderer/index.html  642 bytes
+dist/renderer/styles.css  1248 bytes
+config/external-deps.manifest.json  1612 bytes

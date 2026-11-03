@@ -1,0 +1,15 @@
+{
+  "files": {
+    "logs/final-g1.log": "e8bf61f6ad3652a93c75e0cebd2261675b01b16cbf60c79dbb6d5c099f40e3a3",
+    "logs/final-typecheck.log": "f89f3d0724289c813fdec5551307e8d552ffd34824e02515ea23633a5abde916",
+    "logs/final-lint.log": "c8d9514754a6080b17cf0bd54e18e459fc674ea6a08764af1874e6ba93f94508",
+    "logs/final-ipc-ledger.log": "5d077640c9c413a09480197c0a3506d25a8cca41c4e41f9e5b71cb61443ef72c",
+    "logs/final-bridge-shape.log": "fa5882c46562311fa0c0964ec27d62db09b1f1d5a3d998c969bde69f6fdc53fa",
+    "logs/final-secrets.log": "59b5992fbe92d09b7d24971390a6f40095703ef124458cb645cead4927a26da4",
+    "logs/final-desktop-build.log": "061bd855ac71998aca759f2053959fb517c2c768d3089514010c22fd1553c0a0",
+    "logs/model-chain-evidence.log": "c8559b0d0b37aafa1cbc8ca33f9b1d722de197bdadea0fc3d9bfc77b571d69cb",
+    "logs/error-code-derivation.log": "9267088235b1617f7e83550c8aee8a97a55a6bf34db770b3ca235b47f7eaa48f",
+    "logs/auth-callback-evidence.log": "52091e3639070cbdc9ffb4480d434df28b91d47729a6dc0d2205aeed1c9a685d",
+    "logs/model-egress-evidence.log": "93f2aced1f3f185f867e51fefbab6f22cc8843086ed9c4de96a16550fc22588f"
+  }
+}

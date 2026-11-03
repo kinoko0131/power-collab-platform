@@ -7,12 +7,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   AGENT_EVENT_NAMES,
+  AGENT_PUSH_EVENT_NAMES,
+  AgentPushEventSchema,
   DEPRECATED_ERROR_CODES,
   ERROR_CODES,
   ERROR_REGISTRY,
   IPC_CHANNELS,
   IPC_PERMISSIONS,
+  agentApprove,
+  agentApplyDiff,
+  agentCancel,
   agentPing,
+  agentRevertDiff,
+  agentRunStep,
+  agentSend,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
   appGetVersion,
   createAppError,
   createIpcResultSchema,
@@ -25,11 +35,18 @@ import {
   isAgentEventName,
   isAppError,
   modelChat,
+  modelList,
+  projectList,
+  sessionCreate,
+  sessionList,
+  sessionLoad,
+  sessionRename,
   settingsGet,
   settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
+  workspacePickFolder,
   workspaceRemoveRecent,
   workspaceSetTrust,
   type AnyIpcChannel,
@@ -87,6 +104,44 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       };
     case fsWatch.name:
       return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, paths: ['src'] };
+    case workspacePickFolder.name:
+      return { traceId: VALID_TRACE_ID };
+    case projectList.name:
+    case sessionList.name:
+      return { traceId: VALID_TRACE_ID };
+    case sessionLoad.name:
+      return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
+    case sessionCreate.name:
+      return { traceId: VALID_TRACE_ID, name: '新会话' };
+    case sessionRename.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', name: '改名' };
+    case agentSend.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', content: '你好' };
+    case agentCancel.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', turnId: 't-1' };
+    case agentApprove.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        approvalId: 'a-1',
+        decision: 'approved',
+        scope: 'once',
+      };
+    case agentSubscribeEvents.name:
+      return { traceId: VALID_TRACE_ID };
+    case agentUnsubscribeEvents.name:
+      return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
+    case agentRunStep.name:
+      return { traceId: VALID_TRACE_ID, taskId: 'task-1', stepId: 'step-1' };
+    case agentApplyDiff.name:
+    case agentRevertDiff.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        taskId: 'task-1',
+        diffId: 'diff-1',
+        checkpointId: 'ckpt-1',
+      };
+    case modelList.name:
+      return { traceId: VALID_TRACE_ID };
     case settingsGet.name:
       return { traceId: VALID_TRACE_ID };
     case settingsSet.name:
@@ -105,15 +160,10 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
     case modelChat.name:
       return {
         traceId: VALID_TRACE_ID,
-        request: {
-          requestId: 'req-1',
-          endpointId: 'ep-1',
-          model: 'deepseek-chat',
-          messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-          maxOutputTokens: 256,
-          stream: false,
-          metadata: { traceId: VALID_TRACE_ID, sessionId: 's-1', purpose: 'chat' },
-        },
+        sessionId: 's-1',
+        turnId: 't-1',
+        modelId: 'deepseek',
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
       };
     default:
       return { traceId: VALID_TRACE_ID };
@@ -121,15 +171,16 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 19 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    // 16（main）+ 3（K3 身份登录：auth.login/logout/me）；合体后由集成批次统一重定基线
-    expect(IPC_CHANNELS).toHaveLength(19);
+  it('登记 40 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）= 40
+    expect(IPC_CHANNELS).toHaveLength(40);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
 
     for (const channel of IPC_CHANNELS) {
-      expect(channel.name).toMatch(/^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*$/);
+      // 允许两级以上方法路径（如 auth.login.cancel），每级以小写字母开头
+      expect(channel.name).toMatch(/^aster\.v1\.[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/);
       expect(channel.version).toBe(1);
       expect(channel.timeoutMs).toBeGreaterThan(0);
       expect(IPC_PERMISSIONS).toContain(channel.permission);
@@ -376,6 +427,61 @@ describe('Agent 事件白名单（spec/12 §6.2）', () => {
     expect(isAgentEventName('context.built')).toBe(true);
     expect(isAgentEventName('tool.invoke')).toBe(false);
     expect(isAgentEventName('task.made_up')).toBe(false);
+  });
+});
+
+describe('K1 渲染面事件（M→R 推送）', () => {
+  it('11 类事件名与 K2 清单一致，且要求 sessionId/turnId/seq', () => {
+    expect([...AGENT_PUSH_EVENT_NAMES]).toEqual([
+      'plan.proposed',
+      'plan.approved',
+      'step.started',
+      'step.finished',
+      'tool.call',
+      'tool.result',
+      'text.delta',
+      'approval.requested',
+      'task.settled',
+      'turn.done',
+      'error',
+    ]);
+
+    const base = {
+      eventId: '01JABCDEFGHJKMNPQRSTVWXYZ0',
+      type: 'step.started',
+      seq: 1,
+      sessionId: 's-1',
+      turnId: 't-1',
+      traceId: VALID_TRACE_ID,
+      ts: 1_000,
+      payload: {},
+    };
+    expect(AgentPushEventSchema.safeParse(base).success).toBe(true);
+    for (const missing of ['seq', 'sessionId', 'turnId'] as const) {
+      const candidate: Record<string, unknown> = { ...base };
+      delete candidate[missing];
+      expect(AgentPushEventSchema.safeParse(candidate).success, missing).toBe(false);
+    }
+    expect(AgentPushEventSchema.safeParse({ ...base, seq: 0 }).success).toBe(false);
+  });
+
+  it('settings.set 接受偏好补丁，并拒绝既无偏好又无完整端点的空写入', () => {
+    const base = { traceId: VALID_TRACE_ID };
+    expect(
+      settingsSet.request.safeParse({ ...base, input: { preferences: { theme: 'dark' } } }).success,
+    ).toBe(true);
+    // permissionTier 为闭集 standard|trusted，自由字符串一律拒绝
+    expect(
+      settingsSet.request.safeParse({ ...base, input: { preferences: { permissionTier: 'ask' } } })
+        .success,
+    ).toBe(false);
+    expect(
+      settingsSet.request.safeParse({
+        ...base,
+        input: { preferences: { permissionTier: 'trusted' } },
+      }).success,
+    ).toBe(true);
+    expect(settingsSet.request.safeParse({ ...base, input: {} }).success).toBe(false);
   });
 });
 

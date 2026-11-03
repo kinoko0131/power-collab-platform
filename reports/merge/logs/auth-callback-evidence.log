@@ -1,0 +1,62 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/Users/samqiu/Downloads/LocalAgent[39m
+
+ [32m✓[39m reports/merge/evidence/auth-callback-evidence.test.ts [2m([22m[2m1 test[22m[2m)[22m[90m 8[2mms[22m[39m
+[90mstdout[2m | reports/merge/evidence/auth-callback-evidence.test.ts[2m > [22m[2m钉钉回调端点证据[2m > [22m[2m输出固定端口、整串覆盖与非法配置的实际结果
+[22m[39m{
+  "defaultResolution": {
+    "host": "127.0.0.1",
+    "port": 53682,
+    "effectiveRedirectUri": "http://127.0.0.1:53682/auth/callback",
+    "source": "fixed-port"
+  },
+  "overrideResolution": {
+    "host": "127.0.0.1",
+    "port": 53682,
+    "redirectUri": "https://login.example.com/auth/callback",
+    "effectiveRedirectUri": "https://login.example.com/auth/callback",
+    "source": "override"
+  },
+  "portOccupiedStyleInvalidPort": {
+    "code": "AUTH-2013",
+    "httpStatus": 503,
+    "retryable": true,
+    "recoverActions": [
+      "retry",
+      "contact_admin"
+    ]
+  },
+  "redirectUriWrongPath": {
+    "code": "AUTH-2013",
+    "httpStatus": 503,
+    "retryable": true,
+    "recoverActions": [
+      "retry",
+      "contact_admin"
+    ]
+  },
+  "redirectUriNotAbsolute": {
+    "code": "AUTH-2013",
+    "httpStatus": 503,
+    "retryable": true,
+    "recoverActions": [
+      "retry",
+      "contact_admin"
+    ]
+  },
+  "startupLogs": [
+    "{\"ts\":\"2026-11-03T07:15:43.629Z\",\"level\":\"info\",\"module\":\"evidence-auth\",\"event\":\"auth.callback.endpoint\",\"fields\":{\"result\":\"fixed-port\",\"redirectUri\":\"http://127.0.0.1:53682/auth/callback\"}}"
+  ],
+  "startupLogLine": "{\"ts\":\"2026-11-03T07:15:43.629Z\",\"level\":\"info\",\"module\":\"evidence-auth\",\"event\":\"auth.callback.endpoint\",\"fields\":{\"result\":\"fixed-port\",\"redirectUri\":\"http://127.0.0.1:53682/auth/callback\"}}",
+  "manifestRequiredEnv": [
+    "ASTER_DEP_IDP_DINGTALK_APP_ID",
+    "ASTER_DEP_IDP_DINGTALK_APP_SECRET"
+  ]
+}
+
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m   Start at [22m 15:15:43
+[2m   Duration [22m 368ms[2m (transform 116ms, setup 0ms, collect 158ms, tests 8ms, environment 0ms, prepare 33ms)[22m
+

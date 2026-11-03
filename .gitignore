@@ -9,6 +9,8 @@ release/
 .cache/
 apps/desktop/release/
 apps/desktop/out/
+# build.mjs 从仓库根 config/ 复制的运行时清单，属于构建产物
+apps/desktop/config/external-deps.manifest.json
 
 # ---- 包管理 ----
 .pnpm-store/

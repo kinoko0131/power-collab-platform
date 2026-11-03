@@ -12,6 +12,7 @@
  * 作者：Sam（@sam）
  */
 import { z } from 'zod';
+import { TraceIdSchema } from './ipc/channel.js';
 
 /** 会话与任务（13） */
 const SESSION_TASK_EVENTS = [
@@ -120,3 +121,64 @@ export type EventVisibility = z.infer<typeof EventVisibilitySchema>;
 export function isAgentEventName(value: string): value is AgentEventName {
   return (AGENT_EVENT_NAMES as readonly string[]).includes(value);
 }
+
+/**
+ * K1 渲染面事件投影（K2 已按此命名写代码，禁止各自发明）。
+ * 与上面的运行时内部事件白名单是两层：运行时事件经投影后才允许 M→R 推送。
+ */
+export const AGENT_PUSH_EVENT_NAMES = [
+  'plan.proposed',
+  'plan.approved',
+  'step.started',
+  'step.finished',
+  'tool.call',
+  'tool.result',
+  'text.delta',
+  'approval.requested',
+  'task.settled',
+  'turn.done',
+  'error',
+] as const;
+
+export type AgentPushEventName = (typeof AGENT_PUSH_EVENT_NAMES)[number];
+
+export const AgentPushEventNameSchema = z.enum(AGENT_PUSH_EVENT_NAMES);
+
+/** 审批范围：once 单次 / task 本任务内复用（spec/12 §5.8，禁止 project 级） */
+export const ApprovalScopeSchema = z.enum(['once', 'task']);
+export type ApprovalScope = z.infer<typeof ApprovalScopeSchema>;
+
+/** 用户审批决定（IPC 入参）；事件投影中归一为 allowed/denied */
+export const ApprovalDecisionSchema = z.enum(['approved', 'denied']);
+export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>;
+
+/** M→R 推送专用通道名（不在 IPC_CHANNELS 内，不是 invoke 通道） */
+export const AGENT_EVENTS_CHANNEL = 'aster.v1.agent.events' as const;
+
+export const AgentApprovalRequestedPayloadSchema = z.object({
+  approvalId: z.string().min(1).max(128),
+  /** 默认建议范围（前端可直接用该值构造 agent.approve）；R3 恒为 once */
+  scope: ApprovalScopeSchema,
+  /** 本次审批允许的范围选项；R3 只允许 once */
+  scopes: z.array(ApprovalScopeSchema).min(1).max(2),
+  /** 相对当前时刻的剩余毫秒数（300s 窗口） */
+  deadlineMs: z.number().int().positive(),
+  risk: z.string().min(1).max(32).optional(),
+  preview: z.string().max(512).optional(),
+});
+
+/**
+ * M→R 事件信封。sessionId/turnId/seq 为 K2 去重与排序的硬约束；
+ * seq 按 turnId 单调递增且严格 +1（由主进程事件总线维护）。
+ */
+export const AgentPushEventSchema = z.object({
+  eventId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+  type: AgentPushEventNameSchema,
+  seq: z.number().int().min(1),
+  sessionId: z.string().min(1).max(128),
+  turnId: z.string().min(1).max(128),
+  traceId: TraceIdSchema,
+  ts: z.number().int().min(0),
+  payload: z.record(z.string(), z.unknown()),
+});
+export type AgentPushEvent = z.infer<typeof AgentPushEventSchema>;

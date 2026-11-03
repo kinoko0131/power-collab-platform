@@ -14,12 +14,18 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   IPC_CHANNELS,
+  agentApplyDiff,
+  agentRevertDiff,
+  agentRunStep,
   fsReadDir,
   fsReadFile,
   fsSave,
   fsUnwatch,
   fsWatch,
   modelChat,
+  modelList,
+  projectList,
+  sessionLoad,
   settingsGet,
   settingsSet,
   workspaceCreate,
@@ -29,12 +35,16 @@ import {
   workspaceSetTrust,
   type AnyIpcChannel,
   type IpcResult,
+  type StepOutcome,
+  type TaskView,
 } from '@aster/contracts';
 import type { BrowserWindow } from 'electron';
 
+import type { AgentTurnPort } from '../host/agent-turn-host.js';
+import type { SessionPort } from '../host/session-host.js';
 import type { AgentSnapshot, AgentSupervisor } from '../lifecycle/agent-supervisor.js';
 import type { Logger } from '../lifecycle/logger.js';
-import { createIpcHandlers, type HostServiceAdapters } from './handlers.js';
+import { createIpcHandlers, type HostServiceAdapters, type IpcHandlerDeps } from './handlers.js';
 import { registerIpcRouter } from './router.js';
 
 const TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
@@ -77,6 +87,13 @@ const CASES: readonly {
   readonly request: Record<string, unknown>;
   readonly value: unknown;
 }[] = [
+  {
+    channel: projectList,
+    request: { traceId: TRACE_ID },
+    value: {
+      projects: [{ id: 'ws-1', name: 'ws', path: '/tmp/ws', lastActiveAt: 1_000 }],
+    },
+  },
   {
     channel: workspaceOpen,
     request: { traceId: TRACE_ID, path: '/tmp/ws' },
@@ -186,22 +203,30 @@ const CASES: readonly {
     channel: modelChat,
     request: {
       traceId: TRACE_ID,
-      request: {
-        requestId: 'req-1',
-        endpointId: 'ep-1',
-        model: 'deepseek-chat',
-        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-        maxOutputTokens: 256,
-        stream: false,
-        metadata: { traceId: TRACE_ID, sessionId: 's-1', purpose: 'chat' },
-      },
+      sessionId: 's-1',
+      turnId: 't-1',
+      modelId: 'deepseek',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
     },
     value: {
-      requestId: 'req-1',
+      text: 'ok',
       finishReason: 'stop',
-      content: 'ok',
-      toolCalls: [],
       usage: { promptTokens: 1, completionTokens: 1 },
+      modelId: 'deepseek',
+    },
+  },
+  {
+    channel: modelList,
+    request: { traceId: TRACE_ID },
+    value: {
+      models: [
+        {
+          id: 'deepseek-chat',
+          displayName: 'DeepSeek Chat',
+          provider: 'deepseek',
+          isDefault: true,
+        },
+      ],
     },
   },
 ];
@@ -214,6 +239,7 @@ function createAdapters(): HostServiceAdapters {
     reply(byName.get(channel.name));
 
   return {
+    project: { list: pick(projectList) },
     workspace: {
       open: pick(workspaceOpen),
       create: pick(workspaceCreate),
@@ -229,7 +255,7 @@ function createAdapters(): HostServiceAdapters {
       unwatch: pick(fsUnwatch),
     },
     settings: { get: pick(settingsGet), set: pick(settingsSet) },
-    model: { chat: pick(modelChat) },
+    model: { chat: pick(modelChat), list: pick(modelList) },
   };
 }
 
@@ -256,7 +282,10 @@ interface Harness {
   readonly channels: readonly string[];
 }
 
-function createHarness(host: HostServiceAdapters): Harness {
+function createHarness(
+  host: HostServiceAdapters,
+  extra: Pick<IpcHandlerDeps, 'sessions' | 'turns'> | Record<string, never> = {},
+): Harness {
   electronMock.registrations.length = 0;
   const map = createIpcHandlers({
     version: '0.1.0',
@@ -264,6 +293,7 @@ function createHarness(host: HostServiceAdapters): Harness {
     startedAt: 0,
     agent: createAgent(),
     host,
+    ...extra,
   });
   registerIpcRouter({
     logger: createLogger(),
@@ -291,7 +321,7 @@ function createHarness(host: HostServiceAdapters): Harness {
 }
 
 describe('宿主通道注册面', () => {
-  it('handlers Map 覆盖 16 条登记通道，未登记通道不会被 ipcMain.handle 注册', () => {
+  it('handlers Map 覆盖全部登记通道，未登记通道不会被 ipcMain.handle 注册', () => {
     const harness = createHarness(createAdapters());
 
     expect(new Set(harness.channels)).toEqual(new Set(IPC_CHANNELS.map((c) => c.name)));
@@ -336,7 +366,7 @@ describe.each(CASES)('通道 $channel.name', ({ channel, request, value }) => {
     expect(result.error.details?.['channel']).toBe(channel.name);
   });
 
-  it('适配器未装配时返回 ASTER-IPC-UNIMPLEMENTED', async () => {
+  it('适配器未装配时返回对应不可用码（模型通道与通道未实现区分）', async () => {
     const harness = createHarness({});
     const result = await harness.invoke(channel.name, request);
 
@@ -344,6 +374,132 @@ describe.each(CASES)('通道 $channel.name', ({ channel, request, value }) => {
     if (result.ok) {
       throw new Error('期望失败信封');
     }
-    expect(result.error.code).toBe('ASTER-IPC-UNIMPLEMENTED');
+    const modelChannel = channel.name === modelChat.name || channel.name === modelList.name;
+    expect(result.error.code).toBe(
+      modelChannel ? 'ASTER-MODEL-UNAVAILABLE' : 'ASTER-IPC-UNIMPLEMENTED',
+    );
+  });
+});
+
+describe('会话恢复与步骤推进通道（M5）', () => {
+  const TASK_VIEW: TaskView = {
+    taskId: 'task-1',
+    title: '会话一',
+    goal: '演示',
+    createdAt: 1_000,
+    updatedAt: 1_000,
+    runtimeStatus: 'created',
+    plan: null,
+    messages: [],
+    activities: [],
+    approvals: [],
+    preauth: null,
+    diff: null,
+    diffAppliedAt: null,
+    diffRevertedAt: null,
+    terminal: null,
+    summary: null,
+    pendingApproval: null,
+  };
+  const STEP_DONE: StepOutcome = { kind: 'done', summary: '步骤完成' };
+
+  function createSessions(): SessionPort {
+    return {
+      list: async () => ({ sessions: [] }),
+      create: async () => ({
+        sessionId: 'session-1',
+        state: {
+          trustState: 'untrusted',
+          readOnly: false,
+          openedAt: 1_000,
+          status: 'idle',
+          lastTurnId: null,
+        },
+      }),
+      rename: async (input) => ({ sessionId: input.sessionId, name: input.name }),
+      load: async () => TASK_VIEW,
+    };
+  }
+
+  function createTurns(): AgentTurnPort {
+    return {
+      send: async () => ({ turnId: 'turn-1' }),
+      cancel: async () => ({ cancelled: true }),
+      runStep: async () => STEP_DONE,
+      applyDiff: async () => ({ ok: true }),
+      revertDiff: async () => ({ ok: true }),
+    };
+  }
+
+  const CASES: readonly {
+    readonly channel: AnyIpcChannel;
+    readonly request: Record<string, unknown>;
+    readonly value: unknown;
+  }[] = [
+    {
+      channel: sessionLoad,
+      request: { traceId: TRACE_ID, taskId: 'task-1' },
+      value: TASK_VIEW,
+    },
+    {
+      channel: agentRunStep,
+      request: { traceId: TRACE_ID, taskId: 'task-1', stepId: 'step-1' },
+      value: STEP_DONE,
+    },
+    {
+      channel: agentApplyDiff,
+      request: { traceId: TRACE_ID, taskId: 'task-1', diffId: 'diff-1', checkpointId: 'ckpt-1' },
+      value: { ok: true },
+    },
+    {
+      channel: agentRevertDiff,
+      request: { traceId: TRACE_ID, taskId: 'task-1', diffId: 'diff-1', checkpointId: 'ckpt-1' },
+      value: { ok: true },
+    },
+  ];
+
+  describe.each(CASES)('通道 $channel.name', ({ channel, request, value }) => {
+    it('正常调用返回统一信封', async () => {
+      const harness = createHarness(createAdapters(), {
+        sessions: createSessions(),
+        turns: createTurns(),
+      });
+      const result = await harness.invoke(channel.name, request);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) {
+        throw new Error(`期望成功信封：${JSON.stringify(result.error)}`);
+      }
+      expect(result.value).toEqual(value);
+      expect(result.traceId).toBe(TRACE_ID);
+    });
+
+    it('参数校验失败返回 ASTER-IPC-INVALID-ARGS', async () => {
+      const harness = createHarness(createAdapters(), {
+        sessions: createSessions(),
+        turns: createTurns(),
+      });
+      const result = await harness.invoke(channel.name, { traceId: 'not-a-ulid' });
+
+      expect(result.ok).toBe(false);
+      if (result.ok) {
+        throw new Error('期望失败信封');
+      }
+      expect(result.error.code).toBe('ASTER-IPC-INVALID-ARGS');
+      expect(result.error.details?.['channel']).toBe(channel.name);
+    });
+
+    it('端口未装配时返回对应不可用码', async () => {
+      const harness = createHarness(createAdapters());
+      const result = await harness.invoke(channel.name, request);
+
+      expect(result.ok).toBe(false);
+      if (result.ok) {
+        throw new Error('期望失败信封');
+      }
+      const expected =
+        channel.name === sessionLoad.name ? 'ASTER-SESSION-UNAVAILABLE' : 'ASTER-AGENT-UNAVAILABLE';
+      expect(result.error.code).toBe(expected);
+    });
   });
 });

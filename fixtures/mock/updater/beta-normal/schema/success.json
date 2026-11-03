@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SignedUpdateManifest",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "sequence",
+    "keyId",
+    "channel",
+    "platform",
+    "arch",
+    "version",
+    "build",
+    "sha256",
+    "size",
+    "minimumVersion",
+    "rollout",
+    "notes",
+    "artifactName",
+    "signature"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "keyId": {
+      "type": "string"
+    },
+    "channel": {
+      "enum": [
+        "stable",
+        "beta",
+        "hotfix"
+      ]
+    },
+    "platform": {
+      "type": "string"
+    },
+    "arch": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "build": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "minimumVersion": {
+      "type": "string"
+    },
+    "rollout": {
+      "type": "object",
+      "required": [
+        "percent"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    },
+    "artifactName": {
+      "type": "string"
+    },
+    "signature": {
+      "type": "string"
+    }
+  }
+}

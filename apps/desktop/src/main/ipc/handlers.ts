@@ -12,12 +12,22 @@
  */
 import {
   AgentPingResultSchema,
+  agentApplyDiff,
+  agentApprove,
+  agentCancel,
   agentPing,
+  agentRevertDiff,
+  agentRunStep,
+  agentSend,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
   appGetVersion,
   appHealth,
   authLogin,
+  authLoginCancel,
   authLogout,
   authMe,
+  authStartupState,
   createAppError,
   fsReadDir,
   fsReadFile,
@@ -25,15 +35,30 @@ import {
   fsUnwatch,
   fsWatch,
   modelChat,
+  modelList,
+  projectList,
+  sessionCreate,
+  sessionList,
+  sessionLoad,
+  sessionRename,
   settingsGet,
   settingsSet,
+  updateCheck,
+  updateDownload,
+  updateInstall,
+  updateStatus,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
+  workspacePickFolder,
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from '@aster/contracts';
 import type { z } from 'zod';
+import type { ApprovalGateway } from '../agent/approval-service.js';
+import type { AgentEventHub, IpcEventSender } from '../agent/event-hub.js';
+import type { AgentTurnPort } from '../host/agent-turn-host.js';
+import type { SessionPort } from '../host/session-host.js';
 import type { AgentSupervisor } from '../lifecycle/agent-supervisor.js';
 import { isDomainError } from '../services/auth/auth-errors.js';
 import type { TaskGate } from '../services/auth/task-gate.js';
@@ -45,6 +70,16 @@ export interface IpcHandlerDeps {
   readonly agent: AgentSupervisor;
   /** 宿主服务适配器；缺省时所有宿主通道返回 UNIMPLEMENTED */
   readonly host?: HostServiceAdapters;
+  /** 审批应答服务；未装配时审批通道返回 ASTER-AGENT-UNAVAILABLE */
+  readonly approvals?: ApprovalGateway;
+  /** M→R 事件订阅中心；未装配时订阅通道返回 ASTER-AGENT-UNAVAILABLE */
+  readonly events?: AgentEventHub;
+  /** 会话存储端口（K3 注入）；未装配时返回 ASTER-SESSION-UNAVAILABLE */
+  readonly sessions?: SessionPort;
+  /** Agent 回合端口（M2 注入）；未装配时返回 ASTER-AGENT-UNAVAILABLE */
+  readonly turns?: AgentTurnPort;
+  /** 原生目录选择器（主进程外壳注入 dialog 实现） */
+  readonly pickFolder?: () => Promise<string | null>;
   /** 发起任务的统一鉴权门禁；缺省时不拦截（仅测试/无身份装配） */
   readonly taskGate?: TaskGate;
   /** 便于测试注入固定时钟；生产默认 Date.now */
@@ -55,6 +90,8 @@ export interface IpcHandlerContext {
   readonly traceId: string;
   /** 通道超时后会 abort，处理器应把该信号继续传给下游 */
   readonly signal: AbortSignal;
+  /** 事件订阅需要按发送端登记；非事件通道可缺省 */
+  readonly sender?: IpcEventSender;
 }
 
 export type IpcChannelHandler = (request: unknown, context: IpcHandlerContext) => Promise<unknown>;
@@ -67,15 +104,18 @@ export type HostCall<Req> = (request: Req, signal: AbortSignal) => Promise<unkno
  * 契约分支不提供默认实现，避免形成第二套业务逻辑。
  */
 export interface HostServiceAdapters {
+  /** 项目列表读取（recent-projects 持久化 + 可用性刷新） */
+  readonly project?: {
+    readonly list?: HostCall<z.infer<typeof projectList.request>>;
+  };
   /** K3 身份端口：由组合根注入同一个 AuthService 实例，缺省时登录通道 UNIMPLEMENTED */
   readonly auth?: {
     readonly login?: HostCall<z.infer<typeof authLogin.request>>;
+    readonly cancelLogin?: HostCall<z.infer<typeof authLoginCancel.request>>;
     readonly logout?: HostCall<z.infer<typeof authLogout.request>>;
     readonly me?: HostCall<z.infer<typeof authMe.request>>;
-    /** 取消进行中的登录（契约版通道 auth.login.cancel）；幂等 */
-    readonly cancelLogin?: HostCall<{ readonly traceId: string }>;
-    /** 启动恢复状态只读视图（契约版通道 auth.startupState） */
-    readonly startupState?: HostCall<{ readonly traceId: string }>;
+    /** 启动恢复状态只读视图（契约版通道 auth.startupState）；cancelLogin 已在同组按契约声明 */
+    readonly startupState?: HostCall<z.infer<typeof authStartupState.request>>;
   };
   readonly workspace?: {
     readonly open?: HostCall<z.infer<typeof workspaceOpen.request>>;
@@ -97,28 +137,42 @@ export interface HostServiceAdapters {
   };
   readonly model?: {
     readonly chat?: HostCall<z.infer<typeof modelChat.request>>;
+    readonly list?: HostCall<z.infer<typeof modelList.request>>;
+  };
+  /** K8 更新服务适配器；未注入时四个更新通道返回 UNIMPLEMENTED */
+  readonly update?: {
+    readonly check?: HostCall<z.infer<typeof updateCheck.request>>;
+    readonly status?: HostCall<z.infer<typeof updateStatus.request>>;
+    readonly download?: HostCall<z.infer<typeof updateDownload.request>>;
+    readonly install?: HostCall<z.infer<typeof updateInstall.request>>;
   };
 }
 
 /** 已登记但模块尚未装配：抛出已登记错误码，由 router 映射成失败信封 */
-function unbound(channelName: string, traceId: string): never {
-  throw createAppError('ASTER-IPC-UNIMPLEMENTED', traceId, { channel: channelName });
+function unbound(
+  channelName: string,
+  traceId: string,
+  code: 'ASTER-IPC-UNIMPLEMENTED' | 'ASTER-MODEL-UNAVAILABLE' = 'ASTER-IPC-UNIMPLEMENTED',
+): never {
+  throw createAppError(code, traceId, { channel: channelName });
 }
 
 /**
  * 生成「解析请求 → 取适配器 → 调用」的接线函数。
- * 适配器缺失时不执行任何业务动作，直接以 UNIMPLEMENTED 失败。
+ * 适配器缺失时不执行任何业务动作，直接以对应错误码失败：
+ * 模型通道缺端口 = 网关未装配（ASTER-MODEL-UNAVAILABLE），其余通道仍为 UNIMPLEMENTED。
  */
 function bindHostChannel<C extends { readonly name: string; readonly request: z.ZodTypeAny }>(
   channel: C,
   host: HostServiceAdapters,
   pick: (host: HostServiceAdapters) => HostCall<z.infer<C['request']>> | undefined,
+  missingCode: 'ASTER-IPC-UNIMPLEMENTED' | 'ASTER-MODEL-UNAVAILABLE' = 'ASTER-IPC-UNIMPLEMENTED',
 ): IpcChannelHandler {
   return async (rawRequest, context) => {
     const request = channel.request.parse(rawRequest);
     const call = pick(host);
     if (call === undefined) {
-      return unbound(channel.name, context.traceId);
+      return unbound(channel.name, context.traceId, missingCode);
     }
     return call(request, context.signal);
   };
@@ -173,15 +227,173 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
 
   const bind = bindHostChannel;
 
-  // 顺序与 IPC_CHANNELS 一致：M0 基座 → M1 workspace/file → M3 settings/model。
+  const handleProjectList: IpcChannelHandler = async (rawRequest, context) => {
+    const request = projectList.request.parse(rawRequest);
+    return bindHostChannel(projectList, host, (h) => h.project?.list)(request, context);
+  };
+
+  const handlePickFolder: IpcChannelHandler = async (rawRequest) => {
+    const request = workspacePickFolder.request.parse(rawRequest);
+    if (deps.pickFolder === undefined) {
+      throw createAppError('ASTER-WORKSPACE-PICKER-UNAVAILABLE', request.traceId, {
+        channel: workspacePickFolder.name,
+      });
+    }
+    return { path: await deps.pickFolder() };
+  };
+
+  // 会话端口由 K3 注入；缺失时返回可区分的不可用码，而不是统一 UNIMPLEMENTED
+  const requireSessions = (traceId: string): SessionPort => {
+    if (deps.sessions === undefined) {
+      throw createAppError('ASTER-SESSION-UNAVAILABLE', traceId, { channel: sessionList.name });
+    }
+    return deps.sessions;
+  };
+
+  const handleSessionList: IpcChannelHandler = async (rawRequest, context) => {
+    // 解析即校验；列表请求没有业务字段
+    sessionList.request.parse(rawRequest);
+    return requireSessions(context.traceId).list(context.signal);
+  };
+
+  const handleSessionLoad: IpcChannelHandler = async (rawRequest, context) => {
+    const request = sessionLoad.request.parse(rawRequest);
+    return requireSessions(context.traceId).load(
+      { taskId: request.taskId, traceId: request.traceId },
+      context.signal,
+    );
+  };
+
+  const handleSessionCreate: IpcChannelHandler = async (rawRequest, context) => {
+    const request = sessionCreate.request.parse(rawRequest);
+    return requireSessions(context.traceId).create(
+      {
+        ...(request.name === undefined ? {} : { name: request.name }),
+        traceId: request.traceId,
+      },
+      context.signal,
+    );
+  };
+
+  const handleSessionRename: IpcChannelHandler = async (rawRequest, context) => {
+    const request = sessionRename.request.parse(rawRequest);
+    return requireSessions(context.traceId).rename(
+      { sessionId: request.sessionId, name: request.name, traceId: request.traceId },
+      context.signal,
+    );
+  };
+
+  const requireTurns = (traceId: string): AgentTurnPort => {
+    if (deps.turns === undefined) {
+      throw createAppError('ASTER-AGENT-UNAVAILABLE', traceId, { channel: agentSend.name });
+    }
+    return deps.turns;
+  };
+
+  const handleAgentSend: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentSend.request.parse(rawRequest);
+    return requireTurns(context.traceId).send(
+      { sessionId: request.sessionId, content: request.content, traceId: request.traceId },
+      context.signal,
+    );
+  };
+
+  const handleAgentCancel: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentCancel.request.parse(rawRequest);
+    return requireTurns(context.traceId).cancel(
+      { sessionId: request.sessionId, turnId: request.turnId, traceId: request.traceId },
+      context.signal,
+    );
+  };
+
+  /** 推进一步直到下一个停点；停点语义由端口返回的 StepOutcome 表达（spec/12 §3.2）。 */
+  const handleAgentRunStep: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentRunStep.request.parse(rawRequest);
+    return requireTurns(context.traceId).runStep(
+      { taskId: request.taskId, stepId: request.stepId, traceId: request.traceId },
+      context.signal,
+    );
+  };
+
+  const handleAgentApplyDiff: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentApplyDiff.request.parse(rawRequest);
+    return requireTurns(context.traceId).applyDiff(
+      {
+        taskId: request.taskId,
+        diffId: request.diffId,
+        checkpointId: request.checkpointId,
+        traceId: request.traceId,
+      },
+      context.signal,
+    );
+  };
+
+  const handleAgentRevertDiff: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentRevertDiff.request.parse(rawRequest);
+    return requireTurns(context.traceId).revertDiff(
+      {
+        taskId: request.taskId,
+        diffId: request.diffId,
+        checkpointId: request.checkpointId,
+        traceId: request.traceId,
+      },
+      context.signal,
+    );
+  };
+
+  const handleApprove: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentApprove.request.parse(rawRequest);
+    if (deps.approvals === undefined) {
+      throw createAppError('ASTER-AGENT-UNAVAILABLE', context.traceId, {
+        channel: agentApprove.name,
+      });
+    }
+    return deps.approvals.decide(request, context.traceId);
+  };
+
+  const requireEventHub = (traceId: string): AgentEventHub => {
+    if (deps.events === undefined) {
+      throw createAppError('ASTER-AGENT-UNAVAILABLE', traceId, {
+        channel: agentSubscribeEvents.name,
+      });
+    }
+    return deps.events;
+  };
+
+  const handleSubscribeEvents: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentSubscribeEvents.request.parse(rawRequest);
+    if (context.sender === undefined) {
+      // 正常路由一定带 sender；缺失说明装配错误，不能静默吞掉
+      throw createAppError('ASTER-INTERNAL', request.traceId, {
+        channel: agentSubscribeEvents.name,
+      });
+    }
+    return { subscriptionId: requireEventHub(context.traceId).subscribe(context.sender) };
+  };
+
+  const handleUnsubscribeEvents: IpcChannelHandler = async (rawRequest, context) => {
+    const request = agentUnsubscribeEvents.request.parse(rawRequest);
+    requireEventHub(context.traceId).unsubscribe(request.subscriptionId);
+    return { ok: true };
+  };
+
+  // 顺序与 IPC_CHANNELS 一致。
   // 注释不得写进 Map 条目之间，否则 gate:ipc-ledger 会把注释并进相邻条目而漏判。
+  // 模型通道缺端口 = M3 网关未装配，必须与“通道未实现”区分；该码在两通道契约中已声明。
   return new Map<string, IpcChannelHandler>([
     [appGetVersion.name, handleGetVersion],
     [appHealth.name, handleHealth],
     [agentPing.name, handlePing],
     [authLogin.name, bind(authLogin, host, (h) => h.auth?.login)],
+    [authLoginCancel.name, bind(authLoginCancel, host, (h) => h.auth?.cancelLogin)],
     [authLogout.name, bind(authLogout, host, (h) => h.auth?.logout)],
     [authMe.name, bind(authMe, host, (h) => h.auth?.me)],
+    [authStartupState.name, bind(authStartupState, host, (h) => h.auth?.startupState)],
+    [projectList.name, handleProjectList],
+    [sessionList.name, handleSessionList],
+    [sessionCreate.name, handleSessionCreate],
+    [sessionRename.name, handleSessionRename],
+    [sessionLoad.name, handleSessionLoad],
     [workspaceOpen.name, bind(workspaceOpen, host, (h) => h.workspace?.open)],
     [workspaceCreate.name, bind(workspaceCreate, host, (h) => h.workspace?.create)],
     [workspaceListRecent.name, bind(workspaceListRecent, host, (h) => h.workspace?.listRecent)],
@@ -189,14 +401,28 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
       workspaceRemoveRecent.name,
       bind(workspaceRemoveRecent, host, (h) => h.workspace?.removeRecent),
     ],
+    [workspaceSetTrust.name, bind(workspaceSetTrust, host, (h) => h.workspace?.setTrust)],
+    [workspacePickFolder.name, handlePickFolder],
     [fsReadDir.name, bind(fsReadDir, host, (h) => h.fs?.readDir)],
     [fsReadFile.name, bind(fsReadFile, host, (h) => h.fs?.readFile)],
     [fsSave.name, bind(fsSave, host, (h) => h.fs?.save)],
     [fsWatch.name, bind(fsWatch, host, (h) => h.fs?.watch)],
     [fsUnwatch.name, bind(fsUnwatch, host, (h) => h.fs?.unwatch)],
-    [workspaceSetTrust.name, bind(workspaceSetTrust, host, (h) => h.workspace?.setTrust)],
     [settingsGet.name, bind(settingsGet, host, (h) => h.settings?.get)],
     [settingsSet.name, bind(settingsSet, host, (h) => h.settings?.set)],
-    [modelChat.name, bind(modelChat, host, (h) => h.model?.chat)],
+    [modelChat.name, bind(modelChat, host, (h) => h.model?.chat, 'ASTER-MODEL-UNAVAILABLE')],
+    [modelList.name, bind(modelList, host, (h) => h.model?.list, 'ASTER-MODEL-UNAVAILABLE')],
+    [agentSend.name, handleAgentSend],
+    [agentCancel.name, handleAgentCancel],
+    [agentApprove.name, handleApprove],
+    [agentSubscribeEvents.name, handleSubscribeEvents],
+    [agentUnsubscribeEvents.name, handleUnsubscribeEvents],
+    [agentRunStep.name, handleAgentRunStep],
+    [agentApplyDiff.name, handleAgentApplyDiff],
+    [agentRevertDiff.name, handleAgentRevertDiff],
+    [updateCheck.name, bind(updateCheck, host, (h) => h.update?.check)],
+    [updateStatus.name, bind(updateStatus, host, (h) => h.update?.status)],
+    [updateDownload.name, bind(updateDownload, host, (h) => h.update?.download)],
+    [updateInstall.name, bind(updateInstall, host, (h) => h.update?.install)],
   ]);
 }

@@ -93,7 +93,17 @@ async function handleInvocation(
 
   try {
     const outcome = await Promise.race([
-      handler(parsedRequest.data, { traceId, signal: controller.signal }).then((value) => ({
+      handler(parsedRequest.data, {
+        traceId,
+        signal: controller.signal,
+        // 事件订阅按发送端登记；只暴露最小 send/isDestroyed，不泄露 WebContents
+        sender: {
+          send: (channel: string, payload: unknown): void => {
+            if (!event.sender.isDestroyed()) event.sender.send(channel, payload);
+          },
+          isDestroyed: (): boolean => event.sender.isDestroyed(),
+        },
+      }).then((value) => ({
         kind: 'value' as const,
         value,
       })),

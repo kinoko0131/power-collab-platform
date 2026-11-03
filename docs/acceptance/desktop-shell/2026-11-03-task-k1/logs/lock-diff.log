@@ -1,0 +1,6 @@
+# tests.lock.json vs origin/main
+TESTS_LOCK_DIFF_LINES=0
+TESTS_LOCK_SHA=697242af7ebb3c90bfc80460c1359a626346c67f
+# pnpm-lock.yaml vs origin/main
+PNPM_LOCK_DIFF_LINES=0
+PNPM_LOCK_SHA=979d6c63c65bb2fa94ae86249d5bab29d0274d44

@@ -746,7 +746,65 @@
 
 ---
 
-## 28. ADR-021–025 与既有决策的关系
+## 28. ADR-027 外部依赖模式改按环境 `modes`，并纳入 `update-feed`
+
+**状态**：已定 ｜ 2026-11-03 ｜ Sam（@sam）
+
+**背景**：K3 第五轮复核（GREEN）发现 spec/30 自相矛盾：§2.2 的 `ExternalDependencyDescriptor` 无 `mode`/`modes` 字段，§2.3 却引用清单 `mode` 字段并要求"单依赖只允许一个 `mode`"。K3 实现（`535d0e9`）采用 `modes: {development, test, production, default}`，因为需同时满足"生产/default 均 real"与"裸开发可 mock"，单值 `mode` 表达不了。另一处：K8（`7e31f0b`）清单用 `kind: "update-feed"`，而 §2.1 闭集未登记该值。
+
+**决定**：
+
+1. spec/30 §2.2 以四键 `modes` 表替代单值 `mode`（四键齐全、`DepModeTable`），并补齐字段表；§2.3 第 4 级改为"清单提供按环境默认表，运行时按 `envName` 取值（`modes[envName] ?? modes.default`）"；硬性规则 2 改为"同依赖 `modes` 各键不得冲突，`production`/`default` 不得为 `mock`"；新增规则 5 终局规则：`production` 或 `default` 为 `mock` → `ASTER-DEP-MODE-ILLEGAL`，与来源无关（环境变量、企业策略、用户设置均不能豁免）。
+2. `DepKind` 闭集**纳入** `update-feed`，语义为"受签发布清单分发源"，允许的 `adapterRef` 仅 `@aster/desktop/updater`；与 `artifact-registry` 以"客户端自身版本 vs pnpm 依赖包"划界，禁止互相借用。K8 清单须将 `adapter` 改为 `adapterRef`、单值 `mode` 改为 `modes`（`development/test=mock`、`production/default=real`）。
+3. 明确"开发态回落 mock / 打包态缺清单 fail-closed"是**运行形态决定的环境差异**（`envName` 由 `isPackaged` 判定，打包态忽略 `ASTER_ENV`，不可判定按 production），不是同一规则的两种解释，也不构成 fail-open（新增 spec/30 §2.3.1 逐条论证）。
+
+**理由**：模式必须能同时表达"生产不得 mock"与"裸开发可 mock"，按环境表是唯一不会把约束写死进代码的方案；把 `update-feed` 归入 `artifact-registry` 会复用到错误的降级策略（更新源缺清单必须 fail-closed，而非回退离线镜像）。
+
+**影响面**：spec/30 §1.2、§2.1–§2.4、§3.2、§4.6、§7.1–§7.2、§8 规则 8；K8 清单条目的键名与 `modes` 结构；K3 `dependency-registry.ts` 的静态校验需补一条（见"残留风险"）。不改通道、事件模型与门禁阈值。
+
+**残留风险（本次未改代码）**：K3 当前只在解析后、且 `envName=production` 时检查 `mode === 'mock'`；对 `modes.default = 'mock'` 且 `modes.production = 'real'` 的清单不会在启动期静态拒绝。这与 §2.3 规则 5 的字面要求（`default` 为 `mock` 即非法）存在 1 处差额，需 K3 在清单加载处补静态校验（约 1 行），否则规格严于实现。
+
+**回滚方式**：将 spec/30 恢复 v0.1 并删除本 ADR；K3 无需改动（实现本就按 `modes`）。
+
+**关联**：spec/30 §2.1–§2.4、§3.2；spec/31（`updater` 条目登记）；K3 `535d0e9`、K8 `7e31f0b`；K3 复核（GREEN）规格矛盾项。
+
+---
+
+## 29. ADR-028 生产环境禁止公网模型主机，缺私有端点即拒绝
+
+**状态**：已定 ｜ 2026-11-03 ｜ Sam（@sam）
+
+**背景**：M1 模型网关最初把"端点配置的 host"直接当作出网白名单，等于任何用户可填的 `baseUrl` 都能成为出网点。用户明确要求数据不出公网：最终接入的是私有化部署的 DeepSeek（OpenAI 兼容）。此前"内置 `https://api.deepseek.com` 预设"的口径已撤回。
+
+**选项**
+
+| 选项 | 代价 |
+|---|---|
+| A 仅靠 UI 只读约束 | 改动小；渲染层被绕过（脚本/调试协议）即失效，不构成安全边界 |
+| B 主进程 host allowlist + fail-closed | 需新增 profile 与策略模块；生产缺配置时模型不可用（可用性下降） |
+| C 缺配置时回落云端 | 可用性最好；数据外流，违反前提，直接排除 |
+
+**决定**：选 B。
+
+1. **profile**：由 `app.isPackaged` 判定（打包态 = `production`，否则 `dev`），允许 `ASTER_MODEL_PROFILE` 显式覆盖（仅运维排障）。
+2. **生产**：只允许内网/回环/链路本地地址段（`127/8`、`10/8`、`172.16/12`、`192.168/16`、`169.254/16`、`::1`、`fc00::/7`）与管理员显式注入的域名白名单（`ASTER_MODEL_ALLOWED_HOSTS`）；`api.deepseek.com` 及任何公网主机一律拒绝，错误码 `ASTER-MODEL-EGRESS-DENIED`（既有码，落点为 `packages/contracts/src/errors.ts`）。
+3. **生产且没有任何可用私有端点**：`model.chat` 直接抛 `ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED`（新增码，503 语义、`retryable=false`、`recoverActions=['contact_admin']`），不回落云端、不回落任意默认值。
+4. **dev/test**：放行官方云端 `https://api.deepseek.com` 用于行为对齐验证；Key 不进仓库、不进日志。
+5. **UI**：`baseUrl` 改为只读，只展示两类值——开发态官方云端预设、部署注入的私有端点；不再允许用户自由填写任意地址。设置写入仍由主进程策略二次校验（UI 只读是纵深防御，不是唯一防线）。
+
+**理由**：数据不出公网是部署前提，必须在**唯一出网点**（`model-gateway`）的派发前判定，而不是依赖界面约束。云端只用于开发/验证阶段的行为对齐：SSE 帧格式、错误分类、计时器口径需要真实服务校准，但这些校准不进入生产路径。
+
+**反例：为何不能"缺配置时回落云端"**：回落会把"管理员忘了配私有端点"变成"静默把对话内容发往公网"，且故障表现为可用而非不可用，最难被发现；同时会让生产与 dev 的信任边界混同，任何一次配置漂移都直接变成数据外流。fail-closed 的代价是启动后模型不可用，但错误码明确指向"联系管理员"，可运维、可审计。
+
+**影响面**：`apps/desktop/src/main/host/model-egress.ts`（新增策略模块）、`model-host.ts`（profile、目录过滤、拒绝路径）、`main/index.ts`（注入 profile）、设置页 `baseUrl` 只读、`packages/contracts/src/errors.ts`（新增 1 码，总数 119→120）、管理员注入方式（域名白名单环境变量 + 部署预置端点记录）。不改通道、事件模型与门禁阈值。
+
+**回滚方式**：删除本 ADR 与 `model-egress.ts`，`model-host` 恢复"端点 host 即白名单"，并撤销新增错误码（总数回到 119）。
+
+**关联**：spec/14 §4.4、§7.3（网关唯一出网点）；spec/30（外部依赖模式）；ADR-006、ADR-025；M1 证据 `reports/merge/logs/model-egress-evidence.log`。
+
+---
+
+## 30. ADR-021–025 与既有决策的关系
 
 | 新 ADR | 与既有决策的关系 | 类型 | 理由 |
 |---|---|---|---|
@@ -755,15 +813,18 @@
 | ADR-023 | ADR-018 SOLO 任务级预授权 | **部分替代（边界收窄）** | 关键动作改为只接受 `once`；非关键动作保留预授权但每次校验 `argsHash` |
 | ADR-024 | ADR-002 进程权限边界、ADR-013、ADR-018 | 并存（新增能力）+ 收窄 | 子会话是父任务内的新实体，不改变父状态机；预授权不传递 |
 | ADR-025 | ADR-006 网关唯一出网点、14 文档 v0.1 §7.3 | **替代（职责重划分）** | 网关仍唯一出网，但重试职责移出；14 文档 v0.1 的网关重试条款作废 |
+| ADR-028 | ADR-006、ADR-025 | 并存（新增策略） | 网关仍是唯一出网点；生产新增 host allowlist 与缺配置即拒绝 |
 
 > 纪律：以上替代均不影响「默认拒绝」「不跨数据域回退」「密钥不出网关」三条底线；若将来需要放宽，必须新增 ADR 并同步修订 12/13/14 的对应章节。
 
 ---
 
-## 29. 版本与作者
+## 31. 版本与作者
 
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 首版 20 条架构决策记录 | Sam（@sam） |
 | v0.2 | 2026-11-03 | 新增 ADR-021（压缩事务化）、ADR-022（工具批次屏障）、ADR-023（审批 fail-closed）、ADR-024（子 agent 不继承权限）、ADR-025（重试上移）；新增第 27 节关系表 | Sam（@sam） |
 | v0.3 | 2026-11-03 | 新增 ADR-026（`ASTER-MODEL-STREAM-MALFORMED` 不可重试）；关系表与版本表顺延为第 28/29 节 | Sam（@sam） |
+| v0.4 | 2026-11-03 | 新增 ADR-027（外部依赖模式改按环境 `modes`、`update-feed` 纳入 `DepKind`）；ADR-026 后的关系表/版本表顺延为第 29/30 节 | Sam（@sam） |
+| v0.5 | 2026-11-03 | 新增 ADR-028（生产禁止公网模型主机、缺私有端点 fail-closed）；关系表/版本表顺延为第 30/31 节 | Sam（@sam） |

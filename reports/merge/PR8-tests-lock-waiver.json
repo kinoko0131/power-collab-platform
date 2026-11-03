@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "type": "ci-gate-waiver",
+  "author": "Sam (@sam)",
+  "createdAt": "2026-11-03T00:00:00Z",
+  "subject": {
+    "pr": 8,
+    "branch": "chore/integration-contracts",
+    "headSha": "c0a9ad498f0ebdf0973fd2cc55566fc517cc26cf",
+    "base": "main"
+  },
+  "waiver": {
+    "gate": "tests-lock --verify",
+    "decision": "用户明确授权例外合并（本次解除『CI 全绿才合并』约束）",
+    "reason": "tests-lock 红的构成为 main 既有历史欠账 8 条 M0 用例 + 本分支新增/变更 4 条。前者在 main 上已存在，后者是契约/preload 测试的正常增改，均非 PR #8 的功能缺陷。",
+    "scope": "仅限本次 PR #8 合并时点的 CI 判读；不影响任何后续门禁标准。",
+    "constraints": [
+      "不改 tests.lock.json",
+      "不改 CI 配置",
+      "不使用 --no-verify / 不绕过钩子",
+      "不使用 squash / rebase 合并"
+    ]
+  },
+  "evidence": {
+    "acceptanceVerdictPath": "docs/acceptance/B1-INT/2026-11-03-c0a9ad4/verdict.md",
+    "acceptanceConclusion": "GREEN",
+    "prCi": {
+      "runId": 41530931607,
+      "name": "quality-and-supply-chain",
+      "failedStep": "g0",
+      "failedCommand": "node scripts/gates/tests-lock.mjs --verify",
+      "locked": 23,
+      "checked": 32,
+      "testFiles": 22,
+      "drift": 12,
+      "note": "g0 其余子项（prettier / eslint / tsc node / tsc renderer / no-skip / secrets）均已通过；g1/coverage/e2e/build 因 g0 失败被跳过"
+    },
+    "mainBaseline": {
+      "runId": 41507845003,
+      "sha": "fd61e12fa158b3ca0bfef664bd552fde4964a441",
+      "branch": "main",
+      "failedStep": "g0",
+      "failedCommand": "node scripts/gates/tests-lock.mjs --verify",
+      "locked": 23,
+      "checked": 31,
+      "drift": 8,
+      "conclusion": "failure",
+      "note": "main 自身同样因 tests-lock 红，证明 8 条 M0 漂移为历史欠账而非 PR #8 引入"
+    },
+    "preMergeLocalRun": {
+      "worktree": "/tmp/merge-int",
+      "head": "c0a9ad4",
+      "installFrozenLockfileExit": 0,
+      "g0Exit": 1,
+      "g1Exit": 0,
+      "g1TestFiles": 13,
+      "g1Tests": 162,
+      "coverageExit": 0,
+      "coverageLines": 95.99,
+      "coverageBranches": 85.61,
+      "coverageFunctions": 94.31,
+      "coverageStatements": 95.99,
+      "ipcLedgerExit": 0,
+      "ipcLedgerChannels": 16,
+      "ipcLedgerDiff": 0,
+      "testsLockVerifyExit": 1,
+      "testsLockDrift": 12
+    }
+  },
+  "drift": [
+    {
+      "path": "apps/desktop/src/main/ipc/handlers.test.ts",
+      "reason": "changed",
+      "origin": "branch"
+    },
+    {
+      "path": "apps/desktop/src/main/ipc/host-channels.test.ts",
+      "reason": "new",
+      "origin": "branch"
+    },
+    {
+      "path": "apps/desktop/src/preload/api.test.ts",
+      "reason": "changed",
+      "origin": "branch"
+    },
+    {
+      "path": "packages/contracts/test/contracts.test.ts",
+      "reason": "changed",
+      "origin": "branch"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts",
+      "reason": "new",
+      "origin": "m0-historical"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts",
+      "reason": "new",
+      "origin": "m0-historical"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts",
+      "reason": "new",
+      "origin": "m0-historical"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts",
+      "reason": "new",
+      "origin": "m0-historical"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts",
+      "reason": "new",
+      "origin": "m0-historical"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts",
+      "reason": "new",
+      "origin": "m0-historical"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts",
+      "reason": "new",
+      "origin": "m0-historical"
+    },
+    {
+      "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts",
+      "reason": "new",
+      "origin": "m0-historical"
+    }
+  ],
+  "driftBreakdown": {
+    "m0Historical": 8,
+    "branchNew": 4,
+    "total": 12
+  },
+  "commitment": "tests-lock 统一重签在四线合并（#8 → #5 → #7 → #6）完成后由验收方一次性执行；本次合并不签署、不修改锁文件。注意 #7 的锁本身另有 5 条陈旧哈希，不能依赖 #7 收尾，必须在全量合并树上重签。",
+  "notChanged": [
+    "tests.lock.json",
+    ".github/workflows CI 配置",
+    "pnpm-lock.yaml"
+  ],
+  "placement": "因 main 直接提交被 scripts/git-hooks/pre-commit 拦截（禁止非合并提交），本留痕以 PR #8 评论发布，并在本地 reports/merge/ 留存，随后续统一重签 PR 一并提交。"
+}

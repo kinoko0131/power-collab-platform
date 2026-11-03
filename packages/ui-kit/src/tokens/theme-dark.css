@@ -34,6 +34,18 @@
   --pn-color-brand-text-light: #2a5c96; /* 兼容位：§8 的表仍写浅色值 */
   --pn-color-brand-line: #8fb3da;
 
+  /* ---------- 品牌标记色：图形资产固定，只调整可读变体 ---------- */
+  /* deep 在深色卡片上仅 1.63:1，只允许放在浅色底板（图标/登录页）内；
+     primary 与 light 在此主题改用深色底可读值，实测标注在括号内。 */
+  --pn-brand-deep: #05427e; /* 深色卡片 1.63:1 —— 仅浅色底板 */
+  --pn-brand-primary: #47a0d9; /* 深色卡片 5.70:1 */
+  --pn-brand-light: #8fb3da; /* 深色卡片 7.52:1 */
+  --pn-brand-leaf: #a0c548; /* 深色卡片 8.25:1 */
+  --pn-brand-surface: #eaf3fb; /* 底板固定浅色，保证标记不变形不改色 */
+  --pn-brand-line: #47a0d933;
+  --pn-brand-gradient-start: #2e89c9;
+  --pn-brand-gradient-end: #05427e;
+
   /* ---------- 语义色（提亮降饱和，不用浅色值直接填充） ---------- */
   --pn-color-success: #77be93; /* 卡片 7.47:1 */
   --pn-color-success-hover: #8fcfa8;
@@ -151,6 +163,15 @@
     --pn-color-brand-text: #8fb3da;
     --pn-color-brand-text-light: #2a5c96;
     --pn-color-brand-line: #8fb3da;
+
+    --pn-brand-deep: #05427e;
+    --pn-brand-primary: #47a0d9;
+    --pn-brand-light: #8fb3da;
+    --pn-brand-leaf: #a0c548;
+    --pn-brand-surface: #eaf3fb;
+    --pn-brand-line: #47a0d933;
+    --pn-brand-gradient-start: #2e89c9;
+    --pn-brand-gradient-end: #05427e;
 
     --pn-color-success: #77be93;
     --pn-color-success-hover: #8fcfa8;

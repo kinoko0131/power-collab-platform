@@ -51,6 +51,9 @@ const IPC_ERROR_CODES = [
 
 const AGENT_ERROR_CODES = ['ASTER-AGENT-UNAVAILABLE', 'ASTER-AGENT-SEQ-INVALID'] as const;
 
+/** K1 会话通道：真实存储由 K3 服务层注入，未装配时必须返回可区分的不可用码 */
+const SESSION_ERROR_CODES = ['ASTER-SESSION-NOT-FOUND', 'ASTER-SESSION-UNAVAILABLE'] as const;
+
 /** 任务状态机、配额、计划、取消与待办（M2） */
 const TASK_ERROR_CODES = [
   'ASTER-TASK-STATE-INVALID',
@@ -78,6 +81,8 @@ const WORKSPACE_ERROR_CODES = [
   'ASTER-WORKSPACE-UNTRUSTED',
   'ASTER-WORKSPACE-EXISTS',
   'ASTER-WORKSPACE-STORE-CORRUPT',
+  // K1：原生目录选择器由主进程外壳注入，测试/无窗口环境未注入时使用
+  'ASTER-WORKSPACE-PICKER-UNAVAILABLE',
 ] as const;
 
 /**
@@ -143,6 +148,10 @@ const MODEL_ERROR_CODES = [
   'ASTER-MODEL-ENDPOINT-UNKNOWN',
   'ASTER-MODEL-CASSETTE-MISS',
   'ASTER-MODEL-TOKEN-DRIFT',
+  // K1：M3 未合入前的宿主级不可用码，禁止用 UNIMPLEMENTED 伪装
+  'ASTER-MODEL-UNAVAILABLE',
+  // M1：生产 profile 缺少私有端点时必须拒绝（fail-closed，不回落云端）
+  'ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED',
   'ASTER-DEP-CREDENTIAL-MISSING',
   // spec/30 §2.4 统一错误码表：5 个 ASTER-DEP-* 必须集中登记，禁止各模块自造
   'ASTER-DEP-CONTRACT-MISMATCH',
@@ -160,7 +169,7 @@ const MODEL_ERROR_CODES = [
 const SETTINGS_ERROR_CODES = [
   'ASTER-SETTINGS-INVALID',
   'ASTER-SETTINGS-STORE',
-  // K1 权威契约：设置存储端口未注入时使用，与 UNIMPLEMENTED 区分
+  // 设置存储端口未注入时使用，与 UNIMPLEMENTED 区分（K1/K3 共用同一码）
   'ASTER-SETTINGS-UNAVAILABLE',
   'ASTER-SECRET-UNAVAILABLE',
   'ASTER-SECRET-DECRYPT',
@@ -190,10 +199,35 @@ const AUTH_ERROR_CODES = [
 
 const ORG_ERROR_CODES = ['ORG-3001', 'ORG-3002', 'ORG-3003', 'ORG-3004'] as const;
 
+/**
+ * 客户端更新（spec/29 §11）。错误码与界面恢复动作一一对应：
+ * 签名/重放/降级属于"拒绝信任"，不可重试；网络/磁盘可重试或走人工。
+ */
+const UPDATE_ERROR_CODES = [
+  'ASTER-UPD-NETWORK',
+  'ASTER-UPD-CHANNEL-MISMATCH',
+  'ASTER-UPD-MANIFEST-STALE',
+  'ASTER-UPD-SIGNATURE-INVALID',
+  'ASTER-UPD-INTEGRITY',
+  'ASTER-UPD-DOWNGRADE-BLOCKED',
+  'ASTER-UPD-KEY-UNKNOWN',
+  'ASTER-UPD-DISK-FULL',
+  'ASTER-UPD-BUSY',
+  'ASTER-UPD-NOT-READY',
+  'ASTER-UPD-INSTALL-READONLY',
+  'ASTER-UPD-INSTALL-DENIED',
+  'ASTER-UPD-INSTALL-FAILED',
+  'ASTER-UPD-REVOKED',
+  'ASTER-UPD-ROLLBACK-SUGGESTED',
+  'ASTER-UPD-SECRET-CHECK',
+  'ASTER-UPD-INTERNAL',
+] as const;
+
 export const ERROR_CODES = [
   ...CORE_ERROR_CODES,
   ...IPC_ERROR_CODES,
   ...AGENT_ERROR_CODES,
+  ...SESSION_ERROR_CODES,
   ...TASK_ERROR_CODES,
   ...TOOL_ERROR_CODES,
   ...WORKSPACE_ERROR_CODES,
@@ -205,6 +239,7 @@ export const ERROR_CODES = [
   ...SETTINGS_ERROR_CODES,
   ...AUTH_ERROR_CODES,
   ...ORG_ERROR_CODES,
+  ...UPDATE_ERROR_CODES,
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -271,6 +306,17 @@ const AGENT_ERROR_META = [
   ],
 ] as const satisfies readonly ErrorMetaRow[];
 
+const SESSION_ERROR_META = [
+  ['ASTER-SESSION-NOT-FOUND', '会话不存在或已删除', false, ['manual_takeover'], false],
+  [
+    'ASTER-SESSION-UNAVAILABLE',
+    '会话存储服务尚未装配（K3 合入前）',
+    false,
+    ['contact_admin'],
+    true,
+  ],
+] as const satisfies readonly ErrorMetaRow[];
+
 const TASK_ERROR_META = [
   [
     'ASTER-TASK-STATE-INVALID',
@@ -306,6 +352,13 @@ const WORKSPACE_ERROR_META = [
     '最近项目记录损坏，已降级为空列表',
     false,
     ['copy_diagnostics'],
+    true,
+  ],
+  [
+    'ASTER-WORKSPACE-PICKER-UNAVAILABLE',
+    '目录选择器不可用（主进程未注入）',
+    false,
+    ['manual_takeover'],
     true,
   ],
 ] as const satisfies readonly ErrorMetaRow[];
@@ -371,6 +424,22 @@ const MODEL_ERROR_META = [
   ['ASTER-MODEL-ENDPOINT-UNKNOWN', '模型端点未登记', false, ['open_settings'], false],
   ['ASTER-MODEL-CASSETTE-MISS', '录制回放缺少对应磁带', false, ['copy_diagnostics'], true],
   ['ASTER-MODEL-TOKEN-DRIFT', 'token 计数与估算漂移超阈', true, ['retry_step'], false],
+  // K1：M3 合入前模型网关未装配；与 UNIMPLEMENTED 区分，前端可展示"暂不可用"
+  [
+    'ASTER-MODEL-UNAVAILABLE',
+    '模型网关尚未装配（M3 合入前不可用）',
+    false,
+    ['contact_admin'],
+    true,
+  ],
+  // M1：生产 profile 未注入私有模型端点时必须拒绝，不得回落云端
+  [
+    'ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED',
+    '生产环境未配置私有模型端点',
+    false,
+    ['contact_admin'],
+    true,
+  ],
   ['ASTER-DEP-CREDENTIAL-MISSING', '缺少依赖所需的凭证', false, ['reconfigure_key'], true],
   [
     'ASTER-DEP-CONTRACT-MISMATCH',
@@ -442,11 +511,57 @@ const ORG_ERROR_META = [
   ['ORG-3004', '组织同步权限不足', false, ['contact_admin'], false],
 ] as const satisfies readonly ErrorMetaRow[];
 
+/** spec/29 §11 客户端更新错误元数据 */
+const UPDATE_ERROR_META = [
+  ['ASTER-UPD-NETWORK', '更新源不可达或下载中断', true, ['retry'], true],
+  ['ASTER-UPD-CHANNEL-MISMATCH', '更新包与当前通道不匹配', false, ['copy_diagnostics'], true],
+  [
+    'ASTER-UPD-MANIFEST-STALE',
+    '更新清单序号不递增，疑似重放',
+    false,
+    ['copy_diagnostics', 'contact_admin'],
+    true,
+  ],
+  [
+    'ASTER-UPD-SIGNATURE-INVALID',
+    '更新清单签名校验失败',
+    false,
+    ['copy_diagnostics', 'contact_admin'],
+    true,
+  ],
+  ['ASTER-UPD-INTEGRITY', '更新包哈希与大小校验失败', false, ['retry'], true],
+  ['ASTER-UPD-DOWNGRADE-BLOCKED', '拒绝安装低于当前版本的包', false, ['copy_diagnostics'], true],
+  ['ASTER-UPD-KEY-UNKNOWN', '更新清单使用了未受信任的密钥', false, ['contact_admin'], true],
+  ['ASTER-UPD-DISK-FULL', '磁盘可用空间不足，无法安全更新', true, ['retry'], false],
+  ['ASTER-UPD-BUSY', '已有更新任务在进行', true, ['retry'], false],
+  ['ASTER-UPD-NOT-READY', '更新包尚未下载或校验', true, ['retry_step'], false],
+  [
+    'ASTER-UPD-INSTALL-READONLY',
+    '安装目录不可写，已切换为手动安装',
+    false,
+    ['manual_takeover'],
+    false,
+  ],
+  ['ASTER-UPD-INSTALL-DENIED', '设备策略禁止自更新，请联系管理员', false, ['contact_admin'], false],
+  ['ASTER-UPD-INSTALL-FAILED', '更新安装失败', true, ['retry', 'manual_takeover'], true],
+  ['ASTER-UPD-REVOKED', '该版本已被发布方撤销', false, ['retry'], true],
+  ['ASTER-UPD-ROLLBACK-SUGGESTED', '连续启动失败，可回滚到上一版本', true, ['rollback'], true],
+  [
+    'ASTER-UPD-SECRET-CHECK',
+    '更新后密钥不可用，请立即联系管理员',
+    false,
+    ['contact_admin', 'copy_diagnostics'],
+    true,
+  ],
+  ['ASTER-UPD-INTERNAL', '更新流程内部错误', false, ['copy_diagnostics'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
 /** 与 `ERROR_CODES` 的分组顺序一一对应，便于逐域核对 */
 const ERROR_META = [
   ...CORE_ERROR_META,
   ...IPC_ERROR_META,
   ...AGENT_ERROR_META,
+  ...SESSION_ERROR_META,
   ...TASK_ERROR_META,
   ...TOOL_ERROR_META,
   ...WORKSPACE_ERROR_META,
@@ -458,6 +573,7 @@ const ERROR_META = [
   ...SETTINGS_ERROR_META,
   ...AUTH_ERROR_META,
   ...ORG_ERROR_META,
+  ...UPDATE_ERROR_META,
 ] as const;
 
 /**

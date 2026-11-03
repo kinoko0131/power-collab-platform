@@ -14,6 +14,7 @@ import {
   AuthService,
   CALLBACK_REDIRECT_URI_ENV,
   DependencyRegistry,
+  DomainError,
   resolveIdentityDependency,
   systemClock,
 } from '../services/auth/index.js';
@@ -131,6 +132,85 @@ describe('M1 AuthService 装配', () => {
     const logout = await runtime.host.logout?.({ traceId: createTraceId() }, signal);
     expect(logoutSpy).toHaveBeenCalledTimes(1);
     expect(logout).toEqual({ ok: true });
+  });
+
+  it('auth.login.cancel 无进行中登录时幂等返回成功且不改状态', async () => {
+    const { runtime } = await buildRuntime();
+    const signal = new AbortController().signal;
+    expect(runtime.host.cancelLogin).toBeTypeOf('function');
+
+    expect(await runtime.host.cancelLogin?.({ traceId: createTraceId() }, signal)).toEqual({
+      ok: true,
+    });
+    // 第二次调用仍成功，不产生副作用
+    expect(await runtime.host.cancelLogin?.({ traceId: createTraceId() }, signal)).toEqual({
+      ok: true,
+    });
+    expect(runtime.sessions.currentSession()).toBeNull();
+  });
+
+  it('auth.login.cancel 中断进行中的登录：login 以 AUTH-2005 收尾且不建立会话', async () => {
+    const { runtime } = await buildRuntime();
+    const traceId = createTraceId();
+    const signal = new AbortController().signal;
+    let loginSignal: AbortSignal | undefined;
+
+    // 模拟真实设备码等待：只在收到中断信号时结束
+    vi.spyOn(runtime.authService, 'login').mockImplementation(async (options) => {
+      loginSignal = options.signal;
+      await new Promise<never>((_resolve, reject) => {
+        if (options.signal?.aborted === true) {
+          reject(new DomainError('AUTH-2005'));
+          return;
+        }
+        options.signal?.addEventListener(
+          'abort',
+          () => reject(new DomainError('AUTH-2005')),
+          { once: true },
+        );
+      });
+      throw new Error('unreachable');
+    });
+
+    const handlers = createIpcHandlers({
+      version: '0.1.0',
+      buildId: 'test-build',
+      startedAt: 0,
+      agent: {
+        snapshot: () => ({ state: 'ready', restarts: 0, lastHeartbeatAt: 0 }),
+      } as unknown as AgentSupervisor,
+      host: { auth: runtime.host },
+    });
+    const cancelHandler = handlers.get('aster.v1.auth.login.cancel');
+    expect(cancelHandler).toBeDefined();
+
+    const login = runtime.host.login?.({ traceId }, signal);
+    // 提前挂接拒收处理器，避免取消瞬间产生未处理拒绝
+    const outcome = login?.then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(await cancelHandler?.({ traceId }, { traceId, signal })).toEqual({ ok: true });
+    const error = await outcome;
+    expect(error).toMatchObject({ code: 'AUTH-2005' });
+    expect(loginSignal?.aborted).toBe(true);
+    expect(runtime.sessions.currentSession()).toBeNull();
+  });
+
+  it('auth.startupState 只读映射启动恢复状态机', async () => {
+    const { runtime } = await buildRuntime();
+    const signal = new AbortController().signal;
+    expect(runtime.startupAuth.state()).toBe('idle');
+    expect(await runtime.host.startupState?.({ traceId: createTraceId() }, signal)).toEqual({
+      state: 'idle',
+    });
+
+    vi.spyOn(runtime.authService, 'restore').mockResolvedValue({ status: 'offline' });
+    await expect(runtime.startupAuth.restore()).resolves.toBe('offline');
+    expect(await runtime.host.startupState?.({ traceId: createTraceId() }, signal)).toEqual({
+      state: 'offline',
+    });
   });
 });
 

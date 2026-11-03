@@ -1,0 +1,6 @@
+{
+  "manifestDelayMs": 0,
+  "artifactDelayMs": 0,
+  "chunkSizeBytes": 64,
+  "chunkDelayMs": 0
+}

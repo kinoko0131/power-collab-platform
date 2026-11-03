@@ -1,0 +1,21 @@
+[evidence-verify] 警告：reqs 为空：按 REQ-EXEMPT 豁免记录放行（M0 无对应 F 编号）
+[evidence-verify] 警告：cases[1].gate 不在枚举 G1–G4 内："EV-MODEL"
+[evidence-verify] 警告：cases[2].gate 不在枚举 G1–G4 内："EV-MODEL"
+[evidence-verify] 警告：cases[3].gate 不在枚举 G1–G4 内："EV-AUTH"
+[evidence-verify] 警告：signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名
+{
+  "ok": true,
+  "errors": [],
+  "warnings": [
+    "reqs 为空：按 REQ-EXEMPT 豁免记录放行（M0 无对应 F 编号）",
+    "cases[1].gate 不在枚举 G1–G4 内：\"EV-MODEL\"",
+    "cases[2].gate 不在枚举 G1–G4 内：\"EV-MODEL\"",
+    "cases[3].gate 不在枚举 G1–G4 内：\"EV-AUTH\"",
+    "signoff.acceptance 为 null：status=PENDING-ACCEPTANCE 尚未验收，按 spec/33 §5.2 不得伪造验收签名"
+  ],
+  "checked": {
+    "artifacts": 12,
+    "gates": 9,
+    "cases": 4
+  }
+}

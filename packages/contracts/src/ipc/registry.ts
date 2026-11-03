@@ -7,9 +7,26 @@
 import { z, type ZodTypeAny } from 'zod';
 import { AppErrorSchema } from '../errors.js';
 import type { IpcResult } from '../result.js';
-import { agentPing } from './agent.js';
+import {
+  agentApplyDiff,
+  agentApprove,
+  agentCancel,
+  agentPing,
+  agentRevertDiff,
+  agentRunStep,
+  agentSend,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
+} from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
-import { authLogin, authLogout, authMe } from './auth.js';
+import {
+  authLogin,
+  authLoginCancel,
+  authLogout,
+  authMe,
+  authStartupState,
+} from './auth.js';
+import { projectList, sessionCreate, sessionList, sessionLoad, sessionRename } from './product.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
   fsReadDir,
@@ -18,17 +35,20 @@ import {
   fsUnwatch,
   fsWatch,
   modelChat,
+  modelList,
   settingsGet,
   settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
+  workspacePickFolder,
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
+import { updateCheck, updateDownload, updateInstall, updateStatus } from './update.js';
 
 /**
- * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model。
+ * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model → K8 update。
  * 数组内只允许标识符，注释必须放在数组外：`gate:ipc-ledger` 按顶层逗号切分，
  * 行内注释会被当作无法解析的通道定义。
  */
@@ -39,11 +59,19 @@ export const IPC_CHANNELS = [
   authLogin,
   authLogout,
   authMe,
+  authLoginCancel,
+  authStartupState,
+  projectList,
+  sessionList,
+  sessionCreate,
+  sessionRename,
+  sessionLoad,
   workspaceOpen,
   workspaceCreate,
   workspaceListRecent,
   workspaceRemoveRecent,
   workspaceSetTrust,
+  workspacePickFolder,
   fsReadDir,
   fsReadFile,
   fsSave,
@@ -52,6 +80,19 @@ export const IPC_CHANNELS = [
   settingsGet,
   settingsSet,
   modelChat,
+  modelList,
+  agentSend,
+  agentCancel,
+  agentApprove,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
+  agentRunStep,
+  agentApplyDiff,
+  agentRevertDiff,
+  updateCheck,
+  updateStatus,
+  updateDownload,
+  updateInstall,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

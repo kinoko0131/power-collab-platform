@@ -1,20 +1,33 @@
 /**
- * preload 暴露面契约：window.aster 只有这些显式方法，禁止泛化 invoke。
- * 类型由通道 schema 推导，避免手写重复类型（spec/11 §3.4）。
- *
- * M1 workspace/file 与 M3 settings/model 通道在此一并声明；
- * 新增通道必须先在 registry.ts 登记，再落到这里与 preload 实现。
+ * preload 暴露面契约：window.aster = { v1: ... }，v1 下只有这些显式方法，禁止泛化 invoke。
+ * 类型由通道 schema 推导，且方法路径必须与 registry 中登记的通道名严格一一对应
+ * （`aster.v1.<domain>.<method>` → `<domain>.<method>`）；由文件末尾的类型断言在编译期兜底，
+ * 任何新增通道忘记落 preload 都会直接编译失败（spec/11 §3.4）。
  *
  * 作者：Sam（@sam）
  */
 import type { z } from 'zod';
 import type { IpcResult } from '../result.js';
+import type { AgentPushEvent } from '../events.js';
+import type { IPC_CHANNELS } from './registry.js';
+import type {
+  agentApplyDiff,
+  agentApprove,
+  agentCancel,
+  agentRevertDiff,
+  agentRunStep,
+  agentSend,
+  agentUnsubscribeEvents,
+} from './agent.js';
 import type { AgentPingResult } from './agent-ping-schema.js';
 import type { AppHealth, AppVersion } from './app.js';
-import type { AuthLoginResult, AuthMeResult } from './auth.js';
+import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js';
+import type { sessionCreate, sessionLoad, sessionRename } from './product.js';
+import type { StepOutcome, TaskView } from './task-view.js';
 import type {
   DirectoryPageResult,
   ModelChatResult,
+  ModelListResult,
   OpenedTextFileResult,
   RecentProjectsResult,
   SavedTextFileResult,
@@ -23,6 +36,7 @@ import type {
   WatchSubscriptionResult,
   WorkspaceCreateResult,
   WorkspaceOpenResult,
+  WorkspacePickFolderResult,
   WorkspaceSetTrustResult,
   fsReadDir,
   fsReadFile,
@@ -37,6 +51,13 @@ import type {
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
+import type {
+  UpdateActionResult,
+  UpdateInstallResult,
+  UpdateStatus,
+  updateCheck,
+  updateInstall,
+} from './update.js';
 
 export interface AgentPingInput {
   readonly taskId?: string;
@@ -48,18 +69,58 @@ type RequestInput<C extends { readonly request: z.ZodTypeAny }> = Omit<
   'traceId'
 >;
 
+/**
+ * `window.aster.v1` 的全部暴露面。键路径必须与契约通道路径完全一致：
+ * `agent.subscribeEvents` / `agent.unsubscribeEvents` 直接对应同名通道，
+ * 不再额外提供 `onEvent` 之类的别名（别名会让“少暴露一个通道”重新变成静默错误）。
+ */
 export interface PreloadApi {
   readonly app: {
     getVersion(): Promise<IpcResult<AppVersion>>;
     health(): Promise<IpcResult<AppHealth>>;
   };
+  readonly project: {
+    list(): Promise<IpcResult<{ projects: import('./product.js').ProjectSummary[] }>>;
+  };
+  readonly session: {
+    list(): Promise<IpcResult<{ sessions: import('./product.js').SessionSummary[] }>>;
+    load(input: RequestInput<typeof sessionLoad>): Promise<IpcResult<TaskView>>;
+    create(input?: RequestInput<typeof sessionCreate>): Promise<
+      IpcResult<{
+        sessionId: string;
+        state: import('./product.js').SessionInitialState;
+      }>
+    >;
+    rename(
+      input: RequestInput<typeof sessionRename>,
+    ): Promise<IpcResult<{ sessionId: string; name: string }>>;
+  };
   readonly agent: {
     ping(input?: AgentPingInput): Promise<IpcResult<AgentPingResult>>;
+    send(input: RequestInput<typeof agentSend>): Promise<IpcResult<{ turnId: string }>>;
+    cancel(input: RequestInput<typeof agentCancel>): Promise<IpcResult<{ cancelled: boolean }>>;
+    approve(
+      input: RequestInput<typeof agentApprove>,
+    ): Promise<IpcResult<{ ok: true; expiresAt: number }>>;
+    /** 订阅主进程事件投影（aster.v1.agent.events）。返回取消函数。 */
+    subscribeEvents(listener: (event: AgentPushEvent) => void): () => void;
+    unsubscribeEvents(
+      input: RequestInput<typeof agentUnsubscribeEvents>,
+    ): Promise<IpcResult<{ ok: true }>>;
+    runStep(input: RequestInput<typeof agentRunStep>): Promise<IpcResult<StepOutcome>>;
+    applyDiff(input: RequestInput<typeof agentApplyDiff>): Promise<IpcResult<{ ok: true }>>;
+    revertDiff(input: RequestInput<typeof agentRevertDiff>): Promise<IpcResult<{ ok: true }>>;
   };
   readonly auth: {
-    login(): Promise<IpcResult<AuthLoginResult>>;
+    /** 阻塞式登录；`login.cancel()` 中断进行中的设备码轮询 */
+    login: {
+      (): Promise<IpcResult<AuthLoginResult>>;
+      cancel(): Promise<IpcResult<{ ok: true }>>;
+    };
     logout(): Promise<IpcResult<{ ok: true }>>;
     me(): Promise<IpcResult<AuthMeResult>>;
+    /** 只读启动恢复状态；不触发网络探测 */
+    startupState(): Promise<IpcResult<{ state: AuthStartupState }>>;
   };
   readonly workspace: {
     open(input: RequestInput<typeof workspaceOpen>): Promise<IpcResult<WorkspaceOpenResult>>;
@@ -73,6 +134,7 @@ export interface PreloadApi {
     setTrust(
       input: RequestInput<typeof workspaceSetTrust>,
     ): Promise<IpcResult<WorkspaceSetTrustResult>>;
+    pickFolder(): Promise<IpcResult<WorkspacePickFolderResult>>;
   };
   readonly fs: {
     readDir(input: RequestInput<typeof fsReadDir>): Promise<IpcResult<DirectoryPageResult>>;
@@ -87,5 +149,44 @@ export interface PreloadApi {
   };
   readonly model: {
     chat(input: RequestInput<typeof modelChat>): Promise<IpcResult<ModelChatResult>>;
+    list(): Promise<IpcResult<ModelListResult>>;
+  };
+  readonly update: {
+    check(input?: RequestInput<typeof updateCheck>): Promise<IpcResult<UpdateStatus>>;
+    status(): Promise<IpcResult<UpdateStatus>>;
+    download(): Promise<IpcResult<UpdateActionResult>>;
+    install(input?: RequestInput<typeof updateInstall>): Promise<IpcResult<UpdateInstallResult>>;
   };
 }
+
+/** contextBridge 上 `window.aster` 的完整形状；渲染进程与 preload 共用这一份类型。 */
+export interface AsterBridge {
+  readonly v1: PreloadApi;
+}
+
+/** 从通道名 `aster.v1.<domain>.<method>` 中剥出 `<domain>.<method>` */
+type StripPrefix<N extends string> = N extends `aster.v1.${infer Path}` ? Path : never;
+type ChannelPath = StripPrefix<(typeof IPC_CHANNELS)[number]['name']>;
+
+/**
+ * 递归收集 PreloadApi 的可调用路径：
+ * 普通方法产出 `<namespace>.<method>`；可调用且带子方法的对象（如 `auth.login.cancel`）
+ * 同时产出自身路径与子路径，保证通道名可以是一对一的一一映射。
+ */
+type JoinPath<P extends string, K extends string> = P extends '' ? K : `${P}.${K}`;
+type ApiPathOf<T, P extends string = ''> =
+  | (T extends (...args: never[]) => unknown ? P : never)
+  | (T extends object
+      ? {
+          [K in keyof T & string]: ApiPathOf<T[K], JoinPath<P, K>>;
+        }[keyof T & string]
+      : never);
+type ApiPath = ApiPathOf<PreloadApi>;
+
+type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+/**
+ * 编译期守卫：preload 暴露面与 IPC_CHANNELS 必须双向相等。
+ * 少暴露一个通道、或多加一个未登记方法，这里的赋值都会报类型错误。
+ */
+export const BRIDGE_PATHS_ALIGNED: SameKeys<ApiPath, ChannelPath> = true;

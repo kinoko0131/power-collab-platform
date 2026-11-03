@@ -1,0 +1,347 @@
+/**
+ * 工作模式渲染层契约类型。
+ *
+ * 这些类型只描述「界面需要什么」，不是运行时真相：运行时状态以 spec/12 §3.1
+ * 的 Session/Task 状态为准，W-* 仅由 `toWorkState` 投影（spec/37 §3.1、PBC A-01）。
+ * K1 尚未落地的通道（aster.v1.project/session/agent）在此只给出消费侧契约；
+ * 运行时通过 `getAsterV1()` 探测，缺失时一律返回 ASTER-IPC-UNIMPLEMENTED。
+ *
+ * 作者：Sam（@sam）
+ */
+
+export type PageId =
+  | 'workbench'
+  | 'chat'
+  | 'plugins'
+  | 'automations'
+  | 'templates'
+  | 'artifacts'
+  | 'diff'
+  | 'terminal'
+  | 'settings';
+
+/** 六个界面状态：只做投影，禁止写入 tasks.status（spec/37 §3.1） */
+export type WorkState = 'W-DRAFT' | 'W-PLAN' | 'W-RUN' | 'W-GATE' | 'W-HOLD' | 'W-SETTLED';
+
+/** 运行时状态闭集（spec/12 §3.1，11 个） */
+export type RuntimeStatus =
+  | 'created'
+  | 'planning'
+  | 'awaiting_plan_approval'
+  | 'executing'
+  | 'awaiting_tool_approval'
+  | 'reviewing_diff'
+  | 'paused'
+  | 'recovering'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export type RiskLevel = 'R0' | 'R1' | 'R2' | 'R3';
+/** 审批作用域只有 once | task；不开放 project（spec/12 §5.4、D-37-02） */
+export type ApprovalScope = 'once' | 'task';
+export type ApprovalDecision = 'allowed' | 'denied';
+export type StepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+export type ToolStatus = 'running' | 'success' | 'failed' | 'denied' | 'not_executed';
+export type DiffLineKind = 'context' | 'add' | 'del';
+export type HunkDecision = 'pending' | 'accepted' | 'rejected';
+
+/** 权限三档：只在发送时随请求下传，不改变运行时策略 */
+export type PermissionMode = 'full' | 'standard' | 'readonly';
+
+export interface UiError {
+  readonly code: string;
+  readonly message: string;
+  readonly recoverAction: string;
+}
+
+export interface ChatMessage {
+  readonly id: string;
+  readonly role: 'user' | 'assistant' | 'system';
+  readonly text: string;
+  readonly at: number;
+  /** 流式文本渐入：只影响呈现，不代表运行时仍在生成 */
+  readonly streaming?: boolean;
+}
+
+export interface ActivityLine {
+  readonly id: string;
+  readonly kind: 'step' | 'tool' | 'note' | 'approval';
+  readonly text: string;
+  readonly at: number;
+  readonly status: ToolStatus | 'note';
+}
+
+export interface PlanStep {
+  readonly stepId: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly target: string;
+  readonly risk: RiskLevel;
+  readonly acceptance: string;
+  readonly status: StepStatus;
+  /** 该步骤是否需要 L0 决策（审批 / diff 应用） */
+  readonly gate: 'none' | 'approval' | 'diff';
+}
+
+export interface Plan {
+  readonly planId: string;
+  readonly taskId: string;
+  readonly goal: string;
+  readonly riskSummary: string;
+  readonly steps: readonly PlanStep[];
+  readonly createdAt: number;
+}
+
+export interface ApprovalPreview {
+  readonly command?: string;
+  readonly paths?: readonly string[];
+  readonly domains?: readonly string[];
+}
+
+export interface ApprovalRequest {
+  readonly approvalRequestId: string;
+  readonly taskId: string;
+  readonly stepId: string;
+  readonly callId: string;
+  readonly tool: string;
+  readonly risk: RiskLevel;
+  readonly summary: string;
+  readonly preview: ApprovalPreview;
+  readonly policySource: 'user' | 'enterprise';
+  /** R1 应用与白名单 R2 才允许任务级预授权（D-37-02） */
+  readonly allowTaskScope: boolean;
+  readonly askedAt: number;
+  /** 300s 等待窗口，由 approval.asked 一次性给出（spec/12 §5.6） */
+  readonly expiresAt: number;
+}
+
+export interface ApprovalRecord {
+  readonly approvalRequestId: string;
+  readonly decision: ApprovalDecision;
+  readonly scope: ApprovalScope;
+  readonly reason: 'user' | 'timeout' | 'policy';
+  readonly at: number;
+}
+
+/** 任务级预授权：30 分钟、可撤销、不跨任务继承（D-37-02） */
+export interface PreauthGrant {
+  readonly tool: string;
+  readonly risk: RiskLevel;
+  readonly grantedAt: number;
+  readonly expiresAt: number;
+}
+
+export interface DiffLine {
+  readonly kind: DiffLineKind;
+  readonly oldLine: number | null;
+  readonly newLine: number | null;
+  readonly text: string;
+}
+
+export interface DiffHunk {
+  readonly hunkId: string;
+  readonly header: string;
+  readonly lines: readonly DiffLine[];
+  readonly decision: HunkDecision;
+}
+
+export interface DiffFile {
+  readonly path: string;
+  readonly status: 'added' | 'modified' | 'deleted';
+  readonly additions: number;
+  readonly deletions: number;
+  readonly binary: boolean;
+  readonly hunks: readonly DiffHunk[];
+}
+
+export interface DiffProposal {
+  readonly diffId: string;
+  readonly taskId: string;
+  readonly checkpointId: string;
+  readonly createdAt: number;
+  readonly files: readonly DiffFile[];
+}
+
+export interface TerminalState {
+  readonly taskId: string;
+  readonly command: string;
+  readonly cwd: string;
+  readonly running: boolean;
+  readonly cancelledAt: number | null;
+  readonly lines: readonly TerminalLine[];
+}
+
+export interface TerminalLine {
+  readonly seq: number;
+  readonly stream: 'stdout' | 'stderr' | 'system';
+  readonly text: string;
+  readonly at: number;
+}
+
+export interface SessionSummary {
+  readonly taskId: string;
+  readonly projectId: string;
+  readonly title: string;
+  readonly state: WorkState;
+  readonly updatedAt: number;
+  readonly pendingDecision: number;
+}
+
+export interface ProjectSummary {
+  readonly projectId: string;
+  readonly name: string;
+  readonly path: string;
+}
+
+export interface AttachmentChip {
+  readonly id: string;
+  readonly name: string;
+  readonly sizeBytes: number;
+}
+
+export interface ModelOption {
+  readonly id: string;
+  readonly label: string;
+  readonly detail: string;
+}
+
+export interface UiPreferences {
+  readonly plugins: boolean;
+  readonly skills: boolean;
+  readonly theme: 'light' | 'dark';
+  readonly motion: 'full' | 'reduced';
+}
+
+export interface ComposerState {
+  readonly permission: PermissionMode;
+  readonly modelId: string;
+  readonly attachments: readonly AttachmentChip[];
+  readonly workspacePath: string | null;
+  /** 当前展开的弹出层；同一时刻只允许一个 */
+  readonly openMenu: 'permission' | 'model' | 'workspace' | 'projectFilter' | null;
+}
+
+export interface PendingApproval {
+  readonly request: ApprovalRequest;
+  readonly softReminder: boolean;
+}
+
+export interface TaskView {
+  readonly taskId: string;
+  readonly title: string;
+  readonly goal: string;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly runtimeStatus: RuntimeStatus;
+  readonly plan: Plan | null;
+  readonly messages: readonly ChatMessage[];
+  readonly activities: readonly ActivityLine[];
+  readonly approvals: readonly ApprovalRecord[];
+  readonly preauth: PreauthGrant | null;
+  readonly diff: DiffProposal | null;
+  readonly diffAppliedAt: number | null;
+  readonly diffRevertedAt: number | null;
+  readonly terminal: TerminalState | null;
+  readonly summary: string | null;
+  readonly pendingApproval: PendingApproval | null;
+}
+
+export interface WorkbenchState {
+  readonly page: PageId;
+  readonly projects: readonly ProjectSummary[];
+  readonly activeProjectId: string | null;
+  readonly expandedProjectIds: readonly string[];
+  readonly projectFilter: string;
+  readonly projectsCollapsed: boolean;
+  readonly sessions: readonly SessionSummary[];
+  readonly tasks: readonly TaskView[];
+  readonly activeTaskId: string | null;
+  readonly draft: string;
+  readonly now: number;
+  readonly busy: boolean;
+  readonly cancelRequested: boolean;
+  readonly lastDiffAt: number | null;
+  readonly toast: string | null;
+  readonly error: UiError | null;
+  readonly channelAvailable: boolean;
+  readonly composer: ComposerState;
+  readonly models: readonly ModelOption[];
+  readonly preferences: UiPreferences;
+  readonly paletteOpen: boolean;
+  /** 数据来源：host 为真实通道，demo 为预览场景（界面有明确标识） */
+  readonly dataSource: 'host' | 'demo';
+}
+
+/** 网关返回值：错误只带契约码与可读原因，不在渲染层伪造成功 */
+export type GatewayResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | {
+      readonly ok: false;
+      readonly error: UiError;
+    };
+
+export interface TaskStart {
+  readonly task: TaskView;
+}
+
+export type StepOutcome =
+  | { readonly kind: 'done'; readonly summary: string }
+  | { readonly kind: 'approval'; readonly request: ApprovalRequest }
+  | { readonly kind: 'diff'; readonly diff: DiffProposal }
+  | { readonly kind: 'failed'; readonly error: UiError };
+
+/** K1 事件：文本增量与计划就绪；事件名由宿主通道承载，渲染层只消费 */
+export type AgentUiEvent =
+  | { readonly type: 'text'; readonly taskId: string; readonly delta: string }
+  | { readonly type: 'text.end'; readonly taskId: string }
+  | { readonly type: 'plan'; readonly taskId: string; readonly plan: Plan }
+  | { readonly type: 'activity'; readonly taskId: string; readonly line: ActivityLine }
+  | { readonly type: 'terminal'; readonly taskId: string; readonly terminal: TerminalState }
+  | { readonly type: 'settled'; readonly taskId: string; readonly summary: string };
+
+export interface SendContext {
+  readonly permission: PermissionMode;
+  readonly modelId: string;
+  readonly workspacePath: string | null;
+  readonly attachments: readonly AttachmentChip[];
+}
+
+/** 宿主适配器契约；通道名固定为 aster.v1.*，渲染层不自造 IPC 名 */
+export interface AppGateway {
+  readonly available: boolean;
+  readonly source: 'host' | 'demo';
+  listProjects(): Promise<GatewayResult<readonly ProjectSummary[]>>;
+  listSessions(projectId: string): Promise<GatewayResult<readonly SessionSummary[]>>;
+  createSession(projectId: string | null, title: string): Promise<GatewayResult<SessionSummary>>;
+  /** 恢复会话内容；宿主未提供读取通道时明确报错，不做本地伪造 */
+  loadTask(taskId: string): Promise<GatewayResult<TaskView>>;
+  pickFolder(): Promise<GatewayResult<string>>;
+  listModels(): Promise<GatewayResult<readonly ModelOption[]>>;
+  subscribe(listener: (event: AgentUiEvent) => void): () => void;
+  startTask(goal: string, context: SendContext, now: number): Promise<GatewayResult<TaskStart>>;
+  cancelTurn(taskId: string, now: number): Promise<GatewayResult<null>>;
+  approvePlan(taskId: string, planId: string, now: number): Promise<GatewayResult<null>>;
+  rejectPlan(taskId: string, planId: string, now: number): Promise<GatewayResult<null>>;
+  runStep(taskId: string, stepId: string, now: number): Promise<GatewayResult<StepOutcome>>;
+  decideApproval(
+    taskId: string,
+    approvalRequestId: string,
+    decision: ApprovalDecision,
+    scope: ApprovalScope,
+    now: number,
+  ): Promise<GatewayResult<null>>;
+  applyDiff(
+    taskId: string,
+    diffId: string,
+    checkpointId: string,
+    now: number,
+  ): Promise<GatewayResult<null>>;
+  revertDiff(
+    taskId: string,
+    diffId: string,
+    checkpointId: string,
+    now: number,
+  ): Promise<GatewayResult<null>>;
+  cancelTerminal(taskId: string, now: number): Promise<GatewayResult<null>>;
+}

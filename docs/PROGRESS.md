@@ -61,4 +61,4 @@
 | K3 | 钉钉登录与密钥加密（OIDC/PKCE、回环、会话、组织同步、safeStorage） | 返工中（默认值降级整改中） | 分支 `feat/auth-identity`（`2daa7b8`）；PR #11（OPEN）；验收结论 `docs/acceptance/K3-AUTH/2026-11-03-9c92435/`（本地未入库） |
 | K5 | 安装包打包 | **已验证能力，冻结为参考产物** | 分支 `feat/packaging`（`6d4442b`）；PR #10（OPEN）；dmg/zip 已实测可装可启，后续仅在 RC 阶段由发布负责人复跑一次 |
 | K8 | 版本更新与客户端升级 | 进行中（尚未交付） | 无交付分支：`origin/feat/updater` 不存在，当前无对应 PR |
-| ADM-01 | Web 管理后台（**不属 K 编号体系**） | 返工中 / 待验收 | 分支 `feat/admin-console`（`b2e2495`，与 main 无差异）；当前无 OPEN PR；历史 PR #12 已合入（merge `11dd004`）；返工验收结论目录 `docs/acceptance/ADM-01/2026-11-03-f3f28c3/`（本地未入库） |
+| ADM-01 | Web 管理后台（**不属 K 编号体系**） | 已合入 main；**CI 从未执行 admin 用例** | 已合入 `origin/main`（合入提交 `11dd004`，含修复 `3904224`、集成 `b2e2495`）；评审三项 N-01/N-02/N-03 已在 main 落地（根 `vitest.config.ts` L33/L70 收 admin 用例与分母、`src/api/index.ts` 生产默认 `http` + 非 DEV 显式 mock 抛错、12 张截图 sha256 全互异）；**剩余缺口**：g0 在 tests-lock 处中断，CI 单 job 串行 `&&` 使 g1 与 coverage 永久 `skipped`，admin 9 文件 / 82 例只在本地干净树复跑中有证据 |

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "type": "ci-gate-waiver",
+  "author": "Sam (@sam)",
+  "createdAt": "2026-11-03T00:00:00Z",
+  "subject": {
+    "pr": 4,
+    "branch": "chore/gate-hardening",
+    "headSha": "74441238ef1c7300bed49173b3807ab7a08fba12",
+    "base": "main",
+    "baseShaAtMerge": "db996f9e2391f008a8f614e24a9f54bdbe4f8def"
+  },
+  "waiver": {
+    "gate": "tests-lock --verify",
+    "decision": "沿用既有例外口径：tests-lock 为刻意保留的未签状态，不阻断合并",
+    "reason": "锁仍为 origin/main 的 23 条未签；按 spec/33 §6.2.3，重签只能由验收方在独立分支 test/B1-01-acceptance 执行，属待办而非实现缺陷。",
+    "scope": "仅限本次 PR #4 合并时点的 CI 判读。",
+    "constraints": [
+      "不改 tests.lock.json",
+      "不改 CI 配置",
+      "不使用 --no-verify / 不绕过钩子",
+      "不使用 squash / rebase 合并",
+      "不使用 --admin"
+    ]
+  },
+  "evidence": {
+    "acceptanceVerdictPath": "docs/acceptance/B1-01/2026-11-03-7444123/verdict.md",
+    "acceptanceConclusion": "GREEN",
+    "prChecks": {
+      "runId": 41545836008,
+      "name": "quality-and-supply-chain",
+      "failedStep": "g0",
+      "failedCommand": "node scripts/gates/tests-lock.mjs --verify",
+      "locked": 23,
+      "checked": 50,
+      "drift": 31,
+      "note": "g0 中 prettier / eslint / tsc node / tsc renderer / no-skip 已通过；tests-lock 之后短路，secrets / hook-audit 与 g1 / coverage / e2e / build 在 CI 未执行，已由本方在 PR head 隔离树补跑"
+    },
+    "localHeadRun": {
+      "worktree": "/tmp/merge-b1",
+      "head": "7444123",
+      "installFrozenLockfileExit": 0,
+      "installLockDirtyLines": 4,
+      "installLockDirtyRestored": true,
+      "g0Exit": 1,
+      "g1Exit": 0,
+      "g1TestFiles": 29,
+      "g1Tests": 307,
+      "coverageExit": 0,
+      "coverageLines": 94.23,
+      "coverageBranches": 85.53,
+      "coverageFunctions": 94.28,
+      "coverageStatements": 94.23,
+      "ipcLedgerExit": 0,
+      "ipcLedgerChannels": 16,
+      "ipcLedgerDiff": 0,
+      "testsLockVerifyExit": 1,
+      "testsLockDrift": 31
+    },
+    "thresholdsYaml": {
+      "path": "ops/gates/thresholds.yaml",
+      "firstEntersMainWith": "PR #4",
+      "blobSha": "56bb362ce3b040bf983bf6ec51e02500892cbbaf298f555b39b5df3bee909fee",
+      "note": "统一重签时须把该 blob 纳入锁"
+    },
+    "gitignoreException": {
+      "rule": "!reports/**/coverage/**",
+      "landedWith": "PR #4",
+      "verified": true
+    }
+  },
+  "driftBreakdown": {
+    "changed": 4,
+    "new": 27,
+    "total": 31,
+    "changedDetail": [
+      { "path": "apps/desktop/src/e2e/m0-smoke.test.ts", "origin": "branch" },
+      { "path": "apps/desktop/src/main/ipc/handlers.test.ts", "origin": "main" },
+      { "path": "apps/desktop/src/preload/api.test.ts", "origin": "main" },
+      { "path": "packages/contracts/test/contracts.test.ts", "origin": "main" }
+    ],
+    "newDetail": {
+      "m1WorkspaceFs": 9,
+      "m1EditorHost": 4,
+      "m1RendererAndChannels": 4,
+      "m0Historical": 8,
+      "gateConfig": 2,
+      "gateConfigFiles": ["ops/gates/thresholds.yaml", "vitest.config.ts"]
+    }
+  },
+  "followUps": [
+    {
+      "id": "B1-EVIDENCE-GATE-TESTS-LOCK",
+      "detail": "证据包 report.json 中 GATE-TESTS-LOCK 报 exitCode=0/result=pass，但 note 与 logs/06-tests-lock.log 为 ok:false；应统一为 result=fail / exitCode=1。",
+      "owner": "统一重签/收尾 PR"
+    },
+    {
+      "id": "TESTS-LOCK-SNAPSHOTS",
+      "detail": "把 **/__snapshots__/** 纳入 tests-lock.mjs 锁定集合，消除快照可被 vitest -u 静默重写的软约束缺口（M3 验收发现）。",
+      "owner": "统一重签/收尾 PR"
+    }
+  ],
+  "commitment": "tests-lock 统一重签在四线合并（#8 → #5 → #9 → #7 → #4 → #6）完成后由验收方一次性执行；本次不签署、不修改锁文件。合并后 drift 并集需按真实 HEAD 重算，全部条目写入 report.json.testsLockWaivers[]。",
+  "notChanged": ["tests.lock.json", "CI 配置", "pnpm-lock.yaml"],
+  "placement": "main 直提被 scripts/git-hooks/pre-commit 拦截，故以 PR #4 评论发布并在本地 reports/merge/ 留存，随后续统一重签 PR 一并提交。"
+}

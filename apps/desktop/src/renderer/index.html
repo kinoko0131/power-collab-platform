@@ -3,49 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- 禁止任何远程内容与内联脚本；渲染进程只能加载本地静态资源 -->
+    <!-- 禁止远程内容与内联脚本；CSS 仅本地文件 -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>Aster</title>
+    <title>电力协作平台 · 工作台</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main class="shell">
-      <header class="shell__header">
-        <h1>Aster 桌面壳</h1>
-        <p>M0 安全基座自检</p>
-      </header>
-
-      <section class="card">
-        <h2>应用状态</h2>
-        <dl class="grid">
-          <div>
-            <dt>版本</dt>
-            <dd id="version">加载中…</dd>
-          </div>
-          <div>
-            <dt>健康状态</dt>
-            <dd id="health">加载中…</dd>
-          </div>
-          <div>
-            <dt>Agent 状态</dt>
-            <dd id="agent-state">未知</dd>
-          </div>
-          <div>
-            <dt>重启次数</dt>
-            <dd id="restarts">-</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section class="card">
-        <h2>Agent 往返</h2>
-        <button id="ping" class="button" type="button">Ping Agent</button>
-        <p id="ping-result" class="result">尚未调用</p>
-      </section>
-    </main>
+    <div id="app"></div>
     <script src="./renderer.js" defer></script>
   </body>
 </html>

@@ -7,10 +7,16 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, powerMonitor, shell, type BrowserWindow } from 'electron';
+import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
+import type { UpdateCheckRequest, UpdateInstallRequest } from '@aster/contracts';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ApprovalService } from './agent/approval-service.js';
+import { AgentEventHub } from './agent/event-hub.js';
+import { createHostAdapters, type HostAdapters } from './host/index.js';
+import { resolveModelProfile } from './host/model-egress.js';
+import { createSettingsBridge } from './host/settings-bridge.js';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
 import { createLogger } from './lifecycle/logger.js';
@@ -20,6 +26,19 @@ import { registerIpcRouter } from './ipc/router.js';
 import { createRevokeRetryHook } from './services/auth/index.js';
 import type { RevokeRetryHook } from './services/auth/index.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
+import {
+  createApiKeySettings,
+  type ApiKeySettings,
+} from './services/settings/api-key-settings.js';
+import { createElectronSafeStorageBackend } from './services/settings/electron-safe-storage.js';
+import { createSecretStore } from './services/settings/secret-store.js';
+import {
+  loadTrustedKeys,
+  loadUpdaterConfig,
+  resolveEnvName,
+} from './services/updater/config-loader.js';
+import { resolveDeviceId } from './services/updater/device.js';
+import { UpdateService } from './services/updater/update-service.js';
 import { createMainWindow } from './window.js';
 
 /**
@@ -40,6 +59,8 @@ const allowedUrlPrefixes = createAllowedUrlPrefixes(rendererHtmlPath);
 let mainWindow: BrowserWindow | null = null;
 let supervisor: AgentSupervisor | null = null;
 let revokeHook: RevokeRetryHook | null = null;
+let hostAdapters: HostAdapters | null = null;
+let updaterService: UpdateService | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -60,12 +81,17 @@ function firstExisting(candidates: readonly string[]): string | undefined {
  */
 function registerQuitHandlers(): void {
   app.on('before-quit', () => {
+    updaterService?.stop();
     if (stopPromise !== null) {
       return;
     }
     logger.info('app.quit');
     // 退出先停调度，避免退出流程里继续发起网络请求
     revokeHook?.stop();
+    // 关闭文件监听器，避免退出时残留句柄
+    void hostAdapters?.dispose().catch(() => {
+      logger.error('app.dispose_failed', { result: 'error' });
+    });
     const current = supervisor;
     stopPromise =
       current === null
@@ -143,6 +169,7 @@ async function start(): Promise<void> {
         path.join(repoRootFromDist, 'fixtures', 'mock', 'dingtalk-oidc'),
       ]);
 
+  // 身份装配结果：host / taskGate / startupAuth 均从同一 runtime 取用
   let authRuntime: Awaited<ReturnType<typeof assembleAuth>> | undefined;
   try {
     // 启动时解析一次，结果直接注入 AuthService；IPC 通道不再重复解析
@@ -155,6 +182,7 @@ async function start(): Promise<void> {
       logger,
       openBrowser: (url) => shell.openExternal(url),
     });
+    // 启动恢复在窗口加载后异步执行，见下方 authRuntime 分支（不阻塞首屏）
     authRuntime = runtime;
     logger.info('deps.idp.dingtalk', { result: runtime.resolved.mode });
     logger.info('auth.service_assembled', { result: runtime.resolved.mode });
@@ -165,6 +193,60 @@ async function start(): Promise<void> {
     });
   }
 
+  // 事件中心：唯一的 M→R 投影出口；审批与模型增量都通过它推送
+  const events = new AgentEventHub({ logger });
+
+  // 审批服务先于宿主创建：回合端口的 approval 停点需要注册等待
+  const approvalService = new ApprovalService({
+    emit: (input) => events.publish(input),
+    emitRuntime: (name, input) => events.publishRuntime(name, input),
+    hasAnswerer: () => events.hasSubscribers(),
+  });
+
+  // 宿主装配：workspace/fs 走真实库；model 走 M3 网关并把 text.delta 投影到事件中心。
+  // 会话/回合端口在这里实例化并注入，运行期不再返回 SESSION/AGENT-UNAVAILABLE。
+  const userData = app.getPath('userData');
+
+  // K3 设置宿主接线：端点记录 + 应用偏好落盘，apiKey 只进 safeStorage（绝不写明文）
+  const settingsDir = path.join(userData, 'settings');
+  const secretBackend = createElectronSafeStorageBackend();
+  const apiKeySettings: ApiKeySettings = createApiKeySettings({
+    dir: settingsDir,
+    secrets: createSecretStore({
+      dir: settingsDir,
+      backend: secretBackend,
+      clock: { now: Date.now },
+    }),
+    clock: { now: Date.now },
+    // 仅作记录来源的元数据；后端不可用时 SecretStore 自身 fail-closed，不存在明文降级
+    secretStorageMode: safeStorage.isEncryptionAvailable() ? 'system-keychain' : 'encrypted-file',
+  });
+  const settingsBridge = createSettingsBridge(apiKeySettings);
+  // 预热快照，使同步的 model.list() 启动即可用（失败不阻塞启动，由 settings.get 暴露错误）
+  await settingsBridge.prime();
+
+  const host = createHostAdapters({
+    recentStorePath: path.join(userData, 'recent-projects.json'),
+    agentStateRoot: path.join(userData, 'agent-state'),
+    checkpointRoot: path.join(userData, 'checkpoints'),
+    events,
+    approvals: approvalService,
+    // K3 端口：settings.get/set 走真实加密存储；模型侧解密取 Key（缺 Key → ASTER-SECRET-UNAVAILABLE）
+    settings: settingsBridge.settings,
+    model: {
+      settings: settingsBridge.model,
+      // M1：打包态 fail-closed，只允许内网/白名单私有端点；开发态放行官方云端
+      profile: resolveModelProfile(app.isPackaged),
+      emit: (input) => {
+        events.publish(input);
+      },
+    },
+    onStoreCorrupt: () => {
+      logger.warn('workspace.store_corrupt', { code: 'ASTER-WORKSPACE-STORE-CORRUPT' });
+    },
+  });
+  hostAdapters = host;
+
   const window = createMainWindow({
     preloadPath,
     logger,
@@ -174,8 +256,63 @@ async function start(): Promise<void> {
   });
   mainWindow = window;
   window.on('closed', () => {
+    // 窗口销毁后不再有审批应答者，悬挂请求立即失败（fail-closed）
+    approvalService.abortAll('window-closed');
     mainWindow = null;
   });
+
+  // 更新服务：URL 来自 config/external-deps.manifest.json；密钥环由发布流水线注入。
+  // start() 只安排首次检查（30s±20%），不阻塞窗口加载与登录。
+  const updaterConfigPath = resolveExternalDepsPath();
+  // envName 由运行形态决定（打包态恒 production），清单按 modes[envName] 解析；违规即 fail-closed
+  const depEnvName = resolveEnvName(app.isPackaged, process.env['ASTER_ENV']);
+  let updaterConfig: ReturnType<typeof loadUpdaterConfig> = null;
+  try {
+    updaterConfig =
+      updaterConfigPath === null
+        ? null
+        : loadUpdaterConfig(updaterConfigPath, depEnvName, {
+            // real 模式下这是唯一来源；缺失则 loadUpdaterConfig 返回 null → 更新被禁用
+            baseUrlEnv: process.env['ASTER_UPDATE_BASE_URL'],
+          });
+  } catch (error) {
+    // ASTER-DEP-MODE-ILLEGAL：不回落、不重试，直接禁用更新（fail-closed）
+    logger.error('外部依赖清单非法，更新功能已禁用', { error: String(error) });
+  }
+  const updater: UpdateService | null =
+    updaterConfig === null || updaterConfigPath === null
+      ? null
+      : new UpdateService({
+          baseUrl: updaterConfig.baseUrl,
+          channel: updaterConfig.channel,
+          currentVersion: version,
+          currentBuild: Number(process.env['ASTER_BUILD_NUMBER'] ?? 0),
+          appPath:
+            process.env['ASTER_APP_BUNDLE_PATH'] ?? path.resolve(app.getPath('exe'), '../../..'),
+          workDir: path.join(app.getPath('userData'), 'updater'),
+          deviceId: resolveDeviceId(path.join(app.getPath('userData'), 'updater')),
+          platform: process.platform,
+          arch: process.arch,
+          trustedKeys: loadTrustedKeys(
+            updaterConfig.keyringPath === null
+              ? null
+              : path.join(path.dirname(updaterConfigPath), updaterConfig.keyringPath),
+          ),
+          emit: (event) => {
+            if (mainWindow !== null && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send(event.name, event);
+            }
+          },
+          logger: (message) => logger.info('updater', { message }),
+        });
+  if (updater !== null) {
+    updaterService = updater;
+    void updater.start();
+    // 睡眠唤醒通常伴随网络恢复：清退避窗口并立即重试（渲染层 online 事件同样走 manual check）
+    powerMonitor.on('resume', () => {
+      void updater.networkRecovered();
+    });
+  }
 
   registerIpcRouter({
     logger,
@@ -186,9 +323,40 @@ async function start(): Promise<void> {
       buildId,
       startedAt,
       agent: agentSupervisor,
-      ...(authRuntime === undefined
-        ? {}
-        : { host: { auth: authRuntime.host }, taskGate: authRuntime.taskGate }),
+      // 宿主适配器并入 K3 身份端口与 K8 更新端口：缺省对应通道保持 UNIMPLEMENTED
+      host: {
+        ...host,
+        ...(authRuntime === undefined ? {} : { auth: authRuntime.host }),
+        ...(updater === null
+          ? {}
+          : {
+              update: {
+                check: (request: UpdateCheckRequest) =>
+                  updater.check({ manual: request.manual === true }),
+                status: async () => updater.getStatus(),
+                download: async () => ({ status: await updater.download() }),
+                install: (request: UpdateInstallRequest) =>
+                  updater.install({ confirmQuit: request.confirmQuit === true }),
+              },
+            }),
+      },
+      // 发起任务前经会话/启动恢复门禁；缺省时不拦截（仅测试/无身份装配）
+      ...(authRuntime === undefined ? {} : { taskGate: authRuntime.taskGate }),
+      approvals: approvalService,
+      events,
+      // 会话/回合端口在装配根注入：session.load / agent.runStep 等走真实实现
+      sessions: host.sessions,
+      turns: host.turns,
+      pickFolder: async () => {
+        if (mainWindow === null || mainWindow.isDestroyed()) {
+          return null;
+        }
+        const selected = await dialog.showOpenDialog(mainWindow, {
+          title: '选择项目目录',
+          properties: ['openDirectory'],
+        });
+        return selected.canceled ? null : (selected.filePaths[0] ?? null);
+      },
     }),
   });
 
@@ -215,6 +383,23 @@ async function start(): Promise<void> {
       void hook.checkNow();
     });
   }
+
+  // 窗口成功加载视为启动成功，清空崩溃计数与 pending 安装标记
+  updater?.recordStartupSuccess();
+}
+
+/** 依次尝试环境变量、打包后 resources、开发仓库路径；找不到则更新通道不启用 */
+function resolveExternalDepsPath(): string | null {
+  const candidates = [
+    process.env['ASTER_EXTERNAL_DEPS_PATH'],
+    path.join(process.resourcesPath, 'config', 'external-deps.manifest.json'),
+    path.join(app.getAppPath(), 'config', 'external-deps.manifest.json'),
+  ];
+  return (
+    candidates.find(
+      (candidate): candidate is string => candidate !== undefined && existsSync(candidate),
+    ) ?? null
+  );
 }
 
 registerQuitHandlers();

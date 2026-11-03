@@ -1,94 +1,24 @@
-/* 渲染页样式：纯本地静态资源，不引用远程字体或图片。作者：Sam（@sam） */
-:root {
-  color-scheme: dark;
-  --bg: #0b1220;
-  --card: #131c2e;
-  --border: #243046;
-  --text: #e2e8f0;
-  --muted: #94a3b8;
-  --accent: #38bdf8;
-}
+/**
+ * 渲染层样式入口：先引入 ui-kit token/motion，再引入各页面样式。
+ * 作者：Sam（@sam）
+ */
+/* 构建脚本直接复制本文件到 dist/renderer，不做 CSS 重写：
+   前四条 ui-kit 路径按 dist/renderer 解析到仓库 packages；
+   页面样式按 dist/renderer 解析到 apps/desktop/src/renderer。 */
+@import '../../../../packages/ui-kit/src/tokens/theme-light.css';
+@import '../../../../packages/ui-kit/src/tokens/theme-dark.css';
+@import '../../../../packages/ui-kit/src/tokens/motion.css';
+@import '../../src/renderer/features/workbench/styles/app.css';
+@import '../../src/renderer/features/workbench/styles/brand.css';
+@import '../../src/renderer/features/workbench/styles/login.css';
+@import '../../src/renderer/features/workbench/styles/workbench.css';
+@import '../../src/renderer/features/workbench/styles/plan-approval.css';
+@import '../../src/renderer/features/workbench/styles/diff.css';
+@import '../../src/renderer/features/workbench/styles/terminal.css';
+@import '../../src/renderer/features/workbench/styles/settings.css';
+@import '../../src/renderer/features/workbench/styles/responsive.css';
 
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--bg);
-  color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-
-.shell {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 40px 24px;
-}
-
-.shell__header h1 {
-  margin: 0 0 8px;
-  font-size: 24px;
-  letter-spacing: 0.02em;
-}
-
-.shell__header p {
-  margin: 0 0 24px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.card {
-  margin-bottom: 16px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-}
-
-.card h2 {
-  margin: 0 0 16px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 24px;
-  margin: 0;
-}
-
-.grid dt {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.grid dd {
-  margin: 4px 0 0;
-  font-size: 14px;
-  word-break: break-all;
-}
-
-.button {
-  padding: 8px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--accent);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.button:hover {
-  background: rgba(56, 189, 248, 0.12);
-}
-
-.result {
-  margin: 12px 0 0;
-  min-height: 20px;
-  color: var(--muted);
-  font-size: 13px;
+html {
+  scrollbar-color: var(--pn-primitive-neutral-6) transparent;
+  scrollbar-width: thin;
 }

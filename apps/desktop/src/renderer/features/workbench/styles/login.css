@@ -1,0 +1,132 @@
+/**
+ * 登录界面：白底、居中、只有一个标记与一组文案。
+ * 加载态用描边进度环围绕 logo（环转、logo 不转），不做 shimmer。
+ * 作者：Sam（@sam）
+ */
+
+.pc-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background: var(--pc-bg);
+  color: var(--pc-text);
+}
+
+.pc-login__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(420px, calc(100vw - 64px));
+  text-align: center;
+}
+
+/* 176px 外框保证标记四周净空 ≥24px（0.25×96），环不侵入留白 */
+.pc-login__markwrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 176px;
+  height: 176px;
+  margin-bottom: 8px;
+}
+
+/* 入场 + 单次微呼吸：两段共用 transform，微呼吸不加 backwards 填充，
+   否则延迟期间会用 0% 关键帧覆盖入场缩放 */
+.pc-login__markwrap > .pc-logo {
+  position: relative;
+  z-index: 1;
+  animation:
+    pc-logo-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    pc-logo-breathe 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 240ms 1;
+}
+
+.pc-login__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--pc-text);
+}
+
+.pc-login__sub {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--pc-text-3);
+}
+
+.pc-login__form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.pc-login__enter {
+  min-width: 168px;
+  height: 36px;
+}
+
+.pc-login__hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--pc-text-3);
+}
+
+.pc-login__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  outline: none;
+}
+
+.pc-login__loadingtext {
+  margin: 0;
+  font-size: 12px;
+  color: var(--pc-text-3);
+}
+
+/* 描边进度环：只在加载态出现，绕 logo 外圈旋转 */
+.pc-login__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  animation: pc-ring-rotate 1.6s linear infinite;
+}
+
+.pc-login__ringtrack {
+  stroke: var(--pn-color-border-subtle);
+  stroke-width: 1.5;
+}
+
+.pc-login__ringarc {
+  stroke: var(--pn-brand-deep);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@keyframes pc-ring-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 降级：环静止为固定弧，标记本身始终不动 */
+@media (prefers-reduced-motion: reduce) {
+  .pc-login__ring {
+    animation: none;
+  }
+}
+
+[data-pc-motion='reduced'] .pc-login__ring {
+  animation: none;
+}
