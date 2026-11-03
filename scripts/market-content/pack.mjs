@@ -17,7 +17,10 @@
  *   6. 产物形态是**目录**：宿主 `ExtensionHost.install(sourceDir)` 接收目录，不是 zip。
  *
  * 用法：
- *   node scripts/market-content/pack.mjs <资产目录> [--out <包目录>] [--verify]
+ *   node scripts/market-content/pack.mjs <资产目录> --self-trust [--out <包目录>] [--verify]
+ *   node scripts/market-content/pack.mjs <包目录> --verify (--trust-ring <信任环JSON> | --self-trust)
+ *
+ * 信任边界：打包器**只读**信任环，绝不写 `fixtures/`。私钥只落 `$TMPDIR/pc-market-pack-keys/`。
  */
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
 import {
@@ -36,7 +39,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_OUT_ROOT = path.join(ROOT, 'dist', 'market-content');
-const TRUST_RING = path.join(ROOT, 'fixtures', 'market-content', 'trusted-keys.json');
 const KEY_ID = 'pc-market-pack-test';
 const KEY_DIR = path.join(os.tmpdir(), 'pc-market-pack-keys');
 
@@ -47,6 +49,7 @@ const FORBIDDEN_FIELDS = ['entry', 'commands', 'permissions', 'activationEvents'
 const CLASSIFICATION_MAP = { public: 'L1', internal: 'L2', secret: 'L3', confidential: 'L4' };
 const DIGEST_RE = /^sha256:[0-9a-f]{64}$/u;
 const HASH_RE = /^[0-9a-f]{64}$/u;
+const MANIFEST_REQUIRED = ['schemaVersion', 'kind', 'id', 'name', 'version', 'publisher', 'engine', 'integrity', 'classification', 'owner', 'review'];
 const EXCLUDED = new Set(['signature.json']);
 
 function fail(message) {
@@ -315,18 +318,21 @@ function writeJson(file, value) {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
-/** 与键顺序无关的 JSON 深比较，用于 variables.json 与 template.yaml 的漂移检测 */
-function canonJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonJson).join(',')}]`;
+/**
+ * 规范化 JSON：键按字典序、无空白、数组保序。
+ * 既用于 variables.json 与 template.yaml 的漂移检测，也用于签名的载荷序列化。
+ */
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const keys = Object.keys(value).sort();
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonJson(value[key])}`).join(',')}}`;
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
   }
   return JSON.stringify(value) ?? 'undefined';
 }
 
 function sameJson(left, right) {
-  return canonJson(left) === canonJson(right);
+  return canonicalJson(left) === canonicalJson(right);
 }
 
 /** variables.json 是 template.yaml.variables 的机器可读副本，字段原样照搬，不新增 */
@@ -401,7 +407,16 @@ function deriveTemplate(outDir, assetDir, meta, item) {
   rmSync(path.join(outDir, 'TEMPLATE.md'), { force: true });
 }
 
+/** 私钥目录若落在仓库根内直接拒绝；必须在任何写盘之前判定 */
+function assertKeyDirOutsideRepo() {
+  const resolved = path.resolve(KEY_DIR);
+  if (resolved === ROOT || resolved.startsWith(`${ROOT}${path.sep}`)) {
+    fail(`私钥目录不得位于仓库内：${resolved}`);
+  }
+}
+
 function ensureKeyPair() {
+  assertKeyDirOutsideRepo();
   const privateFile = path.join(KEY_DIR, 'ed25519.pem');
   const publicFile = path.join(KEY_DIR, 'ed25519.pub');
   if (!existsSync(privateFile)) {
@@ -410,17 +425,45 @@ function ensureKeyPair() {
     writeFileSync(privateFile, pair.privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
     writeFileSync(publicFile, pair.publicKey.export({ type: 'spki', format: 'pem' }), 'utf8');
   }
-  if (path.resolve(KEY_DIR).startsWith(`${ROOT}${path.sep}`)) fail(`私钥目录不得位于仓库内：${KEY_DIR}`);
-  return {
-    privateKey: createPrivateKey(readFileSync(privateFile, 'utf8')),
-    publicPem: readFileSync(publicFile, 'utf8'),
-  };
+  const privateKey = createPrivateKey(readFileSync(privateFile, 'utf8'));
+  // 公钥缺失不是崩溃点：公钥可由私钥导出，按需重建
+  let publicPem;
+  if (existsSync(publicFile)) {
+    publicPem = readFileSync(publicFile, 'utf8');
+  } else {
+    publicPem = createPublicKey(privateKey).export({ type: 'spki', format: 'pem' });
+    writeFileSync(publicFile, publicPem, 'utf8');
+  }
+  return { privateKey, publicPem };
 }
 
-function writeTrustRing(publicPem) {
-  const ring = existsSync(TRUST_RING) ? JSON.parse(readFileSync(TRUST_RING, 'utf8')) : {};
-  ring[KEY_ID] = publicPem;
-  writeJson(TRUST_RING, ring);
+/**
+ * 信任环解析（只读）：默认必须显式 `--trust-ring`，否则要求 `--self-trust`。
+ * 绝不隐式回落到仓库内的 fixture——那是历史公钥登记，不是本次签发的证书。
+ */
+function resolveTrust(options, publicPem) {
+  if (options.trustRing !== undefined) {
+    const file = path.resolve(options.trustRing);
+    if (!existsSync(file)) fail(`信任环不存在：${file}`);
+    let ring;
+    try {
+      ring = JSON.parse(readFileSync(file, 'utf8'));
+    } catch (error) {
+      fail(`信任环不是合法 JSON：${file}（${error.message}）`);
+    }
+    return { ring, label: relOf(file), selfTrust: false };
+  }
+  if (!options.selfTrust) {
+    fail('缺少 --trust-ring：验签必须显式指定信任环；临时自签请加 --self-trust');
+  }
+  let pem = publicPem;
+  if (pem === undefined) {
+    const publicFile = path.join(KEY_DIR, 'ed25519.pub');
+    if (!existsSync(publicFile)) fail('自签公钥不存在，请先打包生成密钥对，或改用 --trust-ring');
+    pem = readFileSync(publicFile, 'utf8');
+  }
+  process.stdout.write('SELF-TRUST: 本次验签不构成外部信任根验证\n');
+  return { ring: { [KEY_ID]: pem }, label: 'self', selfTrust: true };
 }
 
 function copyAsset(assetDir, outDir) {
@@ -439,19 +482,35 @@ function copyAsset(assetDir, outDir) {
  *   - integrity.hash ← 内容文件（排除 manifest.json / signature.json）
  *   - digest        ← 除 signature.json 外全部文件（含 manifest.json）
  */
-function verifyPackage(packageDir) {
+function verifyPackage(packageDir, trust) {
   const manifest = JSON.parse(readFileSync(path.join(packageDir, 'manifest.json'), 'utf8'));
+  const manifestRaw = readFileSync(path.join(packageDir, 'manifest.json'));
   const signature = JSON.parse(readFileSync(path.join(packageDir, 'signature.json'), 'utf8'));
   const notes = [];
   const integrity = digestOf(packageDir, contentFiles(packageDir)).slice('sha256:'.length);
   const digest = digestOf(packageDir, listFiles(packageDir));
-  const declared = manifest.integrity?.hash;
-  if (!HASH_RE.test(String(declared))) notes.push(`manifest.integrity.hash 形态非法：${declared}`);
-  else if (declared !== integrity) notes.push(`integrity.hash=${declared} != ${integrity}`);
+  const declared = String(manifest.integrity?.hash ?? '');
+  if (declared.startsWith('sha256:')) {
+    notes.push('integrity.hash 不得带前缀，见 spec/24 §2.5.2');
+  } else if (!HASH_RE.test(declared)) {
+    notes.push(`manifest.integrity.hash 形态非法：${declared}`);
+  } else if (declared !== integrity) {
+    notes.push(`integrity.hash=${declared} != ${integrity}`);
+  }
+  const manifestHash = `sha256:${createHash('sha256').update(manifestRaw).digest('hex')}`;
+  for (const field of MANIFEST_REQUIRED) {
+    if (manifest[field] === undefined) notes.push(`manifest 缺必填字段 ${field}`);
+  }
   if (manifest.integrity?.algorithm !== 'sha256') notes.push(`integrity.algorithm=${manifest.integrity?.algorithm} 应为 "sha256"`);
   if (!['skill', 'template'].includes(manifest.kind)) notes.push(`kind=${manifest.kind} 不在 skill/template`);
+  if (signature.schemaVersion !== 1) notes.push(`signature.schemaVersion=${signature.schemaVersion} 应为 1`);
   if (signature.digest !== digest) notes.push(`signature.digest=${signature.digest} != ${digest}`);
+  if (!DIGEST_RE.test(String(signature.digest))) notes.push(`signature.digest 格式非法：${signature.digest}`);
+  if (signature.manifestHash !== manifestHash) notes.push(`signature.manifestHash=${signature.manifestHash} != ${manifestHash}`);
   if (signature.algorithm !== 'ed25519') notes.push(`signature.algorithm=${signature.algorithm}`);
+  if (typeof signature.signedAt !== 'string' || Number.isNaN(Date.parse(signature.signedAt))) {
+    notes.push('signature.signedAt 缺失或不是 ISO-8601');
+  }
   if (manifest.schemaVersion !== '1.0') notes.push(`schemaVersion=${manifest.schemaVersion} 应为 "1.0"`);
   for (const field of FORBIDDEN_FIELDS) {
     if (field in manifest) notes.push(`禁止字段 ${field}（PKG-003）`);
@@ -481,12 +540,22 @@ function verifyPackage(packageDir) {
       }
     }
   }
-  const ring = existsSync(TRUST_RING) ? JSON.parse(readFileSync(TRUST_RING, 'utf8')) : {};
-  const publicPem = ring[signature.keyId];
+  const publicPem = trust.ring[signature.keyId];
   if (typeof publicPem !== 'string') {
     notes.push(`信任环缺少 keyId=${signature.keyId}`);
   } else {
-    const ok = verify(null, Buffer.from(digest, 'utf8'), createPublicKey(publicPem), Buffer.from(signature.signature, 'base64'));
+    // 签名对象是规范化 JSON 载荷（键字典序、无空白、末尾换行），不是 digest 原串。
+    // 载荷用**实算值**而不是 signature.json 里的声明值：内容被改动时，即使声明值仍自洽，
+    // Ed25519 也必须独立失败（三段哈希/签名各自独立报错，不互相掩盖）。
+    const payload = `${canonicalJson({
+      schemaVersion: signature.schemaVersion,
+      algorithm: signature.algorithm,
+      keyId: signature.keyId,
+      digest,
+      manifestHash,
+      signedAt: signature.signedAt,
+    })}\n`;
+    const ok = verify(null, Buffer.from(payload, 'utf8'), createPublicKey(publicPem), Buffer.from(signature.signature, 'base64'));
     if (!ok) notes.push('Ed25519 验签失败');
   }
   return { integrity, digest, files: listFiles(packageDir).length, notes };
@@ -497,6 +566,8 @@ function parseArgs(argv) {
     assetDir: undefined,
     out: undefined,
     verify: false,
+    trustRing: undefined,
+    selfTrust: false,
     publisher: { ...DEFAULT_PUBLISHER },
     engineClient: DEFAULT_ENGINE_CLIENT,
   };
@@ -504,6 +575,8 @@ function parseArgs(argv) {
     const arg = argv[index];
     if (arg === '--verify') options.verify = true;
     else if (arg === '--out') options.out = argv[++index];
+    else if (arg === '--trust-ring') options.trustRing = argv[++index];
+    else if (arg === '--self-trust') options.selfTrust = true;
     else if (arg === '--publisher-id') options.publisher.id = argv[++index];
     else if (arg === '--publisher-name') options.publisher.name = argv[++index];
     else if (arg === '--engine-client') options.engineClient = argv[++index];
@@ -512,13 +585,15 @@ function parseArgs(argv) {
     else fail(`多余参数：${arg}`);
   }
   if (options.assetDir === undefined) {
-    fail('用法：node scripts/market-content/pack.mjs <资产目录> [--out <包目录>] [--verify]');
+    fail('用法：node scripts/market-content/pack.mjs <资产目录|包目录> [--out <包目录>] [--verify] (--trust-ring <信任环JSON> | --self-trust)');
   }
   return options;
 }
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
+  // 私钥目录判定必须在任何写盘之前
+  assertKeyDirOutsideRepo();
   const assetDir = path.resolve(options.assetDir);
   if (!existsSync(assetDir)) fail(`资产目录不存在：${assetDir}`);
 
@@ -527,7 +602,8 @@ function main() {
   if (packed) {
     if (!options.verify) fail('输入已是安装包；请加 --verify 做验签，或换资产目录重新打包');
     const manifest = JSON.parse(readFileSync(path.join(assetDir, 'manifest.json'), 'utf8'));
-    const result = verifyPackage(assetDir);
+    const trust = resolveTrust(options);
+    const result = verifyPackage(assetDir, trust);
     if (result.notes.length > 0) {
       process.stdout.write(`VERIFY ${manifest['id']} FAIL ${result.notes.join('；')}\n`);
       process.exit(1);
@@ -555,6 +631,9 @@ function main() {
   const outDir = path.resolve(options.out ?? path.join(DEFAULT_OUT_ROOT, item['id']));
   if (outDir.startsWith(`${assetDir}${path.sep}`) || outDir === assetDir) fail('输出目录不得位于资产目录内');
 
+  const keys = ensureKeyPair();
+  const trust = resolveTrust(options, keys.publicPem);
+
   copyAsset(assetDir, outDir);
 
   const meta = readMetaYaml(assetDir, item['kind']);
@@ -574,25 +653,30 @@ function main() {
   const contentHash = digestOf(outDir, contentFiles(outDir)).slice('sha256:'.length);
   writeJson(path.join(outDir, 'manifest.json'), buildManifest(item, meta, contentHash, options));
   const digest = digestOf(outDir, listFiles(outDir));
-
-  const keys = ensureKeyPair();
-  writeTrustRing(keys.publicPem);
-  writeJson(path.join(outDir, 'signature.json'), {
+  // manifestHash 取 manifest 原始字节（不做 JSON 规范化），与 spec/23 §6.2 v0.13 一致
+  const manifestHash = `sha256:${createHash('sha256').update(readFileSync(path.join(outDir, 'manifest.json'))).digest('hex')}`;
+  const signatureFields = {
     schemaVersion: 1,
     algorithm: 'ed25519',
     keyId: KEY_ID,
     digest,
-    signature: sign(null, Buffer.from(digest, 'utf8'), keys.privateKey).toString('base64'),
+    manifestHash,
+    signedAt: new Date().toISOString(),
+  };
+  const payload = `${canonicalJson(signatureFields)}\n`;
+  writeJson(path.join(outDir, 'signature.json'), {
+    ...signatureFields,
+    signature: sign(null, Buffer.from(payload, 'utf8'), keys.privateKey).toString('base64'),
   });
 
   process.stdout.write(
     `PACK ${item['id']} kind=${item['kind']} files=${listFiles(outDir).length} ` +
       `integrity=sha256:${contentHash} digest=${digest}\n` +
-      `     out=${relOf(outDir)} trustRing=${relOf(TRUST_RING)} keyId=${KEY_ID}\n`,
+      `     out=${relOf(outDir)} trust=${trust.label} keyId=${KEY_ID}\n`,
   );
 
   if (options.verify) {
-    const result = verifyPackage(outDir);
+    const result = verifyPackage(outDir, trust);
     if (result.notes.length > 0) {
       process.stdout.write(`VERIFY ${item['id']} FAIL ${result.notes.join('；')}\n`);
       process.exit(1);

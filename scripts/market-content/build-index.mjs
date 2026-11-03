@@ -1,20 +1,23 @@
 #!/usr/bin/env node
 /**
- * 生成市场索引（docs/market-content/v1/market-index.json）。
+ * 生成市场索引（dist/market-content/market-index.json）。
  *
  * 索引字段只取契约里已存在的市场条目字段（packageId/name/version/summary/
  * requiredLicense），并额外输出 `id` 与 `kind` 供内容侧定位；
  * **契约没有的字段不改 schema，只在 stdout 与 JSON 的 `contractGaps` 里回报缺口。**
  *
+ * 产物不写进 `docs/`：生成物落 `dist/`，避免每次打包改动被版本库跟踪的文档。
+ * 时间戳不隐式取当前时间，需要时用 `--as-of <ISO-8601>` 显式传入。
+ *
  * 作者：Sam（@sam）
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAssets } from './validate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const DEFAULT_OUT = path.join(ROOT, 'docs', 'market-content', 'v1', 'market-index.json');
+const DEFAULT_OUT = path.join(ROOT, 'dist', 'market-content', 'market-index.json');
 const MARKET_CONTRACT = path.join(ROOT, 'packages', 'contracts', 'src', 'ipc', 'market.ts');
 const ADMIN_CONTRACT = path.join(ROOT, 'packages', 'contracts', 'src', 'admin-catalog.ts');
 
@@ -82,6 +85,11 @@ function collectContractGaps() {
 function main() {
   const outIndex = process.argv.indexOf('--out');
   const out = outIndex === -1 ? DEFAULT_OUT : path.resolve(process.argv[outIndex + 1] ?? '');
+  const asOfIndex = process.argv.indexOf('--as-of');
+  const asOf = asOfIndex === -1 ? undefined : process.argv[asOfIndex + 1];
+  if (asOfIndex !== -1 && (typeof asOf !== 'string' || Number.isNaN(Date.parse(asOf)))) {
+    throw new Error('--as-of 需要 ISO-8601 时间，例如 2026-11-04T00:00:00Z');
+  }
   const assets = loadAssets();
   const duplicate = new Set();
   const items = [];
@@ -104,17 +112,18 @@ function main() {
         : {}),
     });
   }
-  items.sort((left, right) => String(left.id).localeCompare(String(right.id)));
+  items.sort((left, right) => Buffer.compare(Buffer.from(String(left.id), 'utf8'), Buffer.from(String(right.id), 'utf8')));
 
   const contractGaps = collectContractGaps();
   const index = {
     schemaVersion: 1,
     source: 'docs/market-content/v1',
-    generatedAt: new Date().toISOString(),
+    ...(asOf === undefined ? {} : { generatedAt: new Date(asOf).toISOString() }),
     count: items.length,
     contractGaps,
     items,
   };
+  mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(index, null, 2)}\n`, 'utf8');
 
   process.stdout.write(`索引已写入 ${relOf(out)}：${items.length} 条\n`);

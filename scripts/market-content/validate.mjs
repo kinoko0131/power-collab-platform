@@ -25,8 +25,8 @@ const DEFAULT_CONTENT_ROOT = path.join(ROOT, 'docs', 'market-content', 'v1');
 /** spec/24 §2.3：总长 3–64、段数 ≤ 5、每段 [a-z][a-z0-9-]{1,62} */
 export const ID_PATTERN = /^(?=.{3,64}$)[a-z][a-z0-9-]{1,62}(?:\.[a-z][a-z0-9-]{1,62}){0,4}$/;
 /** 首批资产共用命名空间：pc.<type>.<domain>.<name> */
-const TYPE_PREFIX_PATTERN = /^pc\.(skill|template|plugin|ppt)\./;
-const KIND_BY_TYPE = { skill: 'skill', ppt: 'skill', template: 'template', plugin: 'plugin' };
+const TYPE_PREFIX_PATTERN = /^pc\.(skill|template|plugin)\./;
+const KIND_BY_TYPE = { skill: 'skill', template: 'template', plugin: 'plugin' };
 const KINDS = new Set(['skill', 'template', 'plugin']);
 const REQUIRED_FIELDS = ['id', 'packageId', 'name', 'version', 'summary', 'kind'];
 const RUNTIME_FIELDS = ['installed', 'installedVersion', 'commands'];
@@ -166,7 +166,7 @@ function checkIdAndPackageId(asset) {
       );
     }
     if (!TYPE_PREFIX_PATTERN.test(id)) {
-      error(rel, 'id-type-prefix', `\`${id}\` 缺少 \`pc.<type>.\` 前缀（skill/template/plugin/ppt）`);
+      error(rel, 'id-type-prefix', `\`${id}\` 缺少 \`pc.<type>.\` 前缀（skill/template/plugin）`);
     }
   }
   if (typeof packageId !== 'string' || packageId === '') {
