@@ -109,6 +109,9 @@ importers:
       esbuild:
         specifier: 0.24.2
         version: 0.24.2
+      jsdom:
+        specifier: 25.0.1
+        version: 25.0.1
 
   packages/agent-runtime:
     dependencies:
