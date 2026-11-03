@@ -42,10 +42,10 @@
     "branch": "feat/host-assembly",
     "baseSha": "9b862b95be8dac9a763425a8698d77385b3b5f6b",
     "codeHeadSha": "c142dda",
-    "evidenceHeadSha": null,
+    "evidenceHeadSha": "24968525d50c2002f335537cc960b92e5d6f6160",
     "headSha": "c142dda",
     "baseGreenTag": "N/A（K1 无对应 green tag；本轮基线为 origin/main 9b862b9）",
-    "notes": "headSha 为兼容旧字段，等价于 codeHeadSha。evidenceHeadSha 在 report.json 生成时不可知（证据提交晚于本文件），由证据提交后的回填提交写入实际 sha。核验方式：git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/logs/runstep-sequence.json（该文件仅在本证据提交中写入，返回值即 evidenceHeadSha）。"
+    "notes": "headSha 为兼容旧字段，等价于 codeHeadSha。evidenceHeadSha 已回填为包含本证据包的最终提交（2496852）。核验方式：git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/logs/runstep-sequence.json。"
   },
   "env": {
     "os": "macos",
