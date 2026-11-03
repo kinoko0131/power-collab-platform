@@ -172,10 +172,13 @@ function checkLongDocs(tracked) {
   }
 }
 
-/** 构建“全仓文本语料”，用于判断文档是否被任何文件提到 */
+/** 构建“全仓文本语料”，用于判断文档是否被其他文件提到（逐个文件保存，便于排除自身） */
 function buildCorpus(tracked) {
-  let corpus = '';
+  const entries = [];
   for (const rel of tracked) {
+    // 证据报告与规范正文不构成“文档被引用”：排除 reports/ 与 docs/规范/，
+    // 避免体检报告、规范待办清单自己把孤立文档“引用”成已引用
+    if (rel.startsWith('reports/') || rel.startsWith('docs/规范/')) continue;
     if (!TEXT_EXTS.has(path.extname(rel))) continue;
     const full = abs(rel);
     let size;
@@ -185,9 +188,9 @@ function buildCorpus(tracked) {
       continue;
     }
     if (size === 0 || size > MAX_SCAN_BYTES) continue;
-    corpus += `\n${readText(rel)}`;
+    entries.push({ rel, text: readText(rel) });
   }
-  return corpus;
+  return entries;
 }
 
 function checkOrphans(tracked) {
@@ -197,7 +200,9 @@ function checkOrphans(tracked) {
   const corpus = buildCorpus(tracked);
   for (const rel of docs) {
     const stem = path.basename(rel, '.md');
-    if (!corpus.includes(stem)) {
+    // 排除文档自身，避免“自己的标题”把自己算成被引用
+    const referenced = corpus.some((entry) => entry.rel !== rel && entry.text.includes(stem));
+    if (!referenced) {
       warnings.push(`未被引用且未被索引：${rel}`);
     }
   }
