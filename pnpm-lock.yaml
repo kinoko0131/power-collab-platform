@@ -79,6 +79,10 @@ importers:
         specifier: 3.25.76
         version: 3.25.76
 
+  packages/editor-host: {}
+
+  packages/workspace-fs: {}
+
 packages:
 
   '@ampproject/remapping@2.3.0':
