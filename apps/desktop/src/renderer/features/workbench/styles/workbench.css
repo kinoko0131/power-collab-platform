@@ -593,6 +593,13 @@
   padding: 0;
 }
 
+.pc-msg__truncated,
+.pc-msg__retrying {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--pc-text-3);
+}
+
 .pc-msg--system .pc-msg__body {
   font-size: 12px;
   color: var(--pc-text-3);

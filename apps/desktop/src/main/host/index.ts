@@ -134,9 +134,12 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     ...(options.onStoreCorrupt === undefined ? {} : { onStoreCorrupt: options.onStoreCorrupt }),
   });
   const settingsHost = createSettingsHost(options.settings);
+  // 回合端口尚未创建时先留引用：模型断流回调需要写回同一份任务台账
+  const turnsRef: { current?: AgentTurnPort } = {};
   const modelHost = createModelHost({
     ...(options.model ?? {}),
     ...(options.now === undefined ? {} : { now: options.now }),
+    onStreamFailure: (input) => turnsRef.current?.recordStreamFailure?.(input),
   });
 
   const baseDir = dirname(options.recentStorePath);
@@ -152,9 +155,13 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     now,
     ...(options.events === undefined ? {} : { events: options.events }),
     ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
+    // 用户中断必须先停流再落库：把 model-host 的在飞流登记接到回合取消端口
+    cancelStream: async ({ sessionId, turnId }) => modelHost.cancel(sessionId, turnId),
     // 装配根默认接线 model-gateway；测试/集成方可用 options.proposePatch 覆盖
     proposePatch: options.proposePatch ?? createModelProposePatch(modelHost),
   });
+  // 延迟绑定：model-host 构造时回合端口还不存在，这里补上断流落库通路
+  turnsRef.current = turns;
 
   const handleProjectList = async (): Promise<unknown> => {
     const loaded = await store.load();

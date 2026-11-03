@@ -58,6 +58,15 @@ export interface AgentCancelResult {
   readonly cancelled: boolean;
 }
 
+/** 非用户取消的断流落库入参：text 为已收到的部分输出 */
+export interface AgentStreamFailureInput {
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly text: string;
+  readonly code: string;
+  readonly receivedDeltas: number;
+}
+
 /** 推进单步：返回 StepOutcome，停点语义以 spec/12 §3.2 的迁移与 §6.2 事件为准。 */
 export interface AgentRunStepInput {
   readonly taskId: string;
@@ -79,6 +88,8 @@ export interface AgentTurnPort {
   runStep(input: AgentRunStepInput, signal: AbortSignal): Promise<StepOutcome>;
   applyDiff(input: AgentDiffInput, signal: AbortSignal): Promise<{ readonly ok: true }>;
   revertDiff(input: AgentDiffInput, signal: AbortSignal): Promise<{ readonly ok: true }>;
+  /** 断流失败落库：由 model-host 在非取消场景回调；测试桩可省略 */
+  recordStreamFailure?(input: AgentStreamFailureInput): Promise<void>;
 }
 
 /** 当前可写工作区：由 workspace-host 提供最近打开且已信任的描述符 */
@@ -114,6 +125,14 @@ export interface AgentTurnHostOptions {
   readonly checkpointRoot: string;
   /** M2 提案生产者；未接线时 diff 停点返回 ASTER-AGENT-UNAVAILABLE */
   readonly proposePatch?: ProposePatchPort;
+  /**
+   * 用户中断端口：先终止该回合在飞的模型流，再落库 cancelled。
+   * 返回的文字是中断瞬间已收到的部分输出，只能以 truncated 语义保存。
+   */
+  readonly cancelStream?: (input: {
+    readonly sessionId: string;
+    readonly turnId: string;
+  }) => Promise<{ readonly cancelled: boolean; readonly text: string; readonly forced?: boolean }>;
   readonly now?: () => number;
   readonly createId?: () => string;
 }
@@ -430,6 +449,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         preview: request.summary,
       })
       .then(async (outcome) => {
+        // 回合取消已释放 waiter：迟到的审批结果不得再写状态（取消优先级最高）
+        if (outcome.reason === 'task-cancelled') return;
         const fresh = await options.store.readTask(record.view.taskId);
         if (fresh === null) return;
         const decidedAt = now();
@@ -723,13 +744,144 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       if (record.turnId !== input.turnId || record.view.runtimeStatus === 'cancelled') {
         return { cancelled: false };
       }
+
+      // 1) 先释放审批 waiter：避免取消后还挂到 300s，并阻止迟到结果写状态
+      options.approvals?.cancelTask?.(input.sessionId, input.turnId);
+      // 2) 真正终止在飞流并取回已收文本；失败也只影响取证，不应阻塞用户取消
+      let partial: {
+        readonly cancelled: boolean;
+        readonly text: string;
+        readonly forced?: boolean;
+      } | null = null;
+      if (options.cancelStream !== undefined) {
+        try {
+          partial = await options.cancelStream({
+            sessionId: input.sessionId,
+            turnId: input.turnId,
+          });
+        } catch {
+          partial = null;
+        }
+      }
+
       const at = now();
+      const messages =
+        partial !== null && partial.text.length > 0
+          ? [
+              ...record.view.messages,
+              {
+                id: `msg_${createId()}`,
+                role: 'assistant' as const,
+                text: partial.text,
+                at,
+                streaming: false,
+                // 半截内容必须显式标记，重启/回放时不得被当成完整回答
+                truncated: true,
+              },
+            ]
+          : record.view.messages;
+      const plan =
+        record.view.plan === null
+          ? null
+          : {
+              ...record.view.plan,
+              steps: record.view.plan.steps.map((step) =>
+                step.status === 'running' ? { ...step, status: 'skipped' as const } : step,
+              ),
+            };
       await persist({
         ...record,
-        view: { ...record.view, updatedAt: at, runtimeStatus: 'cancelled' },
+        view: {
+          ...record.view,
+          updatedAt: at,
+          runtimeStatus: 'cancelled',
+          cancelledAt: at,
+          messages,
+          plan,
+          // 未完成的工具调用不得继续挂起：清空待审批，运行中活动标记未执行
+          pendingApproval: null,
+          activities: record.view.activities.map((activity) =>
+            activity.status === 'running'
+              ? { ...activity, status: 'not_executed' as const }
+              : activity,
+          ),
+        },
       });
-      emit(TURN_ENDED, record, input.traceId, { finishReason: 'cancelled' });
+      emit(TURN_ENDED, record, input.traceId, {
+        finishReason: 'cancelled',
+        ...(partial?.forced === true ? { forced: true } : {}),
+      });
       return { cancelled: true };
+    },
+
+    /**
+     * 非用户取消的断流落库：保留半截消息并标 truncated，运行态落 failed。
+     * `receivedDeltas=0` 时不落空消息；用户已取消的回合不改写（取消优先）。
+     */
+    async recordStreamFailure(input) {
+      let sessions;
+      try {
+        sessions = await options.store.readSessions();
+      } catch {
+        return;
+      }
+      const session = sessions.find((record) => record.id === input.sessionId);
+      if (session === undefined) return;
+      let record: TaskRecord | null;
+      try {
+        record = await options.store.readTask(session.taskId);
+      } catch {
+        return;
+      }
+      if (record === null || record.turnId !== input.turnId) return;
+
+      // 取消路径已落 cancelled + truncated；释放残留 waiter 后直接返回
+      options.approvals?.cancelTask?.(input.sessionId, input.turnId);
+      if (record.view.runtimeStatus === 'cancelled' || record.view.runtimeStatus === 'failed') {
+        return;
+      }
+
+      const at = now();
+      const hasPartial = input.receivedDeltas > 0 && input.text.length > 0;
+      const messages = hasPartial
+        ? [
+            ...record.view.messages,
+            {
+              id: `msg_${createId()}`,
+              role: 'assistant' as const,
+              text: input.text,
+              at,
+              streaming: false,
+              // 断流与取消都标 truncated，但终态不同：failed vs cancelled
+              truncated: true,
+            },
+          ]
+        : record.view.messages;
+      const plan =
+        record.view.plan === null
+          ? null
+          : {
+              ...record.view.plan,
+              steps: record.view.plan.steps.map((step) =>
+                step.status === 'running' ? { ...step, status: 'failed' as const } : step,
+              ),
+            };
+      await persist({
+        ...record,
+        view: {
+          ...record.view,
+          updatedAt: at,
+          runtimeStatus: 'failed',
+          // 错误码一并记录，重启后仍可诊断断流原因
+          lastErrorCode: input.code,
+          messages,
+          plan,
+          pendingApproval: null,
+          activities: record.view.activities.map((activity) =>
+            activity.status === 'running' ? { ...activity, status: 'failed' as const } : activity,
+          ),
+        },
+      });
     },
 
     async runStep(input, signal) {

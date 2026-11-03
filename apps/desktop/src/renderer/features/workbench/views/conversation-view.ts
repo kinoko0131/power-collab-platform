@@ -116,10 +116,18 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     }
 
     title.textContent = task.title;
-    const badgeState = `${task.runtimeStatus}`;
+    // 取消落地后状态处直接显示“已取消”，不再叠加第二层说明
+    const badgeState = `${task.runtimeStatus}|${task.cancelledAt === null || task.cancelledAt === undefined ? '' : 'cancelled'}`;
     if (badgeState !== lastBadgeState) {
       lastBadgeState = badgeState;
-      badgeSlot.replaceChildren(stateBadge(toWorkState(task)));
+      badgeSlot.replaceChildren(
+        stateBadge(
+          toWorkState(task),
+          task.cancelledAt !== null && task.cancelledAt !== undefined
+            ? t('chat.cancelled')
+            : undefined,
+        ),
+      );
     }
 
     // 审批请求出现时把卡片滚入视口，避免关键决策被计划卡挤出屏幕
@@ -129,7 +137,8 @@ export function createConversationView(handlers: PageHandlers): ConversationView
       if (approvalId !== null) requestAnimationFrame(scrollToBottom);
     }
 
-    const signature = messageSignature(task);
+    const retry = state.retrying?.taskId === task.taskId ? state.retrying : null;
+    const signature = `${messageSignature(task)}|${retry === null ? '' : `retry:${String(retry.attempt)}`}`;
     if (signature !== lastMessageSignature) {
       lastMessageSignature = signature;
       renderThread(task, state);
@@ -146,13 +155,22 @@ export function createConversationView(handlers: PageHandlers): ConversationView
 
   function renderThread(task: TaskView, state: WorkbenchState): void {
     thread.replaceChildren();
-    if (state.busy && task.messages.length === 0) {
+    const retry = state.retrying?.taskId === task.taskId ? state.retrying : null;
+    if (state.busy && task.messages.length === 0 && retry === null) {
       thread.append(skeleton(3, t('chat.skeleton')));
     }
     for (const message of task.messages) {
       thread.append(renderMessage(message));
     }
-    if (state.busy && task.runtimeStatus !== 'awaiting_tool_approval') {
+    if (retry !== null) {
+      // 重试只占消息流一行，成功/失败清除后不留任何说明
+      thread.append(
+        el('div', {
+          className: 'pc-msg pc-msg--assistant pc-msg__retrying',
+          text: t('chat.retrying', { attempt: retry.attempt }),
+        }),
+      );
+    } else if (state.busy && task.runtimeStatus !== 'awaiting_tool_approval') {
       const row = el('div', { className: 'pc-msg pc-msg--assistant pc-msg--thinking' });
       row.append(skeleton(2, t('chat.skeleton')));
       thread.append(row);
@@ -182,6 +200,10 @@ export function createConversationView(handlers: PageHandlers): ConversationView
       meta.append(el('span', { className: 'pc-msg__streaming', text: t('chat.streaming') }));
     }
     article.append(meta, body);
+    if (message.truncated === true) {
+      // 极简一行，不提供二级解释（避免噪音）
+      article.append(el('div', { className: 'pc-msg__truncated', text: t('chat.truncated') }));
+    }
     return article;
   }
 

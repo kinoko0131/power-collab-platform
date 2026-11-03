@@ -140,11 +140,12 @@ export function button(label: string, options: ButtonOptions = {}): HTMLButtonEl
 }
 
 /** 状态只显示一个小圆点 + 文案，不使用彩色胶囊 */
-export function stateBadge(state: WorkState): HTMLElement {
+export function stateBadge(state: WorkState, label?: string): HTMLElement {
+  const text = label ?? t(`state.${state}`);
   const container = el('span', { className: `pc-state pc-state--${state.toLowerCase()}` });
   const dot = el('span', { className: 'pc-state__dot', attrs: { 'aria-hidden': 'true' } });
-  container.append(dot, el('span', { text: t(`state.${state}`) }));
-  container.setAttribute('aria-label', `状态：${t(`state.${state}`)}`);
+  container.append(dot, el('span', { text }));
+  container.setAttribute('aria-label', `状态：${text}`);
   return container;
 }
 

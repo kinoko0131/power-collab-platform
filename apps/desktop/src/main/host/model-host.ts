@@ -21,7 +21,7 @@ import {
   type ModelListResult,
   type modelChat,
 } from '@aster/contracts';
-import { createHttpTransport, type Transport } from '@aster/model-provider';
+import { createHttpTransport, type ErrorClass, type Transport } from '@aster/model-provider';
 import type { z } from 'zod';
 import type { AgentEventInput } from '../agent/event-hub.js';
 import { streamChat } from '../services/model-gateway/gateway.js';
@@ -33,6 +33,7 @@ import type {
   StreamTimers,
 } from '../services/model-gateway/types.js';
 import { adaptTransport, createAdapterFactory } from './model-gateway-bridge.js';
+import { decideRetry } from './model-retry.js';
 import {
   ALLOWED_HOSTS_ENV,
   isHostAllowed,
@@ -81,11 +82,62 @@ export interface ModelHostOptions {
   readonly profile?: ModelProfile;
   /** 管理端显式白名单（生产下追加放行；缺省读 ASTER_MODEL_ALLOWED_HOSTS） */
   readonly allowedHosts?: readonly string[];
+  /**
+   * 非用户取消的断流落库回调（由装配根接到回合端口）：
+   * 只在流已产生内容或需要记录错误码时调用；取消/成功不触发。
+   */
+  readonly onStreamFailure?: (input: StreamFailureInput) => void | Promise<void>;
+  /** 测试注入：退避等待；缺省真实定时器，且可被取消打断 */
+  readonly retrySleep?: (delayMs: number, signal: AbortSignal) => Promise<void>;
+  /** 测试注入：退避抖动来源；缺省 Math.random */
+  readonly retryRandom?: () => number;
+  /** cancel 等待上限；超时按“已取消”返回并强制注销登记项（默认 5s） */
+  readonly cancelTimeoutMs?: number;
+}
+
+/** 断流失败的最小落库信息；文本为已累积的部分输出 */
+export interface StreamFailureInput {
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly text: string;
+  readonly code: string;
+  readonly receivedDeltas: number;
+}
+
+export interface ModelCancelResult {
+  /** 是否有正在进行的流被终止（无在飞回合时为 false） */
+  readonly cancelled: boolean;
+  /** 中断瞬间已累积的文本；由调用方以 truncated 语义落库，不得当作完整回答 */
+  readonly text: string;
+  /** true 表示底层未响应 abort、已按等待上限强制注销（调用方仍按已取消落库） */
+  readonly forced?: boolean;
 }
 
 export interface ModelHost {
   chat(request: ModelChatRequest, signal: AbortSignal): Promise<ModelChatResult>;
   list(): Promise<ModelListResult>;
+  /** 用户中断：按 sessionId+turnId 终止在飞流，并等待其退出后再返回已收文本 */
+  cancel(sessionId: string, turnId: string): Promise<ModelCancelResult>;
+}
+
+/** 在飞流登记项：cancel 通过它终止上游并读取已累积文本 */
+interface ActiveChat {
+  readonly controller: AbortController;
+  text: string;
+  readonly done: Promise<void>;
+}
+
+/** 回合键：sessionId/turnId 由 IPC 契约限定为安全 id，用分隔符拼接避免碰撞 */
+function activeKey(sessionId: string, turnId: string): string {
+  return `${sessionId}\u0000${turnId}`;
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
 }
 
 /**
@@ -140,7 +192,12 @@ function errorCode(code: string): ReturnType<typeof ErrorCodeSchema.safeParse> {
 }
 
 /** 网关错误 → 契约错误；未登记码收敛为 ASTER-MODEL-UNKNOWN */
-function gatewayFailure(error: unknown, traceId: string, modelId: string): never {
+function gatewayFailure(
+  error: unknown,
+  traceId: string,
+  modelId: string,
+  attemptOverride?: number,
+): never {
   if (isGatewayError(error)) {
     const parsed = errorCode(error.code);
     if (parsed.success) {
@@ -152,6 +209,9 @@ function gatewayFailure(error: unknown, traceId: string, modelId: string): never
         // partial/已收增量要带给渲染层，避免断流后重发造成重复输出（spec/14 §4.4）
         partial: error.partial,
         receivedDeltas: error.receivedDeltas,
+        // 重试边界由运行时执行：这里只透出可判定依据，网关自身不重试（§11）
+        attempt: attemptOverride ?? error.attempt,
+        ...(error.retryAfterMs !== undefined ? { retryAfterMs: error.retryAfterMs } : {}),
       });
     }
   }
@@ -164,6 +224,7 @@ function gatewayFailure(error: unknown, traceId: string, modelId: string): never
   throw createAppError('ASTER-MODEL-UNKNOWN', traceId, {
     channel: 'aster.v1.model.chat',
     modelId,
+    ...(attemptOverride !== undefined ? { attempt: attemptOverride } : {}),
   });
 }
 
@@ -174,6 +235,27 @@ function requestIdFor(traceId: string): string {
 
 function defaultLogger(): GatewayLoggerPort {
   return { log: () => undefined };
+}
+
+function abortError(): Error {
+  return Object.assign(new Error('模型请求已取消'), { name: 'AbortError' });
+}
+
+/** 可被取消打断的退避等待：返回 true 表示正常睡满，false 表示被 abort */
+async function sleepOrAbort(delayMs: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return false;
+  return await new Promise<boolean>((resolve) => {
+    const finish = (completed: boolean): void => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      resolve(completed);
+    };
+    const onAbort = (): void => finish(false);
+    const timer = setTimeout(() => finish(true), delayMs);
+    // 退避计时不应阻止进程退出
+    (timer as { unref?: () => void }).unref?.();
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 export function createModelHost(options: ModelHostOptions = {}): ModelHost {
@@ -286,6 +368,9 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
     return { endpoint, endpoints };
   }
 
+  // 在飞流登记：用户中断必须真正终止上游，而不是只把 UI 状态改成 cancelled
+  const activeChats = new Map<string, ActiveChat>();
+
   return {
     async list(): Promise<ModelListResult> {
       const { endpoints, defaultId } = await catalog();
@@ -337,9 +422,74 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         request.turnId !== undefined
           ? { emit: options.emit, sessionId: request.sessionId, turnId: request.turnId }
           : null;
+      // 仅在可投影（有 sessionId+turnId）时登记在飞流；纯聚合调用不参与用户中断
+      let running: {
+        readonly key: string;
+        readonly entry: ActiveChat;
+        readonly signal: AbortSignal;
+        readonly settle: () => void;
+        readonly detach: () => void;
+      } | null = null;
+      if (streamTarget !== null) {
+        const controller = new AbortController();
+        const onAbort = (): void => controller.abort();
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+        const deferredDone = deferred();
+        const entry: ActiveChat = { controller, text: '', done: deferredDone.promise };
+        const key = activeKey(streamTarget.sessionId, streamTarget.turnId);
+        activeChats.set(key, entry);
+        running = {
+          key,
+          entry,
+          signal: controller.signal,
+          settle: deferredDone.resolve,
+          detach: () => signal.removeEventListener('abort', onAbort),
+        };
+      }
+
       let text = '';
       let finishReason: ModelChatResult['finishReason'] = 'stop';
       let usage = { promptTokens: 0, completionTokens: 0 };
+      // 运行时侧重试：网关每次只尝试一次，attempt/退避/终止条件由这里统一决策（spec/14 §7.6）
+      let attempt = 1;
+      let receivedDeltas = 0;
+      // 强制取消会先注销登记项：若底层之后才恢复，迟到增量/终态不得再推给前端
+      let deregistered = false;
+      const control = running?.signal ?? signal;
+      const baseRequestId = gatewayRequest.requestId;
+
+      function emitError(input: {
+        readonly code: string;
+        readonly message: string;
+        readonly partial: boolean;
+        readonly deltas: number;
+        readonly gateway: unknown;
+      }): void {
+        // 强制取消后不再产生任何迟到事件
+        if (streamTarget === null || deregistered) return;
+        const gateway = input.gateway;
+        streamTarget.emit({
+          type: 'error',
+          sessionId: streamTarget.sessionId,
+          turnId: streamTarget.turnId,
+          traceId: request.traceId,
+          payload: {
+            code: input.code,
+            message: input.message,
+            modelId: endpoint.id,
+            partial: input.partial,
+            receivedDeltas: input.deltas,
+            attempt,
+            ...(isGatewayError(gateway) && gateway.retryableHint !== undefined
+              ? { retryableHint: gateway.retryableHint }
+              : {}),
+            ...(isGatewayError(gateway) && gateway.retryAfterMs !== undefined
+              ? { retryAfterMs: gateway.retryAfterMs }
+              : {}),
+          },
+        });
+      }
 
       try {
         const deps = {
@@ -364,55 +514,166 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
           ...(options.streamTimers !== undefined ? { streamTimers: options.streamTimers } : {}),
         };
 
-        for await (const event of streamChat(deps, gatewayRequest, signal)) {
-          if (event.type === 'gateway.text_delta') {
-            const delta = typeof event['delta'] === 'string' ? event['delta'] : '';
-            text += delta;
-            if (streamTarget !== null && delta.length > 0) {
-              streamTarget.emit({
-                type: 'text.delta',
-                sessionId: streamTarget.sessionId,
-                turnId: streamTarget.turnId,
-                traceId: request.traceId,
-                payload: { text: delta, modelId: endpoint.id },
-              });
-            }
-          } else if (event.type === 'gateway.usage') {
-            usage = {
-              promptTokens: typeof event['inputTokens'] === 'number' ? event['inputTokens'] : 0,
-              completionTokens:
-                typeof event['outputTokens'] === 'number' ? event['outputTokens'] : 0,
+        // 重试成功时上一轮没有任何增量（partial=false），因此事件序列仍是连续 text.delta
+        while (true) {
+          try {
+            const attemptRequest: GatewayChatRequest = {
+              ...gatewayRequest,
+              // 每次尝试必须换 requestId，否则网关日志/用量无法区分重复请求
+              requestId: `${baseRequestId}.${String(attempt)}`,
+              attempt,
             };
-          } else if (event.type === 'gateway.done') {
-            const reason = event['finishReason'];
-            if (
-              reason === 'stop' ||
-              reason === 'length' ||
-              reason === 'tool_calls' ||
-              reason === 'content_filter'
-            ) {
-              finishReason = reason;
+            for await (const event of streamChat(deps, attemptRequest, control)) {
+              if (running !== null && activeChats.get(running.key) !== running.entry) {
+                deregistered = true;
+              }
+              if (event.type === 'gateway.text_delta') {
+                const delta = typeof event['delta'] === 'string' ? event['delta'] : '';
+                // 已强制注销：继续消费底层输出，但不再对外产生任何增量
+                if (deregistered) continue;
+                text += delta;
+                if (running !== null && delta.length > 0) running.entry.text += delta;
+                if (delta.length > 0) receivedDeltas += 1;
+                if (streamTarget !== null && delta.length > 0) {
+                  streamTarget.emit({
+                    type: 'text.delta',
+                    sessionId: streamTarget.sessionId,
+                    turnId: streamTarget.turnId,
+                    traceId: request.traceId,
+                    payload: { text: delta, modelId: endpoint.id },
+                  });
+                }
+              } else if (event.type === 'gateway.usage') {
+                usage = {
+                  promptTokens: typeof event['inputTokens'] === 'number' ? event['inputTokens'] : 0,
+                  completionTokens:
+                    typeof event['outputTokens'] === 'number' ? event['outputTokens'] : 0,
+                };
+              } else if (event.type === 'gateway.done') {
+                const reason = event['finishReason'];
+                if (
+                  reason === 'stop' ||
+                  reason === 'length' ||
+                  reason === 'tool_calls' ||
+                  reason === 'content_filter'
+                ) {
+                  finishReason = reason;
+                }
+              }
             }
+            break;
+          } catch (error) {
+            // 已被强制注销：静默退出，不重试、不推送、不落库（取消已优先落盘）
+            if (deregistered) {
+              gatewayFailure(abortError(), request.traceId, endpoint.id, attempt);
+            }
+            const gateway = isGatewayError(error) ? error : null;
+            const aborted =
+              control.aborted ||
+              gateway?.errorClass === 'cancelled' ||
+              (error instanceof Error && error.name === 'AbortError');
+            const partial = gateway?.partial ?? receivedDeltas > 0;
+            const deltas = gateway?.receivedDeltas ?? receivedDeltas;
+
+            if (aborted) {
+              emitError({
+                code: 'ASTER-MODEL-CANCELLED',
+                message: '模型请求已取消',
+                partial,
+                deltas,
+                gateway,
+              });
+              gatewayFailure(gateway ?? abortError(), request.traceId, endpoint.id, attempt);
+            }
+
+            const decision = decideRetry({
+              // 未知分类按不可重试处理，避免把鉴权/参数错误误判为网络抖动
+              errorClass: (gateway?.errorClass ?? 'unknown') as ErrorClass,
+              retryableHint: gateway?.retryableHint ?? false,
+              partial,
+              attempt,
+              ...(gateway?.retryAfterMs !== undefined
+                ? { retryAfterMs: gateway.retryAfterMs }
+                : {}),
+              ...(options.retryRandom !== undefined ? { random: options.retryRandom } : {}),
+            });
+
+            if (decision.retry) {
+              if (streamTarget !== null) {
+                // 让前端知道在等而不是卡死；该事件不参与文本拼接
+                streamTarget.emit({
+                  type: 'turn.status',
+                  sessionId: streamTarget.sessionId,
+                  turnId: streamTarget.turnId,
+                  traceId: request.traceId,
+                  payload: {
+                    status: 'retrying',
+                    attempt: decision.nextAttempt,
+                    delayMs: decision.delayMs,
+                    modelId: endpoint.id,
+                  },
+                });
+              }
+              const slept =
+                options.retrySleep !== undefined
+                  ? await options.retrySleep(decision.delayMs, control).then(() => true)
+                  : await sleepOrAbort(decision.delayMs, control);
+              if (!slept || control.aborted) {
+                // 退避期间被用户取消：与直接取消同口径，不再发起下一次尝试
+                emitError({
+                  code: 'ASTER-MODEL-CANCELLED',
+                  message: '模型请求已取消',
+                  partial,
+                  deltas,
+                  gateway,
+                });
+                gatewayFailure(abortError(), request.traceId, endpoint.id, attempt);
+              }
+              attempt = decision.nextAttempt;
+              continue;
+            }
+
+            const tooLong = decision.reason === 'retry_after_too_long';
+            emitError({
+              code: gateway?.code ?? 'ASTER-MODEL-UNKNOWN',
+              message: tooLong
+                ? '请求被限流，请稍后重试'
+                : error instanceof Error
+                  ? error.message
+                  : '模型调用失败',
+              partial,
+              deltas,
+              gateway,
+            });
+
+            // 非用户取消的断流：把半截内容与错误码交给回合端口落库（取消路径不落 failed）
+            if (streamTarget !== null && options.onStreamFailure !== undefined) {
+              try {
+                await options.onStreamFailure({
+                  sessionId: streamTarget.sessionId,
+                  turnId: streamTarget.turnId,
+                  text,
+                  code: gateway?.code ?? 'ASTER-MODEL-UNKNOWN',
+                  receivedDeltas: deltas,
+                });
+              } catch {
+                // 落库失败不应掩盖原始模型错误
+              }
+            }
+            gatewayFailure(error, request.traceId, endpoint.id, attempt);
           }
         }
-      } catch (error) {
-        if (streamTarget !== null) {
-          streamTarget.emit({
-            type: 'error',
-            sessionId: streamTarget.sessionId,
-            turnId: streamTarget.turnId,
-            traceId: request.traceId,
-            payload: {
-              code: isGatewayError(error) ? error.code : 'ASTER-MODEL-UNKNOWN',
-              message: error instanceof Error ? error.message : '模型调用失败',
-              modelId: endpoint.id,
-            },
-          });
+      } finally {
+        // 无论成功/失败/取消都要注销，避免后续 cancel 误伤已结束回合
+        if (running !== null) {
+          if (activeChats.get(running.key) !== running.entry) deregistered = true;
+          running.detach();
+          running.settle();
+          if (activeChats.get(running.key) === running.entry) activeChats.delete(running.key);
         }
-        gatewayFailure(error, request.traceId, endpoint.id);
       }
 
-      if (streamTarget !== null) {
+      if (streamTarget !== null && !deregistered) {
         streamTarget.emit({
           type: 'turn.done',
           sessionId: streamTarget.sessionId,
@@ -423,6 +684,29 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
       }
 
       return { text, finishReason, usage, modelId: endpoint.id };
+    },
+
+    async cancel(sessionId: string, turnId: string): Promise<ModelCancelResult> {
+      const key = activeKey(sessionId, turnId);
+      const entry = activeChats.get(key);
+      if (entry === undefined) return { cancelled: false, text: '' };
+      entry.controller.abort();
+
+      // 等待流真正退出；底层不响应 abort 时必须有上限，否则 cancel 会永久挂住
+      const timeoutMs = options.cancelTimeoutMs ?? 5_000;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const exceeded = new Promise<'timeout'>((resolve) => {
+        timer = setTimeout(() => resolve('timeout'), timeoutMs);
+        (timer as { unref?: () => void }).unref?.();
+      });
+      const outcome = await Promise.race([entry.done.then(() => 'done' as const), exceeded]);
+      if (timer !== undefined) clearTimeout(timer);
+      if (outcome === 'timeout') {
+        // 强制注销：后续 cancel 不再命中该登记项；调用方仍按“已取消”落库
+        if (activeChats.get(key) === entry) activeChats.delete(key);
+        return { cancelled: true, text: entry.text, forced: true };
+      }
+      return { cancelled: true, text: entry.text };
     },
   };
 }

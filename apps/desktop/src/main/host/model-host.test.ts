@@ -298,6 +298,8 @@ describe('model.chat：网关错误码收敛', () => {
     const host = createModelHost({
       settings: settingsStub({ keys: { deepseek: KEY } }),
       transport,
+      // 可重试错误会被运行时重试到上限；单测跳过真实 1s/4s 退避
+      retrySleep: async () => undefined,
       ...(streamTimers === undefined ? {} : { streamTimers }),
     });
     const error = await host

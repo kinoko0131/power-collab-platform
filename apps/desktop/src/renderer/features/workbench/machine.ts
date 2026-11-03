@@ -99,6 +99,8 @@ export type WorkbenchAction =
     }
   | { readonly type: 'agent.text'; readonly taskId: string; readonly delta: string }
   | { readonly type: 'agent.text.end'; readonly taskId: string }
+  | { readonly type: 'retry.status'; readonly taskId: string; readonly attempt: number }
+  | { readonly type: 'retry.clear'; readonly taskId: string }
   | { readonly type: 'agent.activity'; readonly taskId: string; readonly line: ActivityLine }
   | { readonly type: 'agent.terminal'; readonly taskId: string; readonly terminal: TerminalState }
   | { readonly type: 'terminal.lines'; readonly lines: readonly TerminalLine[] }
@@ -126,6 +128,7 @@ export function createInitialState(
     draft: '',
     now,
     busy: false,
+    retrying: null,
     cancelRequested: false,
     lastDiffAt: null,
     toast: null,
@@ -418,6 +421,13 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
       return { ...state, draft: action.value };
     case 'busy':
       return { ...state, busy: action.value };
+    case 'retry.status':
+      return { ...state, retrying: { taskId: action.taskId, attempt: action.attempt } };
+    case 'retry.clear':
+      // 只清对应回合，避免旧回合的迟到终态误清新回合提示
+      return state.retrying !== null && state.retrying.taskId === action.taskId
+        ? { ...state, retrying: null }
+        : state;
     case 'cancel.requested':
       return { ...state, cancelRequested: action.value };
     case 'clock':
