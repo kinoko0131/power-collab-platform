@@ -107,6 +107,15 @@ export function listMembers(db: DatabaseSync): MemberRow[] {
   );
 }
 
+/** 每个部门（member_dept 直接挂载）的成员数，用于部门树 memberCount */
+export function countMembersByDept(db: DatabaseSync): Map<string, number> {
+  const rows = queryAll<{ deptId: string; total: number }>(
+    db,
+    'SELECT dept_id AS deptId, COUNT(*) AS total FROM member_dept GROUP BY dept_id',
+  );
+  return new Map(rows.map((row) => [row.deptId, row.total]));
+}
+
 export function memberDeptIds(db: DatabaseSync, userId: string): string[] {
   const rows = queryAll<{ deptId: string }>(
     db,

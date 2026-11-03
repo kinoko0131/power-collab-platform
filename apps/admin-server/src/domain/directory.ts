@@ -1,12 +1,14 @@
 /**
  * 组织目录的领域逻辑：部门树装配与成员筛选。
  * 筛选放在应用层而非 SQL：本服务规模小，且能保证「范围裁剪」与「角色过滤」用同一份判定，
- * 换 Postgres 数据上量后应把过滤下推成 WHERE（接口不变）。
+ * 换 Postgres 且数据上量后应把过滤下推成 WHERE（接口不变）。
+ * 本文件不含任何 SQL：部门计数等取数一律经由仓储层（`db/repository.ts`）。
  * 作者：Sam（@sam）
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { AdminRole, DepartmentNode, Member } from '@aster/contracts';
 import {
+  countMembersByDept,
   departmentSubtreeIds,
   deptPath,
   listDepartments,
@@ -14,15 +16,6 @@ import {
   toMember,
   type DeptRow,
 } from '../db/repository.js';
-import { queryAll } from '../db/sql.js';
-
-function memberCounts(db: DatabaseSync): Map<string, number> {
-  const rows = queryAll<{ deptId: string; total: number }>(
-    db,
-    'SELECT dept_id AS deptId, COUNT(*) AS total FROM member_dept GROUP BY dept_id',
-  );
-  return new Map(rows.map((row) => [row.deptId, row.total]));
-}
 
 /**
  * 装配部门树。visible=null 表示全量；非 null 时只输出该集合内的节点，
@@ -33,7 +26,7 @@ export function buildDepartmentTree(
   visible: Set<string> | null,
 ): DepartmentNode[] {
   const rows = listDepartments(db).filter((row) => visible === null || visible.has(row.deptId));
-  const counts = memberCounts(db);
+  const counts = countMembersByDept(db);
   const childrenOf = new Map<string, DeptRow[]>();
   const roots: DeptRow[] = [];
 
