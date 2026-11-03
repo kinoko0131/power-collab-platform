@@ -728,7 +728,25 @@
 
 ---
 
-## 27. ADR-021–025 与既有决策的关系
+## 27. ADR-026 `ASTER-MODEL-STREAM-MALFORMED` 归为不可重试
+
+**状态**：已定 ｜ 2026-11-03 ｜ Sam（@sam）
+
+**背景**：M3 第四轮验收发现该码 `retryable=true` 在 spec 中查无依据（§4.4 无「帧非法」现象行，§7.5 规定冲突取保守侧）。该值自 `bc6f8b5` 起存在于契约，属未论证的既有值；M3 实现（`d3a43a8`）沿用 `true`。
+
+**决定**：`packages/contracts/src/errors.ts` 中该码 `retryable` 改为 `false`，`message` 不变；`recoverActions` 保留 `retry`（由用户/运行时显式触发），不新增 `partial` 字段（`ErrorDefinition` 无该字段，`partial` 由网关按 §4.4 在错误实例上判定）。
+
+**理由**：流内帧非法意味着流已被部分消费（`partial=true`），重试会重复已输出的 token、造成输出错位与重复工具调用；§7.5 要求冲突时取保守侧，ADR-025 亦已规定 `partial=true` 时禁止重试。
+
+**影响面**：契约 `ERROR_REGISTRY` 该行语义；spec/14 §4.4 新增现象行；contracts 单测新增不可重试断言；M3 的 `contract-alignment.test.ts` 重试性对照将变红，需 M3 把期望值改为 `false` 后重跑。不涉及代码路径、事件模型、门禁阈值。
+
+**回滚方式**：将该行 `retryable` 恢复为 `true`，并删除 spec/14 现象行与本 ADR（或新增 ADR 推翻），随后重跑 contracts 单测并统一重签 tests-lock。
+
+**关联**：spec/14 §4.4、§7.5；ADR-025（重试上移运行时）；M3 验收 `docs/acceptance/M3-MDL/2026-11-03-m3-r4/verdict.md`。
+
+---
+
+## 28. ADR-021–025 与既有决策的关系
 
 | 新 ADR | 与既有决策的关系 | 类型 | 理由 |
 |---|---|---|---|
@@ -742,9 +760,10 @@
 
 ---
 
-## 28. 版本与作者
+## 29. 版本与作者
 
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 首版 20 条架构决策记录 | Sam（@sam） |
 | v0.2 | 2026-11-03 | 新增 ADR-021（压缩事务化）、ADR-022（工具批次屏障）、ADR-023（审批 fail-closed）、ADR-024（子 agent 不继承权限）、ADR-025（重试上移）；新增第 27 节关系表 | Sam（@sam） |
+| v0.3 | 2026-11-03 | 新增 ADR-026（`ASTER-MODEL-STREAM-MALFORMED` 不可重试）；关系表与版本表顺延为第 28/29 节 | Sam（@sam） |

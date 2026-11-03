@@ -1,0 +1,15 @@
+# command: ./node_modules/.bin/vitest run --config vitest.config.ts packages/contracts/test
+# startedAt: 2026-11-02T23:00:36.289Z
+# durationMs: 396
+# exitCode: 0
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/private/tmp/m2-agent[39m
+
+ [32m✓[39m packages/contracts/test/contracts.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 12[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m15 passed[39m[22m[90m (15)[39m
+[2m   Start at [22m 07:00:36
+[2m   Duration [22m 233ms[2m (transform 47ms, setup 0ms, collect 61ms, tests 12ms, environment 0ms, prepare 25ms)[22m
+

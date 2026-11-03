@@ -1,0 +1,5 @@
+# command: ./node_modules/.bin/tsc -p tsconfig.renderer.json
+# startedAt: 2026-11-02T23:00:33.489Z
+# durationMs: 892
+# exitCode: 0
+

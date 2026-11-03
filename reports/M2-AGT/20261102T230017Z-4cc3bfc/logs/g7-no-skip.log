@@ -1,0 +1,21 @@
+# command: node scripts/gates/no-skip.mjs
+# startedAt: 2026-11-02T23:00:36.078Z
+# durationMs: 55
+# exitCode: 0
+
+{
+  "ok": true,
+  "count": 0,
+  "hits": [],
+  "excluded": {
+    "prefixes": [
+      "node_modules/",
+      "docs/",
+      "reports/",
+      ".git/",
+      "scripts/git-hooks/"
+    ],
+    "markdown": true
+  }
+}
+[no-skip] 扫描文件 219 个，命中 0 处
