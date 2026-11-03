@@ -24,8 +24,10 @@ import {
   appGetVersion,
   appHealth,
   authLogin,
+  authLoginCancel,
   authLogout,
   authMe,
+  authStartupState,
   createAppError,
   fsReadDir,
   fsReadFile,
@@ -109,8 +111,10 @@ export interface HostServiceAdapters {
   /** K3 身份端口：由组合根注入同一个 AuthService 实例，缺省时登录通道 UNIMPLEMENTED */
   readonly auth?: {
     readonly login?: HostCall<z.infer<typeof authLogin.request>>;
+    readonly cancelLogin?: HostCall<z.infer<typeof authLoginCancel.request>>;
     readonly logout?: HostCall<z.infer<typeof authLogout.request>>;
     readonly me?: HostCall<z.infer<typeof authMe.request>>;
+    readonly startupState?: HostCall<z.infer<typeof authStartupState.request>>;
   };
   readonly workspace?: {
     readonly open?: HostCall<z.infer<typeof workspaceOpen.request>>;
@@ -380,8 +384,10 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [appHealth.name, handleHealth],
     [agentPing.name, handlePing],
     [authLogin.name, bind(authLogin, host, (h) => h.auth?.login)],
+    [authLoginCancel.name, bind(authLoginCancel, host, (h) => h.auth?.cancelLogin)],
     [authLogout.name, bind(authLogout, host, (h) => h.auth?.logout)],
     [authMe.name, bind(authMe, host, (h) => h.auth?.me)],
+    [authStartupState.name, bind(authStartupState, host, (h) => h.auth?.startupState)],
     [projectList.name, handleProjectList],
     [sessionList.name, handleSessionList],
     [sessionCreate.name, handleSessionCreate],

@@ -29,6 +29,7 @@ import {
   createLoopbackReceiver,
   createOrgSyncService,
   createRedactingLogger,
+  createStartupAuth,
   createTaskGate,
   systemClock,
 } from '../services/auth/index.js';
@@ -37,6 +38,7 @@ import type {
   DepMode,
   ResolvedIdentityDependency,
   Session,
+  StartupAuth,
   TaskGate,
 } from '../services/auth/index.js';
 import { createElectronSafeStorageBackend } from '../services/settings/electron-safe-storage.js';
@@ -70,6 +72,8 @@ export interface AuthRuntime {
   readonly sessions: SessionManager;
   /** 发起 agent 任务前的统一鉴权门禁（未登录/过期/锁定直接拒绝） */
   readonly taskGate: TaskGate;
+  /** 启动期会话恢复状态机；`auth.startupState` 直接映射其状态 */
+  readonly startup: StartupAuth;
   readonly host: NonNullable<HostServiceAdapters['auth']>;
 }
 
@@ -225,16 +229,36 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
   });
 
   const taskGate = createTaskGate({ sessions, clock });
+  // 启动恢复只驱动状态机，不阻塞窗口；状态经 auth.startupState 只读暴露
+  const startup = createStartupAuth({ auth: authService });
 
   const mode = modeOf(options.dependency);
+  // 进行中的登录控制器：cancel 通道据此中断设备码轮询；同一时刻只允许一条登录
+  let activeLogin: AbortController | null = null;
   const host: NonNullable<HostServiceAdapters['auth']> = {
-    async login(request) {
+    async login(request, signal) {
+      const controller = new AbortController();
+      const relayAbort = () => controller.abort();
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener('abort', relayAbort, { once: true });
+      activeLogin = controller;
       try {
-        const result = await authService.login({ openExternal: options.openExternal });
+        const result = await authService.login({
+          openExternal: options.openExternal,
+          signal: controller.signal,
+        });
         return { mode, session: toSessionView(result.session) };
       } catch (error) {
         return rethrowMapped(error, request.traceId);
+      } finally {
+        signal.removeEventListener('abort', relayAbort);
+        if (activeLogin === controller) activeLogin = null;
       }
+    },
+    async cancelLogin() {
+      // 无进行中登录时也返回成功：幂等且不改任何状态
+      activeLogin?.abort();
+      return { ok: true as const };
     },
     async logout(request) {
       try {
@@ -252,9 +276,13 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
         session: session === null ? null : toSessionView(session),
       };
     },
+    async startupState() {
+      // 只读内存状态，不做任何网络探测
+      return { state: startup.state() };
+    },
   };
 
-  return { authService, sessions, taskGate, host };
+  return { authService, sessions, taskGate, startup, host };
 }
 
 /**

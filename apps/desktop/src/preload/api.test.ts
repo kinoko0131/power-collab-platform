@@ -237,7 +237,7 @@ describe('preload API 暴露面', () => {
       'subscribeEvents',
       'unsubscribeEvents',
     ]);
-    expect(Object.keys(api.auth).sort()).toEqual(['login', 'logout', 'me']);
+    expect(Object.keys(api.auth).sort()).toEqual(['login', 'logout', 'me', 'startupState']);
     expect(Object.keys(api.project)).toEqual(['list']);
     expect(Object.keys(api.session).sort()).toEqual(['create', 'list', 'load', 'rename']);
     expect(Object.keys(api.workspace).sort()).toEqual([
@@ -275,8 +275,12 @@ describe('preload API 暴露面', () => {
     const api = createPreloadApi(async () => ({}));
     const exposed = new Set<string>();
     for (const [namespace, methods] of Object.entries(api)) {
-      for (const method of Object.keys(methods as Record<string, unknown>)) {
+      for (const [method, value] of Object.entries(methods as Record<string, unknown>)) {
         exposed.add(`${namespace}.${method}`);
+        // 可调用对象上挂载的子方法（如 auth.login.cancel）同样计入暴露面
+        for (const sub of Object.keys(value as object)) {
+          exposed.add(`${namespace}.${method}.${sub}`);
+        }
       }
     }
     const contract = new Set(IPC_CHANNEL_NAMES.map((name) => name.replace(/^aster\.v1\./, '')));

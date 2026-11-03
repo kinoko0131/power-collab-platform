@@ -179,6 +179,8 @@ async function start(): Promise<void> {
     });
     authHost = runtime.host;
     taskGate = runtime.taskGate;
+    // 启动恢复异步执行，不阻塞窗口创建；状态通过 auth.startupState 只读查询
+    void runtime.startup.restore();
     logger.info('deps.idp.dingtalk', { result: runtime.resolved.mode });
     logger.info('auth.service_assembled', { result: runtime.resolved.mode });
   } catch (error: unknown) {

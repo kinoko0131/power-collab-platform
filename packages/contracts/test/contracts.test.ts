@@ -171,15 +171,16 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 38 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）= 38
-    expect(IPC_CHANNELS).toHaveLength(38);
+  it('登记 40 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）= 40
+    expect(IPC_CHANNELS).toHaveLength(40);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
 
     for (const channel of IPC_CHANNELS) {
-      expect(channel.name).toMatch(/^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*$/);
+      // 允许两级以上方法路径（如 auth.login.cancel），每级以小写字母开头
+      expect(channel.name).toMatch(/^aster\.v1\.[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/);
       expect(channel.version).toBe(1);
       expect(channel.timeoutMs).toBeGreaterThan(0);
       expect(IPC_PERMISSIONS).toContain(channel.permission);

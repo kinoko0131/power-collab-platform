@@ -62,6 +62,11 @@ export type DeviceLoginPollResult =
   | { readonly status: 'pending' }
   | { readonly status: 'authorized'; readonly result: LoginResult };
 
+/** 中断信号可能在其他异步步骤中变更，用函数读取避免控制流收窄误判 */
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
 function mapCallbackFailure(error: unknown, signal: AbortSignal | undefined): DomainError {
   if (isDomainError(error)) return error;
   if (signal?.aborted === true) return new DomainError('AUTH-2005');
@@ -151,12 +156,18 @@ export class AuthService {
       });
       const deptPath = this.resolveDeptPath(orgSnapshot, user, orgName);
 
+      if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
       const session = await this.options.sessions.establish({
         user,
         orgId,
         deptPath,
         tokens,
       });
+      // 与设备码路径一致：取消发生在落盘 await 期间时丢弃刚建立的会话
+      if (isAborted(options.signal)) {
+        await this.options.sessions.discard();
+        throw new DomainError('AUTH-2005');
+      }
       this.options.sessions.recordSuccess();
       this.options.logger.log({
         level: 'info',
@@ -214,7 +225,7 @@ export class AuthService {
       const orgSnapshot = await this.resolveOrgSnapshot(result.identity, false);
       return {
         status: 'authorized',
-        result: await this.establishFromGateway(result.identity, orgSnapshot),
+        result: await this.establishFromGateway(result.identity, orgSnapshot, false, signal),
       };
     } catch (error) {
       this.recordLoginFailure(error);
@@ -247,14 +258,21 @@ export class AuthService {
     identity: GatewayIdentity,
     orgSnapshot: OrgSnapshot,
     restored = false,
+    signal?: AbortSignal,
   ): Promise<LoginResult> {
     if (identity.user.status !== 'active') throw new DomainError('AUTH-2006');
+    if (isAborted(signal)) throw new DomainError('AUTH-2005');
     const session = await this.options.sessions.establish({
       user: identity.user,
       orgId: identity.orgId,
       deptPath: identity.deptPath,
       tokens: identity.tokens,
     });
+    // 取消可能恰好发生在落盘 await 期间：丢弃刚建立的会话，避免"取消后仍有会话"
+    if (isAborted(signal)) {
+      await this.options.sessions.discard();
+      throw new DomainError('AUTH-2005');
+    }
     this.options.sessions.recordSuccess();
     this.options.logger.log({
       level: 'info',
@@ -326,15 +344,22 @@ export class AuthService {
     if (flow === undefined) throw new DomainError('AUTH-2001', '未配置身份网关');
     try {
       const begun = await this.beginDeviceLogin();
+      if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
       await options.openExternal(begun.verificationUri).catch(() => {
         throw new DomainError('AUTH-2001', '无法打开验证页');
       });
       const identity = await flow.waitForAuthorization(options.signal);
+      // 取消后不得继续组织同步/建会话：在长耗时步骤前后各校验一次中断信号
+      if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
       const orgSnapshot = await this.resolveOrgSnapshot(identity, false);
-      return await this.establishFromGateway(identity, orgSnapshot);
+      if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
+      return await this.establishFromGateway(identity, orgSnapshot, false, options.signal);
     } catch (error) {
       this.recordLoginFailure(error);
       throw error;
+    } finally {
+      // 无论成功/失败/取消，都不在 DeviceFlow 中遗留 deviceCode 或过期时间
+      flow.cancel();
     }
   }
 

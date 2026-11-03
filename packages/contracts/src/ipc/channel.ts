@@ -7,8 +7,9 @@
 import { z, type ZodTypeAny } from 'zod';
 import type { ErrorCode } from '../errors.js';
 
-/** 通道名固定为 aster.v1.<namespace>.<method>，禁止动态拼接 */
-export const IPC_CHANNEL_NAME_PATTERN = /^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*$/;
+/** 通道名固定为 aster.v1.<namespace>.<method>[.<sub>]，禁止动态拼接；第三段仅用于可调用对象上的子操作 */
+export const IPC_CHANNEL_NAME_PATTERN =
+  /^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)?$/;
 
 export const TRACE_ID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 export const TraceIdSchema = z.string().regex(TRACE_ID_PATTERN, 'traceId 必须是 26 位 ULID');

@@ -21,7 +21,7 @@ import type {
 } from './agent.js';
 import type { AgentPingResult } from './agent-ping-schema.js';
 import type { AppHealth, AppVersion } from './app.js';
-import type { AuthLoginResult, AuthMeResult } from './auth.js';
+import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js';
 import type { sessionCreate, sessionLoad, sessionRename } from './product.js';
 import type { StepOutcome, TaskView } from './task-view.js';
 import type {
@@ -112,9 +112,15 @@ export interface PreloadApi {
     revertDiff(input: RequestInput<typeof agentRevertDiff>): Promise<IpcResult<{ ok: true }>>;
   };
   readonly auth: {
-    login(): Promise<IpcResult<AuthLoginResult>>;
+    /** 阻塞式登录；`login.cancel()` 中断进行中的设备码轮询 */
+    login: {
+      (): Promise<IpcResult<AuthLoginResult>>;
+      cancel(): Promise<IpcResult<{ ok: true }>>;
+    };
     logout(): Promise<IpcResult<{ ok: true }>>;
     me(): Promise<IpcResult<AuthMeResult>>;
+    /** 只读启动恢复状态；不触发网络探测 */
+    startupState(): Promise<IpcResult<{ state: AuthStartupState }>>;
   };
   readonly workspace: {
     open(input: RequestInput<typeof workspaceOpen>): Promise<IpcResult<WorkspaceOpenResult>>;
@@ -162,12 +168,20 @@ export interface AsterBridge {
 type StripPrefix<N extends string> = N extends `aster.v1.${infer Path}` ? Path : never;
 type ChannelPath = StripPrefix<(typeof IPC_CHANNELS)[number]['name']>;
 
-/** 遍历 PreloadApi 的命名空间，收集 `<namespace>.<method>` 路径 */
-type ApiPath = {
-  [D in keyof PreloadApi & string]: {
-    [M in keyof PreloadApi[D] & string]: `${D}.${M}`;
-  }[keyof PreloadApi[D] & string];
-}[keyof PreloadApi & string];
+/**
+ * 递归收集 PreloadApi 的可调用路径：
+ * 普通方法产出 `<namespace>.<method>`；可调用且带子方法的对象（如 `auth.login.cancel`）
+ * 同时产出自身路径与子路径，保证通道名可以是一对一的一一映射。
+ */
+type JoinPath<P extends string, K extends string> = P extends '' ? K : `${P}.${K}`;
+type ApiPathOf<T, P extends string = ''> =
+  | (T extends (...args: never[]) => unknown ? P : never)
+  | (T extends object
+      ? {
+          [K in keyof T & string]: ApiPathOf<T[K], JoinPath<P, K>>;
+        }[keyof T & string]
+      : never);
+type ApiPath = ApiPathOf<PreloadApi>;
 
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 

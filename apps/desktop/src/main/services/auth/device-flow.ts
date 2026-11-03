@@ -11,6 +11,11 @@ import { DomainError } from './auth-errors.js';
 import type { DeviceBeginResult, GatewayClient, GatewayIdentity } from './gateway-client.js';
 import type { Clock } from './types.js';
 
+/** 中断信号可能在其他异步步骤中变更，用函数读取避免控制流收窄误判 */
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
 /** 客户端本地轮询下限：即使服务端给出更小值也不忙轮询 */
 const MIN_POLL_INTERVAL_MS = 500;
 
@@ -74,14 +79,20 @@ export class DeviceFlow {
   async waitForAuthorization(signal?: AbortSignal): Promise<GatewayIdentity> {
     const intervalMs = Math.max(this.transaction?.intervalMs ?? 5_000, MIN_POLL_INTERVAL_MS);
     while (true) {
-      if (signal?.aborted === true) throw new DomainError('AUTH-2005');
+      if (isAborted(signal)) throw new DomainError('AUTH-2005');
       if (this.options.clock.now() >= this.expiresAt) {
         this.transaction = null;
         throw new DomainError('AUTH-2004');
       }
       const result = await this.poll(signal);
       if (result.status === 'authorized') return result.identity;
-      await this.options.clock.sleep(intervalMs, signal);
+      try {
+        await this.options.clock.sleep(intervalMs, signal);
+      } catch (error) {
+        // 时钟实现以 AbortError 表示中断；统一收敛为"已取消"，避免被记成登录失败
+        if (isAborted(signal)) throw new DomainError('AUTH-2005');
+        throw error;
+      }
     }
   }
 

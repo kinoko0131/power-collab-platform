@@ -13,6 +13,8 @@ export type {
 } from './auth-service.js';
 export { createTaskGate } from './task-gate.js';
 export type { TaskGate } from './task-gate.js';
+export { createStartupAuth } from './startup-auth.js';
+export type { StartupAuth, StartupAuthState } from './startup-auth.js';
 export { DeviceFlow } from './device-flow.js';
 export type { DeviceFlowBegin, DeviceFlowOptions } from './device-flow.js';
 export { createGatewayClient, GATEWAY_BASE_URL_ENV } from './gateway-client.js';
