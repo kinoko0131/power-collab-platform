@@ -45,10 +45,15 @@ shasum -a 256 PowerCollab-<version>-<arch>.dmg
 
 本机无 Apple Developer ID 证书时，打包配置将 `mac.identity` 设为 `null`，产物为**未签名**（非公证）版本。直接双击可能提示「无法验证开发者」或「已损坏」。
 
-### 4.1 常规放行
+### 4.1 首次打开被 Gatekeeper 拦截时
 
-1. 在「访达」中右键点击应用 →「打开」→ 在弹窗中再次选择「打开」。
-2. 或在「系统设置 → 隐私与安全性」底部选择「仍要打开」。
+双击后若提示「无法验证开发者」「Apple 无法检查其是否包含恶意软件」或「已损坏」，按以下任一方式放行：
+
+1. **右键打开**：在「访达」中右键（或按住 Control 点击）应用图标 →「打开」→ 在弹窗中再次选择「打开」。此后系统会记住该应用。
+2. **系统设置允许**：打开「系统设置 → 隐私与安全性」，在页面底部找到被拦截的应用提示，点击「仍要打开」，输入管理员密码确认。
+3. 若上述入口没有出现提示，先尝试启动一次，再回到「隐私与安全性」页面查看。
+
+> 仅对可信来源（本项目自行构建或内网分发）的产物执行放行；来源不明的安装包不要绕过 Gatekeeper。
 
 ### 4.2 命令行放行（仅限可信内网来源）
 
@@ -68,14 +73,15 @@ spctl --assess --type execute "/Applications/电力协作平台.app"
 
 ## 5. 数据目录
 
-应用使用 Electron 默认用户数据目录：
+应用使用 Electron 默认用户数据目录，**与 `.app` 放在哪里无关**：
 
-| 内容 | 路径 |
-|---|---|
-| 用户数据（配置、缓存、Chromium 配置） | `~/Library/Application Support/电力协作平台/` |
-| 应用本体 | `/Applications/电力协作平台.app` |
+| 版本 / 内容 | 应用路径 | 数据目录 |
+|---|---|---|
+| 已签名发布版 | `/Applications/电力协作平台.app` | `~/Library/Application Support/电力协作平台/` |
+| 未签名版（本机 `dist:mac` 构建或内网分发） | 任意位置，如 `apps/desktop/release/mac-arm64/电力协作平台.app` | 同上，仍为 `~/Library/Application Support/电力协作平台/` |
+| Chromium 配置、缓存与本地状态 | — | 上述目录内的 `Cache/`、`Code Cache/`、`Local Storage/` 等子目录 |
 
-目录名取自 `apps/desktop/package.json` 的 `productName`。工作区文件本身保存在用户选择的项目目录，不在上述数据目录内。
+目录名取自 `apps/desktop/package.json` 的 `productName`（电力协作平台），修改产品名会导致数据目录切换。工作区文件本身保存在用户选择的项目目录，不在上述数据目录内。
 
 ## 6. 模型 API Key 配置
 
@@ -89,15 +95,21 @@ spctl --assess --type execute "/Applications/电力协作平台.app"
 
 ## 7. 卸载
 
-1. 退出应用（菜单「退出」或 `Cmd+Q`）。
-2. 将 `/Applications/电力协作平台.app` 拖入废纸篓。
-3. 删除用户数据：
+1. 退出应用（菜单「电力协作平台 → 退出」、`Cmd+Q`，或活动监视器中结束进程）。
+2. 将 `/Applications/电力协作平台.app` 拖入废纸篓（未签名版本若放在其他目录，同样删除该 `.app`）。
+3. 删除用户数据与残留：
 
 ```bash
+# 用户数据（配置、缓存、Chromium 配置）
 rm -rf "$HOME/Library/Application Support/电力协作平台"
+# Chromium / AppKit 残留（存在则删除，不存在不报错）
+rm -rf "$HOME/Library/Caches/电力协作平台"
+rm -rf "$HOME/Library/Saved Application State/com.powercollab.desktop.savedState"
+rm -f  "$HOME/Library/Preferences/com.powercollab.desktop.plist"
+rm -rf "$HOME/Library/Logs/电力协作平台"
 ```
 
-4. 如需彻底清理，打开「钥匙串访问」删除服务名 `com.aster.desktop` 下的相关条目；卸载不会自动删除钥匙串条目。
+4. 若要“彻底卸载”，还需清理钥匙串：打开「钥匙串访问」删除服务名 `com.aster.desktop` 下的相关条目；卸载不会自动删除钥匙串条目。工作区中的项目文件不会被删除，如需删除请另行手动处理。
 
 ## 8. 本地构建产物
 
