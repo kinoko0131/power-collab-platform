@@ -50,6 +50,8 @@ export const ChatMessageSchema = z.object({
   text: z.string(),
   at: z.number().int().min(0),
   streaming: z.boolean().optional(),
+  /** 中断/断流时保留的半截输出：必须显式标真，禁止被当成完整回答（spec/14 §7.6） */
+  truncated: z.boolean().optional(),
 });
 
 export const ActivityLineSchema = z.object({
@@ -187,6 +189,8 @@ export const TaskViewSchema = z.object({
   terminal: TerminalStateSchema.nullable(),
   summary: z.string().nullable(),
   pendingApproval: PendingApprovalSchema.nullable(),
+  /** 用户中断落地时间；非取消态不得出现（用于重启后区分“真的被取消过”） */
+  cancelledAt: z.number().int().min(0).nullable().optional(),
 });
 
 /**

@@ -152,6 +152,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     now,
     ...(options.events === undefined ? {} : { events: options.events }),
     ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
+    // 用户中断必须先停流再落库：把 model-host 的在飞流登记接到回合取消端口
+    cancelStream: async ({ sessionId, turnId }) => modelHost.cancel(sessionId, turnId),
     // 装配根默认接线 model-gateway；测试/集成方可用 options.proposePatch 覆盖
     proposePatch: options.proposePatch ?? createModelProposePatch(modelHost),
   });

@@ -114,6 +114,14 @@ export interface AgentTurnHostOptions {
   readonly checkpointRoot: string;
   /** M2 提案生产者；未接线时 diff 停点返回 ASTER-AGENT-UNAVAILABLE */
   readonly proposePatch?: ProposePatchPort;
+  /**
+   * 用户中断端口：先终止该回合在飞的模型流，再落库 cancelled。
+   * 返回的文字是中断瞬间已收到的部分输出，只能以 truncated 语义保存。
+   */
+  readonly cancelStream?: (input: {
+    readonly sessionId: string;
+    readonly turnId: string;
+  }) => Promise<{ readonly cancelled: boolean; readonly text: string }>;
   readonly now?: () => number;
   readonly createId?: () => string;
 }
@@ -723,10 +731,62 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       if (record.turnId !== input.turnId || record.view.runtimeStatus === 'cancelled') {
         return { cancelled: false };
       }
+
+      // 1) 先真正终止在飞流并取回已收文本；失败也只影响取证，不应阻塞用户取消
+      let partial: { readonly cancelled: boolean; readonly text: string } | null = null;
+      if (options.cancelStream !== undefined) {
+        try {
+          partial = await options.cancelStream({
+            sessionId: input.sessionId,
+            turnId: input.turnId,
+          });
+        } catch {
+          partial = null;
+        }
+      }
+
       const at = now();
+      const messages =
+        partial !== null && partial.text.length > 0
+          ? [
+              ...record.view.messages,
+              {
+                id: `msg_${createId()}`,
+                role: 'assistant' as const,
+                text: partial.text,
+                at,
+                streaming: false,
+                // 半截内容必须显式标记，重启/回放时不得被当成完整回答
+                truncated: true,
+              },
+            ]
+          : record.view.messages;
+      const plan =
+        record.view.plan === null
+          ? null
+          : {
+              ...record.view.plan,
+              steps: record.view.plan.steps.map((step) =>
+                step.status === 'running' ? { ...step, status: 'skipped' as const } : step,
+              ),
+            };
       await persist({
         ...record,
-        view: { ...record.view, updatedAt: at, runtimeStatus: 'cancelled' },
+        view: {
+          ...record.view,
+          updatedAt: at,
+          runtimeStatus: 'cancelled',
+          cancelledAt: at,
+          messages,
+          plan,
+          // 未完成的工具调用不得继续挂起：清空待审批，运行中活动标记未执行
+          pendingApproval: null,
+          activities: record.view.activities.map((activity) =>
+            activity.status === 'running'
+              ? { ...activity, status: 'not_executed' as const }
+              : activity,
+          ),
+        },
       });
       emit(TURN_ENDED, record, input.traceId, { finishReason: 'cancelled' });
       return { cancelled: true };

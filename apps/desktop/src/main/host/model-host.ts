@@ -83,9 +83,38 @@ export interface ModelHostOptions {
   readonly allowedHosts?: readonly string[];
 }
 
+export interface ModelCancelResult {
+  /** 是否有正在进行的流被终止（无在飞回合时为 false） */
+  readonly cancelled: boolean;
+  /** 中断瞬间已累积的文本；由调用方以 truncated 语义落库，不得当作完整回答 */
+  readonly text: string;
+}
+
 export interface ModelHost {
   chat(request: ModelChatRequest, signal: AbortSignal): Promise<ModelChatResult>;
   list(): Promise<ModelListResult>;
+  /** 用户中断：按 sessionId+turnId 终止在飞流，并等待其退出后再返回已收文本 */
+  cancel(sessionId: string, turnId: string): Promise<ModelCancelResult>;
+}
+
+/** 在飞流登记项：cancel 通过它终止上游并读取已累积文本 */
+interface ActiveChat {
+  readonly controller: AbortController;
+  text: string;
+  readonly done: Promise<void>;
+}
+
+/** 回合键：sessionId/turnId 由 IPC 契约限定为安全 id，用分隔符拼接避免碰撞 */
+function activeKey(sessionId: string, turnId: string): string {
+  return `${sessionId}\u0000${turnId}`;
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
 }
 
 /**
@@ -152,6 +181,9 @@ function gatewayFailure(error: unknown, traceId: string, modelId: string): never
         // partial/已收增量要带给渲染层，避免断流后重发造成重复输出（spec/14 §4.4）
         partial: error.partial,
         receivedDeltas: error.receivedDeltas,
+        // 重试边界由运行时执行：这里只透出可判定依据，网关自身不重试（§11）
+        attempt: error.attempt,
+        ...(error.retryAfterMs !== undefined ? { retryAfterMs: error.retryAfterMs } : {}),
       });
     }
   }
@@ -286,6 +318,9 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
     return { endpoint, endpoints };
   }
 
+  // 在飞流登记：用户中断必须真正终止上游，而不是只把 UI 状态改成 cancelled
+  const activeChats = new Map<string, ActiveChat>();
+
   return {
     async list(): Promise<ModelListResult> {
       const { endpoints, defaultId } = await catalog();
@@ -337,6 +372,32 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         request.turnId !== undefined
           ? { emit: options.emit, sessionId: request.sessionId, turnId: request.turnId }
           : null;
+      // 仅在可投影（有 sessionId+turnId）时登记在飞流；纯聚合调用不参与用户中断
+      let running: {
+        readonly key: string;
+        readonly entry: ActiveChat;
+        readonly signal: AbortSignal;
+        readonly settle: () => void;
+        readonly detach: () => void;
+      } | null = null;
+      if (streamTarget !== null) {
+        const controller = new AbortController();
+        const onAbort = (): void => controller.abort();
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+        const deferredDone = deferred();
+        const entry: ActiveChat = { controller, text: '', done: deferredDone.promise };
+        const key = activeKey(streamTarget.sessionId, streamTarget.turnId);
+        activeChats.set(key, entry);
+        running = {
+          key,
+          entry,
+          signal: controller.signal,
+          settle: deferredDone.resolve,
+          detach: () => signal.removeEventListener('abort', onAbort),
+        };
+      }
+
       let text = '';
       let finishReason: ModelChatResult['finishReason'] = 'stop';
       let usage = { promptTokens: 0, completionTokens: 0 };
@@ -364,10 +425,11 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
           ...(options.streamTimers !== undefined ? { streamTimers: options.streamTimers } : {}),
         };
 
-        for await (const event of streamChat(deps, gatewayRequest, signal)) {
+        for await (const event of streamChat(deps, gatewayRequest, running?.signal ?? signal)) {
           if (event.type === 'gateway.text_delta') {
             const delta = typeof event['delta'] === 'string' ? event['delta'] : '';
             text += delta;
+            if (running !== null && delta.length > 0) running.entry.text += delta;
             if (streamTarget !== null && delta.length > 0) {
               streamTarget.emit({
                 type: 'text.delta',
@@ -397,19 +459,43 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         }
       } catch (error) {
         if (streamTarget !== null) {
+          // partial / receivedDeltas 必须随错误事件一起下发：UI 才能区分“半截内容”与完整结果
+          const gateway = isGatewayError(error) ? error : null;
+          const code =
+            gateway?.code ??
+            (error instanceof Error && error.name === 'AbortError'
+              ? 'ASTER-MODEL-CANCELLED'
+              : 'ASTER-MODEL-UNKNOWN');
           streamTarget.emit({
             type: 'error',
             sessionId: streamTarget.sessionId,
             turnId: streamTarget.turnId,
             traceId: request.traceId,
             payload: {
-              code: isGatewayError(error) ? error.code : 'ASTER-MODEL-UNKNOWN',
+              code,
               message: error instanceof Error ? error.message : '模型调用失败',
               modelId: endpoint.id,
+              partial: gateway?.partial ?? text.length > 0,
+              receivedDeltas: gateway?.receivedDeltas ?? (text.length > 0 ? 1 : 0),
+              ...(gateway?.retryableHint !== undefined
+                ? { retryableHint: gateway.retryableHint }
+                : {}),
+              ...(gateway?.retryAfterMs !== undefined
+                ? { retryAfterMs: gateway.retryAfterMs }
+                : {}),
+              // 事件流里同样带 attempt，UI 才能知道“这次失败是第几次尝试”
+              attempt: gateway?.attempt ?? 1,
             },
           });
         }
         gatewayFailure(error, request.traceId, endpoint.id);
+      } finally {
+        // 无论成功/失败/取消都要注销，避免后续 cancel 误伤已结束回合
+        if (running !== null) {
+          running.detach();
+          running.settle();
+          if (activeChats.get(running.key) === running.entry) activeChats.delete(running.key);
+        }
       }
 
       if (streamTarget !== null) {
@@ -423,6 +509,15 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
       }
 
       return { text, finishReason, usage, modelId: endpoint.id };
+    },
+
+    async cancel(sessionId: string, turnId: string): Promise<ModelCancelResult> {
+      const entry = activeChats.get(activeKey(sessionId, turnId));
+      if (entry === undefined) return { cancelled: false, text: '' };
+      entry.controller.abort();
+      // 等待流真正退出：调用方随后落库 cancelled，事件顺序不能倒挂
+      await entry.done;
+      return { cancelled: true, text: entry.text };
     },
   };
 }
