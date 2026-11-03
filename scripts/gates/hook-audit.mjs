@@ -3,6 +3,8 @@
  * gate:hook-audit —— 提交钩子审计留痕检查（O-6）
  *
  * 检查最近 20 个提交是否都有本地钩子审计记录（$GIT_DIR/hook-audit.log，由三个钩子写入）。
+ * 另对 "ALLOW_VERIFIER_WRITE=1 且暂存过受保护路径" 的提交单独告警（allow-verifier-write-used）：
+ * 该 env 已不再是放行条件，但使用痕迹必须可被人工复核。
  * 边界：可检测而非不可绕过——任何跳过钩子的手段（禁用钩子、改 core.hooksPath）只留缺失记录；
  *       日志在本地 .git、不随克隆分发，故默认只报 warning（退出 0），--strict 才退出 1。
  * 输出：stdout 一份 JSON { ok, mode, checked, recorded, warnings, strict }。
@@ -56,10 +58,19 @@ function evaluate(records, shas) {
     if (hooks.length === 0) {
       const knownNote = ['no-pre-commit-trace', 'trace-tree-mismatch'].includes(record.note);
       warnings.push({ sha, reason: knownNote ? record.note : 'no-hooks' });
-      continue;
+    } else {
+      const missing = REQUIRED_HOOKS.filter((hook) => !hooks.includes(hook));
+      if (missing.length > 0) warnings.push({ sha, reason: 'hooks-missing', missing });
     }
-    const missing = REQUIRED_HOOKS.filter((hook) => !hooks.includes(hook));
-    if (missing.length > 0) warnings.push({ sha, reason: 'hooks-missing', missing });
+    // ALLOW_VERIFIER_WRITE 已不再是放行条件，但"用了 env 且改了受保护路径"的提交
+    // 仍需单独告警：即便票据合法，也要求人工复核这次变更是验收方主动操作。
+    if (record.allowVerifierWrite === true && Number(record.protectedCount) > 0) {
+      warnings.push({
+        sha,
+        reason: 'allow-verifier-write-used',
+        protectedCount: Number(record.protectedCount),
+      });
+    }
   }
   return { warnings };
 }
@@ -144,6 +155,11 @@ function selfTest() {
     [{ sha: 'c3', hooks: [], note: 'trace-tree-mismatch' }],
     ['c3'],
   ).warnings;
+  // env 放行痕迹：钩子齐全但用了 ALLOW_VERIFIER_WRITE 且改了受保护路径 → 必须单独告警
+  const envUsed = evaluate(
+    [{ sha: 'd4', hooks: [...REQUIRED_HOOKS], allowVerifierWrite: true, protectedCount: 2 }],
+    ['d4'],
+  ).warnings;
   const drill = forgeDrill();
   const ok =
     positive === 0 &&
@@ -153,6 +169,8 @@ function selfTest() {
     forged[0].reason === 'no-pre-commit-trace' &&
     mismatched.length === 1 &&
     mismatched[0].reason === 'trace-tree-mismatch' &&
+    envUsed.length === 1 &&
+    envUsed[0].reason === 'allow-verifier-write-used' &&
     drill.step1Blocked &&
     Array.isArray(drill.normal.hooks) &&
     drill.normal.hooks.length === REQUIRED_HOOKS.length &&
@@ -170,6 +188,7 @@ function selfTest() {
     missingRecord: missing[0]?.reason,
     forgedTrace: forged[0]?.reason,
     mismatchedTrace: mismatched[0]?.reason,
+    envTrace: envUsed[0]?.reason,
     forgeDrill: drill,
   };
 }
