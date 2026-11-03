@@ -8,8 +8,8 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EXTENSION_HOST_ERROR, ExtensionHost } from './host.js';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { type AuditEvent, EXTENSION_HOST_ERROR, ExtensionHost } from './host.js';
 
 const WORKER_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'sandbox-worker.cjs');
 
@@ -82,6 +82,7 @@ const MANIFEST = {
 
 let root = '';
 let host: ExtensionHost;
+const auditEvents: AuditEvent[] = [];
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'pc-sandbox-test-'));
@@ -114,6 +115,9 @@ beforeAll(async () => {
     sandboxWorkerPath: WORKER_PATH,
     dataDirRoot: path.join(root, 'plugin-data'),
     invokeTimeoutMs: 1_200,
+    auditSink: (event) => {
+      auditEvents.push(event);
+    },
   });
 });
 
@@ -164,6 +168,17 @@ describe('插件沙箱逃逸面', () => {
 
   it('process.binding / getBuiltinModule 不可用', async () => {
     await expectFailClosed('probe-binding', /is not a function/);
+  });
+
+  it('越权拦截必须落 market.plugin.violation 审计', async () => {
+    // 用显式 URL 越界探针：它走 violation()，携带 entry/attempted
+    await expectFailClosed('probe-file-url-outside', /url-import/);
+    await vi.waitFor(() => {
+      expect(auditEvents.some((event) => event.action === 'market.plugin.violation')).toBe(true);
+    }, { timeout: 1_000 });
+    const violationEvent = auditEvents.find((event) => event.action === 'market.plugin.violation');
+    expect(violationEvent?.result).toBe('deny');
+    expect(violationEvent?.details?.['entry']).toBeDefined();
   });
 
   it('file: 指向 lib 外的动态导入被拒绝', async () => {

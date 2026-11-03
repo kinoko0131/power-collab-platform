@@ -635,6 +635,22 @@ export class ExtensionHost {
         active.finish(parsed);
         return;
       }
+      // 47 §3.4.3.1 机制 3：越权拦截必须落审计，不静默（@sam）
+      const detail = message['detail'];
+      if (detail !== null && typeof detail === 'object') {
+        const info = detail as Record<string, unknown>;
+        void this.audit({
+          action: 'market.plugin.violation',
+          result: 'deny',
+          packageId: active.target.packageId,
+          version: active.target.version,
+          invokeId: active.invokeId,
+          details: {
+            entry: String(info['entry'] ?? 'unknown').slice(0, 64),
+            attempted: String(info['attempted'] ?? '').slice(0, 120),
+          },
+        });
+      }
       active.fail(
         new ExtensionHostError(
           this.mapWorkerCode(message['code']),

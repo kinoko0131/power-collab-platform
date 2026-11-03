@@ -367,11 +367,17 @@ async function runInvoke(message) {
     // main 侧只接收纯 JSON，不调用插件提供的任何函数（47 §3.4.4）
     await send({ type: 'result', id: invokeId, result: JSON.stringify(result ?? null) });
   } catch (error) {
+    // detail 只在越权拦截时存在（entry/attempted），供 main 落 market.plugin.violation 审计
+    const detail =
+      error !== null && typeof error === 'object' && typeof error.detail === 'object'
+        ? error.detail
+        : undefined;
     await send({
       type: 'error',
       id: invokeId,
       code: typeof error?.code === 'string' ? error.code : VIOLATION_CODE,
       message: String(error?.message ?? error).slice(0, 300),
+      detail,
     });
   }
 }
