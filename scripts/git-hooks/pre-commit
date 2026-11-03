@@ -8,6 +8,15 @@ set -uo pipefail
 PROTECTED_BRANCH="main"
 status=0
 
+git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+audit_dir="$git_dir/hook-audit"
+
+# 0) 先清掉上一次中止提交残留的痕迹（O-6 加固：陈旧痕迹不得被后续提交误消费）
+#    注：aborted.json 由 commit-msg 在中止时写入，用于让 post-commit 判定"中止后换内容提交"（F-01）
+if [ -n "$git_dir" ]; then
+  rm -f "$audit_dir/pending.json" "$audit_dir/aborted.json" "$audit_dir/commit-msg"
+fi
+
 # 1) 禁止在 main 上直接提交；合并提交（MERGE_HEAD 存在）例外
 #    例外理由：merge commit 必须落在 main 上才能保留分支提交链，属于受控合并而非日常直提。
 current_branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
@@ -53,6 +62,32 @@ fi
 #    在 pre-commit 里校验会误判，因此把校验放在 commit-msg（见 scripts/git-hooks/commit-msg）。
 if [ ! -x "$(dirname "$0")/commit-msg" ]; then
   echo "[pre-commit] 警告：未找到可执行的 commit-msg 钩子，提交信息格式将不被校验" >&2
+fi
+
+# 3b) tests.lock.json 票据闸门（spec/33 §6.2.5 结构性防复发）
+#     变更锁必须携带 reports/tickets/<id>.json（ticketUrl/signedBy/signedAt/artifactSha256）；
+#     内容与权威基线完全一致（去签署回退）直接放行。尾注校验由 commit-msg 承担。
+#     校验器按钩子自身所在目录解析（core.hooksPath 可能是绝对路径，被复用到临时仓库做演练）
+hook_dir="$(cd "$(dirname "$0")" && pwd)"
+if ! vt_out="$(node "$hook_dir/../gates/verifier-ticket.mjs" --staged 2>&1)"; then
+  echo "[pre-commit] tests.lock.json 变更被拒绝：缺少 verifier 票据或票据无效" >&2
+  echo "[pre-commit] 详情：$vt_out" >&2
+  echo "[pre-commit] 锁文件只能由验收方在 test/<taskId>-acceptance 分支重签（spec/33 §6.2）" >&2
+  status=1
+fi
+
+# 4) O-6 钩子审计留痕：提交通过时写 pending 记录，由 post-commit 转成带 sha 的最终记录
+#    说明：--no-verify 会跳过全部钩子，因此"无审计记录"是可检测信号，但不是不可绕过的证明。
+#    加固：pending 记录本次暂存树的 hash（git write-tree）。若提交前 index 被换成别的内容，
+#    post-commit 用 HEAD^{tree} 比对必然失配，避免"先良性暂存、后换内容再 --no-verify"伪造合规记录。
+if [ "$status" -eq 0 ] && [ -n "$git_dir" ]; then
+  mkdir -p "$audit_dir"
+  pending_tree="$(git write-tree 2>/dev/null || true)"
+  # index mtime 仅作审计参考（提交后 git 会刷新 index，不能作为失配判定条件）
+  index_mtime="$(stat -c %Y "$git_dir/index" 2>/dev/null || stat -f %m "$git_dir/index" 2>/dev/null || echo 0)"
+  printf '{"ts":"%s","branch":"%s","hookPath":"%s","tree":"%s","indexMtime":"%s","hooks":["pre-commit"]}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$current_branch" "$(cd "$(dirname "$0")" && pwd)" \
+    "$pending_tree" "$index_mtime" > "$audit_dir/pending.json"
 fi
 
 if [ "$status" -ne 0 ]; then

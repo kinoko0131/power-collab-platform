@@ -768,6 +768,25 @@ docs/acceptance/<模块>/<日期>-<版本>/           # 证据包（机器可读
 3. 更新流程：verifier 单独 PR（分支 `test/<taskId>-acceptance`），**禁止**在同一 PR 同时改 `src/**` 与 `test/**`。
 4. 实现方修改锁文件 → 审计事件 `tests.lock.tampered`，任务 RED。
 
+#### 6.2.5 锁文件变更的票据闸门（结构性防复发）
+
+针对 M2/B1 反复出现的"实现方自签锁"，在钩子层增加硬规则，任何提交只要变更
+`tests.lock.json`，就必须同时满足下列全部条件，否则在本地即被阻断（不依赖事后审计）：
+
+1. **票据文件**：暂存区存在 `reports/tickets/<id>.json`，字段 `ticketUrl`（http/https URL）、
+   `signedBy`（不得以 `impl-` 开头，即不得为实现方身份）、`signedAt`（ISO 8601）、
+   `artifactSha256`（64 位小写十六进制，且必须等于暂存 `tests.lock.json` 的 sha256）。
+2. **提交尾注**：提交信息含独立一行 `Verifier-Ticket: <id>`，且 `<id>` 与票据文件名一致。
+3. **去签署例外**：变更后的锁与权威基线（`origin/main`，缺失时回退 PR 基线 commit）
+   字节级完全一致时放行——这条仅用于"回退到基线/撤销自签"，不构成签署。
+4. **实现位置与分工**：校验器为 `scripts/gates/verifier-ticket.mjs`；
+   `scripts/git-hooks/pre-commit` 执行 `--staged`（校验票据与哈希），
+   `scripts/git-hooks/commit-msg` 执行 `--commit-msg`（校验尾注）。
+   因 git 在 pre-commit 阶段尚未生成本次提交信息，尾注校验只能放在 commit-msg。
+5. **自测**：`node scripts/gates/verifier-ticket.mjs --self-test` 覆盖正反例——
+   无票据改锁拒绝、仅改空白/格式拒绝、带临时票据放行、回退基线放行。
+6. 该规则只增不减；`--no-verify` 仍是已知缺口，需由 CI 的 `gate:tests-lock --verify` 兜底。
+
 ### 6.3 禁止跳过门禁与 skip 用例
 
 1. 静态扫描（计数必须为 0）：`.skip`、`.only`、`.todo`、`test.fails`、`--changed`、`--passWithNoTests`、`|| true`、`--no-verify`、`--force`。

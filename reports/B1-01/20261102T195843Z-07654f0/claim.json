@@ -1,0 +1,26 @@
+{
+  "taskId": "B1-01",
+  "claimPath": "reports/B1-01/20261102T195843Z-07654f0/claim.json",
+  "owner": "implementer:B1-gate-hardening",
+  "paths": {
+    "write": [
+      ".github/**",
+      "apps/desktop/src/e2e/**",
+      "docs/spec/16-测试与发布.md",
+      "ops/gates/**",
+      "package.json",
+      "scripts/**",
+      "tests.lock.json",
+      "reports/B1-01/**"
+    ],
+    "read": [
+      "docs/**",
+      "scripts/**",
+      "reports/**",
+      "apps/**",
+      "ops/**"
+    ]
+  },
+  "note": "F-01 钩子审计加固（tree 比对 + 中止清理 + 接入 g0）；F-02 核心阈值下沉 thresholds.yaml 与下限守卫；F-03 CI e2e 无头环境。",
+  "leaseUntil": "2026-11-05T00:00:00Z"
+}

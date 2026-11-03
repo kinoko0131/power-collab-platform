@@ -8,7 +8,8 @@
  *   1) 任意目录下的测试文件 `*.test.ts / *.spec.ts(x)`（含 `.tsx/.mts/.cts/.js/.jsx`），
  *      即 `g1` 收集的 12 个单测文件与 `test:e2e` 收集的 1 个 e2e 文件之和 = 13 个；
  *   2) `test/ fixtures/ perf/` 下全部受控文件（夹具、占位、性能脚本）；
- *   3) `ops/gates/thresholds.yaml`（若存在）。
+ *   3) `ops/gates/thresholds.yaml`（若存在）；
+ *   4) `vitest.config.ts`（O-5：覆盖率阈值所在配置，改小阈值必须触发漂移）。
  *   旧实现只锁 1)、2) 中的目录，导致 13 个真实测试文件一条都没进锁（B-07 阻塞项）。
  * 参数：
  *   --verify（默认）        校验锁定值，输出漂移清单
@@ -39,7 +40,8 @@ const LOCK_NAME = 'tests.lock.json';
 const ASSET_DIRS = ['test/', 'fixtures/', 'perf/'];
 // 任意目录下的测试文件（与 g1 / test:e2e 的收集集合一致）
 const TEST_FILE_SUFFIX = /\.(test|spec)\.(ts|tsx|mts|cts|js|jsx)$/;
-const EXTRA_FILE = 'ops/gates/thresholds.yaml';
+// 额外锁定文件：阈值配置与覆盖率阈值所在配置（O-5：改小阈值必须触发漂移）
+const EXTRA_FILES = ['ops/gates/thresholds.yaml', 'vitest.config.ts'];
 
 const USAGE = `用法：node scripts/gates/tests-lock.mjs [--verify | --update --ticket <verifier工单号> | --self-test] [--help]
 
@@ -78,8 +80,8 @@ function isTestAsset(file) {
 /** 覆盖范围内的全部受控文件（仓库相对 POSIX 路径，字典序） */
 function coveredFiles(root) {
   const files = listTracked(root).filter(isTestAsset);
-  if (existsSync(path.join(root, EXTRA_FILE))) {
-    files.push(EXTRA_FILE);
+  for (const extra of EXTRA_FILES) {
+    if (existsSync(path.join(root, extra))) files.push(extra);
   }
   return [...new Set(files)].sort();
 }
@@ -185,6 +187,12 @@ function selfTest() {
     // 反例一即「改一条断言」：把 toBe(true) 改成 toBe(false)，等价于放宽/改写既有断言
     const tampered = original.replace('toBe(true)', 'toBe(false)');
     writeFileSync(testFile, original, 'utf8');
+
+    // O-5 夹具：覆盖率阈值配置文件（阈值 90 / 75）
+    const configPath = path.join(tmpReal, 'vitest.config.ts');
+    const configOriginal =
+      'export default { test: { coverage: { thresholds: { lines: 90, branches: 75 } } } };\n';
+    writeFileSync(configPath, configOriginal, 'utf8');
     git(['add', '-A']);
 
     // 正例：update 后 verify 应通过（退出码等价 0）
@@ -202,14 +210,21 @@ function selfTest() {
     const negative = verifyLock(tmpReal);
     const negativeActual = negative.ok ? 0 : 1;
 
+    // 反例三（O-5）：把覆盖率阈值 lines 由 90 改成 50，verify 必须失败且命中 vitest.config.ts
+    writeFileSync(configPath, configOriginal.replace('lines: 90', 'lines: 50'), 'utf8');
+    const threshold = verifyLock(tmpReal);
+    const thresholdActual = threshold.ok ? 0 : 1;
+
     const ok =
       positiveActual === 0 &&
       assertionActual === 1 &&
       negativeActual === 1 &&
-      assertion.drift.some((item) => item.path === 'apps/desktop/src/main/demo.test.ts');
+      thresholdActual === 1 &&
+      assertion.drift.some((item) => item.path === 'apps/desktop/src/main/demo.test.ts') &&
+      threshold.drift.some((item) => item.path === 'vitest.config.ts');
     if (!ok) {
       process.stderr.write(
-        `[tests-lock] 自测失败：positive=${positiveActual} assertion=${assertionActual} negative=${negativeActual} drift=${assertion.drift.map((i) => i.path).join(',')}\n`,
+        `[tests-lock] 自测失败：positive=${positiveActual} assertion=${assertionActual} negative=${negativeActual} threshold=${thresholdActual}\n`,
       );
     }
     return {
@@ -220,6 +235,11 @@ function selfTest() {
         expectedExit: 1,
         actualExit: assertionActual,
         driftPaths: assertion.drift.map((item) => item.path),
+      },
+      thresholdRegression: {
+        expectedExit: 1,
+        actualExit: thresholdActual,
+        driftPaths: threshold.drift.map((item) => item.path),
       },
       lockedTestFiles: positive.testFiles,
     };
@@ -255,7 +275,7 @@ function main() {
     }
     const result = selfTest();
     process.stderr.write(
-      `[tests-lock] 自测 positive=${result.positive.actual} assertion=${result.assertionChange.actualExit} negative=${result.negative.actual} lockedTestFiles=${result.lockedTestFiles}\n`,
+      `[tests-lock] 自测 positive=${result.positive.actual} assertion=${result.assertionChange.actualExit} negative=${result.negative.actual} threshold=${result.thresholdRegression.actualExit} lockedTestFiles=${result.lockedTestFiles}\n`,
     );
     emit(result);
     return result.ok ? 0 : 1;

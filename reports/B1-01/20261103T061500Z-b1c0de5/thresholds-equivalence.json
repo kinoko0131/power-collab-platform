@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "B1-01",
+  "documentType": "threshold-equivalence-proof",
+  "producedBy": "impl-b1-gate-hardening",
+  "producedAt": "2026-11-03T06:35:00Z",
+  "boundary": "本文件由实现方出具，仅做等价性证明，不是 arbiter 签认，不冒充任何签署方。",
+  "artifact": "ops/gates/thresholds.yaml",
+  "artifactSha256": "56bb362ce3b040bf983bf6ec51e02500892cbbaf298f555b39b5df3bee909fee",
+  "valueChange": "none",
+  "equivalence": [
+    {
+      "scope": "core（逐文件）",
+      "yamlPath": "ops/gates/thresholds.yaml",
+      "yamlLines": "11-13",
+      "yamlValues": { "lines": 90, "branches": 80 },
+      "authoritativeSource": "scripts/gates/coverage-core.mjs",
+      "sourceLines": "32",
+      "sourceSnippet": "const FLOOR = { lines: 90, branches: 80 };",
+      "sourceSha256": "5940f463ed741f8b6f3764027a103844465b0e796de19a9d05f972c66ef9147f",
+      "identical": true
+    },
+    {
+      "scope": "global（全项目）",
+      "yamlPath": "ops/gates/thresholds.yaml",
+      "yamlLines": "15-17",
+      "yamlValues": { "lines": 90, "branches": 75 },
+      "authoritativeSource": "vitest.config.ts",
+      "sourceLines": "71-72",
+      "sourceSnippet": "thresholds: { lines: 90, branches: 75 }",
+      "sourceSha256": "be4e962bd70d42ea98a1a8e278109379614a46b13d8e96477326559452e44b17",
+      "identical": true
+    }
+  ],
+  "recheck": {
+    "at": "2026-11-03T07:12:00Z",
+    "reason": "合入 origin/main（b1c6d42）后复核：main 的 vitest.config.ts 因 M1/M3 扩充 include/coverage 导致阈值段落行号后移（52-54 → 71-72），阈值数值未变；coverage-core.mjs 的 FLOOR 与 thresholds.yaml 均未被 main 改动",
+    "valuesUnchanged": true,
+    "lineNumbersRefreshed": true
+  },
+  "conclusion": "ops/gates/thresholds.yaml 的取值与既有权威源逐项完全一致（core 90/80 ← coverage-core.mjs:32；global 90/75 ← vitest.config.ts:71-72），valueChange=none。合入 origin/main 后复核仍成立：阈值数值未变，仅 vitest.config.ts 的段落行号因 M1/M3 扩充 include/coverage 而后移。新增该文件仅为收敛口径，未改变任何有效阈值，故不触发 spec/33 §6.1 的 arbiter 变更流程。",
+  "verificationCommand": "node scripts/gates/coverage-core.mjs（logs/11-f02-threshold-restored.log，exit=0）"
+}

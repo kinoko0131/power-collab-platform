@@ -51,6 +51,20 @@ function createLaunchEnv(): Record<string, string> {
   return env;
 }
 
+/**
+ * Electron 启动参数：入口必须是最后一个参数。
+ * CI（Linux 无头）下 Chromium 沙箱不可用，追加 --no-sandbox 等参数；
+ * 本地（含 macOS）不追加，保持与真实用户环境一致（F-03）。
+ */
+function createLaunchArgs(): string[] {
+  const args: string[] = [];
+  if (process.env.CI === 'true' && process.platform === 'linux') {
+    args.push('--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage');
+  }
+  args.push(MAIN_ENTRY);
+  return args;
+}
+
 /** 在页面上下文里读取嵌套字段，避免在 Node 侧依赖 DOM 类型 */
 function readPath(value: unknown, ...keys: readonly string[]): unknown {
   let current: unknown = value;
@@ -120,7 +134,7 @@ it('M0 冒烟：隔离基线 + 版本/健康 + ping seq + CSP + 导航拦截', a
   try {
     app = await electron.launch({
       executablePath,
-      args: [MAIN_ENTRY],
+      args: createLaunchArgs(),
       cwd: REPO_ROOT,
       env: createLaunchEnv(),
     });
@@ -130,8 +144,16 @@ it('M0 冒烟：隔离基线 + 版本/健康 + ping seq + CSP + 导航拦截', a
       timeout: 15_000,
     });
 
-    // 1) preload 暴露面：只允许 app / agent，且不泄露 Node / ipcRenderer 能力
-    expect((await readAsterKeys(page)).sort()).toEqual(['agent', 'app']);
+    // 1) preload 暴露面：白名单必须与契约登记命名空间一致，且不泄露 Node / ipcRenderer 能力
+    //    M1 合入 main 后暴露面扩展为 app / agent / workspace / fs / settings / model
+    expect((await readAsterKeys(page)).sort()).toEqual([
+      'agent',
+      'app',
+      'fs',
+      'model',
+      'settings',
+      'workspace',
+    ]);
     expect(await findLeakedGlobals(page)).toEqual([]);
 
     // 2) 版本

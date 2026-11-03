@@ -1,0 +1,54 @@
+# name: 07-coverage-core
+# command: node scripts/gates/coverage-core.mjs
+# startedAt: 2026-11-02T23:03:20.528Z
+# durationMs: 27
+# exitCode: 0
+
+{
+  "ok": true,
+  "global": {
+    "lines": 94.23,
+    "branches": 85.53
+  },
+  "core": [
+    {
+      "file": "apps/desktop/src/main/ipc/guard.ts",
+      "lines": 100,
+      "branches": 100,
+      "ok": true,
+      "reason": "pass"
+    },
+    {
+      "file": "apps/desktop/src/main/ipc/router.ts",
+      "lines": 100,
+      "branches": 97.82,
+      "ok": true,
+      "reason": "pass"
+    },
+    {
+      "file": "apps/desktop/src/main/ipc/handlers.ts",
+      "lines": 100,
+      "branches": 100,
+      "ok": true,
+      "reason": "pass"
+    },
+    {
+      "file": "apps/desktop/src/main/window.ts",
+      "lines": 100,
+      "branches": 100,
+      "ok": true,
+      "reason": "pass"
+    },
+    {
+      "file": "apps/desktop/src/main/security.ts",
+      "lines": 100,
+      "branches": 100,
+      "ok": true,
+      "reason": "pass"
+    }
+  ],
+  "thresholds": {
+    "lines": 90,
+    "branches": 80
+  }
+}
