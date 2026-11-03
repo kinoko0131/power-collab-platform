@@ -1,0 +1,71 @@
+# 触发用例：依据 docs/spec/24-Skills规范.md §2.4。
+# 共 8 条，trigger 4 / no-trigger 4；judge 由 §3.3 打分器输出比对，no-trigger 要求 score < 0.6。
+# no-trigger 中 N-02、N-03、N-04 针对同批次其它 skill（reliability / defect / marketing-audit）的领域。
+cases:
+  - id: "T-01"
+    kind: trigger
+    input: "这个月线损突然涨了两个点，帮我看看该从哪儿查。"
+    expect:
+      skill: pc.skill.grid.line-loss
+      matchedRule: whenToUse[1]
+    judge: "score>=0.6 && matchedRule=='whenToUse[1]'"
+
+  - id: "T-02"
+    kind: trigger
+    input: "我们台区 10 月供电 12000 度、售电 11460 度，损了 4.5 个点，算不算超标？"
+    expect:
+      skill: pc.skill.grid.line-loss
+      matchedRule: whenToUse[0]
+    judge: "score>=0.6 && matchedRule=='whenToUse[0]'"
+
+  - id: "T-03"
+    kind: trigger
+    input: "这台区线损 6 个点，理论线损算下来才 2 个点，剩下的是不是管理线损？"
+    expect:
+      skill: pc.skill.grid.line-loss
+      matchedRule: whenToUse[2]
+    judge: "score>=0.6 && matchedRule=='whenToUse[2]'"
+
+  - id: "T-04"
+    kind: trigger
+    input: "台区采集成功率只有 88%，户变关系还是去年三月的版本，这线损数能信吗？"
+    expect:
+      skill: pc.skill.grid.line-loss
+      matchedRule: whenToUse[3]
+    judge: "score>=0.6 && matchedRule=='whenToUse[3]'"
+
+  - id: "N-01"
+    kind: no-trigger
+    input: "把全县十二个供电所的线损率汇总成一张月报。"
+    expect:
+      skill: pc.skill.grid.line-loss
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "只要按模板汇总与排版，不做四分口径校验、异常定位与可信度判定，属线损分析模板。"
+
+  - id: "N-02"
+    kind: no-trigger
+    input: "这条 10kV 线这个月跳了三次，可靠性指标掉多少？"
+    expect:
+      skill: pc.skill.grid.line-loss
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "诉求是停电事件的可靠性指标，分子分母按用户数与户时计算，属可靠性计算而非供售电量差分析。"
+
+  - id: "N-03"
+    kind: no-trigger
+    input: "变压器油温到了 95 度，是不是危急缺陷？"
+    expect:
+      skill: pc.skill.grid.line-loss
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "对象是设备本体参数越限与缺陷定级，没有供售电量与损失电量，不属线损分析。"
+
+  - id: "N-04"
+    kind: no-trigger
+    input: "这家厂这个月电量比上月少了四成，帮我查查是不是偷电。"
+    expect:
+      skill: pc.skill.grid.line-loss
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "对象是单客户电量异常与违约用电嫌疑，需计量事件与现场证据链，属营销稽查而非台区线损定位。"

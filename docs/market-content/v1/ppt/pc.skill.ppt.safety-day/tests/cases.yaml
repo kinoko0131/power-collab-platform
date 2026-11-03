@@ -1,0 +1,55 @@
+# 依据 docs/spec/24-Skills规范.md §2.4；8 条 = 4 trigger + 4 no-trigger。
+# 用例刻意写成业务口语，不含 skill 名与“请调用”类元指令，避免用元指令测触发。
+cases:
+  - id: T-01
+    kind: trigger
+    input: 下周三安全日活动，主题是两票执行，帮我做个宣讲课件
+    expect:
+      skill: pc.skill.ppt.safety-day
+      matchedRule: whenToUse[0]
+  - id: T-02
+    kind: trigger
+    input: 这个月抽查的工作票有两份不合格，帮我整理成正误对比
+    expect:
+      skill: pc.skill.ppt.safety-day
+      matchedRule: whenToUse[1]
+  - id: T-03
+    kind: trigger
+    input: 班组会要讲两票三制和四不两直，帮我搭个宣讲提纲
+    expect:
+      skill: pc.skill.ppt.safety-day
+      matchedRule: whenToUse[2]
+  - id: T-04
+    kind: trigger
+    input: 帮我把本期风险和整改动作做成班组会用的几页
+    expect:
+      skill: pc.skill.ppt.safety-day
+      matchedRule: whenToUse[3]
+  - id: N-01
+    kind: no-trigger
+    input: 帮我把这份安全文件摘成三条
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 是文件摘要压缩，不生成宣讲页序与正误对比，也不做风险与行动项页。
+  - id: N-02
+    kind: no-trigger
+    input: 帮我写一份关于开展安全日活动的通知
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 要的是公文通知（时间地点、参会范围、报送要求），不是宣讲稿；PPT 与公文最易互误触发。
+  - id: N-03
+    kind: no-trigger
+    input: 帮我做一版两票办理的业务培训课件
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 属业务技能培训，应触发同批的培训课件 Skill；本 Skill 只管安全日活动与宣讲。
+  - id: N-04
+    kind: no-trigger
+    input: 帮我写这个月的经营分析汇报
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 属经营分析汇报，应触发同批的经营分析 Skill；与本 Skill 的宣贯场景不同。

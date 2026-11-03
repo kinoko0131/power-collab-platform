@@ -1,0 +1,71 @@
+# 触发用例：依据 docs/spec/24-Skills规范.md §2.4。
+# 共 8 条，trigger 4 / no-trigger 4；judge 由 §3.3 打分器输出比对，no-trigger 要求 score < 0.6。
+# no-trigger 中 N-02、N-03 针对同批次其它 skill（defect / outage-plan）的领域。
+cases:
+  - id: "T-01"
+    kind: trigger
+    input: "明天 10kV 线路换柱上开关，第一种工作票帮我看看缺哪几项。"
+    expect:
+      skill: pc.skill.grid.safety
+      matchedRule: whenToUse[0]
+    judge: "score>=0.6 && matchedRule=='whenToUse[0]'"
+
+  - id: "T-02"
+    kind: trigger
+    input: "票上安全措施只写了'已停电'，验电、接地、遮栏这些要不要都列上？"
+    expect:
+      skill: pc.skill.grid.safety
+      matchedRule: whenToUse[1]
+    judge: "score>=0.6 && matchedRule=='whenToUse[1]'"
+
+  - id: "T-03"
+    kind: trigger
+    input: "这张票许可是昨天签的，今天才开工，中间还断了两个小时，流程上有问题没有？"
+    expect:
+      skill: pc.skill.grid.safety
+      matchedRule: whenToUse[2]
+    judge: "score>=0.6 && matchedRule=='whenToUse[2]'"
+
+  - id: "T-04"
+    kind: trigger
+    input: "这张票让安监退回来了，我要列个缺项清单去补正，帮我理一遍。"
+    expect:
+      skill: pc.skill.grid.safety
+      matchedRule: whenToUse[3]
+    judge: "score>=0.6 && matchedRule=='whenToUse[3]'"
+
+  - id: "N-01"
+    kind: no-trigger
+    input: "帮我写一份班组安全责任书，年底考核要交。"
+    expect:
+      skill: pc.skill.grid.safety
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "要的是文书起草，没有票种、设备双重名称与安全措施等可核对要素，不属两票核对。"
+
+  - id: "N-02"
+    kind: no-trigger
+    input: "这台避雷器泄漏电流偏大，帮我定个缺陷等级。"
+    expect:
+      skill: pc.skill.grid.safety
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "对象是设备本体参数异常与缺陷定级，没有工作票或操作票票面可核对。"
+
+  - id: "N-03"
+    kind: no-trigger
+    input: "下周三这条线停电六个小时影响 400 户，时户数够不够，告知天数够不够？"
+    expect:
+      skill: pc.skill.grid.safety
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "算的是时户数与告知合规，属停电计划编排；票面是否为现场作业单据并非本诉求。"
+
+  - id: "N-04"
+    kind: no-trigger
+    input: "帮我查一下这台变压器上次预防性试验是什么时候做的，到没到期。"
+    expect:
+      skill: pc.skill.grid.safety
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "查的是设备试验周期与到期状态，属台账查询，不是票面要素与安全措施核对。"
