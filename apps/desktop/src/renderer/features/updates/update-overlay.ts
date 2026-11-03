@@ -146,7 +146,9 @@ export function createUpdateOverlay(options: UpdateOverlayOptions): UpdateOverla
         if (mountedPhase !== decision.view.phase) {
           mountedPhase = decision.view.phase;
           // 只在状态迁移时播报，避免进度百分比每秒打断读屏
-          nodes.live.textContent = `${decision.view.title}。${decision.view.body}`;
+          nodes.live.textContent = [decision.view.title, decision.view.body]
+            .filter((part) => part !== '')
+            .join('。');
         }
       }
     },
@@ -216,7 +218,9 @@ function renderCard(nodes: CardNodes, view: UpdateCardView): void {
   nodes.iconWrap.replaceChildren(renderRing(view));
 
   nodes.title.textContent = view.title;
+  // U-01/U-02/U-04/U-05：正文为空时整段隐藏，避免空行占位
   nodes.body.textContent = view.body;
+  nodes.body.hidden = view.body === '';
   nodes.close.hidden = !view.canClose;
 
   const primary = view.primary;

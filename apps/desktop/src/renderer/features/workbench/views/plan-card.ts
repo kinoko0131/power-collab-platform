@@ -24,7 +24,9 @@ export function createPlanCard(handlers: PlanCardHandlers): PlanCardView {
   const state = el('span', { className: 'pc-plan__state' });
   head.append(title, state);
 
-  const summary = el('p', { className: 'pc-plan__summary' });
+  // C-05：不再重复聚合摘要（步骤数已在列表里，风险已逐步标注）
+  // C-06：验收含义只由这一处说明，步骤内不再逐条重复"验收："前缀
+  const legend = el('p', { className: 'pc-plan__legend', text: t('task.acceptance') });
   const list = el('ol', { className: 'pc-plan__steps' });
 
   const foot = el('footer', { className: 'pc-plan__foot' });
@@ -35,7 +37,7 @@ export function createPlanCard(handlers: PlanCardHandlers): PlanCardView {
   actions.append(reject, approve);
   foot.append(note, actions);
 
-  element.append(head, summary, list, foot);
+  element.append(head, legend, list, foot);
 
   let renderedPlanId: string | null = null;
   let renderedStatuses = '';
@@ -64,7 +66,6 @@ export function createPlanCard(handlers: PlanCardHandlers): PlanCardView {
   }
 
   function renderBody(plan: Plan): void {
-    summary.textContent = t('plan.summary', { n: plan.steps.length, risk: plan.riskSummary });
     list.replaceChildren();
     plan.steps.forEach((step, index) => {
       const item = el('li', {
@@ -89,7 +90,7 @@ export function createPlanCard(handlers: PlanCardHandlers): PlanCardView {
         el('span', { className: 'pc-plan__target', text: step.target }),
         el('span', {
           className: 'pc-plan__acceptance',
-          text: `${t('task.acceptance')}：${step.acceptance}`,
+          text: step.acceptance,
         }),
       );
       body.append(head, summary, meta);

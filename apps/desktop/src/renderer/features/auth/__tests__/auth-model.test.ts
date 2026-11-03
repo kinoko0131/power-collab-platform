@@ -29,10 +29,14 @@ describe('登录五态', () => {
   it('未登录给出钉钉扫码主按钮与说明', () => {
     const view = viewOf({ phase: 'unauthenticated' });
     expect(view.title).toBe('登录电力协作平台');
-    expect(view.body).toBe('使用钉钉扫码登录，身份由企业统一管理。');
+    // L-02：正文只留身份归属，取数方式不解释
+    expect(view.body).toBe('身份由企业统一管理。');
     expect(view.primary?.kind).toBe('login');
     expect(view.primary?.label).toBe('钉钉扫码登录');
     expect(view.primary?.disabled).toBe(false);
+    // L-03：登录方式说明移到按钮 tooltip，正文行不再出现
+    expect(view.primary?.tooltip).toBe('点击后将在系统浏览器中打开钉钉授权页。');
+    expect(view.hint).toBeNull();
   });
 
   it('登录中提示浏览器授权，并提供可取消入口', () => {
@@ -70,8 +74,8 @@ describe('按错误码渲染', () => {
     const revoked = viewOf({ phase: 'error', code: 'AUTH-2008' });
     const expired = viewOf({ phase: 'error', code: 'AUTH-2004' });
 
-    expect(revoked.title).toBe('凭证已被撤销');
-    expect(revoked.body).toContain('安全策略');
+    expect(revoked.title).toBe('凭证已被安全策略撤销');
+    expect(revoked.body).toBe('如非本人操作，请联系管理员。');
     expect(expired.title).toBe('会话已过期');
     expect(revoked.body).not.toBe(expired.body);
     expect(revoked.tone).toBe('danger');

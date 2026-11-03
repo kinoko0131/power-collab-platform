@@ -36,9 +36,9 @@
   color: var(--pc-text-3);
 }
 
-.pc-plan__summary {
-  margin: 0 0 14px;
-  font-size: 12px;
+.pc-plan__legend {
+  margin: 0 0 8px;
+  font-size: 11px;
   color: var(--pc-text-3);
 }
 
@@ -231,13 +231,6 @@
   margin-right: 6px;
 }
 
-.pc-approval__note {
-  margin: 0 0 4px;
-  font-size: 11px;
-  line-height: 1.7;
-  color: #9aa3ad;
-}
-
 .pc-approval__soft {
   margin: 0 0 4px;
   font-size: 11.5px;
@@ -305,28 +298,6 @@
   padding: 18px 18px 28px;
   border-left: 1px solid var(--pc-border);
   background: var(--pc-bg);
-}
-
-.pc-taskpanel__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pc-taskpanel__title {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  color: var(--pc-text-3);
-}
-
-.pc-taskpanel__goal {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.7;
-  color: var(--pc-text-2);
 }
 
 .pc-taskpanel__section h3 {

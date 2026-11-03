@@ -181,7 +181,7 @@ describe('登录与取消', () => {
     await controller.login();
 
     expect(views.at(-1)?.phase).toBe('error');
-    expect(views.at(-1)?.title).toBe('凭证已被撤销');
+    expect(views.at(-1)?.title).toBe('凭证已被安全策略撤销');
     expect(views.at(-1)?.primary?.kind).toBe('relogin');
   });
 

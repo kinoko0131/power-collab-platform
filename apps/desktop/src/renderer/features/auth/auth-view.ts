@@ -2,11 +2,11 @@
  * 登录页组件：白底 + 蓝色点缀，非模态、无遮罩。
  *
  * 只消费 AuthView（文案与动作已由 auth-model 决定），不在此处判断登录资格。
- * 品牌位复用可替换资源槽：logo.svg 缺失时回退文字标「电力协作平台」。
+ * 品牌位只放图形标记，产品名仅由 H1 承担（L-01）。
  *
  * 作者：Sam（@sam）
  */
-import { createBrandSlot } from '../updates/brand-slot.js';
+import { logoMark } from '../workbench/views/brand-mark.js';
 import { el } from '../workbench/views/primitives.js';
 import type { AuthAction, AuthActionKind, AuthView } from './auth-model.js';
 
@@ -30,7 +30,9 @@ export function createAuthView(handlers: AuthViewHandlers): AuthViewElement {
   const panel = el('section', { className: 'pc-auth__panel' });
 
   const brand = el('div', { className: 'pc-auth__brand' });
-  const logo = createBrandSlot({ className: 'pc-auth__logo' });
+  const logo = logoMark('pc-auth__logo');
+  // 图形为装饰，产品名已在 H1 出现，避免读屏重复
+  logo.alt = '';
   const ring = progressRing();
   ring.style.display = 'none';
   brand.append(logo, ring);
@@ -83,6 +85,8 @@ export function createAuthView(handlers: AuthViewHandlers): AuthViewElement {
 
     title.textContent = view.title;
     body.textContent = view.body;
+    // L-05：正文为空时整段隐藏，不留空行
+    body.hidden = view.body === '';
     ring.style.display = view.busy ? 'block' : 'none';
 
     primaryKind = renderAction(primary, view.primary);
@@ -92,7 +96,9 @@ export function createAuthView(handlers: AuthViewHandlers): AuthViewElement {
     hint.textContent = view.hint ?? '';
 
     live.textContent =
-      view.tone === 'brand' || view.title === '' ? '' : `${view.title}。${view.body}`;
+      view.tone === 'brand' || view.title === ''
+        ? ''
+        : [view.title, view.body].filter((part) => part !== '').join('。');
   }
 
   return { element, update };
@@ -106,8 +112,9 @@ function renderAction(button: HTMLButtonElement, action: AuthAction | null): Aut
   button.hidden = false;
   button.textContent = action.label;
   button.disabled = action.disabled;
-  if (action.disabledReason === null) button.removeAttribute('title');
-  else button.title = action.disabledReason;
+  const tip = action.disabledReason ?? action.tooltip;
+  if (tip === null) button.removeAttribute('title');
+  else button.title = tip;
   return action.kind;
 }
 

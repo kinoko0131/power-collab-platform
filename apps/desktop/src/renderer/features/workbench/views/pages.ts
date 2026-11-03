@@ -10,7 +10,7 @@ import { createConversationView } from './conversation-view.js';
 import { createEmptyState } from './empty-state.js';
 import type { PageHandlers } from './handlers.js';
 import { logoMark } from './brand-mark.js';
-import { button, el, icon, stateBadge } from './primitives.js';
+import { button, el, icon } from './primitives.js';
 import { createTaskPanel } from './task-panel-view.js';
 
 export interface WorkbenchPageView {
@@ -101,18 +101,14 @@ export function createPanelPage(
     attrs: { 'aria-label': t(`panel.${page}.title`) },
   });
   const head = el('header', { className: 'pc-panel__head' });
-  head.append(
-    el('h1', { className: 'pc-panel__title', text: t(`panel.${page}.title`) }),
-    el('p', { className: 'pc-panel__sub', text: t(`panel.${page}.body`) }),
-  );
+  head.append(el('h1', { className: 'pc-panel__title', text: t(`panel.${page}.title`) }));
+  // A-01 / P-01 / P-02：标题之外的分区说明一律删除，内容自身说明用途
+  if (page === 'templates') {
+    head.append(el('p', { className: 'pc-panel__sub', text: t('panel.templates.body') }));
+  }
   const body = el('div', { className: 'pc-panel__body' });
   element.append(head, body);
 
-  const refresh = button(t('common.retry'), {
-    variant: 'secondary',
-    size: 'sm',
-    onClick: handlers.onRefresh,
-  });
   const settings = button(t('nav.settings'), {
     variant: 'secondary',
     size: 'sm',
@@ -150,11 +146,7 @@ export function createPanelPage(
         body.append(el('div', { className: 'pc-panel__empty' }));
         const empty = body.querySelector('.pc-panel__empty');
         if (empty !== null) {
-          empty.append(
-            logoMark('pc-logo pc-logo--sm'),
-            el('p', { text: '还没有已完成的产物。' }),
-            el('p', { className: 'pc-panel__note', text: t('panel.placeholder.note') }),
-          );
+          empty.append(logoMark('pc-logo pc-logo--sm'), el('p', { text: '还没有已完成的产物。' }));
         }
         return;
       }
@@ -164,14 +156,14 @@ export function createPanelPage(
         row.append(
           icon('file', 'pc-icon pc-icon--inline'),
           el('span', { className: 'pc-panel__rowmain' }),
-          stateBadge(session.state),
         );
         const main = row.querySelector('.pc-panel__rowmain');
         if (main !== null) {
-          main.append(
-            el('strong', { text: session.title }),
-            el('span', { text: session.projectId }),
-          );
+          const project = state.projects.find((item) => item.projectId === session.projectId);
+          main.append(el('strong', { text: session.title }));
+          // A-02：副行只显示项目名称；查不到名称时整行不渲染
+          if (project !== undefined && project.name !== '')
+            main.append(el('span', { text: project.name }));
         }
         row.addEventListener('click', () => handlers.onSelectSession(session.taskId));
         list.append(row);
@@ -181,19 +173,17 @@ export function createPanelPage(
     }
 
     const unavailable = el('div', { className: 'pc-unavailable' });
+    // P-03：通道未接通时没有可重试对象，"重试"按钮语义不成立，只保留设置入口
     unavailable.append(
       icon('alert', 'pc-icon'),
-      el('h2', { text: t('panel.unavailable') }),
       el('p', {
         text:
-          page === 'plugins'
-            ? '插件清单需要宿主提供只读插件目录通道；K1 尚未提供，当前仅保留入口。'
-            : '自动化调度需要宿主提供调度通道；K1 尚未提供，当前仅保留入口。',
+          page === 'plugins' ? t('panel.plugins.unavailable') : t('panel.automations.unavailable'),
       }),
       el('div', { className: 'pc-unavailable__actions' }),
     );
     const actions = unavailable.querySelector('.pc-unavailable__actions');
-    if (actions !== null) actions.append(refresh, settings);
+    if (actions !== null) actions.append(settings);
     body.append(unavailable);
   }
 

@@ -29,9 +29,7 @@ describe('登录页 DOM', () => {
 
     expect(view.element.dataset['phase']).toBe('unauthenticated');
     expect(view.element.querySelector('.pc-auth__title')?.textContent).toBe('登录电力协作平台');
-    expect(view.element.querySelector('.pc-auth__body')?.textContent).toBe(
-      '使用钉钉扫码登录，身份由企业统一管理。',
-    );
+    expect(view.element.querySelector('.pc-auth__body')?.textContent).toBe('身份由企业统一管理。');
     expect(primary?.hidden).toBe(false);
     expect(primary?.textContent).toBe('钉钉扫码登录');
     expect(primary?.type).toBe('button');
@@ -41,12 +39,14 @@ describe('登录页 DOM', () => {
     expect(onAction).toHaveBeenCalledWith('login');
   });
 
-  it('logo 文件缺失时回退文字标「电力协作平台」，不产生错误', () => {
+  it('品牌位只渲染图形标记，产品名仅由 H1 承担', () => {
     const { view } = render({ phase: 'unauthenticated' });
-    const fallback = view.element.querySelector<HTMLElement>('.pc-brandslot__text');
+    const logo = view.element.querySelector<HTMLImageElement>('.pc-auth__logo');
 
-    expect(fallback?.textContent).toBe('电力协作平台');
-    expect(fallback?.hidden).toBe(false);
+    // L-01：不再回退文字标，避免产品名在页头出现两次
+    expect(logo?.tagName).toBe('IMG');
+    expect(logo?.alt).toBe('');
+    expect(view.element.querySelector('.pc-brandslot__text')).toBeNull();
   });
 
   it('授权等待期隐藏主按钮，取消不可用时禁用并给出原因', () => {
@@ -81,8 +81,8 @@ describe('登录页 DOM', () => {
 
     expect(view.element.dataset['tone']).toBe('danger');
     expect(live?.getAttribute('aria-live')).toBe('assertive');
-    expect(live?.textContent).toContain('凭证已被撤销');
-    expect(live?.textContent).toContain('安全策略');
+    expect(live?.textContent).toContain('凭证已被安全策略撤销');
+    expect(live?.textContent).toContain('如非本人操作，请联系管理员');
   });
 
   it('恢复态不渲染任何按钮', () => {
