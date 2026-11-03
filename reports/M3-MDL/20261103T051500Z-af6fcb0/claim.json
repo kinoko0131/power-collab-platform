@@ -1,0 +1,18 @@
+{
+  "taskId": "M3-MDL",
+  "branch": "feat/m3-gateway-identity",
+  "pathsWrite": [
+    "packages/model-provider/**",
+    "packages/settings/**",
+    "packages/identity-client/**",
+    "services/identity/**",
+    "apps/desktop/src/main/services/model-gateway/**",
+    "apps/desktop/src/main/services/settings/**",
+    "fixtures/mock/**",
+    "reports/M3-MDL/**",
+    "vitest.config.ts"
+  ],
+  "pathsRead": ["docs/**", "test/**", "packages/contracts/**"],
+  "leaseUntil": "2026-11-05T00:00:00Z",
+  "note": "验收 PENDING-FIX 修复轮（BI-1…BI-6）；未新开分支"
+}

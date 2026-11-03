@@ -1,0 +1,13 @@
+# name: 08-coverage-core-selftest
+# command: node scripts/gates/coverage-core.mjs --self-test
+# startedAt: 2026-11-02T23:03:20.581Z
+# durationMs: 27
+# exitCode: 0
+
+{
+  "ok": true,
+  "baselineExit": 1,
+  "loweredExit": 1,
+  "raisedExit": 1
+}
+[coverage-core] 自测 ok=true

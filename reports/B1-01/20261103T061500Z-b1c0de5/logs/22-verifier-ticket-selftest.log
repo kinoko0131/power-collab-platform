@@ -1,0 +1,36 @@
+# name: 22-verifier-ticket-selftest
+# command: node scripts/gates/verifier-ticket.mjs --self-test
+# startedAt: 2026-11-02T23:04:00.571Z
+# durationMs: 702
+# exitCode: 0
+
+{
+  "ok": true,
+  "mode": "self-test",
+  "cases": [
+    {
+      "name": "no-ticket-rejected",
+      "expected": "reject",
+      "actual": "reject",
+      "passed": true
+    },
+    {
+      "name": "whitespace-only-rejected",
+      "expected": "reject",
+      "actual": "reject",
+      "passed": true
+    },
+    {
+      "name": "ticket-allowed",
+      "expected": "allow",
+      "actual": "allow",
+      "passed": true
+    },
+    {
+      "name": "revert-to-base-allowed",
+      "expected": "allow",
+      "actual": "allow",
+      "passed": true
+    }
+  ]
+}

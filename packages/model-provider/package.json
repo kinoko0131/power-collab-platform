@@ -1,0 +1,15 @@
+{
+  "name": "@aster/model-provider",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "模型 Provider 适配器：请求构建、流式归一化、错误分类、能力探测与用量估算",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

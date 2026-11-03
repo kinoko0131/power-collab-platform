@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# post-commit：把钩子执行留痕转成带 sha 的审计记录（O-6），写入 $GIT_DIR/hook-audit.log
+# 边界：可检测而非不可绕过——跳过钩子只会留下缺失记录。作者：Sam（@sam）
+#
+# F-01 加固：pending 记录了 pre-commit 执行时的暂存树 hash。
+# 若提交内容与 pre-commit 看到的树不一致（典型手法：先用良性内容过钩子、再换内容提交），
+# 记录 hooks=[] + note=trace-tree-mismatch，gate:hook-audit 会据此告警。
+
+set -uo pipefail
+
+git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+[ -z "$git_dir" ] && exit 0
+
+sha="$(git rev-parse HEAD 2>/dev/null || true)"
+[ -z "$sha" ] && exit 0
+
+audit_dir="$git_dir/hook-audit"
+log="$git_dir/hook-audit.log"
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+head_tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"
+
+if [ -f "$audit_dir/pending.json" ]; then
+  # 从 pending 提取 tree（本文件与 pre-commit 共用固定字段格式；BSD/GNU sed 均需转义分组括号）
+  pending_tree="$(sed -n 's#.*"tree":"\([0-9a-f]*\)".*#\1#p' "$audit_dir/pending.json" 2>/dev/null | head -n 1)"
+  if [ -n "$head_tree" ] && [ -n "$pending_tree" ] && [ "$head_tree" = "$pending_tree" ]; then
+    hooks='["pre-commit"]'
+    [ -f "$audit_dir/commit-msg" ] && hooks='["pre-commit","commit-msg"]'
+    printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":%s,"tree":"%s"}\n' \
+      "$sha" "$ts" "$branch" "$hooks" "$head_tree" >> "$log"
+  else
+    # 痕迹与最终提交内容不一致：不能算作"钩子已跑"，按未留痕处理
+    printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"trace-tree-mismatch","pendingTree":"%s","headTree":"%s"}\n' \
+      "$sha" "$ts" "$branch" "$pending_tree" "$head_tree" >> "$log"
+  fi
+  rm -f "$audit_dir/pending.json" "$audit_dir/aborted.json" "$audit_dir/commit-msg"
+elif [ -f "$audit_dir/aborted.json" ]; then
+  # 上次提交被 commit-msg 中止（留下了中止时刻的树 hash）。本次提交没有再跑钩子，
+  # 因此一律记录 hooks=[]；若内容与中止时不同 → trace-tree-mismatch（验收方三步伪造链）。
+  aborted_tree="$(sed -n 's#.*"tree":"\([0-9a-f]*\)".*#\1#p' "$audit_dir/aborted.json" 2>/dev/null | head -n 1)"
+  if [ -n "$head_tree" ] && [ -n "$aborted_tree" ] && [ "$head_tree" != "$aborted_tree" ]; then
+    printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"trace-tree-mismatch","pendingTree":"%s","headTree":"%s"}\n' \
+      "$sha" "$ts" "$branch" "$aborted_tree" "$head_tree" >> "$log"
+  else
+    printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
+      "$sha" "$ts" "$branch" >> "$log"
+  fi
+  rm -f "$audit_dir/aborted.json" "$audit_dir/commit-msg"
+else
+  # 无任何痕迹：可能跳过了钩子或钩子未启用，保留可检测信号
+  printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
+    "$sha" "$ts" "$branch" >> "$log"
+fi
+
+exit 0

@@ -12,6 +12,36 @@ if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
   exit 0
 fi
 
+# O-6：记录 commit-msg 已实际执行，post-commit 据此生成含钩子清单的审计记录
+git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+audit_dir="$git_dir/hook-audit"
+if [ -n "$git_dir" ]; then
+  mkdir -p "$audit_dir"
+  : > "$audit_dir/commit-msg"
+fi
+
+# 提交被本钩子中止时：删除"已执行"标记，并把 pending 转为 aborted（保留暂存树 hash）。
+# 这样既不会让残留 pending 被后续提交当作"钩子全跑"，又能在 post-commit 中识别
+# "中止后换内容再跳过钩子提交"（F-01 验收方三步伪造链 → trace-tree-mismatch）。
+abort_audit() {
+  [ -z "$git_dir" ] && return 0
+  if [ -f "$audit_dir/pending.json" ]; then
+    mv -f "$audit_dir/pending.json" "$audit_dir/aborted.json"
+  fi
+  rm -f "$audit_dir/commit-msg"
+}
+
+# tests.lock.json 票据闸门（spec/33 §6.2.5）：变更锁必须带 `Verifier-Ticket: <id>` 尾注，
+# 且对应票据必须已暂存、artifactSha256 与暂存锁一致。与 pre-commit 的暂存校验互补。
+# 校验器按钩子自身所在目录解析（core.hooksPath 可能是绝对路径，被复用到临时仓库做演练）
+hook_dir="$(cd "$(dirname "$0")" && pwd)"
+if ! vt_out="$(node "$hook_dir/../gates/verifier-ticket.mjs" --commit-msg "$msg_file" 2>&1)"; then
+  echo "[commit-msg] tests.lock.json 变更缺少 Verifier-Ticket 尾注或票据不匹配" >&2
+  echo "[commit-msg] 详情：$vt_out" >&2
+  abort_audit
+  exit 1
+fi
+
 CONVENTIONAL_PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'
 
 # 忽略注释行与空行，取首个有效行作为标题
@@ -24,6 +54,7 @@ esac
 
 if [ -z "$subject" ]; then
   echo "[commit-msg] 提交信息为空，拒绝提交" >&2
+  abort_audit
   exit 1
 fi
 
@@ -31,11 +62,13 @@ if ! printf '%s' "$subject" | grep -Eq "$CONVENTIONAL_PATTERN"; then
   echo "[commit-msg] 提交信息不符合 Conventional Commits 基本格式：$subject" >&2
   echo "[commit-msg] 期望形如：type(scope): subject" >&2
   echo "[commit-msg] type ∈ feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert" >&2
+  abort_audit
   exit 1
 fi
 
 if [ "${#subject}" -gt 100 ]; then
   echo "[commit-msg] 提交信息标题超过 100 字符：${#subject} 字符" >&2
+  abort_audit
   exit 1
 fi
 
