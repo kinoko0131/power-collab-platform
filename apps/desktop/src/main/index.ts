@@ -111,25 +111,28 @@ async function start(): Promise<void> {
   agentSupervisor.start();
 
   // 依赖清单的真实路径接线：随应用根目录交付，运行形态由 Electron app.isPackaged 判定。
-  // 启动即解析一次并把结果写入日志——生产必须为 real；失败只记录码值，不阻断启动（登录时再面向用户报错）。
+  // 仅在打包产物上做启动自检（生产必须解析为 real）；失败只记录码值，不阻断启动（登录时再面向用户报错）。
+  // 开发态不执行，避免 cwd 与 fixtures 相对路径不一致造成的启动噪音。
   const identityRegistry = new DependencyRegistry({
     isPackaged: app.isPackaged,
     configManifestPath: path.join(app.getAppPath(), 'config', 'external-deps.manifest.json'),
   });
-  void identityRegistry
-    .resolve('idp.dingtalk')
-    .then((resolved) => {
-      logger.info('deps.idp.dingtalk', {
-        mode: resolved.mode,
-        profileId: resolved.profileId ?? '',
+  if (app.isPackaged) {
+    void identityRegistry
+      .resolve('idp.dingtalk')
+      .then((resolved) => {
+        logger.info('deps.idp.dingtalk', {
+          mode: resolved.mode,
+          profileId: resolved.profileId ?? '',
+        });
+      })
+      .catch((error: unknown) => {
+        const code = (error as { code?: unknown }).code;
+        logger.error('deps.idp.dingtalk_failed', {
+          code: typeof code === 'string' ? code : 'unknown',
+        });
       });
-    })
-    .catch((error: unknown) => {
-      const code = (error as { code?: unknown }).code;
-      logger.error('deps.idp.dingtalk_failed', {
-        code: typeof code === 'string' ? code : 'unknown',
-      });
-    });
+  }
 
   const window = createMainWindow({
     preloadPath,
