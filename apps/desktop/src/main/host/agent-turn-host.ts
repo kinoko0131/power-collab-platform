@@ -7,8 +7,8 @@
  *   **已存在**的计划步骤，缺计划时返回 ASTER-TASK-STATE-INVALID（真实状态错误）。
  * - `runStep` 的四个停点按 spec/12 §3.2 真实推进，并按 §6.2 发射运行时事件，
  *   再由事件中心投影到既有 11 类 M→R 事件（映射见 AgentEventHub.publishRuntime）。
- * - diff 提案内容依赖 M2 `fs.propose_patch` 的产出；当前以 `proposePatch` 端口接入，
- *   未接线时该停点返回失败结果（ASTER-AGENT-UNAVAILABLE），其余停点不受影响。
+ * - diff 提案内容由 `proposePatch` 端口提供；装配根默认接线 model-gateway（缺 K3 密钥时
+ *   返回 ASTER-SECRET-UNAVAILABLE），集成方可用 M2 的 `fs.propose_patch` 覆盖。
  * - applyDiff / revertDiff 基于 `packages/workspace-fs` 真实落盘与 checkpoint 回滚，
  *   写前校验工作区信任态、只读态与基线哈希。
  *
@@ -948,10 +948,13 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
               },
       };
       await persist({ ...record, view });
-      emit(CHECKPOINT_RESTORED, record, input.traceId, {
-        checkpointId: input.checkpointId,
-        files: diff.files.map((file) => file.path),
-      });
+      // 回滚可能发生在回合已收尾之后；此时再发射会破坏“turn.done 唯一收尾”，故仅在回合仍活跃时推送
+      if (record.view.runtimeStatus !== 'completed' && record.view.runtimeStatus !== 'cancelled') {
+        emit(CHECKPOINT_RESTORED, record, input.traceId, {
+          checkpointId: input.checkpointId,
+          files: diff.files.map((file) => file.path),
+        });
+      }
       return { ok: true };
     },
   };
