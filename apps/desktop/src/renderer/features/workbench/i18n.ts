@@ -143,6 +143,9 @@ const MESSAGES = {
   'chat.you': '你',
   'chat.assistant': 'Agent',
   'chat.streaming': '正在输入',
+  // 半截消息只给一行事实提示，不再加二级说明
+  'chat.truncated': '回复已中断',
+  'chat.cancelled': '已取消',
 
   'state.W-DRAFT': '草稿',
   'state.W-PLAN': '待批准',

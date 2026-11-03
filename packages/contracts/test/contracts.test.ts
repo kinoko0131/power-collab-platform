@@ -501,7 +501,7 @@ describe('Agent 事件白名单（spec/12 §6.2）', () => {
 });
 
 describe('K1 渲染面事件（M→R 推送）', () => {
-  it('11 类事件名与 K2 清单一致，且要求 sessionId/turnId/seq', () => {
+  it('12 类事件名与 K2 清单一致，且要求 sessionId/turnId/seq', () => {
     expect([...AGENT_PUSH_EVENT_NAMES]).toEqual([
       'plan.proposed',
       'plan.approved',
@@ -513,6 +513,7 @@ describe('K1 渲染面事件（M→R 推送）', () => {
       'approval.requested',
       'task.settled',
       'turn.done',
+      'turn.status',
       'error',
     ]);
 

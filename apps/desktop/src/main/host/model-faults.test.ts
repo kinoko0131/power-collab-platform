@@ -204,7 +204,7 @@ describe('C-3 断流：中途连接重置', () => {
 });
 
 describe('C-3 限流：HTTP 429 映射与重试边界', () => {
-  it('报 ASTER-MODEL-RATE-LIMIT 并透出 retry-after；网关只发一次请求', async () => {
+  it('报 ASTER-MODEL-RATE-LIMIT 并透出 retry-after；运行时最多 3 次尝试', async () => {
     const hub = new AgentEventHub({ now: () => 1_700_000_000_000 });
     const captured = collectEvents();
     hub.subscribe(captured.sender);
@@ -222,6 +222,9 @@ describe('C-3 限流：HTTP 429 映射与重试边界', () => {
         counter,
       ),
       emit: (input) => hub.publish(input),
+      // 单测跳过真实退避，只验证结构与次数
+      retrySleep: async () => undefined,
+      retryRandom: () => 0.5,
     });
 
     const error = await host
@@ -238,12 +241,18 @@ describe('C-3 限流：HTTP 429 映射与重试边界', () => {
       expect(error.details?.['retryableHint']).toBe(true);
       expect(error.details?.['retryAfterMs']).toBe(2_000);
       expect(error.details?.['partial']).toBe(false);
-      expect(error.details?.['attempt']).toBe(1);
+      expect(error.details?.['attempt']).toBe(3);
     }
-    expect(counter.calls).toBe(1);
-    expect(captured.events.map((event) => event.type)).toEqual(['error']);
-    expect(captured.events[0]?.payload['code']).toBe('ASTER-MODEL-RATE-LIMIT');
-    expect(captured.events[0]?.payload['retryAfterMs']).toBe(2_000);
+    // 可重试错误 + partial=false：宿主自动重试到上限（总尝试 3 次）
+    expect(counter.calls).toBe(3);
+    expect(captured.events.map((event) => event.type)).toEqual([
+      'turn.status',
+      'turn.status',
+      'error',
+    ]);
+    expect(captured.events[0]?.payload['status']).toBe('retrying');
+    expect(captured.events[2]?.payload['code']).toBe('ASTER-MODEL-RATE-LIMIT');
+    expect(captured.events[2]?.payload['retryAfterMs']).toBe(2_000);
 
     // 运行时重试边界：第 1→2 次服从 Retry-After，第 3 次必须停止
     expect(
@@ -279,6 +288,9 @@ describe('C-3 超时：首字节与空闲两种停点', () => {
       transport: counting(hangTransport(), counter),
       streamTimers: { firstByteMs: 10, idleMs: 60_000 },
       emit: (input) => hub.publish(input),
+      // partial=false 属可重试超时：用零等待验证重试计数，避免 5s 测试耗时
+      retrySleep: async () => undefined,
+      retryRandom: () => 0.5,
     });
 
     const error = await host
@@ -294,11 +306,16 @@ describe('C-3 超时：首字节与空闲两种停点', () => {
       expect(error.code).toBe('ASTER-MODEL-TIMEOUT');
       expect(error.details?.['partial']).toBe(false);
       expect(error.details?.['receivedDeltas']).toBe(0);
+      expect(error.details?.['attempt']).toBe(3);
     }
-    expect(counter.calls).toBe(1);
-    expect(captured.events.map((event) => event.type)).toEqual(['error']);
-    expect(captured.events[0]?.payload['code']).toBe('ASTER-MODEL-TIMEOUT');
-    expect(captured.events[0]?.payload['partial']).toBe(false);
+    expect(counter.calls).toBe(3);
+    expect(captured.events.map((event) => event.type)).toEqual([
+      'turn.status',
+      'turn.status',
+      'error',
+    ]);
+    expect(captured.events[2]?.payload['code']).toBe('ASTER-MODEL-TIMEOUT');
+    expect(captured.events[2]?.payload['partial']).toBe(false);
   });
 
   it('空闲超时 → ASTER-MODEL-STREAM-STALLED，已收增量保留并标记 partial', async () => {

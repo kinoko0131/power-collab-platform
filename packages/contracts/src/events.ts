@@ -125,6 +125,9 @@ export function isAgentEventName(value: string): value is AgentEventName {
 /**
  * K1 渲染面事件投影（K2 已按此命名写代码，禁止各自发明）。
  * 与上面的运行时内部事件白名单是两层：运行时事件经投影后才允许 M→R 推送。
+ *
+ * `turn.status` 为增量补充（spec/12 §6.2 的 `model.retry_decided` 面向 UI 的投影）：
+ * 只承载非终态进度（当前仅 `retrying{attempt,delayMs}`），不替代 `turn.done`。
  */
 export const AGENT_PUSH_EVENT_NAMES = [
   'plan.proposed',
@@ -137,6 +140,7 @@ export const AGENT_PUSH_EVENT_NAMES = [
   'approval.requested',
   'task.settled',
   'turn.done',
+  'turn.status',
   'error',
 ] as const;
 

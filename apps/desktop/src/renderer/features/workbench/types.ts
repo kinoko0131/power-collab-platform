@@ -62,6 +62,8 @@ export interface ChatMessage {
   readonly at: number;
   /** 流式文本渐入：只影响呈现，不代表运行时仍在生成 */
   readonly streaming?: boolean;
+  /** 断流/取消后保留的半截消息；渲染层只加一行“回复已中断” */
+  readonly truncated?: boolean;
 }
 
 export interface ActivityLine {
@@ -245,6 +247,10 @@ export interface TaskView {
   readonly terminal: TerminalState | null;
   readonly summary: string | null;
   readonly pendingApproval: PendingApproval | null;
+  /** 用户取消落地时间；有值时状态徽标显示“已取消” */
+  readonly cancelledAt?: number | null;
+  /** 断流失败保留的契约错误码（重启后仍可诊因） */
+  readonly lastErrorCode?: string;
 }
 
 export interface WorkbenchState {

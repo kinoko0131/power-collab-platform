@@ -56,6 +56,8 @@ export interface ApprovalGateway {
   decide(input: AgentApproveRequest, traceId: string): ApprovalDecisionResult;
   ask(spec: ApprovalRequestSpec): Promise<ApprovalOutcome>;
   abortAll(reason: string): void;
+  /** 用户取消回合：立即结算该回合的悬挂审批，避免 waiter 挂到 300s */
+  cancelTask?(sessionId: string, turnId: string): void;
 }
 
 export interface ApprovalServiceOptions {
@@ -242,6 +244,25 @@ export class ApprovalService implements ApprovalGateway {
         decision: 'denied',
         scope: 'once',
         reason,
+        decidedBy: 'policy',
+        expiresAt: record.expiresAt,
+        consumed: false,
+      });
+    }
+  }
+
+  /**
+   * 取消回合时释放该回合的审批 waiter。
+   * 只结算 Promise，不改变事件清单；调用方据 `reason=task-cancelled` 跳过迟到写状态。
+   */
+  cancelTask(sessionId: string, turnId: string): void {
+    for (const record of this.#pending.values()) {
+      if (record.settled) continue;
+      if (record.spec.sessionId !== sessionId || record.spec.turnId !== turnId) continue;
+      void this.#settle(record, {
+        decision: 'denied',
+        scope: 'once',
+        reason: 'task-cancelled',
         decidedBy: 'policy',
         expiresAt: record.expiresAt,
         consumed: false,

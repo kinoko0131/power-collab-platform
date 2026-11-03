@@ -116,10 +116,18 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     }
 
     title.textContent = task.title;
-    const badgeState = `${task.runtimeStatus}`;
+    // 取消落地后状态处直接显示“已取消”，不再叠加第二层说明
+    const badgeState = `${task.runtimeStatus}|${task.cancelledAt === null || task.cancelledAt === undefined ? '' : 'cancelled'}`;
     if (badgeState !== lastBadgeState) {
       lastBadgeState = badgeState;
-      badgeSlot.replaceChildren(stateBadge(toWorkState(task)));
+      badgeSlot.replaceChildren(
+        stateBadge(
+          toWorkState(task),
+          task.cancelledAt !== null && task.cancelledAt !== undefined
+            ? t('chat.cancelled')
+            : undefined,
+        ),
+      );
     }
 
     // 审批请求出现时把卡片滚入视口，避免关键决策被计划卡挤出屏幕
@@ -182,6 +190,10 @@ export function createConversationView(handlers: PageHandlers): ConversationView
       meta.append(el('span', { className: 'pc-msg__streaming', text: t('chat.streaming') }));
     }
     article.append(meta, body);
+    if (message.truncated === true) {
+      // 极简一行，不提供二级解释（避免噪音）
+      article.append(el('div', { className: 'pc-msg__truncated', text: t('chat.truncated') }));
+    }
     return article;
   }
 

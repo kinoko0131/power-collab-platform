@@ -283,6 +283,22 @@ describe('C-2 用户中断主对话', () => {
     expect(assistant[0]?.truncated).toBe(true);
     expect(assistant[0]?.streaming).toBe(false);
     expect(view.messages.filter((message) => message.role === 'user')).toHaveLength(1);
+
+    // 取消同时释放审批 waiter：迟到的批准必须被判为重放，而不是继续执行
+    const approvalId = recorder.events.find((event) => event.type === 'approval.requested')
+      ?.payload['approvalId'];
+    expect(typeof approvalId).toBe('string');
+    expect(() =>
+      approvals.decide(
+        {
+          traceId: TRACE_ID,
+          approvalId: approvalId as string,
+          decision: 'approved',
+          scope: 'once',
+        },
+        TRACE_ID,
+      ),
+    ).toThrow();
   });
 
   it('重复中断幂等：第二次返回 cancelled=false 且不重复写消息', async () => {
