@@ -34,15 +34,23 @@ export type AuthErrorCode =
 export type OrgErrorCode = 'ORG-3001' | 'ORG-3002' | 'ORG-3003' | 'ORG-3004';
 ```
 
-## 2. 外部依赖清单
+## 2. 外部依赖清单（可直接落盘）
 
 目标文件：`config/external-deps.manifest.json`（当前分支未创建该文件，读取逻辑已实现）。
+
+**硬性规则：manifest 的默认 mode 绝不能被写成 `"mode": "mock"`。** mode 必须按环境表达：
+生产必须解析为 `real`，未知环境回退 `default: "real"`；否则生产启动即 `ASTER-DEP-MODE-ILLEGAL`，登录整体不可用。
 
 ```json
 {
   "dependencies": {
     "idp.dingtalk": {
-      "mode": "mock",
+      "modes": {
+        "development": "mock",
+        "test": "mock",
+        "production": "real",
+        "default": "real"
+      },
       "profile": "dingtalk-v1",
       "contractVersion": "2026-11-03.1",
       "requiredEnv": [
@@ -54,5 +62,19 @@ export type OrgErrorCode = 'ORG-3001' | 'ORG-3002' | 'ORG-3003' | 'ORG-3004';
 }
 ```
 
-- mode 优先级：显式参数 > `ASTER_DEP_IDP_DINGTALK_MODE` > 策略 > 本地设置 > 本清单 > 内置默认。
-- `production` 环境禁止 `mock`，缺真实凭证返回 `ASTER-DEP-CREDENTIAL-MISSING`。
+- 该片段对应 `spec/30 §2.3` 优先级第 4 级（仓库清单）；前 3 级（进程环境变量 > 企业策略 > 用户设置）可覆盖它。
+- `modes` 的键取 `ASTER_ENV`（`development` / `test` / `production`），未命中的环境走 `default`。
+- `requiredEnv` 为必需凭证的环境变量名；缺失时 real 模式返回 `ASTER-DEP-CREDENTIAL-MISSING`（不出站）。
+- `profile` 指向 mock 仿真 profile：`fixtures/mock/dingtalk-oidc/dingtalk-v1/`；`contractVersion` 与 profile manifest 必须一致。
+- `production` 下被强制为 `mock`（环境变量/策略/设置）→ `ASTER-DEP-MODE-ILLEGAL`，fail-closed。
+
+### 解析断言（G1 实测，4 条）
+
+| 输入 | 期望 | 实测 |
+|---|---|---|
+| `ASTER_ENV=development` + 本片段 | `mode=mock` | pass |
+| `ASTER_ENV=production` + 本片段 + 真实凭证 | `mode=real`，`profileId=null` | pass |
+| `ASTER_ENV=production` + 本片段 + `ASTER_DEP_IDP_DINGTALK_MODE=mock` | 抛 `ASTER-DEP-MODE-ILLEGAL` | pass |
+| `ASTER_ENV=test` + 本片段 | 走 `modes.test=mock` 分支（与 development 同一路径） | pass |
+
+- 本轮（验收反馈 B2）已将 manifest 的 `"mode":"mock"` 修正为按环境 `modes` 表达，片段与断言见上。
