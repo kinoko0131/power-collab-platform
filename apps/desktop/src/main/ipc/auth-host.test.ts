@@ -292,7 +292,7 @@ describe('M8 packaged 下 mock 不开浏览器', () => {
     expect(openBrowser).not.toHaveBeenCalled();
   });
 
-  it('反向验证：isPackaged=true 但清单写 production=mock，在到达 opener 前抛 MODE-ILLEGAL', async () => {
+  it('反向验证：isPackaged=true 且清单写 production=mock → 真实装配失败，authHost 未建立且 login unbound', async () => {
     const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'aster-app-mock-'));
     const manifestFile = path.join(tempRoot, 'external-deps.manifest.json');
     await writeFile(
@@ -312,9 +312,12 @@ describe('M8 packaged 下 mock 不开浏览器', () => {
     const openBrowser = vi.fn(async () => undefined);
     const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-auth-pack-illegal-'));
 
-    // 不得「因为 packaged 就网开一面」：即使清单写了 mock，也必须被终局守卫拒绝
-    await expect(
-      assembleAuth({
+    // 与 main/index.ts 启动块同构：装配失败只记码，不建立 authHost。
+    // 未装配状态必须由真实失败路径派生，而不是测试里手动省略适配器。
+    let authHost: Awaited<ReturnType<typeof assembleAuth>>['host'] | undefined;
+    let startupError: unknown;
+    try {
+      const runtime = await assembleAuth({
         isPackaged: true,
         configManifestPath: manifestFile,
         env: {},
@@ -323,8 +326,28 @@ describe('M8 packaged 下 mock 不开浏览器', () => {
         logger,
         openBrowser,
         secretsBackend: backend,
-      }),
-    ).rejects.toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+      });
+      authHost = runtime.host;
+    } catch (error: unknown) {
+      startupError = error;
+    }
+
+    // 不得「因为 packaged 就网开一面」：清单写 mock 也必须被终局守卫拒绝
+    expect(startupError).toMatchObject({ code: 'ASTER-DEP-MODE-ILLEGAL' });
+    expect(authHost).toBeUndefined();
+
+    const handlers = createIpcHandlers({
+      version: '0.1.0',
+      buildId: 'test-build',
+      startedAt: 0,
+      agent,
+      ...(authHost === undefined ? {} : { host: { auth: authHost } }),
+    });
+    const traceId = createTraceId();
+    const signal = new AbortController().signal;
+    await expect(
+      handlers.get('aster.v1.auth.login')?.({ traceId }, { traceId, signal }),
+    ).rejects.toMatchObject({ code: 'ASTER-IPC-UNIMPLEMENTED' });
     expect(openBrowser).not.toHaveBeenCalled();
   });
 });
