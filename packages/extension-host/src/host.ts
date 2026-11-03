@@ -14,6 +14,7 @@ import {
   cp,
   lstat,
   mkdir,
+  open,
   readFile,
   readdir,
   realpath,
@@ -632,8 +633,10 @@ export class ExtensionHost {
       }, this.invokeTimeoutMs);
 
       const entryPath = path.join(worker.libRoot, target.manifest.entry);
+      // existsSync 在 worker 侧本地判定（不能同步回主进程），只认本 invoke 已授权的 relPath
+      const authorizedRelPaths = [...(this.inputAuthorizations.get(invokeId)?.keys() ?? [])];
       worker.child.send?.(
-        { type: 'invoke', invokeId, entryPath, payload },
+        { type: 'invoke', invokeId, entryPath, payload, authorizedRelPaths },
         (error: Error | null) => {
           if (error !== null) {
             active.fail(
@@ -699,6 +702,9 @@ export class ExtensionHost {
         '--max-old-space-size=384',
       ],
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      // 同步桥评估结论：child_process 的 IPC 序列化不接受 SharedArrayBuffer
+      //（实测报 "SharedArrayBuffer could not be cloned"），故保持 json；
+      // 同步 fs API 改为"显式抛错 + prohibit 审计"（见 sandbox-worker.cjs）
       serialization: 'json',
     });
     const worker: SandboxWorker = {
@@ -762,6 +768,10 @@ export class ExtensionHost {
       void this.onWorkerFs(worker, message);
       return;
     }
+    if (message['type'] === 'fsAudit') {
+      this.onWorkerAudit(worker, message);
+      return;
+    }
     if (message['type'] === 'result' || message['type'] === 'error') {
       const active = worker.current;
       if (active === null || String(message['id']) !== active.invokeId) return;
@@ -819,6 +829,20 @@ export class ExtensionHost {
       worker.child.send?.({ type: 'fs-response', id: message['id'], ...payload });
     };
     if (active === null || String(message['invokeId']) !== active.invokeId) {
+      // invoke 已结束（授权撤销）仍收到读取：代理面有拒绝就必须在审计面留痕
+      const identity =
+        active === null
+          ? this.workerIdentity(worker)
+          : { packageId: active.target.packageId, version: active.target.version };
+      const invokeId = typeof message['invokeId'] === 'string' ? message['invokeId'] : undefined;
+      await this.audit({
+        action: 'market.file.read',
+        result: 'deny',
+        packageId: identity.packageId,
+        version: identity.version,
+        ...(invokeId === undefined ? {} : { invokeId }),
+        details: { op: this.readOpOf(message), bytes: 0, reason: 'invokeRevoked' },
+      });
       reply({
         ok: false,
         code: EXTENSION_HOST_ERROR.HOST_START_REJECTED,
@@ -841,19 +865,31 @@ export class ExtensionHost {
     active: ActiveInvoke,
     message: Record<string, unknown>,
   ): Promise<unknown> {
-    const op = String(message['op']);
+    const op = this.readOpOf(message);
     const target = active.target;
     // 授权根必须与下发给子进程的 realpath 一致：/tmp → /private/tmp 场景下
     // 用未归一化的 installRoot 会把 lib 内的合法读取误判为越权（B4 回归暴露）
     const libRoot = realpathSync(path.join(this.installRoot, target.packageId, target.version));
     const workDir = realpathSync(this.workDirOf(target));
     const rawPath = String(message['path']);
-
-    // 文件入参只走 relPath：ctx.fs.read 一律进授权集合校验；
-    // fs.promises.readFile('inputs/...') 同样进集合校验，避免跨 invoke 或越界读取。
     const relPath = normalizeInputRelPath(rawPath);
-    if (op === 'read' || (op === 'readFile' && relPath !== null && relPath.startsWith('inputs/'))) {
-      return this.readAuthorizedInput(active, rawPath, op, message);
+
+    // ctx.fs.read / createReadStream 分片只认本次 invoke 的授权集合
+    if (op === 'read' || op === 'createReadStream') {
+      const bytes = await this.readAuthorizedBytes(active, rawPath, op, message);
+      return { base64: bytes.toString('base64'), bytes: bytes.byteLength };
+    }
+    // readFile 有两个来源：ctx.fs.readFile(relPath) 认授权集合；
+    // require('fs').readFile(lib/work 路径) 走放行根（插件自身资源，B4 依赖此路径）
+    if (op === 'readFile') {
+      const authorized =
+        relPath === null
+          ? false
+          : (this.inputAuthorizations.get(active.invokeId)?.has(relPath) ?? false);
+      if (authorized) {
+        const bytes = await this.readAuthorizedBytes(active, rawPath, op, message);
+        return { base64: bytes.toString('base64'), bytes: bytes.byteLength };
+      }
     }
     // 相对路径落在 inputs/ 但不在集合内（典型：新 invoke 读旧 relPath）→ 明确拒绝
     if (relPath !== null && relPath.startsWith('inputs/')) {
@@ -874,53 +910,68 @@ export class ExtensionHost {
     }
 
     switch (op) {
-      case 'readFile':
-      case 'stat':
-      case 'lstat':
-      case 'readdir':
-      case 'realpath': {
+      case 'readFile': {
         const info = await stat(candidate).catch(() => null);
-        if (info === null) {
-          throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '文件不存在或不可读');
-        }
-        if (op === 'stat' || op === 'lstat') {
-          return { size: info.size, isFile: info.isFile(), isDirectory: info.isDirectory() };
-        }
-        if (op === 'readdir') {
-          if (!info.isDirectory()) {
-            throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '目标不是目录');
-          }
-          return await readdir(candidate);
-        }
-        if (op === 'realpath') {
-          return await realpath(candidate);
-        }
-        if (!info.isFile() || info.size > this.maxFileBytes) {
+        if (info === null || !info.isFile() || info.size > this.maxFileBytes) {
+          await this.auditRead(active, 'deny', op, 0, 'fileNotGranted');
           throw new ExtensionHostError(
             EXTENSION_HOST_ERROR.FILE_REJECTED,
             '文件不可读或超过 50MB 上限',
           );
         }
         const content = await readFile(candidate);
-        await this.auditRead(active, 'ok', 'readFile', content.byteLength, 'ok');
+        await this.auditRead(active, 'ok', op, content.byteLength, 'ok');
         return { base64: content.toString('base64'), bytes: content.byteLength };
+      }
+      case 'stat':
+      case 'lstat':
+      case 'readdir':
+      case 'realpath': {
+        const info = await stat(candidate).catch(() => null);
+        if (info === null) {
+          await this.auditRead(active, 'deny', op, 0, 'fileNotGranted');
+          throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '文件不存在或不可读');
+        }
+        if (op === 'stat' || op === 'lstat') {
+          await this.auditRead(active, 'ok', op, 0, 'ok');
+          return { size: info.size, isFile: info.isFile(), isDirectory: info.isDirectory() };
+        }
+        if (op === 'readdir') {
+          if (!info.isDirectory()) {
+            await this.auditRead(active, 'deny', op, 0, 'fileNotGranted');
+            throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '目标不是目录');
+          }
+          await this.auditRead(active, 'ok', op, 0, 'ok');
+          return await readdir(candidate);
+        }
+        await this.auditRead(active, 'ok', op, 0, 'ok');
+        return await realpath(candidate);
       }
       default:
         // 写操作与未列出的方法一律拒绝（D-13：不回退原生 fs）
+        await this.auditRead(active, 'deny', op, 0, 'opUnsupported');
         throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_NOT_GRANTED, '不支持的文件操作');
     }
   }
 
+  /** 分片读取归一为一个可复算的 op：createReadStream 的每次分片都记同名 op */
+  private readOpOf(message: Record<string, unknown>): string {
+    return message['via'] === 'createReadStream'
+      ? 'createReadStream'
+      : String(message['op'] ?? 'read');
+  }
+
   /**
-   * broker 读取文件入参：只认本 invoke 的授权集合，路径/符号链接/大小三重校验。
-   * op='read' 为分片读取（单次 ≤20MB）；op='readFile' 为整文件读取（≤50MB）。
+   * broker 读取文件入参：只认本 invoke 的授权集合，路径/符号链接/大小/范围四重校验。
+   * op='read'：分片读取（单次 ≤20MB）；op='readFile'：整文件（≤50MB）；
+   * op='createReadStream'：worker 侧按 ≤1MB 分帧发起，语义同 'read'。
    */
-  private async readAuthorizedInput(
+  private async readAuthorizedBytes(
     active: ActiveInvoke,
     rawPath: string,
     op: string,
     message: Record<string, unknown>,
-  ): Promise<{ base64: string; bytes: number }> {
+  ): Promise<Buffer> {
     const relPath = normalizeInputRelPath(rawPath);
     const entry =
       relPath === null ? undefined : this.inputAuthorizations.get(active.invokeId)?.get(relPath);
@@ -946,39 +997,82 @@ export class ExtensionHost {
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '文件超过 50MB 上限');
     }
 
-    let offset = 0;
-    let length = info.size;
-    if (op === 'read') {
-      const rawOffset = message['offset'];
-      const rawLength = message['length'];
-      if (rawOffset !== undefined && rawOffset !== null) {
-        if (!Number.isInteger(rawOffset) || (rawOffset as number) < 0) {
-          throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '偏移量非法');
-        }
-        offset = rawOffset as number;
-      }
-      if (rawLength !== undefined && rawLength !== null) {
-        if (!Number.isInteger(rawLength) || (rawLength as number) <= 0) {
-          throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '读取长度非法');
-        }
-        if ((rawLength as number) > MAX_INPUT_READ_BYTES) {
-          throw new ExtensionHostError(
-            EXTENSION_HOST_ERROR.FILE_REJECTED,
-            '单次读取超过 20MB 上限',
-          );
-        }
-        length = rawLength as number;
-      } else {
-        length = Math.min(MAX_INPUT_READ_BYTES, info.size);
-      }
-      offset = Math.min(offset, info.size);
-      length = Math.min(length, info.size - offset);
+    const range = this.resolveReadRange(message, op, info.size);
+    if (range === null) {
+      await this.auditRead(active, 'deny', op, 0, 'invalidRange');
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.FILE_REJECTED, '读取范围非法');
     }
+    const { offset, length } = range;
+    if (length === 0) {
+      await this.auditRead(active, 'ok', op, 0, 'ok');
+      return Buffer.alloc(0);
+    }
+    // 只读请求窗口：流式分帧（1MB/次）时不做整文件重复读取
+    const handle = await open(entry.canonicalPath, 'r').catch(() => null);
+    if (handle === null) {
+      await this.auditRead(active, 'deny', op, 0, 'fileNotGranted');
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.FILE_NOT_GRANTED,
+        '文件不在本次调用的授权范围内',
+      );
+    }
+    try {
+      const buffer = Buffer.alloc(length);
+      const { bytesRead } = await handle.read(buffer, 0, length, offset);
+      const chunk = buffer.subarray(0, bytesRead);
+      await this.auditRead(active, 'ok', op, chunk.byteLength, 'ok');
+      return chunk;
+    } finally {
+      await handle.close().catch(() => undefined);
+    }
+  }
 
-    const content = await readFile(entry.canonicalPath);
-    const chunk = content.subarray(offset, offset + length);
-    await this.auditRead(active, 'ok', op, chunk.byteLength, 'ok');
-    return { base64: chunk.toString('base64'), bytes: chunk.byteLength };
+  /** 范围解析：readFile 读整文件；read/createReadStream 按 offset/length（单次 ≤20MB） */
+  private resolveReadRange(
+    message: Record<string, unknown>,
+    op: string,
+    size: number,
+  ): { offset: number; length: number } | null {
+    if (op === 'readFile') return { offset: 0, length: size };
+    const rawOffset = message['offset'];
+    const rawLength = message['length'];
+    let offset = 0;
+    let length = Math.min(MAX_INPUT_READ_BYTES, size);
+    if (rawOffset !== undefined && rawOffset !== null) {
+      if (!Number.isInteger(rawOffset) || (rawOffset as number) < 0) return null;
+      offset = rawOffset as number;
+    }
+    if (rawLength !== undefined && rawLength !== null) {
+      if (!Number.isInteger(rawLength) || (rawLength as number) <= 0) return null;
+      if ((rawLength as number) > MAX_INPUT_READ_BYTES) return null;
+      length = rawLength as number;
+    }
+    if (offset > size) offset = size;
+    return { offset, length: Math.min(length, size - offset) };
+  }
+
+  /** worker 主动声明代理面的 ok/deny（同步 API / 写操作 / existsSync）：统一落 market.file.read */
+  private onWorkerAudit(worker: SandboxWorker, message: Record<string, unknown>): void {
+    const identity = this.workerIdentity(worker);
+    const invokeId = typeof message['invokeId'] === 'string' ? message['invokeId'] : undefined;
+    void this.audit({
+      action: 'market.file.read',
+      result: message['result'] === 'ok' ? 'ok' : 'deny',
+      packageId: identity.packageId,
+      version: identity.version,
+      ...(invokeId === undefined || invokeId === '' ? {} : { invokeId }),
+      details: {
+        op: String(message['op'] ?? 'unknown').slice(0, 64),
+        bytes: Number.isInteger(message['bytes']) ? (message['bytes'] as number) : 0,
+        reason: String(message['reason'] ?? 'prohibited').slice(0, 64),
+      },
+    });
+  }
+
+  /** worker 存活但 invoke 已结束时，审计仍要能归属到插件（key 形如 packageId@version） */
+  private workerIdentity(worker: SandboxWorker): { packageId: string; version: string } {
+    const at = worker.key.lastIndexOf('@');
+    return { packageId: worker.key.slice(0, at), version: worker.key.slice(at + 1) };
   }
 
   /** market.file.read 审计：ok 与 deny 都记，details 固定含 op/bytes/reason */

@@ -20,6 +20,9 @@ const PACKAGE_ID = 'pc.plugin.file-input';
 
 const PLUGIN_SOURCE = `
 const { createHash } = require('node:crypto');
+const { Readable } = require('node:stream');
+let abandoned = null;
+let abandonedStream = null;
 module.exports = async function (ctx) {
   const file = ctx.input.file;
   switch (ctx.commandId) {
@@ -52,6 +55,86 @@ module.exports = async function (ctx) {
       const content = await ctx.fs.readFile(ctx.input.absolutePath);
       return { bytes: content.byteLength };
     }
+    case 'sync-deny': {
+      let code = null;
+      let message = '';
+      try {
+        require('fs').readFileSync('/etc/hosts');
+      } catch (error) {
+        code = error.code ?? null;
+        message = error.message;
+      }
+      return { code, message };
+    }
+    case 'stream-full': {
+      const stream = require('fs').createReadStream(file.relPath);
+      const chunks = [];
+      await new Promise((resolve, reject) => {
+        stream.on('data', (chunk) => chunks.push(chunk));
+        stream.on('error', reject);
+        stream.on('end', resolve);
+      });
+      const buffer = Buffer.concat(chunks);
+      return {
+        bytes: buffer.byteLength,
+        chunks: chunks.length,
+        sha256: createHash('sha256').update(buffer).digest('hex'),
+        realStream: stream instanceof Readable,
+        pipeable: typeof stream.pipe === 'function',
+      };
+    }
+    case 'stream-absolute': {
+      const stream = require('fs').createReadStream('/etc/hosts');
+      let code = null;
+      let message = '';
+      try {
+        await new Promise((resolve, reject) => {
+          stream.on('data', () => undefined);
+          stream.on('error', reject);
+          stream.on('end', resolve);
+        });
+      } catch (error) {
+        code = error.code ?? null;
+        message = error.message;
+      }
+      return { code, message, realStream: stream instanceof Readable };
+    }
+    case 'stream-abandon': {
+      const stream = require('fs').createReadStream(file.relPath);
+      abandonedStream = stream;
+      abandoned = null;
+      stream.on('error', (error) => {
+        abandoned = { code: error.code ?? null, message: error.message };
+      });
+      // 先让本 invoke 返回（main 随即撤销授权），100ms 后才真正开始读取：
+      // 后续读取必须报错，不能静默截断
+      setTimeout(() => {
+        if (abandonedStream !== null) {
+          stream.on('data', () => undefined);
+          stream.resume();
+        }
+      }, 100);
+      return { started: true, relPath: file.relPath };
+    }
+    case 'stream-status': {
+      return { abandoned };
+    }
+    case 'stream-no-await': {
+      // 不消费、不 await：越权必须让 invoke 失败，而不是返回 ok
+      require('fs').createReadStream('/etc/hosts');
+      return { ok: true };
+    }
+    case 'write-no-await': {
+      // 不 await 的写调用：必须 reject 生效（unhandled rejection），而不是 ok:true
+      require('fs').writeFile('/etc/hosts', 'x');
+      return { ok: true };
+    }
+    case 'exists-out': {
+      return {
+        outside: require('fs').existsSync('/etc/hosts'),
+        inScope: file === undefined ? null : require('fs').existsSync(file.relPath),
+      };
+    }
     default:
       return { ok: true };
   }
@@ -66,7 +149,21 @@ const MANIFEST = {
   publisher: 'PowerCollab',
   summary: '回归专用：文件入参链路',
   entry: 'main.js',
-  commands: ['read-full', 'read-chunk', 'read-old', 'read-absolute', 'noop'].map((id) => ({
+  commands: [
+    'read-full',
+    'read-chunk',
+    'read-old',
+    'read-absolute',
+    'sync-deny',
+    'stream-full',
+    'stream-absolute',
+    'stream-abandon',
+    'stream-status',
+    'stream-no-await',
+    'write-no-await',
+    'exists-out',
+    'noop',
+  ].map((id) => ({
     id,
     title: id,
     inputSchema: { type: 'object', properties: {}, required: [] },
@@ -282,5 +379,159 @@ describe('market.file.read 审计', () => {
       bytes: 13,
       reason: 'ok',
     });
+  });
+});
+
+/** 确定性字节序列：用于 ≥1MB 分帧读写校验 */
+function makePayload(size: number): Buffer {
+  const buffer = Buffer.alloc(size);
+  for (let index = 0; index < size; index += 1) buffer[index] = (index * 31 + 7) % 251;
+  return buffer;
+}
+
+describe('代理面与审计面一致性（同步 API / 流式读取）', () => {
+  it('① readFileSync 越权 → 明确错误 + deny 审计（op=readFileSync, reason=syncApiUnsupported）', async () => {
+    const result = await host.invoke({ packageId: PACKAGE_ID, commandId: 'sync-deny' });
+    const probe = result.result as { code: string | null; message: string };
+    // 不允许"方法不存在"的无声拒绝：必须是可识别错误码
+    expect(probe.code).toBe(EXTENSION_HOST_ERROR.FILE_NOT_GRANTED);
+    expect(probe.message).toContain('readFileSync');
+    const denyRows = auditEvents.filter(
+      (event) => event.action === 'market.file.read' && event.result === 'deny',
+    );
+    expect(denyRows).toHaveLength(1);
+    expect(denyRows[0]?.invokeId).toBe(result.invokeId);
+    expect(denyRows[0]?.details).toMatchObject({
+      op: 'readFileSync',
+      bytes: 0,
+      reason: 'syncApiUnsupported',
+    });
+  });
+
+  it('② createReadStream 授权内读 ≥1MB：按 1MB 分帧，拼回内容 sha256 与原文一致', async () => {
+    const payload = makePayload(1536 * 1024);
+    const filePath = path.join(allowedRoot, 'stream-big.bin');
+    await writeFile(filePath, payload);
+    const result = await host.invoke({
+      packageId: PACKAGE_ID,
+      commandId: 'stream-full',
+      files: { file: filePath },
+    });
+    const probe = result.result as {
+      bytes: number;
+      chunks: number;
+      sha256: string;
+      realStream: boolean;
+      pipeable: boolean;
+    };
+    expect(probe.bytes).toBe(payload.byteLength);
+    expect(probe.sha256).toBe(createHash('sha256').update(payload).digest('hex'));
+    // 1MB + 512KB 两帧：证明流按 ≤1MB 分帧而不是一次性整读
+    expect(probe.chunks).toBe(2);
+    // 返回的必须是真 Readable，不是"看起来成功"的占位对象
+    expect(probe.realStream).toBe(true);
+    expect(probe.pipeable).toBe(true);
+    const okRows = auditEvents.filter(
+      (event) => event.action === 'market.file.read' && event.result === 'ok',
+    );
+    expect(okRows).toHaveLength(2);
+    expect(okRows[0]?.details).toMatchObject({
+      op: 'createReadStream',
+      bytes: 1024 * 1024,
+      reason: 'ok',
+    });
+    expect(okRows[1]?.details).toMatchObject({
+      op: 'createReadStream',
+      bytes: 512 * 1024,
+      reason: 'ok',
+    });
+  });
+
+  it('③ createReadStream 越权 → error 事件 + deny 审计', async () => {
+    const result = await host.invoke({ packageId: PACKAGE_ID, commandId: 'stream-absolute' });
+    const probe = result.result as { code: string | null; message: string; realStream: boolean };
+    expect(probe.realStream).toBe(true);
+    expect(probe.code).toBe(EXTENSION_HOST_ERROR.FILE_NOT_GRANTED);
+    const denyRows = auditEvents.filter(
+      (event) => event.action === 'market.file.read' && event.result === 'deny',
+    );
+    expect(denyRows).toHaveLength(1);
+    expect(denyRows[0]?.details).toMatchObject({
+      op: 'createReadStream',
+      bytes: 0,
+      reason: 'fileNotGranted',
+    });
+  });
+
+  it('④ 流跨 invoke 存活：invoke 结束后再读 → error 结束（deny 审计 reason=invokeRevoked）', async () => {
+    const filePath = path.join(allowedRoot, 'abandon.bin');
+    // 必须 >1MB：创建的即时预读会取走第 1 帧，撤销后再读才会命中 broker 拒绝
+    await writeFile(filePath, makePayload(2 * 1024 * 1024));
+    const first = await host.invoke({
+      packageId: PACKAGE_ID,
+      commandId: 'stream-abandon',
+      files: { file: filePath },
+    });
+    expect((first.result as { started: boolean }).started).toBe(true);
+
+    // invoke 返回即撤销授权；此时流的下一次读取必须失败
+    let abandoned: { code: string | null; message: string } | null = null;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const probe = await host.invoke({ packageId: PACKAGE_ID, commandId: 'stream-status' });
+      const current = (
+        probe.result as { abandoned: { code: string | null; message: string } | null }
+      ).abandoned;
+      if (current !== null) {
+        abandoned = current;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(abandoned?.code).toBe(EXTENSION_HOST_ERROR.HOST_START_REJECTED);
+    const denyRows = auditEvents.filter(
+      (event) => event.action === 'market.file.read' && event.result === 'deny',
+    );
+    expect(
+      denyRows.some((event) => {
+        const details = event.details as { op?: string; reason?: string } | undefined;
+        return details?.op === 'createReadStream' && details.reason === 'invokeRevoked';
+      }),
+    ).toBe(true);
+  });
+
+  it('⑤ existsSync 越界返回 false 且落 deny 审计；授权内命中返回 true 并落 ok 审计', async () => {
+    const filePath = path.join(allowedRoot, 'exists.txt');
+    await writeFile(filePath, 'exists', 'utf8');
+    const result = await host.invoke({
+      packageId: PACKAGE_ID,
+      commandId: 'exists-out',
+      files: { file: filePath },
+    });
+    expect(result.result).toEqual({ outside: false, inScope: true });
+    const rows = auditEvents.filter((event) => event.action === 'market.file.read');
+    expect(rows.map((event) => event.result)).toEqual(['deny', 'ok']);
+    expect(rows[0]?.details).toMatchObject({
+      op: 'existsSync',
+      bytes: 0,
+      reason: 'fileNotGranted',
+    });
+    expect(rows[1]?.details).toMatchObject({ op: 'existsSync', bytes: 0, reason: 'ok' });
+  });
+
+  it('⑥ 未 await 的代理调用不得返回 ok：越权流 / 写操作都以 invoke 失败收场', async () => {
+    await expect(
+      host.invoke({ packageId: PACKAGE_ID, commandId: 'stream-no-await' }),
+    ).rejects.toThrow();
+    await expect(
+      host.invoke({ packageId: PACKAGE_ID, commandId: 'write-no-await' }),
+    ).rejects.toThrow();
+
+    const denyRows = auditEvents.filter(
+      (event) => event.action === 'market.file.read' && event.result === 'deny',
+    );
+    expect(denyRows.map((event) => (event.details as { op?: string }).op)).toEqual([
+      'createReadStream',
+      'writeFile',
+    ]);
   });
 });
