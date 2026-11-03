@@ -266,6 +266,8 @@ export interface WorkbenchState {
   readonly draft: string;
   readonly now: number;
   readonly busy: boolean;
+  /** 模型重试中的瞬态状态：仅用于消息流单行提示，turn.done/error 后清空 */
+  readonly retrying: { readonly taskId: string; readonly attempt: number } | null;
   readonly cancelRequested: boolean;
   readonly lastDiffAt: number | null;
   readonly toast: string | null;
@@ -301,6 +303,8 @@ export type StepOutcome =
 export type AgentUiEvent =
   | { readonly type: 'text'; readonly taskId: string; readonly delta: string }
   | { readonly type: 'text.end'; readonly taskId: string }
+  | { readonly type: 'retrying'; readonly taskId: string; readonly attempt: number }
+  | { readonly type: 'retry.clear'; readonly taskId: string }
   | { readonly type: 'plan'; readonly taskId: string; readonly plan: Plan }
   | { readonly type: 'activity'; readonly taskId: string; readonly line: ActivityLine }
   | { readonly type: 'terminal'; readonly taskId: string; readonly terminal: TerminalState }

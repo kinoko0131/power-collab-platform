@@ -137,7 +137,8 @@ export function createConversationView(handlers: PageHandlers): ConversationView
       if (approvalId !== null) requestAnimationFrame(scrollToBottom);
     }
 
-    const signature = messageSignature(task);
+    const retry = state.retrying?.taskId === task.taskId ? state.retrying : null;
+    const signature = `${messageSignature(task)}|${retry === null ? '' : `retry:${String(retry.attempt)}`}`;
     if (signature !== lastMessageSignature) {
       lastMessageSignature = signature;
       renderThread(task, state);
@@ -154,13 +155,22 @@ export function createConversationView(handlers: PageHandlers): ConversationView
 
   function renderThread(task: TaskView, state: WorkbenchState): void {
     thread.replaceChildren();
-    if (state.busy && task.messages.length === 0) {
+    const retry = state.retrying?.taskId === task.taskId ? state.retrying : null;
+    if (state.busy && task.messages.length === 0 && retry === null) {
       thread.append(skeleton(3, t('chat.skeleton')));
     }
     for (const message of task.messages) {
       thread.append(renderMessage(message));
     }
-    if (state.busy && task.runtimeStatus !== 'awaiting_tool_approval') {
+    if (retry !== null) {
+      // 重试只占消息流一行，成功/失败清除后不留任何说明
+      thread.append(
+        el('div', {
+          className: 'pc-msg pc-msg--assistant pc-msg__retrying',
+          text: t('chat.retrying', { attempt: retry.attempt }),
+        }),
+      );
+    } else if (state.busy && task.runtimeStatus !== 'awaiting_tool_approval') {
       const row = el('div', { className: 'pc-msg pc-msg--assistant pc-msg--thinking' });
       row.append(skeleton(2, t('chat.skeleton')));
       thread.append(row);

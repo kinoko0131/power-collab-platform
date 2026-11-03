@@ -7,6 +7,7 @@
  *
  * 作者：Sam（@sam）
  */
+import type { AgentPushEvent } from '@aster/contracts';
 import type {
   AgentUiEvent,
   AppGateway,
@@ -56,6 +57,8 @@ interface AsterV1Bridge {
       readonly scope: ApprovalScope;
     }): Promise<unknown>;
     events?(handler: (event: AgentUiEvent) => void): () => void;
+    /** K1 真实推送通道（aster.v1.agent.events）：原始 AgentPushEvent，需在适配层收窄 */
+    subscribeEvents?(handler: (event: AgentPushEvent) => void): () => void;
   };
 }
 
@@ -126,6 +129,23 @@ function emptyTask(now: number, goal: string, taskId: string): TaskView {
   };
 }
 
+/** 推送事件 → 界面事件：只映射本次需要消费的瞬态状态，其余保持不处理 */
+function toUiEvent(event: AgentPushEvent): AgentUiEvent | null {
+  const taskId = event.sessionId;
+  if (event.type === 'turn.status') {
+    const attempt = event.payload['attempt'];
+    if (event.payload['status'] === 'retrying' && typeof attempt === 'number') {
+      return { type: 'retrying', taskId, attempt };
+    }
+    return null;
+  }
+  // 成功终态或最终失败都意味着重试行必须消失
+  if (event.type === 'turn.done' || event.type === 'error') {
+    return { type: 'retry.clear', taskId };
+  }
+  return null;
+}
+
 /** 生产网关：缺通道时逐项返回明确错误，控制器据此展示原因 */
 export function createHostGateway(): AppGateway {
   const v1 = getAsterV1();
@@ -192,9 +212,15 @@ export function createHostGateway(): AppGateway {
       }
     },
     subscribe(listener) {
-      const api = getAsterV1()?.agent?.events;
-      if (api === undefined) return () => {};
-      return api(listener);
+      const agent = getAsterV1()?.agent;
+      // 兼容旧桥（events 直接给 AgentUiEvent）；真实 preload 暴露 subscribeEvents
+      if (agent?.events !== undefined) return agent.events(listener);
+      const subscribeRaw = agent?.subscribeEvents;
+      if (subscribeRaw === undefined) return () => {};
+      return subscribeRaw((event) => {
+        const mapped = toUiEvent(event);
+        if (mapped !== null) listener(mapped);
+      });
     },
     async startTask(goal, context, now) {
       const api = getAsterV1()?.agent?.send;

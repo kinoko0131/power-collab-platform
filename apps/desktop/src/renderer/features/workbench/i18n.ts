@@ -143,6 +143,8 @@ const MESSAGES = {
   'chat.you': '你',
   'chat.assistant': 'Agent',
   'chat.streaming': '正在输入',
+  // 重试期间只显示这一行，不叠加原因说明
+  'chat.retrying': '正在重试（第 {attempt} 次）',
   // 半截消息只给一行事实提示，不再加二级说明
   'chat.truncated': '回复已中断',
   'chat.cancelled': '已取消',

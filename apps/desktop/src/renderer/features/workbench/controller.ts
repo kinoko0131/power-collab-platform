@@ -494,6 +494,16 @@ export class WorkbenchController {
       case 'text.end':
         this.commit({ type: 'agent.text.end', taskId: event.taskId });
         break;
+      case 'retrying':
+        this.commit({
+          type: 'retry.status',
+          taskId: event.taskId,
+          attempt: event.attempt,
+        });
+        break;
+      case 'retry.clear':
+        this.commit({ type: 'retry.clear', taskId: event.taskId });
+        break;
       case 'plan':
         if (this.state.activeTaskId === event.taskId) {
           this.commit({ type: 'plan.ready', plan: event.plan });

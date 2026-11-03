@@ -593,7 +593,8 @@
   padding: 0;
 }
 
-.pc-msg__truncated {
+.pc-msg__truncated,
+.pc-msg__retrying {
   margin-top: 4px;
   font-size: 11px;
   color: var(--pc-text-3);
