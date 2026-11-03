@@ -643,21 +643,16 @@ All matched files use Prettier code style!
   "hits": [],
   "allowed": 0
 }
-[hook-audit] checked=20 recorded=18 warnings=2
+[hook-audit] checked=20 recorded=19 warnings=1
 [hook-audit] 7a4a6aa2 -> no-audit-record
-[hook-audit] 9b862b95 -> no-audit-record
 {
   "ok": true,
   "mode": "check",
   "checked": 20,
-  "recorded": 18,
+  "recorded": 19,
   "warnings": [
     {
       "sha": "7a4a6aa241b505e73d22e4365b6bbf8a0fe515f3",
-      "reason": "no-audit-record"
-    },
-    {
-      "sha": "9b862b95be8dac9a763425a8698d77385b3b5f6b",
       "reason": "no-audit-record"
     }
   ],

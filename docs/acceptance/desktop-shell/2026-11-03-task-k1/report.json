@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "taskId": "K1",
-  "runId": "20261103T035720Z-b3dcd23",
+  "runId": "20261103T035720Z-82427f3",
   "milestone": "M2",
   "status": "PENDING-ACCEPTANCE",
   "reqs": [
@@ -41,11 +41,11 @@
   "git": {
     "branch": "feat/host-assembly",
     "baseSha": "9b862b95be8dac9a763425a8698d77385b3b5f6b",
-    "codeHeadSha": "f541ef7",
-    "evidenceHeadSha": "65b46be3e286b9ba8694e33ef7aad2526f840b1c",
-    "headSha": "f541ef7",
+    "codeHeadSha": "c142dda",
+    "evidenceHeadSha": null,
+    "headSha": "c142dda",
     "baseGreenTag": "N/A（K1 无对应 green tag；本轮基线为 origin/main 9b862b9）",
-    "notes": "headSha 为兼容旧字段，等价于 codeHeadSha。evidenceHeadSha 已回填为包含本证据包的最终提交（65b46be）。核验方式：git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/logs/runstep-sequence.json。"
+    "notes": "headSha 为兼容旧字段，等价于 codeHeadSha。evidenceHeadSha 在 report.json 生成时不可知（证据提交晚于本文件），由证据提交后的回填提交写入实际 sha。核验方式：git log -1 --format=%H -- docs/acceptance/desktop-shell/2026-11-03-task-k1/logs/runstep-sequence.json（该文件仅在本证据提交中写入，返回值即 evidenceHeadSha）。"
   },
   "env": {
     "os": "macos",
@@ -117,8 +117,8 @@
     {
       "path": "apps/desktop/src/main/host/agent-turn-host.ts",
       "changeType": "added",
-      "sha256": "a515556a7739835d3ecab2189306bba5680952aa32dc7e5a77debd54099c96fb",
-      "additions": 958,
+      "sha256": "bb00fd0aab832a5350d59b124b3806845dd725e4f5d4129109a7f22e731fe64a",
+      "additions": 961,
       "deletions": 0,
       "inClaimScope": true
     },
@@ -448,7 +448,7 @@
       "result": "fail",
       "failureClass": "TEST",
       "logPath": "logs/g0.log",
-      "logSha256": "973a0767969869ffa36b8cf6937a521419bc22d4ce301ac404b7126e8d330049"
+      "logSha256": "a6051f1cb357ae824477c5b13549c421b14092c79a12a53666dc083f06ce2440"
     },
     {
       "id": "GATE-G1",
@@ -461,7 +461,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g1.log",
-      "logSha256": "a8448d317c90afaf3294f877c6dd5dc757a5dc09c91f47bf62895279d4a69285"
+      "logSha256": "ab84a49207cbd0c59b363ad63242b3138ec27494d5422b0369b9c78a26a99758"
     },
     {
       "id": "GATE-COVERAGE",
@@ -474,7 +474,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/coverage.log",
-      "logSha256": "7138fab86bca840f0f2e46e1879aa56bb70c09282dab88b6376de922a7d5b58a"
+      "logSha256": "da740c7ef3e205441bd106ca85f498a820339ffacd2dbd50161ecba13ea90eb7"
     },
     {
       "id": "GATE-COVERAGE-2",
@@ -487,7 +487,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/coverage-2.log",
-      "logSha256": "c0e728b7c08dce7d303babf43afe191fe98f4c96455ae76f7d3aafe800e1a961"
+      "logSha256": "44a8d3fcb16dceaee678e77d492103924d7c863c127ff71c18556468f6dfa8ea"
     },
     {
       "id": "GATE-IPC-LEDGER",
@@ -539,7 +539,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g0.log",
-      "logSha256": "973a0767969869ffa36b8cf6937a521419bc22d4ce301ac404b7126e8d330049"
+      "logSha256": "a6051f1cb357ae824477c5b13549c421b14092c79a12a53666dc083f06ce2440"
     },
     {
       "id": "GATE-HOOK-AUDIT",
@@ -552,7 +552,7 @@
       "exitCode": 0,
       "result": "pass",
       "logPath": "logs/g0.log",
-      "logSha256": "973a0767969869ffa36b8cf6937a521419bc22d4ce301ac404b7126e8d330049"
+      "logSha256": "a6051f1cb357ae824477c5b13549c421b14092c79a12a53666dc083f06ce2440"
     },
     {
       "id": "GATE-EVIDENCE-VERIFY",
@@ -690,9 +690,9 @@
       "pct": 93.62
     },
     "branches": {
-      "covered": 3278,
-      "total": 3912,
-      "pct": 83.79
+      "covered": 3275,
+      "total": 3909,
+      "pct": 83.78
     },
     "thresholds": {
       "lines": 90,
@@ -747,25 +747,25 @@
     {
       "type": "log",
       "path": "logs/g0.log",
-      "sha256": "973a0767969869ffa36b8cf6937a521419bc22d4ce301ac404b7126e8d330049",
-      "bytes": 22692
+      "sha256": "a6051f1cb357ae824477c5b13549c421b14092c79a12a53666dc083f06ce2440",
+      "bytes": 22547
     },
     {
       "type": "log",
       "path": "logs/g1.log",
-      "sha256": "a8448d317c90afaf3294f877c6dd5dc757a5dc09c91f47bf62895279d4a69285",
-      "bytes": 12929
+      "sha256": "ab84a49207cbd0c59b363ad63242b3138ec27494d5422b0369b9c78a26a99758",
+      "bytes": 12926
     },
     {
       "type": "log",
       "path": "logs/coverage.log",
-      "sha256": "7138fab86bca840f0f2e46e1879aa56bb70c09282dab88b6376de922a7d5b58a",
+      "sha256": "da740c7ef3e205441bd106ca85f498a820339ffacd2dbd50161ecba13ea90eb7",
       "bytes": 29715
     },
     {
       "type": "log",
       "path": "logs/coverage-2.log",
-      "sha256": "c0e728b7c08dce7d303babf43afe191fe98f4c96455ae76f7d3aafe800e1a961",
+      "sha256": "44a8d3fcb16dceaee678e77d492103924d7c863c127ff71c18556468f6dfa8ea",
       "bytes": 29714
     },
     {
@@ -795,8 +795,8 @@
     {
       "type": "log",
       "path": "logs/runstep-sequence.json",
-      "sha256": "d318988c91fdefa4edd28c48c66dc506dbbc85a59050381a64d0429ba9a66c00",
-      "bytes": 6591
+      "sha256": "1eaf079defb119a1f738fe106e71344e97944f8a7fa9f696819656024d826f41",
+      "bytes": 6188
     },
     {
       "type": "log",
@@ -837,8 +837,8 @@
     {
       "type": "coverage",
       "path": "coverage/coverage-summary.json",
-      "sha256": "85e75b7ee424f20a09cfb785da75bf565c3fb708b6e9e1a215d97e6ee826588e",
-      "bytes": 48529
+      "sha256": "2df2be21adafee5feaccfa77d4bf2ba68454cc43a0546adbab769d1dae5c4f43",
+      "bytes": 48527
     },
     {
       "type": "tool",
@@ -861,7 +861,7 @@
   ],
   "hashes": {
     "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
-    "bundleSelfSha256": "890ff3f0a4a8f303f3c9667416eb89736a6f4dbbc13f1f1f510abc0e20623265"
+    "bundleSelfSha256": "73a060fe24f9ac6e83e4ec0fa915cf382d600387ad13fd25b5186912918158cc"
   },
   "signoff": {
     "implementer": {
@@ -875,7 +875,7 @@
     "applicable": true,
     "steps": [
       "git switch feat/host-assembly",
-      "git revert b3dcd23ee28cd7e80c4437239bfa6e506439de76",
+      "git revert 82427f398ad8cf1c1a1433162725864044ea8575",
       "pnpm g1 && pnpm gate:ipc-ledger",
       "重新生成证据包后提交"
     ],
