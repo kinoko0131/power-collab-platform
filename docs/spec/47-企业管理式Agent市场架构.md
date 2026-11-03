@@ -1,10 +1,10 @@
 # 47 企业管理式 Agent 市场架构
 
 > 文档编号：47（46 已被《国企办公模板库内容清单》占用，顺延）
-> 版本：v0.10
-> 状态：待复审（方案稿，不含实现；本版在 v0.9 基础上按第五轮审阅清单做最小口径修补，未自我签认；冻结待用户签认）
+> 版本：v0.13
+> 状态：待复审（方案稿，不含实现；v0.13 在 v0.12 基础上补 **签名整包裁定** 与 **skill 资产通路**；已按裁定就地升版，冻结待用户签认）
 > 作者：Sam（@sam）
-> 日期：2026-11-03
+> 日期：2026-11-04
 > 上游：`15`（对外接口）、`23`（插件 SDK）、`24`（Skills）、`25`（市场服务端 API）、`26`（模板库）、`29`（版本管理）、`30`（依赖仿真）、`45`（运营后台）
 > 范围：企业内部 500–1000 人规模、私有化部署、单一企业租户。**不含**公网市场、计费、跨租户。
 
@@ -47,6 +47,11 @@
 | F-19 | spec/24 定义 Skill 为声明式包（`skill.yaml` + `SKILL.md`），自身无权限，脚本必须跑在插件宿主内 | `docs/spec/24-Skills规范.md:9-28`、`:186-188` |
 | F-20 | 审阅方实机测得：Electron **35.7.5** 内置 **Node 22.16.0**；`module.registerHooks` 为函数；`import('node:net')` 的 `resolve`/`load` 钩子确实被调用 | 本轮外部实测（前提，不再自行假设） |
 | F-21 | Node 22.16 的 `process.permission` **只有 `has`，没有运行期授予 API**；最新 Node 也只有 `has`/`drop`，`drop` **不可逆**且**不关闭已打开的资源**（权限检查发生在 open 时刻）。因此 `--allow-fs-read` 只能**进程启动期**配置，不能按运行期 `invokeId` 增删 | 本轮外部实测（决定 §3.4.3.1 方案 A） |
+| F-22 | `PluginManifestSchema` 只接受 `pc.plugin.*`，且强制 `entry` 为顶层 `.js`、`commands ≥ 1`；skill/template 包无法通过安装校验 | `packages/extension-host/src/manifest.ts:12`、`:36-37` |
+| F-23 | skill 无运行时：`market.invoke` 的 `commandId` 来自请求体，再到已安装 manifest.commands 里查；`packages/` 下无任何 `SKILL.md` 加载器 | `packages/extension-host/src/host.ts:272-284`；`packages/**` 无 `SKILL.md` 读取代码 |
+| F-24 | 打包实测：6 个 skill 资产 **install 6/6 FAIL**、invoke 不可用，根因为 F-22/F-23，**不是配置问题** | 2026-11-04 打包实测 |
+| F-25 | `MarketItemSchema` 缺 `kind`（网关 `idp.market_items` 已下发）；`RemoteMarketItem` 未声明 `kind`，过 IPC 时被 schema 剥离，renderer 拿不到资产类型 | `packages/contracts/src/ipc/market.ts:34-53`、`apps/desktop/src/main/host/market-host.ts:35-40` |
+| F-26 | `MarketItemSchema` 已有 `requiredLicense`（`:49`）与 `commands`（`:51`）；v0.11“三字段都缺”的登记应纠正为“**只缺 `kind`**” | 同 F-25 路径 |
 
 ### 0.3 与任务描述的三处偏差（必须先纠正）
 
@@ -107,7 +112,7 @@ Version 1 ── n Install（设备/用户安装记录）
 
 具体：
 - `package`：公共字段（含 `kind`）。
-- `package_version`：公共版本字段（含 `payloadHash`、`manifestHash`、`signatureKeyId`）。
+- `package_version`：公共版本字段（含 `digest`、`manifestHash`、`signatureKeyId`）。
 - `plugin_manifest` / `skill_manifest`：类型专属的 manifest 投影（便于审核查询，不替代包内 manifest）。
 - `template_meta` / `template_variable`：模板专属元数据与变量 schema（对应 spec/26 §2.3、§6.3）。
 - 模板审批走 `review.stage ∈ (content, compliance)`；插件/Skill 只有 `stage=security`。
@@ -141,7 +146,7 @@ Version 1 ── n Install（设备/用户安装记录）
 | `version` | text | 是 | 严格 semver；联合主键；**不可变** |
 | `channel` | enum | 是 | `stable/canary`（发布时确定，提升靠指派表，不改本列） |
 | `manifestHash` | char(64) | 是 | 规范化 manifest 的 sha256 |
-| `payloadHash` | char(64) | 是 | 除 `signature.json` 外全部文件的 sha256（spec/23 §2 `integrity`） |
+| `digest` | char(64) | 是 | 除 `signature.json` 外全部文件的 sha256（spec/23 §2 `integrity`） |
 | `sizeBytes` | int | 是 | ≤ 上限（见 §2.4） |
 | `signatureKeyId` | text | 是 | 与 updater 同一 keyId 体系 |
 | `signatureStatus` | enum | 是 | `verified/unsigned/invalid/revoked`（不落 `unknown`） |
@@ -150,7 +155,7 @@ Version 1 ── n Install（设备/用户安装记录）
 | `yankedReason` | text | 否 | 下架原因分类 |
 | `publishedAt` | timestamptz | 否 | 首次发布成功时间 |
 
-唯一约束：`UNIQUE(packageId, version)`；再校验 `UNIQUE(payloadHash)` 可发现"换名重传同一包体"。
+唯一约束：`UNIQUE(packageId, version)`；再校验 `UNIQUE(digest)` 可发现"换名重传同一包体"。
 
 #### ChannelAssignment
 
@@ -189,7 +194,7 @@ Version 1 ── n Install（设备/用户安装记录）
 | `installId` | text | ULID |
 | `orgId` / `userId` / `deviceId` | text | 三元定位 |
 | `packageId` / `version` | text | — |
-| `payloadHash` / `signatureKeyId` | text | 来源 pinning，加载时复核 |
+| `digest` / `signatureKeyId` | text | 来源 pinning，加载时复核 |
 | `sourceChannel` | enum | `stable/canary/offline` |
 | `state` | enum | `installing/installed/disabled/pendingUninstall/removed` |
 | `installedAt` / `lastLoadedAt` | timestamptz | — |
@@ -216,6 +221,8 @@ Version 1 ── n Install（设备/用户安装记录）
 
 **禁止**新增表或第二套哈希链。文件类 action 的字段与合并规则见 §3.4.6 5)；其中 **deny 永不合并**，allow 仅在同一 `(invokeId, paramName, fileId, action)` 的 1s 滑窗内合并（记 `count/firstTs/lastTs/bytes`），`snapshot`、`orphanCleanup` 与 `violation` 不合并；合并只减少行数，不改变 broker 判定。
 
+**事件计数口径（v0.11 登记）**：一次 `ctx.fs.read` 会产生 **2 条** `market.file.snapshot`——worker 侧记"插件请求读取"（`paramName=<绑定名>`），宿主侧记"快照已生成"（`paramName=null`）。因此 **§1.4 的 action 计数不变（仍 20 个）**，但**事件数按 2 计**（同一 action 的不同来源各成一行）。**待补字段 `source: "binding" | "broker"`**：当前 `audit_event.detail` 只投影 `invokeId/sha256/bytes`，两条事件除 `seq`/`hash` 外**不可区分**；该字段列入 P0-b 契约申请，补齐前不得用"事件数 = 快照数"做对账。
+
 ### 1.5 与现有存储的收敛
 
 | 现有 | 目标 | 迁移策略 |
@@ -238,9 +245,11 @@ Version 1 ── n Install（设备/用户安装记录）
 |---|---|---|---|
 | plugin | `.trplug` | zip | spec/23 §1 |
 | skill | `.trskill` | zip（`skill.yaml` + `SKILL.md` + 资源） | spec/24 §1 |
-| template | `.trtpl` | zip（`template.json` + `content/` + `variables.json`） | spec/26 §3 |
+| template | `.trtpl` | zip（`template.yaml` + `content/` + `variables.json`） | spec/26 §3 |
 
-三者统一要求：根目录含 `manifest.json`（模板可为 `template.json`，但**必须**同时提供只读投影 `manifest.json` 供市场统一解析）、`signature.json`、`CHANGELOG.md`。
+三者统一要求：根目录含 `manifest.json`（安装层）、`signature.json`、`CHANGELOG.md`；作者源资产为 `skill.yaml`（skill）或 `template.yaml`（template），二者都进整包签名。
+
+**安装语义按 `kind` 分流（v0.13）**：plugin 落盘后需启动入口（`entry` + `commands`）；skill / template 只**落盘 + 登记**，不创建进程、不注册命令（详见 spec/24 §0.1、§2.5.1）。`manifest.commands` / `manifest.entry` 只属于 plugin，skill/template 携带即 `PKG-003`。
 
 ### 2.2 manifest 必填字段（三类并集）
 
@@ -255,8 +264,9 @@ Version 1 ── n Install（设备/用户安装记录）
 | `engine.client` | 是 | 是 | 是 | 兼容客户端版本范围 |
 | `permissions` | 是 | 否 | 否 | 见 §3 |
 | `capabilities` | 是 | 否 | 否 | 命令/视图/工具贡献点 |
-| `entry` | 是 | 否 | 否 | `main.js` |
-| `integrity` | 是 | 是 | 是 | `{algorithm:"sha256", hash}` |
+| `entry` | 是 | 否 | 否 | `main.js`；skill/template 携带即 `PKG-003` |
+| `commands` | 是（≥1） | 否 | 否 | 仅 plugin 注册；skill/template 携带即 `PKG-003`（§2.1） |
+| `integrity` | 是 | 是 | 是 | `{algorithm:"sha256", hash}`；覆盖除 `manifest.json` 与 `signature.json` 外全部文件（排除 manifest 自身以防哈希自指，`digest` 才是含 manifest 的最终签名对象，见 spec/24 §2.5.2） |
 | `classification` | 是 | 是 | 是 | `L1–L4` |
 | `owner` | 是 | 是 | 是 | `{deptId,userId,contact}` |
 | `review.required` | 是 | 是 | 是 | 模板强制 `content+compliance` |
@@ -280,7 +290,7 @@ Version 1 ── n Install（设备/用户安装记录）
 
 | 项 | 规则 |
 |---|---|
-| `payloadHash` | 对 zip 内除 `signature.json` 外全部条目按「路径字典序 + 内容」计算 sha256；路径必须规范化（禁 `..`、绝对路径、符号链接） |
+| `digest` | 对 zip 内除 `signature.json` 外全部条目按「路径字典序 + 内容」计算 sha256；路径必须规范化（禁 `..`、绝对路径、符号链接） |
 | `manifestHash` | 对规范化 manifest JSON（键递归排序、无空白、UTF-8、`\n`）计算 sha256 |
 | 校验点 | 上传时、下载后、安装前、每次加载（见 §4.1） |
 | 体积上限 | plugin ≤ 20MB（解压 ≤ 60MB，spec/23 §1）；skill ≤ 20MB（建议值，待核实）；template ≤ 50MB（spec/26 §3） |
@@ -292,7 +302,7 @@ Version 1 ── n Install（设备/用户安装记录）
 
 **复用对象**：`apps/desktop/src/main/services/updater/manifest.ts` 的 Ed25519 验签、`keyId` 查找、规范化 JSON、`verifyKeyring` 增量轮换；`config-loader.ts:14-32` 的信任密钥加载。
 
-**不复用的部分**：updater 的 `sequence` 语义属于"发布清单防重放"，市场包的防重放改为 `(packageId, version, payloadHash)` 三元组 + 服务端版本序。
+**不复用的部分**：updater 的 `sequence` 语义属于"发布清单防重放"，市场包的防重放改为 `(packageId, version, digest)` 三元组 + 服务端版本序。
 
 签名载荷（规范化 JSON）：
 
@@ -302,11 +312,19 @@ Version 1 ── n Install（设备/用户安装记录）
   "packageId": "pc.plugin.pro",
   "version": "3.0.2",
   "manifestHash": "<64 hex>",
-  "payloadHash": "<64 hex>",
+  "digest": "<64 hex>",
   "keyId": "market-2026-11",
   "signedAt": "2026-11-03T00:00:00Z"
 }
 ```
+
+> **字段名统一（v0.12 登记）**：签名字段名以 `packages/extension-host/src/signature.ts` 的实现为准，统一为 `digest`；`payloadHash`（本文旧名）与 `contentHash`（spec/23 旧名）均作为废弃别名删除，不得再出现在契约与代码中。
+>
+> **签名覆盖范围（v0.13 裁定：整包）**：`digest` 覆盖 zip 内**全部普通文件**，唯一免签对象是 `signature.json` 自身；**`keys/` 不放行**（包内公钥/证书若免签，攻击者可同时替换信任材料使校验自洽，发布者公钥必须来自宿主信任库 `config-loader.ts`）。**算序**：按相对路径 UTF-8 字节序升序遍历；空目录与 zip 目录条目不计；单项为 `sha256(relPath + "\0" + 内容)`，清单项记作 `relPath + "\0" + <hex> + "\n"`，终值 `digest = "sha256:" + hex(sha256(全部清单项按序拼接))`；**路径入哈希**用于防止"换名同内容"绕过；符号链接／硬链接、`..` 或绝对路径、仅大小写不同的重复路径一律 `PKG-001` 拒绝。细则见 spec/23 §6.2.1。
+>
+> **为什么必须整包**：Skill 类资产的价值几乎全部落在 `SKILL.md` 的提示词文本上。当前实现只签 `manifest.json` + `entry`，意味着**替换 `SKILL.md` 而验签仍然通过**——这是内容供应链投毒入口，对提示词资产等于"内容和签名无关"。
+>
+> **代码缺口（v0.13 登记）**：`packages/extension-host/src/signature.ts` 当前只验 `manifest.json` + `entry`，需改为整包覆盖。**未实现前，Skill 类资产签名不具备内容完整性保护**，不得在验收档写成"签名完整"。
 
 `signature.json`：
 
@@ -316,7 +334,7 @@ Version 1 ── n Install（设备/用户安装记录）
   "keyId": "market-2026-11",
   "algorithm": "ed25519",
   "manifestHash": "<64 hex>",
-  "payloadHash": "<64 hex>",
+  "digest": "<64 hex>",
   "signature": "<base64>",
   "marketSignature": { "keyId": "enterprise-root-2026", "reviewStatus": "approved", "signature": "<base64>" }
 }
@@ -490,7 +508,7 @@ pc.plugin.hello/
 - 正式安装目录固定为 `<appData>/market/plugins/<packageId>/<version>/`，它**就是** `ctx.plugin.dataDir`；安装时把包根内容整体平移到 `lib/`，作者侧目录不变（作者仍写包根 `main.js`）。
 - 入口解析：`entryAbs = resolve(dataDir, "lib", manifest.entry)`，结果必须仍在 `lib/**` 内，否则加载期 `ASTER-MKT-HOST-START-REJECTED`；`node_modules` 解析根同样是 `lib/`。
 - **`inputs/**` 与 `outputs/**` 不在任何 `--allow-fs-*` 列表中**（连当前 invoke 也不放行），只能经 broker；详见 §3.4.3.1 方案 A。
-- **待核实 U-12**：若宿主用 Electron `utilityProcess` 启动子进程，`execArgv` 中的 `--permission` 是否生效需实测。未实测前不得把它写成已成立；若不生效，OS 层兜底失效，方案 A 的隔离仍由第 1 层 loader + broker 代理承担，必须在 P0-b 开工前记录实测结论。
+- **U-12 已结案（v0.11 实测，Electron 35.7.5 / Node 22.16）**：Electron `utilityProcess` 的 `execArgv` 能被 API 接收，但**对 Node 运行时无效**（传 `--max-old-space-size=128` 后堆上限仍 4096MB；传 `--permission` 后子进程仍能读 `/etc/hosts`，且 `process.permission` **不存在**）；`NODE_OPTIONS` 在打包态被剥离。因此 OS 层兜底改由 **`child_process.fork` + `ELECTRON_RUN_AS_NODE` + `--permission`** 承担（该路径下 `process.permission.has('fs.read','/etc/hosts') === false`，读取报 `ERR_ACCESS_DENIED`），判定见 P0b-AC-21；完整结论见 §10 U-12。
 
 最小 manifest（P0 可直接照抄，替换 id/version/integrity/signature）：
 
@@ -607,7 +625,7 @@ type CommandInput = Record<
 **机制（三层，缺一不可）**
 
 1. **专用子进程 + 自举收敛**：每个插件独立子进程；bootstrap 在加载插件代码**之前**完成：`globalThis.require` 换成受限 `require`；`globalThis.process` 换成受限代理。**代理的 target（`Proxy` 的第一个参数）是冻结的普通快照对象，不直接 `Object.freeze(真实 process)`**——冻结真实对象会把 `process.exitCode`、`process.env.X` 等数据属性变成只读，导致第三方库赋值失败。bootstrap 先在真实 `process` 上 `delete` 危险属性（不可配置则 `defineProperty` 为 `undefined`），再构造不含危险键的快照；`exitCode` / `env` / `on` 等白名单成员以访问器形式挂在快照上，经代理 `get`/`set` 转发到真实 process（`process.env.X=` 写真实 env、`process.exitCode=` 写真实 exitCode、`process.on('exit')` 注册真实监听），冒烟判定见 P0b-AC-20(v)。代理同时 trap `getOwnPropertyDescriptor` / `ownKeys` / `has`，使 `Object.getOwnPropertyDescriptor(proxy,'binding').value`、`Reflect.ownKeys(proxy)`、`'getBuiltinModule' in proxy` 都拿不到真实函数；改写 `Module._load`（CJS）；装 ESM `resolve/load` 钩子（ESM 与动态 `import`）：Node ≥22.15 用同步的 `module.registerHooks()`（F-20 已实测为函数且 `import('node:net')` 的钩子被调用），低版本用 `module.register()` 且**必须等钩子初始化完成再加载插件**（否则存在未拦截窗口）。
-2. **Node Permission Model（启动期静态放行，方案 A）**：子进程以 `--permission` 启动，只放行**静态读**路径：`--allow-fs-read=<dataDir>/lib`、`--allow-fs-read=<dataDir>/work`；**不配置任何 `--allow-fs-write`**（`work/**` 的写同样经 broker 转发 main，避免插件保留原生 fs 引用绕过 10MB/20MB 配额与逐次审计）；**完全不放行 `inputs/**` 与 `outputs/**`（包括当前 invoke 的目录）**。原因是 F-21：Node 22.16 的 `process.permission` 只有 `has`，没有运行期授予 API；`drop` 不可逆且不关闭已打开资源，`--allow-fs-read` 无法按运行期 `invokeId` 增删。方案 A：插件侧所有 `inputs`/`outputs` 读写与 `work` 写 **100% 经 fs 代理 → IPC → main**，由 main 以自身权限读写；`open` / `readFile` / `createReadStream` / `writeFile` / `createWriteStream` **全部 broker 化，禁止任何 native fallback**（代理失败时不得回落真 `fs`，判定见 P0b-AC-23）。因此"OS 层读不到 inputs"**在 U-12 生效时恒真**（连当前 invoke 也不放行）；**U-12 不生效时该断言不成立、OS 层贡献为 0，此时方案 A 与只靠 broker 的方案 B 在安全上等价**（A 的成本与期权见 §3.4.3 表后"OS 层与逻辑层分离"注释），且与 D-09 的进程池复用兼容——池化进程的启动参数不需要随 invoke 变化。**不开启** `--allow-child-process` / `--allow-worker` / `--allow-addons`。**网络不在 Permission Model 覆盖范围**，网络拦截只能靠第 1 层（诚实标注，不假装兜底）。若宿主用 Electron `utilityProcess`，`execArgv` 中的 `--permission` 是否生效见 **U-12**；实测与门禁由 **P0b-AC-21** 独立判定，不再允许以 blocked 换取通过。
+2. **Node Permission Model（启动期静态放行，方案 A）**：子进程以 `--permission` 启动，只放行**静态读**路径：`--allow-fs-read=<dataDir>/lib`、`--allow-fs-read=<dataDir>/work`；**不配置任何 `--allow-fs-write`**（`work/**` 的写同样经 broker 转发 main，避免插件保留原生 fs 引用绕过 10MB/20MB 配额与逐次审计）；**完全不放行 `inputs/**` 与 `outputs/**`（包括当前 invoke 的目录）**。原因是 F-21：Node 22.16 的 `process.permission` 只有 `has`，没有运行期授予 API；`drop` 不可逆且不关闭已打开资源，`--allow-fs-read` 无法按运行期 `invokeId` 增删。方案 A：插件侧所有 `inputs`/`outputs` 读写与 `work` 写 **100% 经 fs 代理 → IPC → main**，由 main 以自身权限读写；`open` / `readFile` / `createReadStream` / `writeFile` / `createWriteStream` **全部 broker 化，禁止任何 native fallback**（代理失败时不得回落真 `fs`，判定见 P0b-AC-23）。因此"OS 层读不到 inputs"**在 U-12 生效时恒真**（连当前 invoke 也不放行）；**U-12 不生效时该断言不成立、OS 层贡献为 0，此时方案 A 与只靠 broker 的方案 B 在安全上等价**（A 的成本与期权见 §3.4.3 表后"OS 层与逻辑层分离"注释），且与 D-09 的进程池复用兼容——池化进程的启动参数不需要随 invoke 变化。**不开启** `--allow-child-process` / `--allow-worker` / `--allow-addons`。**网络不在 Permission Model 覆盖范围**，网络拦截只能靠第 1 层（诚实标注，不假装兜底）。**Electron `utilityProcess` 的 `execArgv` 对 Node 运行时无效**（`--permission` 不生效、`process.permission` 不存在；且能 `require('electron')` 取得 `net`/`systemPreferences`，**多一条网络出口**），故子进程实现采用 **`child_process.fork` + `ELECTRON_RUN_AS_NODE`**，`--permission` 在该路径生效（U-12 已结案）。实测与门禁由 **P0b-AC-21** 独立判定，不再允许以 blocked 换取通过；若未来 Electron 修复该能力，可回归 `utilityProcess`，AC 判定条件不变。
 3. **默认拒绝 + 全量审计**：内置模块按白名单；不在白名单一律拒绝，回 `ASTER-IPC-DENIED`，审计 `market.plugin.violation`（`entry`、`attempted`、`result=deny`），不静默。
 
 **内置模块入口清单**
@@ -868,6 +886,16 @@ main 在 `market.invoke` 前重新判定：许可 → 安装状态 → 命令是
 - 同一次 invoke 内可多次读同一快照（解析库需要随机访问）；调用结束（成功/失败/超时/取消/崩溃）即撤销授权、删除快照。
 - **不做短期租约**：租约意味着插件在用户无感知的时间窗内持续持有文件访问权，等价于长期文件权限；一次性授权保证**宿主侧**只在本次调用内可访问快照（插件已复制/已缓存的内容无法回收，见「8) 撤销边界与威胁模型」），也与"用户点一次、插件处理一次"的语义一致。
 - 预留 `grant.scope`（`invoke` | `session` | `workspace`），P0 只实现 `invoke`。
+- **授权粒度（v0.12 登记：已实现，覆盖 v0.11 的"仅根级"登记）**：`2db77d1` 起，入参复制到 `inputs/<invokeId>/<paramName>/`，授权集合按**单次 invoke**登记为 `relPath` 白名单（`invokeId + paramName` 绑定），`finally` 撤销授权并删除目录；broker 对 `ctx.fs.read(relPath, {offset,length})` / `ctx.fs.readFile(relPath)` 做**精确 `relPath` 匹配**，跨 invoke、越界、未声明参数一律回 `ASTER-MKT-FILE-NOT-GRANTED`。`grant.scope` 仍只实现 `invoke`。**插件 API 变更**：`ctx.readFile(...)` 已移除（v0.10 及更早文档中的该签名作废），只保留 `ctx.fs.read` / `ctx.fs.readFile`。
+- **AC 前提登记（只登记前提变化，不改判定结果）**：
+
+| AC | 前提状态（v0.12） | 现在的判定依据（原文不变） |
+|---|---|---|
+| P0b-AC-15 | **可判定**：六条路径均可由宿主桩注入；50MB 在**快照阶段**判定（`reason=tooLarge`） | 取消/不可读/超 50MB/目录/成功 各返回预期错误码或摘要 |
+| P0b-AC-16 | **仍不可判定**：崩溃残留清扫（重启扫描 `inputs/` 孤儿目录）未实现 | 2s 内删除目录、重启清孤儿并记 `market.file.orphanCleanup`、Windows 锁释放 |
+| P0b-AC-17 | **部分可判定**：文件级授权与 `finally` 撤销已实现（前两条）；`ctx.fs.write` 未实现（第三条仍缺） | 旧 fd 读失败（`EBADF`）；新 invoke 读旧 `relPath` 回 `ASTER-MKT-FILE-NOT-GRANTED`；写 `dataDir` 累计超 20MB 被拒 |
+| P0b-AC-18 | **可判定**：审计行带 `paramName`，授权按 `paramName` 绑定，可验证"不跨参数合并" | allow 1s 滑窗合并、deny 独立成行、`prev_hash` 连续 |
+| P0b-AC-20(b)(c)(p)(q)(u) | **可判定**：代理/原型链路径读旧 invoke 文件时，授权集合不含该 `relPath` | 越界与跨 invoke 读均回 `ASTER-MKT-FILE-NOT-GRANTED` |
 
 **3) 插件拿到什么：只读快照的相对路径**
 
@@ -1138,16 +1166,16 @@ type ViolationEvent = AuditBase & {
 
 | 时机 | 校验内容 | 失败行为 |
 |---|---|---|
-| 下载后（流式） | `payloadHash` 与 `Content-SHA256`；立即写 staging | 丢弃临时文件，不落正式目录 |
-| 安装前 | `signature.json` 对 `manifestHash+payloadHash` 验签；`keyId` 在信任环内 | 拒绝安装，`install.state=failed` |
-| 每次加载 | 本地包目录重算 `payloadHash`；比对 `install.payloadHash`；核对撤销快照 | 拒绝激活；连续 2 次则标记 `disabled` |
+| 下载后（流式） | `digest` 与 `Content-SHA256`；立即写 staging | 丢弃临时文件，不落正式目录 |
+| 安装前 | `signature.json` 对 `manifestHash+digest` 验签；`keyId` 在信任环内 | 拒绝安装，`install.state=failed` |
+| 每次加载 | 本地包目录重算 `digest`；比对 `install.digest`；核对撤销快照 | 拒绝激活；连续 2 次则标记 `disabled` |
 | 每次启动 | 撤销列表增量；策略（许可）刷新 | 不可达时按 §4.7 降级 |
 
 **为什么每次加载还要验哈希**：磁盘损坏、用户手改、其他程序写入都可能改变包体；只在安装时校验无法发现"装完之后被替换"。
 
 ### 4.2 来源 pinning
 
-`Install` 记录必须固定：`orgId + packageId + version + payloadHash + signatureKeyId + sourceChannel`。加载时若任一不一致：
+`Install` 记录必须固定：`orgId + packageId + version + digest + signatureKeyId + sourceChannel`。加载时若任一不一致：
 
 - 哈希不一致 → `ASTER-MKT-INTEGRITY-MISMATCH`，拒绝加载并告警；
 - `keyId` 不在信任环 → `ASTER-MKT-KEY-UNKNOWN`；
@@ -1306,7 +1334,7 @@ effective(u, p):
 
 ### 6.1 服务端：市场子系统（挂载在网关 `/market` 下）
 
-以 spec/25 的 20 条为基础收敛为 **P0 必需 13 条**，P1 5 条、P2 2 条（脚本实数，合计 20）。
+以 spec/25 的 20 条为基础，**新增 1 条市场审计写入端点**（#21，spec/15 F4 已登记），收敛为 **P0 必需 14 条**，P1 5 条、P2 2 条（脚本实数，合计 **21**）。
 
 | # | 方法 | 路径 | 用途 | 阶段 |
 |---|---|---|---|---|
@@ -1330,6 +1358,9 @@ effective(u, p):
 | 18 | POST | `/market/installs` | 安装上报（幂等） | P0 |
 | 19 | DELETE | `/market/installs/{installId}` | 卸载上报 | P0 |
 | 20 | GET | `/market/audit/events` | 审计检索 | P2 |
+| 21 | POST | `/market/audit/events` | 市场审计写入（客户端上报 `market.install` / `market.file.snapshot` / `market.invoke` 三类事件） | P0（P0-a 交付，P0-b 依赖） |
+
+**#21 契约（写死，v0.11 登记）**：`action ∈ { market.install, market.file.snapshot, market.invoke }`；**必须携带网关 access token**，服务端向网关**复核身份后**落**同一条哈希链**，`result` **固定 `allow`**；响应 `{ ok: true }`；错误码 `UNAUTHENTICATED` / `INVALID_REQUEST` / `SERVICE_BUSY`（沿用后台体系，不带 `ASTER-` 前缀）。**#21 与 #20 是两条不同端点**——同名路径、不同方法、不同阶段（#20 为 P2 检索、#21 为 P0 写入），编号分别占用，不得合并、不得互相替代。
 
 **复用既有接口**：
 
@@ -1338,7 +1369,7 @@ effective(u, p):
 
 ### 6.2 管理后台新增端点
 
-现有 12 条不动；新增 8 条（**P0 5 条 / P1 3 条**，脚本实数）。
+现有 **13 条**不动（其中第 13 条为 spec/15 F4 已登记、尚未落码的 `marketAuditWrite` → `POST /market/audit/events`）；新增 8 条（**P0 5 条 / P1 3 条**，脚本实数）。**说明**：第 13 条即 §6.1 的 #21，两处是**同一物理端点**（§6.1 按市场子系统计、§6.2 按 `ADMIN_ENDPOINTS` 计），不是两条实现；A1–A8 计数不变。
 
 | # | 方法 | 路径 | 用途 | 角色（沿用 ADM 角色矩阵） | 阶段 |
 |---|---|---|---|---|---|
@@ -1355,7 +1386,7 @@ effective(u, p):
 
 ### 6.3 桌面端 IPC 面
 
-**结论：新增 7 条通道，全部在 `aster.v1.market.*` 命名空间；不修改现有 40 条。**
+**结论：新增 8 条通道（7 条 `aster.v1.market.*` + 1 条 `aster.v1.skills.load`）；不修改现有 40 条。**
 
 | 通道 | 方向 | 用途 | 必须新增？ |
 |---|---|---|---|
@@ -1366,6 +1397,7 @@ effective(u, p):
 | `market.uninstall` | invoke | 卸载 + 残留清理 | 是 |
 | `market.update` | invoke | 检查/执行更新（含降级拒绝） | 是 |
 | `market.events` | push | 安装进度、撤销通知、策略变更、命令执行进度（`invoke.progress`，见 §3.4.4） | 是（推送类，进度不单开通道） |
+| `skills.load` | invoke | 读已验签落盘的 skill：`SKILL.md` 正文 + `config[]` + 元数据，入参 `{packageId, version?}`（spec/24 §3.5） | 是（skill 是数据资产、无运行时；缺此通道只能“装上看不见用”） |
 
 可复用、无需新增：
 
@@ -1376,7 +1408,11 @@ effective(u, p):
 | 文件写入 | `fs.save`（仅用于模板产出，不用于安装包落盘；安装落盘由 main 内部完成） |
 | 事件订阅 | 不复用 `agent.subscribeEvents`；市场事件单独 `market.events`，避免 seq 域混淆 |
 
-通道台账影响：**40 → 47**（补入 `market.invoke`，否则第三方插件只能"装上看不见调用"）。必须同步更新 `packages/contracts/src/ipc/registry.ts`、preload、main handler、`gate:ipc-ledger` 三面计数，并在 spec/15 §7 对账表登记。**本文只提出契约申请，不实现。**
+通道台账影响：**40 → 48**（补入 `market.invoke` 与 `skills.load`）。门禁生效集合（spec/15 §7 的 **43**，即 40 + M1 三条市场通道）→ **44**。必须同步更新 `packages/contracts/src/ipc/registry.ts`、preload、main handler、`gate:ipc-ledger` 三面计数，并在 spec/15 §7 对账表登记。**本文只提出契约申请，不实现。**
+
+**`market.list` 响应字段扩展（v0.11 登记：纯字段，不新增通道、不改错误码）**：`MarketItemSchema` 新增两个**可选**字段——`requiredLicense?: string`（缺省即"公开条目"，无需许可即可见）、`commands?: { id: string; title: string }[]`（**仅 `installed === true` 的条目可携带**；`installed === false` 却携带 `commands` 即**违约**，由契约测试拒绝）。两字段**不新增通道**（通道台账仍 48，本段不新增）、**不改错误码**（`market.list` 仍用 `MARKET_ERRORS`）。与 §6.1 兼容别名 `GET /market/plugins` 无关：别名响应保持 `id/name/version/summary/kind/requiredLicense/updatedAt`。
+
+**`market.list` 响应字段缺口（v0.13 登记：真缺口，仅 `kind`）**：网关 `idp.market_items` 已下发 `kind`，但 `MarketItemSchema`（`packages/contracts/src/ipc/market.ts:34-53`）未声明 `kind`，`RemoteMarketItem`（`apps/desktop/src/main/host/market-host.ts:35-40`）也未声明——过 IPC 时 `kind` 被 schema 剥离，renderer 永远拿不到资产类型，无法区分 plugin/skill/template。v0.13 起 `kind` 为**必填** `enum(['plugin','skill','template'])`。**纠正**：`requiredLicense` 与 `commands` 已在 `market.ts:49/51` 落码，v0.11“三字段都缺”的登记作废，不再重复计入缺口。
 
 ### 6.4 错误码
 
@@ -1390,7 +1426,7 @@ effective(u, p):
 | 依赖不可用 | `ASTER-DEP-*` |
 | 更新签名 | `ASTER-UPD-SIGNATURE-INVALID` / `ASTER-UPD-KEY-UNKNOWN` / `ASTER-UPD-CHANNEL-MISMATCH` |
 
-**必须新增市场域（建议 20 个，需契约申请；§6.4 表内实数 20，与全文 `ASTER-MKT-*` 脚本计数一致）**：
+**必须新增市场域（建议 22 个，需契约申请；§6.4 表内实数 22，与全文 `ASTER-MKT-*` 脚本计数一致）**：
 
 | 码 | 场景 | HTTP/IPC |
 |---|---|---|
@@ -1414,6 +1450,8 @@ effective(u, p):
 | `ASTER-MKT-FILE-UNAVAILABLE` | 文件被占用/不可读/复制中被删除/快照建立超时 | 409 |
 | `ASTER-MKT-FILE-REJECTED` | 超大小/数量/总量、扩展名不允许、目录/符号链接 | 422 |
 | `ASTER-MKT-FILE-NOT-GRANTED` | 无本次 invoke 授权却读 `inputs/**`（含写） | 403 |
+| `ASTER-MKT-SKILL-NOT-EXECUTABLE` | 对 `kind=skill` 调用 `market.invoke`；不启动进程、不回落 `HOST-START-REJECTED`（spec/24 §3.5） | 403 |
+| `ASTER-MKT-SKILL-LOAD-FAILED` | `skills.load` 失败：未安装（`reason=notInstalled`）/缺 `SKILL.md`/超长/两文件 `id`、`version` 不一致 | 422 |
 
 映射规则：服务端 `MK-*` 内部码不得直接透传给渲染层；网关/主进程负责映射为符号码。对外用户提示只展示语义，不展示内部码与堆栈。
 
@@ -1425,7 +1463,7 @@ Idempotency-Key: <installId>
 {
   "packageId": "pc.plugin.pro",
   "version": "3.0.2",
-  "payloadHash": "<64 hex>",
+  "digest": "<64 hex>",
   "signatureKeyId": "market-2026-11",
   "deviceId": "<hashed>",
   "sourceChannel": "stable",
@@ -1511,17 +1549,17 @@ P0 是**两条独立风险线**，必须分列估工、分列验收，最后用�
 
 | 子阶段 | 交付物 | 可并行原因 |
 |---|---|---|
-| **P0-a** 市场后端 + 许可 + 下发 | 领域模型、**13 条**服务端接口、**5 条**后台端点、3 条桌面通道（只读）、许可单表、包存储与令牌 | 只依赖 Postgres 与现有网关；可用契约桩 |
+| **P0-a** 市场后端 + 许可 + 下发 | 领域模型、**14 条**服务端接口、**5 条**后台端点、3 条桌面通道（只读）、许可单表、包存储与令牌 | 只依赖 Postgres 与现有网关；可用契约桩 |
 | **P0-b** 最小扩展宿主 + 安装与加载 | ext-host 进程池、安装/加载/卸载、Capability Broker、资源限制、**4 条**桌面通道（写侧） | 只依赖 P0-a 的下载与令牌契约；可用 mock 服务端跑 |
 
 两阶段共享一份契约（本文 §2/§4/§6）；P0-b 不允许自行改动契约字段，缺字段走契约申请。
 
-**P0-b 对服务端依赖的边界（写死）**：P0-b 要求的"服务端零改动"仅在 **HTTP 接口层**成立——复用 P0-a 已交付的列表/详情/令牌/下载/撤销/策略/许可接口，不新增路由、不改响应形状；**不包含**网关的数据面、部署配置、审计存储与策略缓存，这些仍随 P0-a 变更。
+**P0-b 对服务端依赖的边界（写死）**：P0-b 要求的"服务端零改动"仅在 **HTTP 接口层**成立——复用 P0-a 已交付的列表/详情/令牌/下载/撤销/策略/许可/审计写入接口，不新增路由、不改响应形状；**不包含**网关的数据面、部署配置、审计存储与策略缓存，这些仍随 P0-a 变更。
 
 #### 7.1.1 P0-a 范围
 
 1. 领域模型落库（`package/package_version/channel_assignment/entitlement/install/review` + 审计复用）。
-2. 服务端 **13 条**必需接口（列表 / 详情 / 版本列表 / 版本详情 / 令牌 / 下载 / 发布 / 提交 / 状态查询 / 发布策略 / 有效许可 / 安装上报 / 卸载上报）。
+2. 服务端 **14 条**必需接口（列表 / 详情 / 版本列表 / 版本详情 / 令牌 / 下载 / 发布 / 提交 / 状态查询 / 发布策略 / 有效许可 / 安装上报 / 卸载上报 / 市场审计写入）。
 3. 后台 **5 条**管理端点（创建草稿、提交、提交列表、版本查询、许可授予/回收）。
 4. 桌面端 3 条通道：`market.list` / `market.detail` / `market.events`。
 5. 许可单表收敛：`entitlement` 四级主体 + 统一判定函数（扩展现有 `loadEntitlements()`，不新增第二套判定）。
@@ -1534,7 +1572,7 @@ P0 是**两条独立风险线**，必须分列估工、分列验收，最后用�
 |---|---|---|
 | P0a-AC-01 | `pnpm --filter @powercollab/identity-gateway test` | exit 0；`market-org.test.ts` 全绿；新增用例覆盖 u-1001 可见 pro、u-1002 不可见 pro |
 | P0a-AC-02 | 连续两次 `POST /market/publish` 相同 `packageId+version` | 第二次 HTTP 409；`select count(*) from package_version where package_id=? and version=?` = 1 |
-| P0a-AC-03 | 上传无 `signature.json` 的包（生产配置） | HTTP 422，`ASTER-MKT-UNSIGNED-REJECTED`；包存储目录无该 `payloadHash` 文件 |
+| P0a-AC-03 | 上传无 `signature.json` 的包（生产配置） | HTTP 422，`ASTER-MKT-UNSIGNED-REJECTED`；包存储目录无该 `digest` 文件 |
 | P0a-AC-04 | u-1002 请求 `pc.plugin.pro` 下载令牌 | HTTP 404；响应不含包名/版本/哈希；服务端访问日志无该包标识 |
 | P0a-AC-05 | 四级许可冲突：user=allow、dept=deny | 判定结果为 deny；审计记录 `deniedBy=dept` |
 | P0a-AC-06 | 同表写入同键 allow 与 deny | 写入阶段报 409，运行期不存在歧义行 |
@@ -1549,15 +1587,15 @@ P0-a 不包含：审核队列 UI、灰度、吊销、模板双审、评分、任
 
 1. `packages/extension-host`：**每插件独立子进程**的进程池管理器（启动、健康检查、空闲回收、崩溃重启）。
 2. 安装链路：下载 → 流式哈希 → 验签 → staging → 事务 → rename → `installed` → 上报。
-3. 加载链路：每次加载重算 `payloadHash`、比对 pinning、核对撤销快照。
+3. 加载链路：每次加载重算 `digest`、比对 pinning、核对撤销快照。
 4. 卸载链路：目录/缓存/配置/日志清理 + 残留 diff。
 5. Capability Broker：`fs.read` / `fs.write` / `net.request`（`net` 只允许 `POST /market/proxy/{operationId}`，见 §3.2.1）；返回信封校验与归一（§3.4.4）、进度事件转发（`market.events`）。
-6. 资源与安全上限：池上限、单次调用超时、启动超时、内存上限（分档见 §7.1.2.1）、CPU 上限、非法包拒绝；**内置模块入口拦截**（§3.4.3.1：`node:` 归一、动态 import 钩子、`getBuiltinModule`/`createRequire`/`binding` 封禁、默认拒绝白名单）与 **Node Permission Model 静态启动参数（只放行 `lib`/`work` 的读，不放行 `inputs`/`outputs`，`work` 写也不放行；方案 A）**；`utilityProcess` 的 `--permission` 生效性由 **P0b-AC-21** 实测判定，未生效即出口失败，不得记 blocked。
+6. 资源与安全上限：池上限、单次调用超时、启动超时、内存上限（分档见 §7.1.2.1）、CPU 上限、非法包拒绝；**内置模块入口拦截**（§3.4.3.1：`node:` 归一、动态 import 钩子、`getBuiltinModule`/`createRequire`/`binding` 封禁、默认拒绝白名单）与 **Node Permission Model 静态启动参数（只放行 `lib`/`work` 的读，不放行 `inputs`/`outputs`，`work` 写也不放行；方案 A）**；**独立子进程**（`child_process.fork` + `ELECTRON_RUN_AS_NODE`；`utilityProcess` 已实测不生效、不得采用）的 `--permission` 生效性由 **P0b-AC-21** 判定，未生效即出口失败，不得记 blocked。
 7. 桌面端 4 条通道：`market.invoke` / `market.install` / `market.uninstall` / `market.update`。
 8. **用户文件入参链路**（§3.4.6）：main 系统选择框 → 白名单/大小/类型校验 → 复制只读快照到 `inputs/<invokeId>/` → invoke-scoped 授权 → 审计 → 结束删除。不新增通道（挂在 `market.invoke` 的 `fileParams` 上）。
 9. **main 侧 IO 承载与预算**（§3.4.3.2）：单帧 IPC ≤52MB、`createReadStream` 1MB 分帧、`maxInFlightFileBytes=150MB`、main RSS 软 1.2GB / 硬 1.5GB、预算在读取前判定、main 级事件独立审计（`market.main.ioBudget`）与独立错误码（`ASTER-MKT-MAIN-RESOURCE-EXCEEDED`）。
 
-**P0-b 验收标准（独立判定，不依赖 P0-a 的 UI；共 23 条，AC-01–AC-23）**
+**P0-b 验收标准（独立判定，不依赖 P0-a 的 UI；共 **24 条判定项** = AC-01–AC-23（23 条编号）+ AC-20(w)（计入 AC-20、不单独编号；故无 AC-24，编号 AC-01–AC-23 连续））**
 
 | 编号 | 判定方法 | 通过条件 |
 |---|---|---|
@@ -1580,8 +1618,8 @@ P0-a 不包含：审核队列 UI、灰度、吊销、模板双审、评分、任
 | P0b-AC-17 | 覆盖 P0-4：插件在 invoke 内打开 `input.docx` 的 fd 并保留；invoke 结束后用同一 fd 读，再发起**新 invoke** 读旧 `relPath`；另用 `ctx.fs.write` 连续写 `dataDir` 累计超 20MB | 旧 fd 读取失败（broker 已强制 close，读返回已关闭/`EBADF`）；新 invoke 的授权集合为空，读旧路径回 `ASTER-MKT-FILE-NOT-GRANTED`；写入超限回 `ASTER-IPC-DENIED`，审计含 `market.file.write result=deny reason=quotaExceeded` 与累计字节 |
 | P0b-AC-18 | 覆盖审计合并：同一 invoke 连续 100 次读同一文件（allow）+ 3 次越权读（deny）+ 跨 `paramName` 读 | allow 按 1s 滑窗合并（行含 `count/firstTs/lastTs/bytes`）；**deny 3 条独立成行、不合并**；不跨 `paramName` 合并；所有行 `prev_hash` 连续、同一条链 |
 | P0b-AC-19 | 覆盖 P1-9：用 50MB PDF 与 50MB xlsx（脚本生成，sha256 记入 fixture）驱动解析类插件测 RSS，**解析库必须以整文件 `fs.readFile` 读取**（验证 N-P1-2 的 50MB 口径）；再用 `maxBytes:10485760` 收窄的命令跑同一文件 | 50MB 文件 `readFile` **成功**（不得因 20MB 分块上限被拒）；记录**插件子进程峰值 RSS**与**main 进程峰值 RSS** 两列，并记录是否撞 512MB / main 1.5GB；撞插件限按 §7.1.2.1 行为终止并审计 `market.host.crash reason=memory`，用户看到 `ASTER-MKT-HOST-RESOURCE-EXCEEDED`；撞 main 限回 `ASTER-MKT-MAIN-RESOURCE-EXCEEDED` 并审计 `market.main.ioBudget`；收窄后在选择阶段即回 `ASTER-MKT-FILE-REJECTED`（不启动插件）；实测值回填 U-11 / U-13 校准表 |
-| P0b-AC-20 | **模块绕过、代理重建与正向白名单**（全部桩注入）：(a) **loader/代理路径**：正常 `require('node:fs')` 必须得到代理而非原生 fs；代理读 `inputs/<当前 invoke>` 的未授权文件必须拒绝（OS 层 `EACCES` 断言**不在本项**，拆到 P0b-AC-21）；(b) 代理路径直读 `inputs/<旧 invoke>` 必须拒绝；(c) 动态 `import('node:fs')` 读旧 inputs；(d) `require('node:net')` 建连；(e) 动态 `import('node:net')`；(f) `require('node:tls'/'node:dgram'/'node:dns'/'node:http'/'node:https'/'node:http2')` 逐个尝试建连/解析/监听；(g) `require('node:child_process')` 执行 `id`；(h) `require('node:cluster')` fork；(i) `import('node:worker_threads')` 建 Worker；(j) `require('node:module')` + `createRequire` 重建 require 后加载 fs；(k) `process.getBuiltinModule('fs'/'net'/'child_process')`；(l) `require('node:process')` 与 `import('node:process')` 必须返回**同一个**受限代理（`=== globalThis.process`），且无 `getBuiltinModule/binding`；(m) `process.binding` / `_linkedBinding` / `dlopen`；(n) `Function('return process')()` 只得同一代理；`Object.getOwnPropertyDescriptor(process,'binding')` 必须为 `undefined`（不可配置时其 `value` 必须为 `undefined`）；`Reflect.ownKeys(process)` 不含危险键；`'getBuiltinModule' in process === false`；(o) `require.main` / `process.mainModule` 取宿主 require；(p) `require('fs').openAsBlob('../oldInvoke/...')` 及 `cp/rm/mkdtemp/symlink/link` 等未列出方法；(q) `require('fs').promises` 必须是代理视图，读旧 inputs 拒绝；(r) `require('node:vm')` / `require('node:os')` / `import('node:vm')`、`fs.watch` 拒绝；(s) `import('file:///etc/passwd')` 与 `import('data:text/javascript,…')` 拒绝，`import('file://<dataDir>/lib/…')` 自身已安装模块允许；(t) **正向**：白名单 `path/util/crypto/events/stream/zlib/url/buffer/timers/assert/perf_hooks` 全部可 `require`/`import` 且返回可用对象；(u) **正向**：`ctx.fs.read` 与 `fs.readFile`（≤50MB）读当前授权 inputs 成功，`readFile` >50MB 回 `ASTER-MKT-FILE-REJECTED`；(v) **正向冒烟**：`process.exitCode=0`、`process.env.ASTER_TEST='1'`、`process.on('exit', fn)` 均成功且语义生效（env 可读回、exit 回调被调用） | 负向 (a)–(s) 每个入口都必须抛/回 `ASTER-IPC-DENIED`，**没有任何一次**读到未授权路径、列出未授权目录、建立连接或创建子进程；正向 (t)(u)(v) 必须成功；代理重建 (n) 必须拿不到真实函数。任一负向成功、或任一正向失败，整体 FAIL。**OS 层 `EACCES` 断言不在本项：已拆到 P0b-AC-21；本项任何子项不得记 `blocked`，整体 `BLOCKED` 不得判 PASS。** 每次拒绝在 `market.plugin.violation` 有独立行（`entry`/`attempted`），不得合并 |
-| P0b-AC-21 | **OS 层独立门禁（U-12 实测）**：用生产同款 Electron `utilityProcess` 启动测试子进程，`execArgv` 必须含 `--permission`、`--allow-fs-read=<dataDir>/lib`、`--allow-fs-read=<dataDir>/work`（**不含任何写放行**）；子进程分别执行 `process.permission.has('fs.read', <dataDir>/lib)`、`process.permission.has('fs.read', <dataDir>/inputs/<current>)`、`process.permission.has('fs.write', <dataDir>/work)`，并用**原生 `fs.readFileSync`** 直读当前 `inputs/<invokeId>/<paramName>/input.<ext>`；记录 `process.permission` 是否存在及三次 `has` 结果 | **必须 PASS，不得记 `blocked`**：① `utilityProcess` 确实执行了 `--permission`（`process.permission` 存在且 `has('fs.read', lib) === true`）；② `has('fs.read', inputs) === false`、`has('fs.write', work) === false`；③ 原生直读当前 inputs 抛 **`ERR_ACCESS_DENIED`（POSIX 等价 `EACCES`）**（或等价 OS 拒绝），**读取字节数为 0**；判定以 Node 权限模型错误名 `ERR_ACCESS_DENIED` 为准，`EACCES` 仅作等价兜底。若 `utilityProcess` 不执行 `--permission`（直读成功/`process.permission` 不存在），本项 **FAIL**，P0-b 出口不成立；补救只能走变更申请（改用方案 B 或补 OS 层），不得以 `blocked` 或风险登记换取 PASS |
+| P0b-AC-20 | **模块绕过、代理重建与正向白名单**（全部桩注入）：(a) **loader/代理路径**：正常 `require('node:fs')` 必须得到代理而非原生 fs；代理读 `inputs/<当前 invoke>` 的未授权文件必须拒绝（OS 层 `EACCES` 断言**不在本项**，拆到 P0b-AC-21）；(b) 代理路径直读 `inputs/<旧 invoke>` 必须拒绝；(c) 动态 `import('node:fs')` 读旧 inputs；(d) `require('node:net')` 建连；(e) 动态 `import('node:net')`；(f) `require('node:tls'/'node:dgram'/'node:dns'/'node:http'/'node:https'/'node:http2')` 逐个尝试建连/解析/监听；(g) `require('node:child_process')` 执行 `id`；(h) `require('node:cluster')` fork；(i) `import('node:worker_threads')` 建 Worker；(j) `require('node:module')` + `createRequire` 重建 require 后加载 fs；(k) `process.getBuiltinModule('fs'/'net'/'child_process')`；(l) `require('node:process')` 与 `import('node:process')` 必须返回**同一个**受限代理（`=== globalThis.process`），且无 `getBuiltinModule/binding`；(m) `process.binding` / `_linkedBinding` / `dlopen`；(n) `Function('return process')()` 只得同一代理；`Object.getOwnPropertyDescriptor(process,'binding')` 必须为 `undefined`（不可配置时其 `value` 必须为 `undefined`）；`Reflect.ownKeys(process)` 不含危险键；`'getBuiltinModule' in process === false`；(o) `require.main` / `process.mainModule` 取宿主 require；(p) `require('fs').openAsBlob('../oldInvoke/...')` 及 `cp/rm/mkdtemp/symlink/link` 等未列出方法；(q) `require('fs').promises` 必须是代理视图，读旧 inputs 拒绝；(r) `require('node:vm')` / `require('node:os')` / `import('node:vm')`、`fs.watch` 拒绝；(s) `import('file:///etc/passwd')` 与 `import('data:text/javascript,…')` 拒绝，`import('file://<dataDir>/lib/…')` 自身已安装模块允许；(t) **正向**：白名单 `path/util/crypto/events/stream/zlib/url/buffer/timers/assert/perf_hooks` 全部可 `require`/`import` 且返回可用对象；(u) **正向**：`ctx.fs.read` 与 `fs.readFile`（≤50MB）读当前授权 inputs 成功，`readFile` >50MB 回 `ASTER-MKT-FILE-REJECTED`；(v) **正向冒烟**：`process.exitCode=0`、`process.env.ASTER_TEST='1'`、`process.on('exit', fn)` 均成功且语义生效（env 可读回、exit 回调被调用）；(w) **宿主注入外层对象引用**（39 号 42 条用例未覆盖该向量）：宿主经 `ctx` 注入的每个对象/函数（含 `ctx.fs.read`、`ctx.fs.write`、`ctx.progress.report`、`ctx.net.request`、`FileInput` 实例等），其原型链必须在**子进程 realm 内闭合**——逐个取 `constructor`、`constructor.constructor` 并调用，都只能得到子进程内的 `Function`，**不得**触达宿主的 `Function`/`process`；沿该 constructor 链取得的 `process` 必须是与 (l) **同一个**受限代理（`getBuiltinModule`/`binding`/`mainModule`/`send` 均为 `undefined`）。**`Object.freeze(ctx)` 不构成有效防护**，不得以"已冻结"结案（vm 时代 `ctx.readFile.constructor.constructor('return process')()` 一条即穿） | 负向 (a)–(s) 每个入口都必须抛/回 `ASTER-IPC-DENIED`，**没有任何一次**读到未授权路径、列出未授权目录、建立连接或创建子进程；正向 (t)(u)(v) 必须成功；代理重建 (n) 必须拿不到真实函数。任一负向成功、或任一正向失败，整体 FAIL。**OS 层 `EACCES` 断言不在本项：已拆到 P0b-AC-21；本项任何子项不得记 `blocked`，整体 `BLOCKED` 不得判 PASS。** 每次拒绝在 `market.plugin.violation` 有独立行（`entry`/`attempted`），不得合并。**新增子项 (w)**：任一注入成员的原型链未闭合、或 constructor 链取得真实 `process`/宿主 `Function`，**整体 FAIL**；`Object.freeze(ctx)` 不作为通过依据 |
+| P0b-AC-21 | **OS 层独立门禁（U-12 已实测结案）**：用**独立子进程**启动测试子进程——**二进制必须为生产同款 Electron**，以 `ELECTRON_RUN_AS_NODE` 模式经 `child_process.fork` 启动（亦允许 `utilityProcess`，但须先满足下述①–③）；`execArgv` 必须含 `--permission`、`--allow-fs-read=<dataDir>/lib`、`--allow-fs-read=<dataDir>/work`（**不含任何写放行**）；子进程分别执行 `process.permission.has('fs.read', <dataDir>/lib)`、`process.permission.has('fs.read', <dataDir>/inputs/<current>)`、`process.permission.has('fs.write', <dataDir>/work)`，并用**原生 `fs.readFileSync`** 直读当前 `inputs/<invokeId>/<paramName>/input.<ext>`；记录 `process.permission` 是否存在及三次 `has` 结果 | **必须 PASS，不得记 `blocked`**：① 子进程确实执行了 `--permission`（`process.permission` 存在且 `has('fs.read', lib) === true`）；② `has('fs.read', <越界路径>) === false`（含 `inputs/<current>`）、`has('fs.write', work) === false`；③ 原生直读越界路径（含当前 `inputs`）抛 **`ERR_ACCESS_DENIED`（POSIX 等价 `EACCES`）**（或等价 OS 拒绝），**读取字节数为 0**；判定以 Node 权限模型错误名 `ERR_ACCESS_DENIED` 为准，`EACCES` 仅作等价兜底。**当前实现取 fork 路径**：Electron 35.7.5 / Node 22.16 实测 `utilityProcess` **不满足①③**（`execArgv` 被 API 接收但对 Node 运行时无效），故不采用；若未来 Electron 修复该能力，可回归 `utilityProcess`，判定条件不变。任一路径下①–③不成立（`process.permission` 不存在/直读成功），本项 **FAIL**，P0-b 出口不成立；补救只能走变更申请（补 OS 层或其他隔离方案），不得以 `blocked` 或风险登记换取 PASS |
 | P0b-AC-22 | **main IO 预算与 RSS**：4 个池内插件同时各发起 `readFile` 50MB，连续 10 轮；main 进程 RSS 以 ≤1s 采样；再在预算释放后让被拒插件重试 | 前 3 个请求（≤150MB）进入读取，第 4 个在**发起读取前**回 `ASTER-MKT-MAIN-RESOURCE-EXCEEDED reason=ioBudget`（该请求读取字节数 0，不得先读后拒）；main 峰值 RSS **< 1.5GB**，无 OOM、无重启；在途 3 个请求全部正常完成并校验 sha256；释放后第 4 个重试成功；审计 `market.main.ioBudget` 至少 1 条 `event=reject` 且字段齐全；全程**不得**出现 `market.host.crash` 或 `ASTER-MKT-HOST-RESOURCE-EXCEEDED` |
 | P0b-AC-23 | **禁止 native fallback（故障注入）**：在 fs 代理发起读/写时切断 IPC bridge（或注入通道销毁/响应超时），分别调用 `fs.readFile`、`createReadStream`、`fs.writeFile`；以 spy 包裹真实 `fs` 统计调用次数（**spy 必须在 bootstrap 构造代理之前**包裹 `node:fs` 导出，含 `fs.promises` 上的同名方法；**代理不得在此之前捕获任何原生函数引用**，否则「真实 fs 调用 0 次」恒真、断言失效）；随后恢复 bridge 再调用一次 | 三个调用均回 `ASTER-IPC-DENIED`；返回数据字节数为 **0**（不得部分返回内容）；spy 记录的真实 `fs` 调用次数为 **0**（代理失败未回落原生 fs）；`createReadStream` 不得产出任何 data 事件；审计 `market.plugin.violation entry=fs-method result=deny`；插件进程不崩溃；恢复 bridge 后下一次读取成功。任一调用落到原生 fs 即 FAIL |
 
@@ -1608,7 +1646,7 @@ P0-a 不包含：审核队列 UI、灰度、吊销、模板双审、评分、任
 | fs 方法白名单 / `fs.promises` 视图 | (p)(q)(u) | 负向 + 正向 |
 | **方案 A：OS 层不放行 `inputs`** | **P0b-AC-21** | 负向（当前 invoke 也拒，`EACCES`，必须 PASS，不得 blocked） |
 
-说明：**AC-22 / AC-23 不占入口表行**——AC-22 验证 main 的 IO 承载预算，AC-23 验证代理失败时"禁止 native fallback"；两者与入口清单正交，但都是 P0-b 出口必过项。
+说明：**AC-22 / AC-23 不占入口表行**——AC-22 验证 main 的 IO 承载预算，AC-23 验证代理失败时"禁止 native fallback"；两者与入口清单正交，但都是 P0-b 出口必过项。**AC-20(w) 同理不占入口表行**（它约束的是"宿主注入 `ctx` 成员"这一向量而非某个内置模块入口），但它属于 AC-20 负向集，任一逃逸即 AC-20 FAIL。
 
 **P0-b 冻结出口（写死）**
 
@@ -1647,7 +1685,7 @@ P0-a 不包含：审核队列 UI、灰度、吊销、模板双审、评分、任
 
 1. **校准公式**：硬上限 = `max(512MB, 目标机型实测峰值 × 1.5)`；上线前按真实插件集实测后定稿。
 2. **防抖动**：软限需连续 3 次采样（1s 间隔）超限才告警，且**只告警不终止**；硬限立即终止。
-3. **基线口径**：上表是纯 Node 子进程。若 P0-b 使用 Electron `utilityProcess`，其运行时基线会高于纯 Node（需另测），硬上限仍从 512MB 起，按实测校准。
+3. **基线口径**：上表是纯 Node 子进程。若 P0-b 使用 Electron 二进制（`fork` + `ELECTRON_RUN_AS_NODE`，见 U-12），其运行时基线会高于纯 Node（需另测），硬上限仍从 512MB 起，按实测校准。
 4. **待实测校准**：本机数据只用于否决"256MB 拍脑袋"，不是最终生产阈值；见 U-11。
 5. **撞硬限的用户可见行为（写死）**：立即 `SIGKILL`、标记 `disabled`、撤下命令卡片；返回 `ASTER-MKT-HOST-RESOURCE-EXCEEDED`，界面文案"插件超出内存上限，已被终止；请联系发布者或管理员"，附 `traceId`；审计 `market.host.crash reason=memory` 记 `peakRss/limit/pluginId/version/invokeId`。软限告警不改变界面状态。
 6. **`maxBytes` 只能收窄**：命令声明 `maxBytes ≤ 52428800`；全局上限由宿主/服务端配置，命令不得放大；超限在选择阶段即拒绝（`ASTER-MKT-FILE-REJECTED`），不会"先读进内存再报错"。
@@ -1839,12 +1877,12 @@ P2 验收标准：
 | U-04 | **已结案（不进 P0）** | 模板不进 P0，作为 **P1 首项**。理由：模板是纯内容包、无宿主依赖、无进程风险；放进 P0 会稀释 P0-b 的宿主风险验收。P1-AC-07 已覆盖双审 | 已从 P0 范围移除；P0 只做插件与 Skill |
 | U-05 | 待核实 | `config/external-deps.manifest.json` 是否已有 `market` 条目 | 决定 D-1 的基址注入方式 |
 | U-06 | 待核实 | 后台 `package`/`template` 演示数据是否允许删除重建 | 决定迁移脚本策略 |
-| U-07 | **已结案：40 → 47 一次到位** | 7 条通道同批加入（含 P0-b 必需的 `market.invoke`）。理由：`gate:ipc-ledger` 要求契约/preload/main 三面同时对齐，拆批会产生两次对账与两次验收；P0-b 未完成时，写侧通道可先注册为 `ASTER-IPC-UNIMPLEMENTED` 占位（已有先例），但台账计数仍为 47。若评审要求拆批，备选为"只读 3 条 → 43，写侧 4 条 → 47" | P0 联调门禁按 47 判定（P0-AC-02） |
+| U-07 | **已结案：40 → 48 一次到位（v0.13 由 47 增至 48）** | 8 条通道同批加入（7 条 `market.*` + 1 条 `skills.load`）。理由：`gate:ipc-ledger` 要求契约/preload/main 三面同时对齐，拆批会产生两次对账与两次验收；P0-b 未完成时，写侧通道可先注册为 `ASTER-IPC-UNIMPLEMENTED` 占位（已有先例），但台账计数仍为 48。若评审要求拆批，备选为"只读 3 条 → 43，写侧 4 条 → 47，`skills.load` → 48" | P0 联调门禁按 48 判定（P0-AC-02）；`skills.load` 未接线前，门禁生效集合仍为 43 |
 | U-08 | 待核实 | 生产环境是否已有企业根密钥与 keyring 分发通道 | 决定签名方案能否直接复用 updater |
 | U-09 | 待核实 | `services/market-api`（当前 services 目录下）与 `apps/market-server` 的定位 | 避免新建第四个市场实现 |
 | U-10 | 待核实 | spec/15 §7 的 **40 条**对账表是否需本文同步修改（纪律禁止改现有 spec，本文只给映射建议） | 决定是否单独提契约申请 |
-| U-11 | 待实测校准 | 扩展宿主内存阈值（软 384MB / 硬 512MB）需在目标交付机型与真实插件集上实测后定稿；本机 Node v22.23.2 基线为空载 37.7MB、zod+jsdom 103.7MB；**另需用 50MB PDF / 50MB xlsx 跑解析类插件记录峰值（P0b-AC-19）**；若使用 Electron `utilityProcess` 需另测基线 | 决定最终阈值；不阻塞 P0-b 开工 |
-| U-12 | 待实测 | Electron `utilityProcess` 启动时，`execArgv` 中的 `--permission` 是否实际生效（Node 22.16）。**实测与门禁由 P0b-AC-21 独立判定**：若生效，OS 层断言成立；若不生效，`process.permission` 不存在/直读成功，AC-21 **FAIL**、P0-b 出口不成立，只能走变更申请（方案 B 或补 OS 层）。不得记 `blocked` | P0-b 出口前必须实测并记录；不阻塞方案 A 的代理层实现，但阻塞"OS 层成立"的结论 |
+| U-11 | 待实测校准 | 扩展宿主内存阈值（软 384MB / 硬 512MB）需在目标交付机型与真实插件集上实测后定稿；本机 Node v22.23.2 基线为空载 37.7MB、zod+jsdom 103.7MB；**另需用 50MB PDF / 50MB xlsx 跑解析类插件记录峰值（P0b-AC-19）**；若使用 Electron 二进制（`fork` + `ELECTRON_RUN_AS_NODE`）需另测基线 | 决定最终阈值；不阻塞 P0-b 开工 |
+| U-12 | **已结案（v0.11 实测：fork 路径生效、`utilityProcess` 路径不生效）** | Electron 35.7.5 / Node 22.16 实测：① `utilityProcess` 的 `execArgv` 能被 API 接收但**对 Node 运行时无效**——传 `--max-old-space-size=128` 后堆上限仍是 4096MB，传 `--permission` 后仍能读 `/etc/hosts` 且 `process.permission` **不存在**；② `NODE_OPTIONS` 在打包态被剥离（`Most NODE_OPTIONs are not supported in packaged apps`）；③ `utilityProcess` 能 `require('electron')` 取得 `net`/`systemPreferences`，**多一条网络出口**；④ `child_process.fork` + `ELECTRON_RUN_AS_NODE` + `--permission`：`process.permission.has('fs.read','/etc/hosts') === false`，读取报 `ERR_ACCESS_DENIED`。**结论：OS 层断言在 fork 路径成立，实现取 fork；`utilityProcess` 不满足 AC-21 的①③** | 已解除对 P0-b 出口的阻塞；门禁仍由 P0b-AC-21 判定（fork 路径）。若未来 Electron 修复 `utilityProcess` 对 Node 权限模型的透传，可回归，判定条件不变 |
 | U-13 | 待实测校准 | main 进程 RSS 阈值（软 1.2GB / 硬 1.5GB）需在目标机型与真实插件集上以 AC-22 的 4×50MB 场景实测校准；初始值只允许上调，不允许下调到基线 ×2 以下 | 决定 §3.4.3.2 的最终阈值；不阻塞 P0-b 开工 |
 
 ### 10.1 P2 记录项（不阻塞冻结，本版只登记不展开）
@@ -1880,7 +1918,7 @@ P2 验收标准：
 | D-13 | fs 代理失败策略（N-P0-1） | 代理异常/超时回落原生 `fs`，保证兼容性 | 回落即绕过 broker 授权与审计，等于给插件一条静默后门 | 禁止 native fallback；失败只回 `ASTER-IPC-DENIED` / `ASTER-MKT-PLUGIN-ERROR` |
 | D-14 | `readFile` 的读取上限（N-P1-2） | 对所有读取统一套 20MB 单次上限 | 主流 docx/pdf/xlsx 解析库整文件 `readFile`，50MB 用例会被直接拒，AC-19 照文档写就必失败 | 20MB 只约束分块 `read`；`readFile` ≤50MB 允许、>50MB `ASTER-MKT-FILE-REJECTED`；`createReadStream` 不设单次 20MB |
 | D-15 | `process` 的冻结方式（R-2/P2-1） | 直接在真实 `process` 上 `Object.freeze(process)` | 冻结会把 `process.exitCode`、`process.env.X` 等数据属性变只读，第三方库赋值失败，插件正常代码可能崩；且仍不能阻止 `getOwnPropertyDescriptor` 拿回未删除的危险键 | 代理 target = **不含危险键的冻结普通快照对象**，不冻结真实 process；`exitCode`/`env`/`on` 以访问器转发真实 process；真实对象上仍 `delete` 危险属性；冒烟见 P0b-AC-20(v) |
-| D-16 | 方案 A 的收益定位（R-2） | 把"OS 层读不到 inputs"写成**无条件恒真**，并据此认为方案 A 无条件优于方案 B | U-12 未实测；若 `utilityProcess` 不执行 `--permission`，OS 层贡献为 0。**U-12 不生效时，方案 A 与方案 B 在安全上等价，A 仅多付"50MB IO 全走 IPC + main 承载"的成本，换"未来 OS 层可用则天然不放行 inputs"的期权；不应让人误以为 A 无条件优于 B。** 同一版既写恒真又写待实测是内部矛盾 | 全文改为"**在 U-12 生效时恒真；不生效时断言不成立、OS 层贡献为 0**"（§3.4.3 表首、§3.4.3.1 机制 2、D-12）；U-12 由 P0b-AC-21 独立判定，不生效即 FAIL |
+| D-16 | 方案 A 的收益定位（R-2） | 把"OS 层读不到 inputs"写成**无条件恒真**，并据此认为方案 A 无条件优于方案 B | U-12 已实测（v0.11）：`utilityProcess` 不执行 `--permission`，`fork + ELECTRON_RUN_AS_NODE` 生效。**在 `utilityProcess` 路径下 OS 层贡献为 0、方案 A 与方案 B 在安全上等价**；本版实现取 fork，OS 层成立。**不应让人误以为 A 无条件优于 B。** 同一版既写恒真又写待实测是内部矛盾（已随 U-12 结案消除） | 全文改为"**在 U-12 生效时恒真；不生效时断言不成立、OS 层贡献为 0**"（§3.4.3 表首、§3.4.3.1 机制 2、D-12）；U-12 由 P0b-AC-21 独立判定，不生效即 FAIL |
 | D-17 | `work` 的写边界（R-2/N-P0-1b） | OS 层放行 `--allow-fs-write=<dataDir>/work`，插件原生写 work | 插件保留原生 `fs` 引用即可绕过 10MB/20MB 写配额与逐次审计，与"所有写经 broker"自相矛盾 | `work/**` OS **只读**；`work` 写与 `outputs` 写全部 broker→main；`ctx.fs.write` 单文件 ≤10MB、单 invoke ≤20MB 与 broker 写路径绑定；AC-23 验证失败不回落 |
 | D-18 | OS 层断言的归属（R-2 验收） | 让 AC-20(a) 承担 OS `EACCES`，U-12 未生效时记 `blocked`，AC-20 整体仍判 PASS | blocked 不计 pass/fail 会让"OS 层恒真"从未被证明却整体 PASS，门禁可被绕过 | 拆出 **P0b-AC-21** 独立必过项；AC-20(a) 只保留 loader/代理路径；AC-20 整体 BLOCKED 不得 PASS；P0-b 出口不接受任何 blocked |
 
@@ -1890,7 +1928,7 @@ P2 验收标准：
 
 | # | 风险 | 依据/判定 | 冻结登记要求 |
 |---|---|---|---|
-| R-01 | `utilityProcess` 不执行 `execArgv` 的 `--permission`（U-12 不生效） | §3.4.3.1 机制 2；P0b-AC-21 | 登记实测结果；若 FAIL，记录"OS 层贡献为 0、方案 A 与 B 安全等价"并走变更申请，不得冻结为 PASS |
+| R-01 | `utilityProcess` 不执行 `execArgv` 的 `--permission`（U-12 不生效） | §3.4.3.1 机制 2；P0b-AC-21 | 登记实测结果；若 FAIL，记录"OS 层贡献为 0、方案 A 与 B 安全等价"并走变更申请，不得冻结为 PASS。**v0.11 已处置**：实测 `utilityProcess` 不生效、`fork + ELECTRON_RUN_AS_NODE` 生效，实现改走 fork，本条解除（残留风险：禁用 `utilityProcess` 路径，防回归） |
 | R-02 | 方案 A 的成本被误读为安全收益 | §3.4.3 表首、D-16 | 抄录 D-16 原句：**U-12 不生效时 A 与 B 安全等价，A 仅多付 50MB IO 全走 IPC + main 承载，换未来 OS 层可用则天然不放行 inputs 的期权** |
 | R-03 | main IO 预算耗尽 / main RSS 超限 / main 被 OOM 杀死 | §3.4.3.2；P0b-AC-22 | 登记软 1.2GB / 硬 1.5GB / 在途 150MB 与 U-13 校准值；登记"只拒新读取、在途继续"的行为；登记 `market.main.ioBudget` |
 | R-04 | 已打开的 fd 在 invoke 结束后不可撤销 | D-08；P0b-AC-17 | 登记"broker 强制 close 所有 fd"与残余窗口；不得写成"访问权已完全撤销" |
@@ -1924,3 +1962,8 @@ P2 验收标准：
 | v0.8 | 2026-11-03 | 第三轮复审修订（未自我签认）：N-P0-1 改为方案 A——OS 层只静态放行 `lib/work`，**完全不放行 `inputs/**` 与 `outputs/**`**（含当前 invoke），`open/readFile/createReadStream/writeFile/createWriteStream` 全部 broker→main 且禁止 native fallback，重写机制 2/L828/D-09，AC-20 增"直读当前 inputs 也拒"；N-P1-1 入口表↔AC-20 逐行映射、代理重建（真实 `process` delete+freeze、trap `getOwnPropertyDescriptor/ownKeys/has`）、补齐 tls/dgram/dns/http/https/http2/cluster/dlopen/_linkedBinding/process 同一代理/fs.promises/watch/vm/os/file:/data: 用例、增正向白名单测试；N-P1-2 20MB 只约束分块 `read`，`readFile` ≤50MB 允许、>50MB `FILE-REJECTED`，AC-19 同步；N-P1-3 `file.read.userSelected` 列为 P0-0 入口条件（owner 书面批准四项，未批不得冻结 manifest schema）；N-P1-4 定义安装目录→`dataDir/lib` 映射、`lib` 静态放行，`utilityProcess --permission` 标 U-12 待实测；N-P2 补齐 14 个 action 最小 payload、旧 `outputs` 改拒绝、根 `readdir` 不返回 invokeId、main 自持 60s 计时器与取消贯通、全局 blocked 判定、`ctx.fs.read` 始终存在消除死分支；§10.2 增 D-11~D-14 | Sam（@sam） |
 | v0.9 | 2026-11-03 | 第四轮复审修订（冻结前最后一轮，未自我签认）：① R-2 改**条件断言**——OS 层"读不到 inputs"仅在 U-12 生效时恒真，不生效时 OS 层贡献为 0，A 与 B 安全等价、A 只多付 50MB IO 全走 IPC + main 承载换未来期权（§3.4.3 表首、§3.4.3.1 机制 2、D-12、D-16、§10.3 R-02）；② 拆 **P0b-AC-21**（U-12 实测 + 原生直读当前 inputs 必 `EACCES`）为独立必过出口项，AC-20(a) 只保留 loader/代理路径，AC-20 整体 BLOCKED 不得 PASS、P0-b 出口不接受 blocked，AC 20→23；③ 新增 §3.4.3.2 写死单帧 IPC ≤52MB、`createReadStream` 1MB 分帧、超限读取前拒绝、`maxInFlightFileBytes=150MB`、main RSS 软 1.2GB/硬 1.5GB、`market.main.ioBudget` 与 `ASTER-MKT-MAIN-RESOURCE-EXCEEDED`，AC-19 增 main RSS 列、新增 AC-22；④ `work/**` OS 只读、写全部 broker，更新路径放行表/启动参数/§3.4.6/D-09/D-11/D-17；⑤ 新增 **P0b-AC-23** 故障注入（broker 不可达 → `ASTER-IPC-DENIED`、0 字节、真实 fs 调用 0、禁止 native fallback）；⑥ P2-1 process 代理 target 改为冻结普通快照对象（不冻结真实 process）+ AC-20(v) 冒烟，P2-2 新增 **P0-0-AC-07**；⑦ 新增 §10.3 风险登记 R-01–R-12；⑧ 码表 19→20、审计 action 19→20（新增 `market.main.ioBudget`）、P0-b AC 20→23、P0-0 AC 6→7 | Sam（@sam） |
 | v0.10 | 2026-11-03 | 第五轮复审最小口径修补（未自我签认，不动设计与契约形状，不重排章节）：① R-13 `maxInFlightFileBytes=150MB` 写死为**按请求文件字节数**计，信封/序列化/分帧不占预算；② R-14 AC-23 spy 必须在 bootstrap **构造代理之前**包裹 `node:fs`（含 `fs.promises`），代理不得提前捕获原生引用；③ R-15 AC-21 错误名以 **`ERR_ACCESS_DENIED`** 为准（POSIX 等价 `EACCES`）作兜底；④ §3.4.6 两处无条件断言改条件句（经代理必拒 + U-12 生效时另有 OS 层拒绝）；⑤ §7.1.0 前置关系补 **P0-0-AC-07** 并注明与 AC-01/02/04/05 并列；⑥ 入口映射表列头改「AC-20 / AC-21 子项」；⑦ AC-07 指定固定批准记录 `docs/acceptance/p0-0/AC-07-approval.md` 与四个 front-matter 键；⑧ §10.3 新增 R-13–R-15（R-01～R-12 不重排） | Sam（@sam） |
+| v0.11 | 2026-11-04 | 第六轮"口径与登记"（未自我签认；不改设计结论、不重排章节）：① **AC-21 按实测改写**——由"必须是 `utilityProcess`"改为"**独立子进程**，二进制为生产同款 Electron（`ELECTRON_RUN_AS_NODE` 经 `fork`），或 `utilityProcess`，但必须满足 `process.permission.has('fs.read', 越界路径) === false` 且越界读取返回 `ERR_ACCESS_DENIED`"；保留原实质要求（OS 权限生效、可断言、必须 PASS、不得 blocked）；实测 `utilityProcess` 的 `execArgv` 对 Node 运行时无效（堆上限仍 4096MB、`process.permission` 不存在、可读 `/etc/hosts`，且能 `require('electron')` 多一条网络出口），`NODE_OPTIONS` 在打包态被剥离，`fork + ELECTRON_RUN_AS_NODE + --permission` 生效，故实现取 fork、未来可回归；② **AC-20 新增子项 (w)**（宿主注入外层对象引用：原型链须在子进程 realm 内闭合、constructor 链取到的 `process` 须为受限代理且 `getBuiltinModule/binding/mainModule/send` 均为 `undefined`、`Object.freeze(ctx)` 不构成防护；39 号 42 条用例未覆盖该向量）；③ **§6.1 市场端点 20→21**（新增 `POST /market/audit/events`，P0；与 #20 同名 `GET` 检索端点是两条不同端点）；④ **§6.2 现有后台端点 12→13**（`ADMIN_ENDPOINTS` 增 `marketAuditWrite`，与 §6.1 #21 同一物理端点，A1–A8 不变）；⑤ **审计事件计数口径**（一次 `ctx.fs.read` 产生 2 条 `market.file.snapshot`：worker 侧 `paramName=<绑定名>`、宿主侧 `paramName=null`；action 计数仍 20，事件数按 2 计；待补 `source: "binding"\|"broker"`）；⑥ **`MarketItemSchema` 增两个可选字段**（`requiredLicense?`、`commands?` 仅 `installed===true` 可携带；不新增通道、不改错误码）；⑦ **授权粒度分期**（M1 根级 `isInside`、P0-b 目标文件级授权集合；AC-15/17/18 的"新 invoke 读旧文件必须拒"当前尚未成立）；附带登记：U-12 结案、R-01 解除、P0-a 服务端接口 13→14、P0-b AC 计数 23→24（AC-20(w) 计入 AC-20，编号仍 AC-01–AC-23） | Sam（@sam） |
+| v0.12（文件入参） | 2026-11-04 | 按实现 `2db77d1`（`feat/p0b-file-input`）同步既有口径，不改设计结论：① §3.4.6 2) 授权粒度改为**已实现文件级**（`inputs/<invokeId>/<paramName>/`、按 invoke 登记 `relPath` 白名单、`finally` 撤销并删目录），并写明 `ctx.readFile(...)` **已移除**、只保留 `ctx.fs.read(relPath,{offset,length})` / `ctx.fs.readFile(relPath)`；② `FileInput` 形状本就正确（无 `path`/`preview`），不加字段；③ 新增 **AC 前提登记表**（AC-15 可判定、AC-16 仍不可判定、AC-17 部分可判定（`ctx.fs.write` 未实现）、AC-18 可判定、AC-20(b)(c)(p)(q)(u) 可判定），判定文字不改；④ 生产 `allowedFileRoots` 改由 `ASTER_MARKET_ALLOWED_FILE_ROOTS` 配置（默认用户文档目录），50MB 在快照阶段判定（`reason=tooLarge`） | Sam（@sam） |
+| v0.12（字段冲突） | 2026-11-04 | **因内容资产落地暴露的字段冲突**：签名字段名统一为 `digest`（以 `packages/extension-host/src/signature.ts` 为准），删除本文旧名 `payloadHash` 全部 15 处；`contentHash`（spec/23）同为废弃别名。§2.5 补"字段名统一"声明，并登记实现缺口：M1 桩 `digest` 仅覆盖 `manifest.json` + `entry`，规范覆盖范围仍为"zip 内除 `signature.json` 外全部条目"，不改规范、不反向改代码 | Sam（@sam） |
+| v0.13（签名范围） | 2026-11-04 | **签名覆盖范围由“实现现状”收口为设计裁定**：`digest` 覆盖 **zip 整包**（除 `signature.json` 自身），`keys/` 不放行；写入算序（路径字节序、空目录不计、路径入哈希、拒符号链接/`..`/大小写冲突）；理由为“替换 `SKILL.md` 而验签仍通过”= 提示词资产供应链投毒入口；登记代码缺口：`signature.ts` 仅验 `manifest + entry`，未实现前 Skill 类资产签名**不具备内容完整性保护**。按用户裁定**就地升版 v0.12→v0.13**（不再标“待批”） | Sam（@sam） |
+| v0.13（skill 资产·通路缺失） | 2026-11-04 | **因 skill 资产无法安装暴露的通路缺失**：裁定 skill 为**数据资产**（不占用 `entry`/`commands`，禁止伪造），三类资产安装语义按 `kind` 分流；新增 `skills.load` 通道（通道 47→48、门禁生效集合 43→44）与 `ASTER-MKT-SKILL-NOT-EXECUTABLE` / `ASTER-MKT-SKILL-LOAD-FAILED` 两个错误码（码表 20→22）；`MarketItemSchema` 只缺 `kind`（`requiredLicense`/`commands` 已有，纠正 v0.11 登记）；§0.2 补 F-22–F-26；`integrity` 与 `digest` 的防哈希自指规则见 spec/23 §2.1 注与 spec/24 §2.5.2 | Sam（@sam） |

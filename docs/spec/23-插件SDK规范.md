@@ -72,7 +72,7 @@
 | `permissions` | string[] | 是 | — | 见 §3，未声明的 API 调用一律拒绝 | 拒绝（未知权限） |
 | `contributes` | object | 否 | `{}` | 见 §2.6 | 逐项忽略并警告 |
 | `capabilities` | object | 否 | `{}` | `{ "worker": bool, "webview": bool }` | 越界能力拒绝 |
-| `integrity` | object | 是 | — | `{ "algorithm": "sha256", "hash": "<hex>" }`，覆盖除 `signature.json` 外全部文件 | 拒绝 |
+| `integrity` | object | 是 | — | `{ "algorithm": "sha256", "hash": "<hex>" }`，覆盖除 `manifest.json` 与 `signature.json` 外全部文件（排除 manifest 自身以防哈希自指，`digest` 才是含 manifest 的最终签名对象） | 拒绝 |
 | `icon` | string | 是 | — | `assets/icon.png` | 使用默认图标并警告 |
 | `license` | string | 是 | — | SPDX 标识 | 拒绝 |
 | `repository` | string | 否 | — | https URL | 忽略 |
@@ -85,6 +85,8 @@
 | `network` | object | 否 | `{ "allowDomains": [] }` | 域名精确或 `*.` 前缀通配 | 未列域名请求拒绝 |
 | `deprecated` | boolean | 否 | `false` | 仅市场侧可置 | 忽略 |
 | `signature` | object | 是 | — | 与 `signature.json` 一致，见 §6 | 拒绝 |
+
+> **manifest 按 `kind` 分支（v0.13 登记）**：本节字段表与 `PluginManifestSchema`（`packages/extension-host/src/manifest.ts:12` 的 `PACKAGE_ID_PATTERN = /^pc\.plugin\.[a-z0-9-]+$/`、`manifest.ts:36-37` 强制 `entry` 为顶层 `.js`、`commands ≥ 1`）**只适用于 `kind=plugin`**。`kind=skill` / `kind=template` 的 `id` 为 `pc.<type>.<domain>.<name>`，且**不含** `entry`/`commands`/`permissions`/`activationEvents`；安装层必须按 `kind` 选择 schema，不得把所有包塞进 `PluginManifestSchema`（否则 `pc.skill.official-doc.draft` 会因“前缀 + 段内点号 + 缺 entry/commands”被拒，实测 6/6 FAIL）。skill 与 template 的 manifest 字段分别见 spec/24 §2.5.2、spec/26 §2.3.1。
 
 ### 2.2 本地化对象
 
@@ -317,12 +319,30 @@
 | `algorithm` | string | 固定 `ed25519` |
 | `keyId` | string | 发布者密钥指纹 |
 | `signedAt` | string | ISO-8601 UTC |
-| `contentHash` | string | `sha256:<hex>`，覆盖除本文件外全部文件 |
+| `digest` | string | `sha256:<hex>`，**覆盖整包**（除 `signature.json` 自身外全部文件，算序见 §6.2.1） |
 | `manifestHash` | string | 规范化 manifest 的哈希 |
 | `signature` | string | base64 Ed25519 签名 |
 | `marketSignature` | object | `{ keyId, signedAt, signature, reviewStatus, version }` |
 
 规范化规则：manifest 键按字典序递归排序、去除空白、数字不加引号、UTF-8、换行统一 `\n`。
+
+> **字段名统一（v0.12 登记）**：本表签名字段名统一为 `digest`（与 `packages/extension-host/src/signature.ts` 一致）；`contentHash` 为废弃别名，与 spec/47 曾用的 `payloadHash` 指向同一字段，二者均不得再使用。
+
+#### 6.2.1 `digest` 算序规则与免签清单（v0.13 裁定：整包覆盖）
+
+| 项 | 规则 |
+|---|---|
+| 覆盖范围 | zip 内**全部普通文件**；遍历按相对路径的 UTF-8 字节序**升序** |
+| 免签清单 | **仅 `signature.json` 自身** |
+| `keys/` 是否放行 | **不放行**（理由见下） |
+| 空目录 | **不计入**：zip 目录条目、空目录一律不进哈希 |
+| 单项计算 | `sha256(relPath + "\0" + 文件内容)`；清单项写作 `relPath + "\0" + <hex> + "\n"` |
+| 终值 | `digest = "sha256:" + hex(sha256(全部清单项按序拼接))` |
+| 拒绝情形 | 符号链接／硬链接、`..` 或绝对路径、仅大小写不同的重复路径 → `PKG-001` 拒绝安装 |
+
+**为什么路径必须进哈希**：只算内容会让"换名同内容"与"同内容多份"产生相同 `digest`——攻击者可把 `SKILL.md` 改名或新增一份同名内容文件而不改变签名。路径入哈希后，增、删、改名任一动作都会改变 `digest`。
+
+**为什么 `keys/` 不放行**：包内公钥/证书若免签，攻击者可同时替换信任材料与签名，使校验自洽；发布者公钥必须来自宿主信任库（`config-loader.ts`），不得随包分发。若业务确需随包证书，应把证书作为**被签对象**参与 `digest`，而不是列入免签。
 
 ### 6.3 安装校验步骤（缺一即拒绝）
 
@@ -331,7 +351,7 @@
 | 1 | zip 完整性、路径安全、大小限制 | `PKG-001/002` | 拒绝，不落盘 |
 | 2 | `manifest.json` schema 校验 | `PKG-003` | 拒绝 |
 | 3 | `engine.client` 与客户端版本兼容 | `PKG-004` | 拒绝（提示版本） |
-| 4 | 重新计算 `contentHash` 与 `integrity` 一致 | `PKG-005` | 拒绝（疑似篡改） |
+| 4 | 重新计算 `digest` 与 `integrity` 一致 | `PKG-005` | 拒绝（疑似篡改） |
 | 5 | 发布者签名验证（Ed25519 + 公钥 + keyId） | `PKG-006` | 拒绝 |
 | 6 | 市场签名验证（审核状态必须 `approved/published`） | `PKG-007` | 拒绝 |
 | 7 | 撤销列表检查（在线拉取或离线快照） | `PKG-008` | 拒绝（fail-closed） |
@@ -394,7 +414,7 @@
 | 6 | 热重载 | 修改 `main.js` 后 `plugin.reload`；宿主重启 ≤ 2s；状态尽量保留 |
 | 7 | 能力代理调试 | 打开“插件调试面板”：请求/响应、耗时、权限命中、拒绝原因（脱敏） |
 | 8 | 权限模拟 | 可勾选/取消权限点，验证 `BR-403` 分支 |
-| 9 | 打包 | `pine-plugin pack` 生成 `.trplug` + `contentHash` |
+| 9 | 打包 | `pine-plugin pack` 生成 `.trplug` + `digest` |
 | 10 | 本地校验 | `pine-plugin verify` 执行 §6.3 步骤 1–7（市场签名用开发根） |
 | 11 | 提交审核 | 上传市场，进入 `draft → submitted → scanning` |
 

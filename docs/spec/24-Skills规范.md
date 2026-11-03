@@ -1,8 +1,8 @@
 # 24 Skills 规范
 
 > 文档编号：24
-> 版本：v0.1
-> 状态：待评审
+> 版本：v0.2
+> 状态：待评审（v0.2 按打包实测补“skill 是数据资产”的定位、安装语义与 `skills.load` 通路）
 > 作者：Sam（@sam）
 > 日期：2026-11-02
 > 上游：`01-总PRD.md` §4.9、`23-插件SDK规范.md`
@@ -27,12 +27,27 @@
 3. **可审计**：每次加载与执行记录 `skill_id + version + scope + trigger_reason`，不记录正文。
 4. **无隐式权限**：Skill 自身不获得任何权限；需要写文件/执行命令时，必须声明并依赖插件或内置工具的权限链。
 
+### 0.1 资产类型三分（v0.13 裁定：Skill 是数据资产，不是可执行插件）
+
+| 维度 | plugin | skill（本文） | template |
+|---|---|---|---|
+| 形态 | 可执行代码包（`main.js`） | 提示词数据包（`SKILL.md` + `skill.yaml` + 资源） | 数据模板（`template.yaml` + `content/` + `variables.json`） |
+| 安装语义 | 解压落盘 → 登记 `(packageId, version)` → 启动时加载入口 | 解压落盘 → 登记；**不创建进程、不注册命令** | 解压落盘 → 登记；不执行 |
+| 签名要求 | 整包 `digest`（除 `signature.json`）+ Ed25519 | 同左，**必须覆盖 `SKILL.md` 与 `skill.yaml`** | 同左 |
+| 加载/执行 | 沙箱子进程，`market.invoke` 调 `manifest.commands` | 主 Agent 经 `skills.load` 读 `SKILL.md` 正文与 `config`，拼入系统提示 | 模板应用链路读取（P0 不实现） |
+| 安装层入口 | `entry` + `commands` 必填 | **两者都不存在** | 两者都不存在 |
+
+**写死**：`manifest.commands` / `manifest.entry` 只属于 `kind=plugin`。`kind=skill` 或 `kind=template` 的包携带 `entry` 或 `commands`，按 `PKG-003` 拒绝安装（v0.13 起）。**禁止为通过安装校验而伪造 `entry`/`commands`**——那等于把提示词资产变成可执行代码，既无意义也不安全。
+
+**依据（打包实测，2026-11-04）**：`packages/extension-host/src/manifest.ts:12` 的 `PACKAGE_ID_PATTERN = /^pc\.plugin\.[a-z0-9-]+$/` 与 `manifest.ts:36-37` 强制 `entry` 为顶层 `.js`、`commands ≥ 1`，使 6 个 skill 资产 **install 6/6 FAIL**；且 `packages/` 下没有任何 `SKILL.md` 加载器，skill 本就没有运行时。
+
 ---
 
 ## 1. 目录结构
 
 ```
 <skill-id>/
+├── manifest.json           # 必需，安装层元数据（kind/publisher/engine/integrity，见 §2.5）
 ├── skill.yaml              # 必需，元数据（见 §2）
 ├── SKILL.md                # 必需，指令正文，≤ 8000 token（建议 ≤ 4000）
 ├── prompts/
@@ -54,6 +69,21 @@
 
 禁止：可执行的二进制、网络请求代码（脚本必须走插件代理）、`README` 内嵌指令（防止绕过元数据校验）。
 
+### 1.1 template 包布局（与 skill 同构）
+
+```
+<templateId>.trtpl（zip）
+├── manifest.json          # 必需，安装层（kind=template/version/publisher/integrity）
+├── template.yaml          # 必需，内容层源资产元数据（作者写，spec/26 §2.3.1）
+├── content/               # 必需，模板文件
+├── variables.json         # 必需，变量 schema
+├── preview.png            # 可选
+├── signature.json         # 必需
+└── CHANGELOG.md           # 必需
+```
+
+**结论：template 也需要 `manifest.json`**。理由：安装、验签、版本不可变、许可与审计是三类资产共享的一套流水线；只有 `template.yaml` 时安装层拿不到 `kind` 与 `integrity`，会退化成第二套安装实现。`template.yaml` 是**内容层源资产**（作者写、打包脚本读），`template.json`（spec/26 §2.3）是**服务端发布状态**（服务端写、随包不下发），职责划分见 spec/26 §2.3.1。
+
 ---
 
 ## 2. skill.yaml 元数据
@@ -61,7 +91,7 @@
 | 字段 | 类型 | 必填 | 默认 | 约束 | 说明 |
 |---|---|---|---|---|---|
 | `schemaVersion` | string | 是 | — | `"1.0"` | — |
-| `id` | string | 是 | — | `^[a-z][a-z0-9-]{2,63}$` | 全局唯一，发布后不可改 |
+| `id` | string | 是 | — | `^(?=.{3,64}$)[a-z][a-z0-9-]{1,62}(?:\.[a-z][a-z0-9-]{1,62}){0,4}$` | 全局唯一，发布后不可改；点号分层命名规则见 §2.3 |
 | `name` | object | 是 | — | `{zh-CN, en-US?}`，≤ 40 字符 | 展示名 |
 | `version` | string | 是 | — | 严格 semver | — |
 | `summary` | object | 是 | — | ≤ 80 字符 | 列表页一句话 |
@@ -73,9 +103,9 @@
 | `tags` | string[] | 否 | `[]` | ≤ 12 个 | 检索 |
 | `category` | string | 是 | — | `doc/office/coding/data/security/meeting/research/other` | 分类 |
 | `applicableRoles` | string[] | 否 | `["*"]` | 角色 ID 或 `*` | 角色过滤 |
-| `classification` | string | 否 | `internal` | `public/internal/secret/confidential` | 密级；影响可见性 |
-| `inputs` | object[] | 否 | `[]` | `{name, type, required, desc}`，最多 12 | 显式输入 |
-| `outputs` | object[] | 否 | `[]` | `{name, type, desc}` | 预期产物 |
+| `classification` | string | 否 | `L2` | `L1/L2/L3/L4`（与 spec/47 一致；旧词映射见下表） | 密级；影响可见性 |
+| `inputs` | object[] | 否 | `[]` | `{name, type, required, desc}`，最多 12；`type` 为闭集 `string\|markdown\|json\|file` | 显式输入 |
+| `outputs` | object[] | 否 | `[]` | `{name, type, desc}`；`type` 同上闭集 | 预期产物 |
 | `tools` | string[] | 否 | `[]` | 内置工具名或 `plugin:<id>.<tool>` | 依赖工具 |
 | `requiresPlugins` | object[] | 否 | `[]` | `{id, versionRange}`，最多 6 | 插件依赖 |
 | `requiresSkills` | object[] | 否 | `[]` | `{id, versionRange}`，最多 6，禁止循环 | Skill 依赖 |
@@ -87,9 +117,16 @@
 | `examples` | object[] | 否 | `[]` | `{input, expected}`，≤ 5 | 帮助选择 |
 | `owner` | object | 是 | — | `{deptId, userId, contact}` | 负责人 |
 | `review` | object | 否 | — | `{required: bool, approvers[]}` | 企业审核要求 |
-| `signature` | object | 是 | — | 同插件 §6 | — |
+| `config` | object[] | 否 | `[]` | `{key, type, default, desc, needsBusinessConfirmation}` | 宿主可读的业务参数（见 §2.6） |
+| `signature` | object | 是 | — | `{digest, keyId, algorithm, signature}`；字段名以插件 §6.2 的 `digest` 为准 | 发布者签名 |
 
 `limits` 默认：`maxRuntimeMs=15000`、`maxTokens=6000`、`maxScriptCalls=20`、`maxOutputBytes=32768`。
+
+**三条字段口径（本版统一，见 §2.4–§2.6）**：
+
+- **`inputs`/`outputs` 的 `type` 是闭集**：`string | markdown | json | file`。新增取值必须走契约变更并在本节登记，实现不得自行接受其他值。
+- **`classification` 统一为 `L1–L4`**：旧词仅作兼容映射——`public→L1`、`internal→L2`、`secret→L3`、`confidential→L4`；新写一律用 `L1–L4`，映射表不参与新数据写入。
+- **签名字段名唯一为 `digest`**：`contentHash`（spec/23 旧名）与 `payloadHash`（spec/47 旧名）是同一字段的历史别名，本版起**全部废弃**；以 `packages/extension-host/src/signature.ts` 的实现为准，不反向改代码。
 
 ### 2.1 `whenToUse` 书写规则（可判定）
 
@@ -105,6 +142,105 @@
 - 与相邻 Skill 易混时（必须互相排除）。
 - 涉及高密级或不可外发数据时。
 - 需要审批但用户未授权时。
+
+### 2.3 `id` 命名：三类资产共用点号分层命名空间（已裁决）
+
+| 项 | 规则 |
+|---|---|
+| 形式 | `pc.<type>.<domain>.<name>`，例：`pc.skill.official-doc.draft` |
+| `type` | `skill` / `template` / `ppt`（三类资产共用同一命名空间） |
+| 长度/段数 | 总长 3–64 字符；段数 ≤ 5；每段 `[a-z][a-z0-9-]{1,62}` |
+| 唯一性 | 全局唯一，发布后不可改（沿用原约束，不放松） |
+
+**理由**：资产数量将从 11 个扩到 20+，纯短横线展平（如 `official-doc-draft-template`）无法表达"类型/领域/名称"层级，检索与授权都只能靠字符串约定；且后续必然再改一次，越晚改迁移成本越高。
+
+**兼容性**：老 id 为纯短横线，段数为 1，仍被新正则匹配——属**放宽而非破坏**，无需迁移既有 id；新正则同样不接受段首连字符与空段。
+
+### 2.4 `tests/cases.yaml` 最小结构
+
+```yaml
+cases:
+  - id: "T-01"                      # 包内唯一
+    kind: "trigger"                 # 闭集：trigger | no-trigger
+    input: "帮我把这份周报合并成月报"
+    expect: "命中 whenToUse 第 1 条，得分 ≥ 0.6"
+    judge: "score>=0.6 && matchedRule=='whenToUse[0]'"
+```
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` | 是 | `T-xx`，包内唯一，失败信息以此定位 |
+| `kind` | 是 | `trigger`（应命中）/ `no-trigger`（应不命中），闭集 |
+| `input` | 是 | 自然语言样例；需要文件时写 fixture 相对路径 |
+| `expect` | 是 | 期望结论的自然语言描述，供人审 |
+| `judge` | 是 | **可执行判据**：阈值或规则 ID（`score>=0.6`、`matchedRule=='whenToUse[0]'`），由 §3 打分器输出比对；禁止写成"感觉合适"这类不可判定的描述 |
+
+**判定依据**：`judge` 为真即该条 PASS；`kind=no-trigger` 要求 `score < 阈值`。用例数 ≥ 8，且 `trigger` / `no-trigger` 各 ≥ 3；缺字段、`kind` 越界、`judge` 不可执行 → 校验失败（PKG-003）。
+
+### 2.5 包根 `manifest.json` 与 `skill.yaml` 的职责分工
+
+| 文件 | 层 | 管什么 | 不管什么 |
+|---|---|---|---|
+| `manifest.json` | **安装层** | `id / kind / version / publisher / engine / integrity / entry` | 触发条件、正文、业务参数 |
+| `skill.yaml` | **内容层** | 触发/排除（`whenToUse`/`excludeWhen`）、`inputs`/`outputs`、依赖、`config` | 签名、完整性、安装来源 |
+
+- **为什么必须有 `manifest.json`**：安装与签名是一套通用流水线（kind/publisher/engine/integrity），Skill 复用同一套 install 与 `signature.ts` 才能避免第二套验签实现；只有 `skill.yaml` 时安装层拿不到 `kind` 与 `engine`。
+- **一致性**：两文件的 `id` 与 `version` 必须相同，不一致按 `PKG-003` 拒绝安装；**`skill.yaml` 与 `SKILL.md` 都参与整包签名**——`digest` 覆盖除 `signature.json` 外全部文件（算序见 spec/23 §6.2.1），v0.13 起不存在“只签 `manifest.json`”的口径。
+
+### 2.5.1 Skill 包安装语义（落盘 + 登记 + 整包验签）
+
+| 步骤 | 规则 |
+|---|---|
+| 1 预检 | 解压前按 spec/47 §2.4 校验路径、条目数、体积、解压比；符号链接／`..`／绝对路径／大小写冲突 → `PKG-001`，不落盘 |
+| 2 验签 | 按 spec/23 §6.2.1 算整包 `digest`，先比对 `signature.json.digest`，再验 Ed25519；任一不符 → `PKG-005/006`，不落盘 |
+| 3 落盘 | `<appData>/market/skills/<packageId>/<version>/`，包内文件**原样保留**（不改写、不剥离、不重命名） |
+| 4 登记 | 已安装表写 `(packageId, version, digest, kind='skill', scope, installedAt)`；`skills.lock` 同步 |
+| 5 生效 | 同一 `packageId` 只有 1 个 `active` 版本；切版本只改登记指针，不覆盖旧目录 |
+| 6 卸载 | 删登记 → 删版本目录 → 清 `skills.lock` 与 L0/L1 缓存；残留按 spec/47 §4.4 清单兜底 |
+| 7 升级 | 新版本另落一个版本目录，验签通过后切指针；旧版本保留供回滚 |
+| 8 回滚 | 重新验签并校验依赖后切回旧版本；只回退 Skill 资产，不还原用户产物（§5.1） |
+
+**与 plugin 的关键差异**：不存在“启动校验”这一步——skill 没有进程，也没有 `entry`；安装完成的判定是“整包验签通过 + 登记成功 + `skill.yaml` 可解析”。
+
+### 2.5.2 Skill 包 `manifest.json` 字段表
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `schemaVersion` | 是 | `"1.0"` |
+| `kind` | 是 | 固定 `skill`；安装层按 `kind` 分支选 schema，**不得复用 `PluginManifestSchema`** |
+| `id` | 是 | 与 `skill.yaml.id` 相同，形式 `pc.<type>.<domain>.<name>`（§2.3） |
+| `name` | 是 | 双语 `{zh-CN, en-US?}`，与 `skill.yaml.name` 相同 |
+| `version` | 是 | 严格 semver，与 `skill.yaml.version` 相同 |
+| `publisher` | 是 | `{id, name, verified}` |
+| `engine.client` | 是 | 兼容客户端版本范围 |
+| `integrity` | 是 | `{algorithm:"sha256", hash}`，**由打包脚本注入**（见下） |
+| `classification` | 是 | `L1–L4`（§2 映射表） |
+| `owner` / `review.required` | 是 | 同 spec/47 §2.2 |
+| `summary` / `tags` / `license` / `repository` / `limits` | 否 | 不参与安装判定，仅列表与展示 |
+| `entry` / `commands` / `permissions` / `activationEvents` | **禁止** | 出现即 `PKG-003`（§0.1） |
+
+**`integrity` 由谁生成：打包脚本**。作者手写的 `integrity` 一律被脚本覆盖，不接受手填；否则“作者声明”与“实际字节”可分离，完整性形同虚设。
+
+**防哈希自指（写死）**：`digest` 覆盖含 `manifest.json` 的全部文件；若 `integrity.hash` 也覆盖 `manifest.json`，则 manifest 需要包含自身哈希，不可解。因此：
+
+- `integrity.hash` = 除 `manifest.json` 与 `signature.json` 外全部文件按 §6.2.1 算序计算的 sha256（只证明内容文件）
+- `digest`（`signature.json` 内）= 除 `signature.json` 外全部文件（**含 `manifest.json`**）的 sha256，是最终签名对象
+
+打包顺序写死：内容文件 → 计算 `integrity` → 注入 `manifest.json` → 计算 `digest` → 生成 `signature.json` → 离线私钥签名。
+
+**签名流程**：私钥**不入库、不入 CI**，只在发布机或 HSM 内；公钥进宿主信任环（`config-loader.ts`），`keyId` 必须命中；`keys/` 不是免签目录（spec/23 §6.2.1）。
+
+### 2.6 `skill.yaml` 的 `config` 字段
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `key` | string | 参数名，包内唯一，`[a-z][a-z0-9_]{1,31}` |
+| `type` | string | `string / number / boolean / enum / secret` |
+| `default` | any | 默认值；`secret` 不得给默认值 |
+| `desc` | string | 面向业务人员的一句话说明 |
+| `needsBusinessConfirmation` | boolean | 为 `true` 时宿主必须显示"示例值，需业务确认"并禁止静默采用该值 |
+
+**为什么必须有**：否则"示例值，需业务确认"只能是一句写在 `SKILL.md` 正文里的话，宿主读不到、也无法校验——参数缺失时只能静默采用示例值，业务风险不可控。落成结构化字段后，宿主才能在渲染表单、校验提交与审计时识别它。
 
 ---
 
@@ -167,6 +303,27 @@ L0 超限淘汰顺序：`org` 未授权 → `classification` 高于用户密级 
 | 依赖插件被禁用或撤销 | 无法执行 |
 | 会话剩余上下文 < 加载所需 ×1.5 | 防溢出 |
 | 企业策略禁用该类 Skill | 合规 |
+
+### 3.5 `skills.load` 通路（新增通道，计入通道台账）
+
+**为什么必须有**：skill 是数据资产，没有 `market.invoke`；主 Agent 拼系统提示时必须有一条**受控、可审计**的读取通路，且读取范围只限已验签落盘的包内文件。缺此通路，skill 只能“装上看不见用”。
+
+| 项 | 定义 |
+|---|---|
+| 通道 | `aster.v1.skills.load`（invoke，幂等，`permission: market.read`（复用既有权限点，不新增 `IpcPermission`），`timeoutMs: 10_000`） |
+| 请求 | `{ traceId, packageId, version? }`；`version` 缺省取该包 `active` 版本 |
+| 响应 | `{ packageId, version, body, format:"markdown", metadata, config[], digest, auditEventId }` |
+| `body` | `SKILL.md` 正文（UTF-8，≤ 8000 token；缺 `SKILL.md` → 失败） |
+| `metadata` | `{name, summary, whenToUse[], whenNotToUse[], classification, scope[]}`，来自 `skill.yaml`（供 L0/L1 选择） |
+| `config[]` | `[{key, type, default, desc, needsBusinessConfirmation}]`（§2.6），宿主渲染与校验用 |
+| `digest` | 该版本安装时的整包 `digest`，供调用方做缓存键与一致性比对 |
+| 调用方 | **主 Agent 的 skill selector**（main 进程内，§3.1 L1 加载阶段）；renderer 不直接调用，只消费结果 |
+| 失败码 | `ASTER-MKT-SKILL-LOAD-FAILED`（未安装 `reason=notInstalled`／缺 `SKILL.md`／超长／两文件 `id`、`version` 不一致） |
+| 审计 | 每次调用记 `skills.load`（`packageId/version/digest/result`），**不记正文**（§0 原则 3） |
+
+**通道台账**：spec/47 §6.3 规划口径 **47 → 48**；门禁生效集合（spec/15 §7）**43 → 44**。必须同步 `packages/contracts/src/ipc/registry.ts`、preload、main handler 三面，并重跑 `gate:ipc-ledger`。
+
+**禁止**：`skills.load` 不做打分与冲突消解（那些在 selector 内，§3.2/§3.3）；除 `packageId`/`version` 外不接受任何路径参数（防目录穿越）；对 `kind=skill` 调用 `market.invoke` 一律返回 `ASTER-MKT-SKILL-NOT-EXECUTABLE`（403），**不启动进程、不回落 `ASTER-MKT-HOST-START-REJECTED`**。
 
 ---
 
@@ -302,3 +459,4 @@ L0 超限淘汰顺序：`org` 未授权 → `classification` 高于用户密级 
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 目录/元数据、渐进加载与打分、冲突、企业分发、质量清单 | Sam（@sam） |
+| v0.2 | 2026-11-04 | 资产类型三分（skill 是数据资产，不可 invoke）；§2.5.1 安装语义（落盘/登记/整包验签/升级回滚）；§2.5.2 skill `manifest.json` 字段表与 `integrity` 由打包脚本注入（防哈希自指）；§3.5 `skills.load` 通路与两个错误码；§1.1 template 包布局 | Sam（@sam） |
