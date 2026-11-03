@@ -118,7 +118,15 @@ importers:
 
   packages/editor-host: {}
 
+  packages/identity-client: {}
+
+  packages/model-provider: {}
+
+  packages/settings: {}
+
   packages/workspace-fs: {}
+
+  services/identity: {}
 
 packages:
 

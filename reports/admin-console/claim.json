@@ -6,7 +6,11 @@
     "write": [
       "apps/admin-console/**",
       "reports/admin-console/**",
-      "pnpm-lock.yaml"
+      "pnpm-lock.yaml",
+      "vitest.config.ts",
+      "packages/contracts/src/admin-api.ts",
+      "packages/contracts/src/index.ts",
+      "packages/contracts/test/admin-api.test.ts"
     ],
     "read": [
       "docs/**",
@@ -20,6 +24,6 @@
       "scripts/gates/**"
     ]
   },
-  "note": "ADM-01 第二轮返工：仅写 apps/admin-console/** 与 reports/admin-console/**，另含 apps/admin-console importer 及其测试依赖所需的 pnpm-lock.yaml 变更（+980/-11，见 contract-requests §3）；根 vitest/eslint/tsconfig/tests.lock 均未改。N-02 改为生产默认 http、mock 仅 DEV+flag（动态 import，产物无 mock 模块）；N-03 重拍 12 张互异截图并附 shots-log.json；N-01 补 30 例（admin 行覆盖 93.16%）。已合入 origin/main db996f9（merge fe48350），无冲突。",
+  "note": "ADM-01 第二轮返工：仅写 apps/admin-console/** 与 reports/admin-console/**，另含 apps/admin-console importer 及其测试依赖所需的 pnpm-lock.yaml 变更（+980/-11，见 contract-requests §3）；根 vitest/eslint/tsconfig/tests.lock 均未改。N-02 改为生产默认 http、mock 仅 DEV+flag（动态 import，产物无 mock 模块）；N-03 重拍 12 张互异截图并附 shots-log.json；N-01 补 30 例（admin 行覆盖 93.16%）。已合入 origin/main db996f9（merge fe48350），无冲突。集成方补记：根 vitest.config.ts（include/coverage 收集 admin、exclude 补 **/*.test.tsx）与 /admin/* 契约定稿（packages/contracts 三文件）由集成方写入并已纳入本 claim 的 write 集合。",
   "leaseUntil": "2026-11-04T00:00:00Z"
 }
