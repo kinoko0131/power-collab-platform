@@ -262,6 +262,24 @@ describe('设备码登录闭环（假网关）', () => {
     await gateway.close();
   });
 
+  it('刷新走身份网关，不直连钉钉', async () => {
+    const gateway = await startFakeGateway();
+    gateway.setStates(['authorized']);
+    const h = await createHarness({ gatewayUrl: gateway.url });
+    await h.runtime.authService.beginDeviceLogin();
+    await h.runtime.authService.pollDeviceLogin();
+
+    await h.runtime.sessions.refresh({
+      adapter: h.dependency.adapter,
+      appKey: '',
+      appSecret: '',
+    });
+    // 凭证为空仍能刷新成功 ⇒ 刷新只经 /auth/refresh，未触碰钉钉端点
+    expect(gateway.requests.filter((request) => request.path === '/auth/refresh')).toHaveLength(1);
+    expect(h.runtime.sessions.currentSession()).not.toBeNull();
+    await gateway.close();
+  });
+
   it('pending 不建立会话', async () => {
     const gateway = await startFakeGateway();
     gateway.setStates(['pending']);
