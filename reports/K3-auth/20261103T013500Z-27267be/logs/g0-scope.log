@@ -1,0 +1,9 @@
+[scope] 变更 0 个，范围内 0 个，越界 0 个
+{
+  "ok": true,
+  "claimPath": "../../../tmp/k3-claim.json",
+  "claimSource": "explicit",
+  "changed": [],
+  "outOfScope": [],
+  "inScope": []
+}
