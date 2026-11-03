@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "count": 0,
+  "hits": [],
+  "excluded": {
+    "prefixes": [
+      "node_modules/",
+      "docs/",
+      "reports/",
+      ".git/",
+      "scripts/git-hooks/"
+    ],
+    "markdown": true
+  }
+}
+[no-skip] 扫描文件 447 个，命中 0 处

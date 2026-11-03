@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://powercollab.local/mock/dingtalk-oidc/success.json",
+  "title": "钉钉 OIDC 与通讯录成功响应",
+  "type": "object",
+  "required": ["status", "body"],
+  "properties": {
+    "status": { "const": 200 },
+    "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+    "body": { "type": ["object", "array"] }
+  },
+  "additionalProperties": false
+}

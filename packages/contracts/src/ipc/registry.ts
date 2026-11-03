@@ -9,6 +9,7 @@ import { AppErrorSchema } from '../errors.js';
 import type { IpcResult } from '../result.js';
 import { agentPing } from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
+import { authLogin, authLogout, authMe } from './auth.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
   fsReadDir,
@@ -18,7 +19,7 @@ import {
   fsWatch,
   modelChat,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -35,6 +36,9 @@ export const IPC_CHANNELS = [
   appGetVersion,
   appHealth,
   agentPing,
+  authLogin,
+  authLogout,
+  authMe,
   workspaceOpen,
   workspaceCreate,
   workspaceListRecent,
@@ -46,7 +50,7 @@ export const IPC_CHANNELS = [
   fsWatch,
   fsUnwatch,
   settingsGet,
-  settingsSave,
+  settingsSet,
   modelChat,
 ] as const;
 

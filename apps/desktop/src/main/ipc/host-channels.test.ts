@@ -21,7 +21,7 @@ import {
   fsWatch,
   modelChat,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -67,6 +67,9 @@ const RECORD = {
   secretStorageMode: 'system-keychain' as const,
   updatedAt: 1_000,
 };
+
+/** settings.get/set 的偏好返回值（K1 超集形状，三个键齐全） */
+const PREFERENCES = { modelId: null, permissionTier: 'standard', theme: 'light' } as const;
 
 /** 每个通道的最小合法请求与适配器返回值，值必须能通过通道 response schema */
 const CASES: readonly {
@@ -156,10 +159,10 @@ const CASES: readonly {
   {
     channel: settingsGet,
     request: { traceId: TRACE_ID },
-    value: { records: [RECORD] },
+    value: { preferences: PREFERENCES, records: [RECORD] },
   },
   {
-    channel: settingsSave,
+    channel: settingsSet,
     request: {
       traceId: TRACE_ID,
       input: {
@@ -172,7 +175,12 @@ const CASES: readonly {
         enabled: true,
       },
     },
-    value: { record: RECORD, changedFields: ['label'], auditId: 'audit-1' },
+    value: {
+      preferences: PREFERENCES,
+      record: RECORD,
+      changedFields: ['label'],
+      auditId: 'audit-1',
+    },
   },
   {
     channel: modelChat,
@@ -220,7 +228,7 @@ function createAdapters(): HostServiceAdapters {
       watch: pick(fsWatch),
       unwatch: pick(fsUnwatch),
     },
-    settings: { get: pick(settingsGet), save: pick(settingsSave) },
+    settings: { get: pick(settingsGet), set: pick(settingsSet) },
     model: { chat: pick(modelChat) },
   };
 }

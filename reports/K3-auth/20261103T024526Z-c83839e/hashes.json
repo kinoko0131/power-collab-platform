@@ -1,0 +1,20 @@
+{
+  "files": {
+    "logs/g0-format.log": "97006d25962759a9c781c607445358e8f8ab32bb86ecd50188dd1b8241f221be",
+    "logs/g0-lint.log": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c",
+    "logs/g0-typecheck.log": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0",
+    "logs/g0-no-skip.log": "f9568d682b1a479f6d280bc1ffd7962958d662b6e90b2b042050c44f10e1cafa",
+    "logs/g0-secrets.log": "73d3556056842a1fb5362e8fa474df8462238e55fc40a11f77a14a4f5ff88194",
+    "logs/g0-hook-audit.log": "fc3b4bec5adad384f774de4108b721826a70a709c4b0cfd03d0403cc31438d52",
+    "logs/g0-tests-lock.log": "49ecf2adb25adfa8c9273b3c41d4f42b4b5612ef20348496623ebe4f5a97526f",
+    "logs/g0-scope.log": "2524f42add50fcd2ba8b61452efd9120b182364ca3041eb95469bf258eaca61f",
+    "logs/g0-doctor.log": "c69f23708a20c877bf80c1705f5646bc8ad25e80ce4165af834da9027e92a4ba",
+    "logs/g0-ipc-ledger.log": "7304154d91bd798942f700787c1541f622ed823ab0fa9f2b148ece1a2ddce898",
+    "logs/g1-unit.log": "6006bf747cf4268a56c10d5dbca3f1f974cc426676617c6aff32775c94dc4fab",
+    "logs/g2-coverage.log": "251bd5d5a3160e26f90f0290401b6012cc34d58b7bff11689d12532ec2ad48b0",
+    "logs/g3-e2e.log": "e0031ba6d334e7edc537db45b61d0ff155beba8795f6adec4314abe8a2875f73",
+    "contract-requests.md": "828dfe749c91beaffa2f12cb414039cbceaaf58715857acf94c55d06d060b775",
+    "report.md": "b41bfaba54e27c0964e0a29b433e048134a405ce5f4f7700e578982c02f2c99b"
+  },
+  "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292"
+}

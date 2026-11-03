@@ -15,6 +15,9 @@ import {
   agentPing,
   appGetVersion,
   appHealth,
+  authLogin,
+  authLogout,
+  authMe,
   createAppError,
   fsReadDir,
   fsReadFile,
@@ -23,7 +26,7 @@ import {
   fsWatch,
   modelChat,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -60,6 +63,12 @@ export type HostCall<Req> = (request: Req, signal: AbortSignal) => Promise<unkno
  * 契约分支不提供默认实现，避免形成第二套业务逻辑。
  */
 export interface HostServiceAdapters {
+  /** K3 身份端口：由组合根注入同一个 AuthService 实例，缺省时登录通道 UNIMPLEMENTED */
+  readonly auth?: {
+    readonly login?: HostCall<z.infer<typeof authLogin.request>>;
+    readonly logout?: HostCall<z.infer<typeof authLogout.request>>;
+    readonly me?: HostCall<z.infer<typeof authMe.request>>;
+  };
   readonly workspace?: {
     readonly open?: HostCall<z.infer<typeof workspaceOpen.request>>;
     readonly create?: HostCall<z.infer<typeof workspaceCreate.request>>;
@@ -76,7 +85,7 @@ export interface HostServiceAdapters {
   };
   readonly settings?: {
     readonly get?: HostCall<z.infer<typeof settingsGet.request>>;
-    readonly save?: HostCall<z.infer<typeof settingsSave.request>>;
+    readonly set?: HostCall<z.infer<typeof settingsSet.request>>;
   };
   readonly model?: {
     readonly chat?: HostCall<z.infer<typeof modelChat.request>>;
@@ -154,6 +163,9 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [appGetVersion.name, handleGetVersion],
     [appHealth.name, handleHealth],
     [agentPing.name, handlePing],
+    [authLogin.name, bind(authLogin, host, (h) => h.auth?.login)],
+    [authLogout.name, bind(authLogout, host, (h) => h.auth?.logout)],
+    [authMe.name, bind(authMe, host, (h) => h.auth?.me)],
     [workspaceOpen.name, bind(workspaceOpen, host, (h) => h.workspace?.open)],
     [workspaceCreate.name, bind(workspaceCreate, host, (h) => h.workspace?.create)],
     [workspaceListRecent.name, bind(workspaceListRecent, host, (h) => h.workspace?.listRecent)],
@@ -168,7 +180,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [fsUnwatch.name, bind(fsUnwatch, host, (h) => h.fs?.unwatch)],
     [workspaceSetTrust.name, bind(workspaceSetTrust, host, (h) => h.workspace?.setTrust)],
     [settingsGet.name, bind(settingsGet, host, (h) => h.settings?.get)],
-    [settingsSave.name, bind(settingsSave, host, (h) => h.settings?.save)],
+    [settingsSet.name, bind(settingsSet, host, (h) => h.settings?.set)],
     [modelChat.name, bind(modelChat, host, (h) => h.model?.chat)],
   ]);
 }

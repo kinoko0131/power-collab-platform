@@ -25,6 +25,9 @@ export const IPC_PERMISSIONS = [
   'settings.read',
   'settings.write',
   'model.invoke',
+  // K3 身份登录：读会话与发起/退出登录分离
+  'auth.read',
+  'auth.write',
 ] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 

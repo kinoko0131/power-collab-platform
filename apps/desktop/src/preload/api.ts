@@ -13,6 +13,9 @@ import {
   agentPing,
   appGetVersion,
   appHealth,
+  authLogin,
+  authLogout,
+  authMe,
   createAppError,
   createTraceId,
   fsReadDir,
@@ -24,7 +27,7 @@ import {
   modelChat,
   parseIpcResult,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -97,6 +100,20 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
         // 健康检查没有真实任务上下文，使用固定伪任务 ID 满足协议必填约束
         const taskId = input?.taskId ?? 'health-check';
         return invokeChecked(invoke, agentPing.name, agentPing, { traceId, taskId }, traceId);
+      },
+    }),
+    auth: Object.freeze({
+      async login() {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, authLogin.name, authLogin, { traceId }, traceId);
+      },
+      async logout() {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, authLogout.name, authLogout, { traceId }, traceId);
+      },
+      async me() {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, authMe.name, authMe, { traceId }, traceId);
       },
     }),
     workspace: Object.freeze({
@@ -178,15 +195,9 @@ export function createPreloadApi(invoke: PreloadInvoke): PreloadApi {
         const traceId = createTraceId();
         return invokeChecked(invoke, settingsGet.name, settingsGet, { traceId }, traceId);
       },
-      async save(input: InputOf<typeof settingsSave>) {
+      async set(input: InputOf<typeof settingsSet>) {
         const traceId = createTraceId();
-        return invokeChecked(
-          invoke,
-          settingsSave.name,
-          settingsSave,
-          { ...input, traceId },
-          traceId,
-        );
+        return invokeChecked(invoke, settingsSet.name, settingsSet, { ...input, traceId }, traceId);
       },
     }),
     model: Object.freeze({

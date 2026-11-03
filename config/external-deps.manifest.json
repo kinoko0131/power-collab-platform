@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "deps": [
+    {
+      "depId": "idp.dingtalk",
+      "kind": "identity-idp",
+      "adapterRef": "@aster/desktop/auth",
+      "modes": {
+        "development": "mock",
+        "test": "mock",
+        "production": "real",
+        "default": "real"
+      },
+      "mockProfileId": "dingtalk-v1",
+      "contractVersion": "2026-11-03.1",
+      "credentialKeys": ["idp.dingtalk.appKey", "idp.dingtalk.appSecret"],
+      "requiredEnv": ["ASTER_DEP_IDP_DINGTALK_APP_ID", "ASTER_DEP_IDP_DINGTALK_APP_SECRET"],
+      "missingCredentialPolicy": "fail-closed",
+      "gates": ["G-MOCK", "G-REAL"]
+    }
+  ]
+}

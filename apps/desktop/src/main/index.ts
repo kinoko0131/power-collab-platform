@@ -7,11 +7,14 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, type BrowserWindow } from 'electron';
+import { app, shell, type BrowserWindow } from 'electron';
+import { existsSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
 import { createLogger } from './lifecycle/logger.js';
+import { assembleAuth } from './ipc/auth-host.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
@@ -41,6 +44,11 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+/** 返回第一个存在的候选路径；开发态资源探测专用，打包态只认 app root */
+function firstExisting(candidates: readonly string[]): string | undefined {
+  return candidates.find((candidate) => existsSync(candidate));
 }
 
 /**
@@ -109,6 +117,49 @@ async function start(): Promise<void> {
   supervisor = agentSupervisor;
   agentSupervisor.start();
 
+  // 依赖清单路径：构建期由 scripts/build.mjs 把仓库根 config/ 复制到 app root（dist 之外），
+  // 因此 bundled 与 `electron dist/main/index.js` 都解析到同一位置。
+  // 开发态也装配身份运行时（manifest development/test=mock，自模拟回调跑通登录）；
+  // 打包态必须解析到真实 manifest，缺失由注册表 fail-closed 抛 ASTER-DEP-CONTRACT-MISMATCH。
+  const appRoot = app.getAppPath();
+  // dist/main → 仓库根，仅开发态用于向上探测资源
+  const repoRootFromDist = path.resolve(entryDir, '..', '..', '..', '..');
+  const configManifestPath = app.isPackaged
+    ? path.join(appRoot, 'config', 'external-deps.manifest.json')
+    : (firstExisting([
+        path.join(appRoot, 'config', 'external-deps.manifest.json'),
+        path.join(repoRootFromDist, 'config', 'external-deps.manifest.json'),
+        path.resolve(process.cwd(), 'config', 'external-deps.manifest.json'),
+      ]) ?? path.join(appRoot, 'config', 'external-deps.manifest.json'));
+  const fixturesRoot = app.isPackaged
+    ? undefined
+    : firstExisting([
+        path.resolve(process.cwd(), 'fixtures', 'mock', 'dingtalk-oidc'),
+        path.join(repoRootFromDist, 'fixtures', 'mock', 'dingtalk-oidc'),
+      ]);
+
+  let authHost: Awaited<ReturnType<typeof assembleAuth>>['host'] | undefined;
+  try {
+    // 启动时解析一次，结果直接注入 AuthService；IPC 通道不再重复解析
+    const runtime = await assembleAuth({
+      isPackaged: app.isPackaged,
+      configManifestPath,
+      ...(fixturesRoot === undefined ? {} : { fixturesRoot }),
+      dir: path.join(app.getPath('userData'), 'auth'),
+      deviceId: os.hostname() || 'device-unknown',
+      logger,
+      openBrowser: (url) => shell.openExternal(url),
+    });
+    authHost = runtime.host;
+    logger.info('deps.idp.dingtalk', { result: runtime.resolved.mode });
+    logger.info('auth.service_assembled', { result: runtime.resolved.mode });
+  } catch (error: unknown) {
+    const code = (error as { code?: unknown }).code;
+    logger.error('deps.idp.dingtalk_failed', {
+      code: typeof code === 'string' ? code : 'unknown',
+    });
+  }
+
   const window = createMainWindow({
     preloadPath,
     logger,
@@ -130,6 +181,7 @@ async function start(): Promise<void> {
       buildId,
       startedAt,
       agent: agentSupervisor,
+      ...(authHost === undefined ? {} : { host: { auth: authHost } }),
     }),
   });
 

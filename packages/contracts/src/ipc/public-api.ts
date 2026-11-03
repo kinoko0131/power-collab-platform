@@ -11,6 +11,7 @@ import type { z } from 'zod';
 import type { IpcResult } from '../result.js';
 import type { AgentPingResult } from './agent-ping-schema.js';
 import type { AppHealth, AppVersion } from './app.js';
+import type { AuthLoginResult, AuthMeResult } from './auth.js';
 import type {
   DirectoryPageResult,
   ModelChatResult,
@@ -29,7 +30,7 @@ import type {
   fsUnwatch,
   fsWatch,
   modelChat,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
@@ -55,6 +56,11 @@ export interface PreloadApi {
   readonly agent: {
     ping(input?: AgentPingInput): Promise<IpcResult<AgentPingResult>>;
   };
+  readonly auth: {
+    login(): Promise<IpcResult<AuthLoginResult>>;
+    logout(): Promise<IpcResult<{ ok: true }>>;
+    me(): Promise<IpcResult<AuthMeResult>>;
+  };
   readonly workspace: {
     open(input: RequestInput<typeof workspaceOpen>): Promise<IpcResult<WorkspaceOpenResult>>;
     create(input: RequestInput<typeof workspaceCreate>): Promise<IpcResult<WorkspaceCreateResult>>;
@@ -77,7 +83,7 @@ export interface PreloadApi {
   };
   readonly settings: {
     get(): Promise<IpcResult<SettingsSnapshot>>;
-    save(input: RequestInput<typeof settingsSave>): Promise<IpcResult<SettingsSaveResult>>;
+    set(input: RequestInput<typeof settingsSet>): Promise<IpcResult<SettingsSaveResult>>;
   };
   readonly model: {
     chat(input: RequestInput<typeof modelChat>): Promise<IpcResult<ModelChatResult>>;

@@ -32,6 +32,7 @@ export type RecoverAction = (typeof RECOVER_ACTIONS)[number];
  * - MODEL：M3 model-provider 归一化错误表（逐个对齐实现常量名）+ M2 的 TOKEN-DRIFT
  *   + spec/30 §2.4 的 5 个 `ASTER-DEP-*` 依赖统一码
  * - SETTINGS：M3 settings 归一化裁决（见分组注释）
+ * - AUTH/ORG：K3 钉钉登录与组织同步（`AUTH-2001…2012` / `ORG-3001…3004`，16 项）
  */
 const CORE_ERROR_CODES = [
   'ASTER-INTERNAL',
@@ -159,9 +160,33 @@ const MODEL_ERROR_CODES = [
 const SETTINGS_ERROR_CODES = [
   'ASTER-SETTINGS-INVALID',
   'ASTER-SETTINGS-STORE',
+  // K1 权威契约：设置存储端口未注入时使用，与 UNIMPLEMENTED 区分
+  'ASTER-SETTINGS-UNAVAILABLE',
   'ASTER-SECRET-UNAVAILABLE',
   'ASTER-SECRET-DECRYPT',
 ] as const;
+
+/**
+ * 身份登录与组织同步（K3 契约申请，16 项）。
+ * 与 `apps/desktop/src/main/services/auth/auth-errors.ts` 的 DomainError 语义一一对应；
+ * 登记后 K3 可改为从 contracts 导入，避免字符串码与契约漂移。
+ */
+const AUTH_ERROR_CODES = [
+  'AUTH-2001',
+  'AUTH-2002',
+  'AUTH-2003',
+  'AUTH-2004',
+  'AUTH-2005',
+  'AUTH-2006',
+  'AUTH-2007',
+  'AUTH-2008',
+  'AUTH-2009',
+  'AUTH-2010',
+  'AUTH-2011',
+  'AUTH-2012',
+] as const;
+
+const ORG_ERROR_CODES = ['ORG-3001', 'ORG-3002', 'ORG-3003', 'ORG-3004'] as const;
 
 export const ERROR_CODES = [
   ...CORE_ERROR_CODES,
@@ -176,6 +201,8 @@ export const ERROR_CODES = [
   ...CKPT_ERROR_CODES,
   ...MODEL_ERROR_CODES,
   ...SETTINGS_ERROR_CODES,
+  ...AUTH_ERROR_CODES,
+  ...ORG_ERROR_CODES,
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -376,8 +403,33 @@ const MODEL_ERROR_META = [
 const SETTINGS_ERROR_META = [
   ['ASTER-SETTINGS-INVALID', '设置参数不合法', false, ['open_settings'], false],
   ['ASTER-SETTINGS-STORE', '设置读写失败', true, ['retry', 'open_settings'], true],
+  ['ASTER-SETTINGS-UNAVAILABLE', '设置存储端口尚未注入', false, ['contact_admin'], true],
   ['ASTER-SECRET-UNAVAILABLE', '系统密钥存储不可用', false, ['open_settings'], true],
   ['ASTER-SECRET-DECRYPT', '密钥解密失败', false, ['reconfigure_key'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
+/** K3 钉钉登录失败路径（HTTP 语义见 contract-requests.md 第 1 节） */
+const AUTH_ERROR_META = [
+  ['AUTH-2001', '授权请求或回调参数异常', true, ['retry'], true],
+  ['AUTH-2002', '身份服务网络超时或不可达', true, ['retry', 'contact_admin'], true],
+  ['AUTH-2003', '登录 state 校验失败', true, ['retry'], true],
+  ['AUTH-2004', '授权码过期或无效', true, ['retry'], false],
+  ['AUTH-2005', '用户取消登录', true, ['retry'], false],
+  ['AUTH-2006', '账号已停用或没有访问权限', false, ['contact_admin'], false],
+  ['AUTH-2007', '登录态并发刷新冲突', true, ['retry'], false],
+  ['AUTH-2008', '登录凭证已被吊销', true, ['retry'], false],
+  ['AUTH-2009', '身份服务请求被限流', true, ['retry'], true],
+  ['AUTH-2010', '设备因多次失败被临时锁定', false, ['contact_admin'], false],
+  ['AUTH-2011', '设备时钟偏移超出允许范围', true, ['retry', 'open_settings'], false],
+  ['AUTH-2012', '身份服务维护中', true, ['retry'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
+/** K3 组织同步失败路径 */
+const ORG_ERROR_META = [
+  ['ORG-3001', '组织成员分页数据不完整', true, ['retry'], true],
+  ['ORG-3002', '组织同步游标失效，需要全量同步', true, ['retry'], false],
+  ['ORG-3003', '组织部门数据异常', false, ['contact_admin'], true],
+  ['ORG-3004', '组织同步权限不足', false, ['contact_admin'], false],
 ] as const satisfies readonly ErrorMetaRow[];
 
 /** 与 `ERROR_CODES` 的分组顺序一一对应，便于逐域核对 */
@@ -394,6 +446,8 @@ const ERROR_META = [
   ...CKPT_ERROR_META,
   ...MODEL_ERROR_META,
   ...SETTINGS_ERROR_META,
+  ...AUTH_ERROR_META,
+  ...ORG_ERROR_META,
 ] as const;
 
 /**

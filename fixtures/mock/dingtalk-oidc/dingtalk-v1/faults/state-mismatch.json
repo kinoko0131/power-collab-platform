@@ -1,0 +1,5 @@
+{
+  "id": "state-mismatch",
+  "type": "state_mismatch",
+  "description": "回环回调 state 与发起登录时的 state 不一致，客户端本地拒绝（AUTH-2003）"
+}

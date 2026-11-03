@@ -1,0 +1,6 @@
+{
+  "id": "clock-skew",
+  "type": "clock_skew",
+  "skewMs": 600000,
+  "match": { "method": "POST", "path": "/v1.0/oauth2/userAccessToken" }
+}
