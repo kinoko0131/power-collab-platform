@@ -98,9 +98,15 @@ describe('model.list：设置记录派生 + 内置 DeepSeek', () => {
     expect(listed.models).toEqual([
       {
         id: 'deepseek',
-        displayName: 'DeepSeek 官方',
+        displayName: 'DeepSeek Chat',
         provider: 'deepseek',
         isDefault: true,
+      },
+      {
+        id: 'deepseek-reasoner',
+        displayName: 'DeepSeek Reasoner',
+        provider: 'deepseek',
+        isDefault: false,
       },
     ]);
   });
@@ -117,7 +123,12 @@ describe('model.list：设置记录派生 + 内置 DeepSeek', () => {
       }),
     });
     const listed = await host.list();
-    expect(listed.models.map((model) => model.id)).toEqual(['deepseek', 'ep-a', 'ep-b']);
+    expect(listed.models.map((model) => model.id)).toEqual([
+      'deepseek',
+      'deepseek-reasoner',
+      'ep-a',
+      'ep-b',
+    ]);
     expect(listed.models.find((model) => model.id === 'ep-b')?.isDefault).toBe(true);
   });
 
@@ -132,7 +143,7 @@ describe('model.list：设置记录派生 + 内置 DeepSeek', () => {
       },
     };
     const listed = await createModelHost({ settings: broken }).list();
-    expect(listed.models).toHaveLength(1);
+    expect(listed.models).toHaveLength(2);
     expect(listed.models[0]?.id).toBe('deepseek');
     expect(listed.models[0]?.isDefault).toBe(true);
   });

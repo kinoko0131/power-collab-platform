@@ -7,7 +7,7 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, dialog, powerMonitor, shell, type BrowserWindow } from 'electron';
+import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
 import type { UpdateCheckRequest, UpdateInstallRequest } from '@aster/contracts';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
@@ -15,6 +15,7 @@ import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
+import { createSettingsBridge } from './host/settings-bridge.js';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
 import { createLogger } from './lifecycle/logger.js';
@@ -22,6 +23,12 @@ import { assembleAuth } from './ipc/auth-host.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
+import {
+  createApiKeySettings,
+  type ApiKeySettings,
+} from './services/settings/api-key-settings.js';
+import { createElectronSafeStorageBackend } from './services/settings/electron-safe-storage.js';
+import { createSecretStore } from './services/settings/secret-store.js';
 import {
   loadTrustedKeys,
   loadUpdaterConfig,
@@ -191,13 +198,35 @@ async function start(): Promise<void> {
   // 宿主装配：workspace/fs 走真实库；model 走 M3 网关并把 text.delta 投影到事件中心。
   // 会话/回合端口在这里实例化并注入，运行期不再返回 SESSION/AGENT-UNAVAILABLE。
   const userData = app.getPath('userData');
+
+  // K3 设置宿主接线：端点记录 + 应用偏好落盘，apiKey 只进 safeStorage（绝不写明文）
+  const settingsDir = path.join(userData, 'settings');
+  const secretBackend = createElectronSafeStorageBackend();
+  const apiKeySettings: ApiKeySettings = createApiKeySettings({
+    dir: settingsDir,
+    secrets: createSecretStore({
+      dir: settingsDir,
+      backend: secretBackend,
+      clock: { now: Date.now },
+    }),
+    clock: { now: Date.now },
+    // 仅作记录来源的元数据；后端不可用时 SecretStore 自身 fail-closed，不存在明文降级
+    secretStorageMode: safeStorage.isEncryptionAvailable() ? 'system-keychain' : 'encrypted-file',
+  });
+  const settingsBridge = createSettingsBridge(apiKeySettings);
+  // 预热快照，使同步的 model.list() 启动即可用（失败不阻塞启动，由 settings.get 暴露错误）
+  await settingsBridge.prime();
+
   const host = createHostAdapters({
     recentStorePath: path.join(userData, 'recent-projects.json'),
     agentStateRoot: path.join(userData, 'agent-state'),
     checkpointRoot: path.join(userData, 'checkpoints'),
     events,
     approvals: approvalService,
+    // K3 端口：settings.get/set 走真实加密存储；模型侧解密取 Key（缺 Key → ASTER-SECRET-UNAVAILABLE）
+    settings: settingsBridge.settings,
     model: {
+      settings: settingsBridge.model,
       emit: (input) => {
         events.publish(input);
       },

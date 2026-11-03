@@ -43,11 +43,15 @@ export interface SettingsView {
   update(state: { readonly toast: string | null; readonly error: string | null }): void;
 }
 
+/**
+ * 默认表单必须与主进程内置预设一致（endpointId/baseUrl/model），
+ * 避免 UI 出现空白 baseUrl，也避免同一端点长出两条记录。
+ */
 export const DEFAULT_SETTINGS_FORM: SettingsForm = {
-  endpointId: 'deepseek-main',
-  label: 'DeepSeek',
+  endpointId: 'deepseek',
+  label: 'DeepSeek Chat',
   provider: 'deepseek',
-  baseUrl: 'https://api.deepseek.com/v1',
+  baseUrl: 'https://api.deepseek.com',
   model: 'deepseek-chat',
   apiKey: '',
   contextWindowLimit: 65_536,
@@ -103,11 +107,17 @@ export function createSettingsView(
     'endpointId',
     t('settings.endpoint'),
     state.form.endpointId,
-    'deepseek-main',
+    'deepseek',
   );
-  const label = textField('label', '名称', state.form.label, 'DeepSeek');
-  const baseUrl = textField('baseUrl', t('settings.baseurl'), state.form.baseUrl, 'https://…/v1');
+  const label = textField('label', '名称', state.form.label, 'DeepSeek Chat');
+  const baseUrl = textField('baseUrl', t('settings.baseurl'), state.form.baseUrl, 'https://api.deepseek.com');
   const model = textField('model', t('settings.modelname'), state.form.model, 'deepseek-chat');
+  // 内置两个官方模型作为建议项：既便于选择，也允许自定义端点手填模型名
+  const modelOptions = el('datalist', { attrs: { id: 'pc-model-options' } });
+  for (const id of ['deepseek-chat', 'deepseek-reasoner']) {
+    modelOptions.appendChild(el('option', { attrs: { value: id } }));
+  }
+  model.input.setAttribute('list', 'pc-model-options');
   const apiKey = textField(
     'apiKey',
     t('settings.apikey'),
@@ -123,6 +133,7 @@ export function createSettingsView(
     label.wrap,
     baseUrl.wrap,
     model.wrap,
+    modelOptions,
     apiKey.wrap,
     ctx.wrap,
     enabled.wrap,

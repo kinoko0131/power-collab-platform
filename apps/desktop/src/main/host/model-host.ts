@@ -75,17 +75,36 @@ export interface ModelHost {
   list(): Promise<ModelListResult>;
 }
 
-const BUILTIN_ENDPOINT: EndpointConfig = {
-  id: 'deepseek',
-  provider: 'deepseek',
-  label: 'DeepSeek 官方',
-  baseUrl: 'https://api.deepseek.com/v1',
-  model: 'deepseek-chat',
-  keyRef: 'model.deepseek.api_key',
-  authStyle: 'bearer',
-  enabled: true,
-  maxOutputTokens: 8_192,
-};
+/**
+ * 内置 DeepSeek 官方端点（OpenAI 兼容协议）：
+ * - 两个可选模型共享同一把 Key（用户只需填一次，secretId 落在 `deepseek`）；
+ * - baseUrl 取官方推荐值 `https://api.deepseek.com`，provider 只拼 `/chat/completions`；
+ * - 用户设置记录若使用同 id 则覆盖内置项（自定义 baseUrl 时以记录为准）。
+ */
+const BUILTIN_ENDPOINTS: readonly EndpointConfig[] = [
+  {
+    id: 'deepseek',
+    provider: 'deepseek',
+    label: 'DeepSeek Chat',
+    baseUrl: 'https://api.deepseek.com',
+    model: 'deepseek-chat',
+    keyRef: 'safeStorage://powercollab/api-key.deepseek',
+    authStyle: 'bearer',
+    enabled: true,
+    maxOutputTokens: 8_192,
+  },
+  {
+    id: 'deepseek-reasoner',
+    provider: 'deepseek',
+    label: 'DeepSeek Reasoner',
+    baseUrl: 'https://api.deepseek.com',
+    model: 'deepseek-reasoner',
+    keyRef: 'safeStorage://powercollab/api-key.deepseek',
+    authStyle: 'bearer',
+    enabled: true,
+    maxOutputTokens: 8_192,
+  },
+];
 
 const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
 
@@ -117,6 +136,9 @@ function gatewayFailure(error: unknown, traceId: string, modelId: string): never
         modelId,
         reason: error.code,
         retryableHint: error.retryableHint,
+        // partial/已收增量要带给渲染层，避免断流后重发造成重复输出（spec/14 §4.4）
+        partial: error.partial,
+        receivedDeltas: error.receivedDeltas,
       });
     }
   }
@@ -159,8 +181,11 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
       records = []; // 设置仓库不可读时退回内置项，避免打开应用就不可用
     }
     const enabled = records.filter((record) => record.enabled).map(toEndpoint);
-    const hasBuiltin = enabled.some((endpoint) => endpoint.id === BUILTIN_ENDPOINT.id);
-    const endpoints = hasBuiltin ? enabled : [BUILTIN_ENDPOINT, ...enabled];
+    // 内置项始终可用；同 id 的已存记录优先（允许用户改 baseUrl / 模型名）
+    const builtins = BUILTIN_ENDPOINTS.filter(
+      (builtin) => !enabled.some((endpoint) => endpoint.id === builtin.id),
+    );
+    const endpoints = [...builtins, ...enabled];
     let preferred: string | null = null;
     try {
       const preferences = await settings?.getPreferences?.();
@@ -168,7 +193,7 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
     } catch {
       preferred = null;
     }
-    const fallbackId = enabled[0]?.id ?? BUILTIN_ENDPOINT.id;
+    const fallbackId = enabled[0]?.id ?? BUILTIN_ENDPOINTS[0]?.id ?? 'deepseek';
     const preferredId =
       preferred !== null && endpoints.some((endpoint) => endpoint.id === preferred)
         ? preferred
