@@ -1,0 +1,22 @@
+{
+  "taskId": "M3-MDL",
+  "branch": "feat/m3-gateway-identity",
+  "pathsWrite": [
+    "packages/model-provider/**",
+    "packages/settings/**",
+    "packages/identity-client/**",
+    "services/identity/**",
+    "apps/desktop/src/main/services/model-gateway/**",
+    "apps/desktop/src/main/services/settings/**",
+    "fixtures/mock/**",
+    "reports/M3-MDL/**"
+  ],
+  "pathsRead": [
+    "docs/**",
+    "test/**",
+    "packages/contracts/**",
+    "vitest.config.ts"
+  ],
+  "leaseUntil": "2026-11-05T00:00:00Z",
+  "note": "r6 第六轮复核修复（B2）：补齐首字节 30s / 流空闲 60s 计时器（可注入）、断流改判 STREAM-STALLED、该码恢复登记并对齐契约；fixtures 属验收物料未改，期望更新见 contract-requests.md CR-11；origin/main 已前进到 15d8f20，本轮以 merge commit 7b1b301 合入（零冲突）后重采"
+}
