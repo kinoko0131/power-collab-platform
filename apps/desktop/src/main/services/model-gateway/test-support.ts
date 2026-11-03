@@ -121,14 +121,23 @@ export function fakeTransport(options: FakeTransportOptions = {}): FakeTransport
     calls,
     aborted: false,
     transport: {
-      async open(request, signal): Promise<{
+      async open(
+        request,
+        signal,
+      ): Promise<{
         status: number;
         headers: Record<string, string>;
         body: AsyncIterable<Uint8Array> | null;
         text(): Promise<string>;
       }> {
         calls.push(request);
-        signal.addEventListener('abort', () => { handle.aborted = true; }, { once: true });
+        signal.addEventListener(
+          'abort',
+          () => {
+            handle.aborted = true;
+          },
+          { once: true },
+        );
         if (options.fail !== undefined) throw options.fail;
         const status = options.status ?? 200;
         const bodyText = options.bodyText ?? '';
