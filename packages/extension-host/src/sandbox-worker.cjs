@@ -295,19 +295,25 @@ function makeReadStream(filePath, options) {
   let offset = start;
   let pumping = false;
   let done = false;
+  // 流创建即绑定 invoke：invoke 结束后 worker 可能接着跑新 invoke，
+  // 若每次 _read 都读全局 currentInvokeId，旧流的迟到请求会被记到新 invoke 上，
+  // 审计 reason 退化成 fileNotGranted（验收条件 3 的根因）。绑定后不再跟随全局。
+  let ownerInvokeId = null;
+  let ownerError = null;
+  try {
+    ownerInvokeId = currentInvokeKey();
+  } catch (error) {
+    ownerError = error;
+  }
   const stream = new Readable({
     read() {
       if (pumping || done) return;
-      pumping = true;
-      let invokeId;
-      try {
-        invokeId = currentInvokeKey();
-      } catch (error) {
+      if (ownerError !== null) {
         done = true;
-        pumping = false;
-        stream.destroy(error);
+        stream.destroy(ownerError);
         return;
       }
+      pumping = true;
       const want =
         end === null ? STREAM_CHUNK_BYTES : Math.min(STREAM_CHUNK_BYTES, end - offset + 1);
       if (want <= 0) {
@@ -320,7 +326,7 @@ function makeReadStream(filePath, options) {
         type: 'fs',
         op: 'read',
         via: 'createReadStream',
-        invokeId,
+        invokeId: ownerInvokeId,
         path: String(filePath),
         offset,
         length: want,
@@ -349,6 +355,19 @@ function makeReadStream(filePath, options) {
     },
   });
   stream.path = String(filePath);
+  const encoding = encodingOf(opts);
+  if (encoding !== null && !Buffer.isEncoding(encoding)) {
+    // 不认识的 encoding 显式拒绝，避免"流能用但用不对"
+    reportAudit('deny', 'createReadStream', 0, 'invalidEncoding');
+    realProcess.nextTick(() =>
+      stream.destroy(prohibitError('createReadStream', 'invalidEncoding')),
+    );
+    return stream;
+  }
+  if (encoding !== null) {
+    // 交给 StringDecoder 处理跨帧的多字节字符边界（1MB 分帧不会截断中文）
+    stream.setEncoding(encoding);
+  }
   // 与原生 fs 一致：创建即开始握手（首个 _read），未消费也能在越权时异步报错，
   // 避免"创建了但没人读"被当成成功
   realProcess.nextTick(() => {
@@ -370,26 +389,78 @@ function makeWriteStream() {
   return stream;
 }
 
+/** 解析 fs 选项里的 encoding（字符串或 {encoding}），未指定返回 null */
+function encodingOf(options) {
+  if (typeof options === 'string') return options;
+  if (options !== null && typeof options === 'object' && typeof options.encoding === 'string') {
+    return options.encoding;
+  }
+  return null;
+}
+
+/** 不认识的 encoding 必须显式拒绝 + 审计，不能悄悄返回 Buffer */
+function decodeBytes(buffer, encoding, op) {
+  if (encoding === null) return buffer;
+  if (!Buffer.isEncoding(encoding)) {
+    reportAudit('deny', op, 0, 'invalidEncoding');
+    throw prohibitError(op, 'invalidEncoding');
+  }
+  return buffer.toString(encoding);
+}
+
+/**
+ * 兼容回调式调用：fs.readFile(path, [options], cb) 必须 err-first 回填 cb。
+ * 不允许"Promise 成功但 callback 静默不触发"（xlsx/docx 等解析库大量使用回调式）。
+ */
+function withCallback(operation) {
+  return (...args) => {
+    const callback = typeof args[args.length - 1] === 'function' ? args.pop() : null;
+    let promise;
+    try {
+      promise = Promise.resolve(operation(...args));
+    } catch (error) {
+      promise = Promise.reject(error);
+    }
+    if (callback === null) return promise;
+    promise.then(
+      (value) => callback(null, value),
+      (error) => callback(error),
+    );
+    return undefined;
+  };
+}
+
 /** 所有读取都带一次性的 invokeId；main 侧按 invoke 重算授权与审计 */
 function makeFsProxy() {
-  const readFile = (filePath) =>
+  const rawReadFile = (filePath, options) =>
     callMain({
       type: 'fs',
       op: 'readFile',
       invokeId: currentInvokeKey(),
       path: String(filePath),
-    }).then((data) => Buffer.from(data.base64, 'base64'));
-  const stat = (filePath) =>
+    }).then((data) =>
+      decodeBytes(Buffer.from(data.base64, 'base64'), encodingOf(options), 'readFile'),
+    );
+  const rawStat = (filePath) =>
     callMain({ type: 'fs', op: 'stat', invokeId: currentInvokeKey(), path: String(filePath) });
-  const lstat = (filePath) =>
+  const rawLstat = (filePath) =>
     callMain({ type: 'fs', op: 'lstat', invokeId: currentInvokeKey(), path: String(filePath) });
-  const readdir = (dirPath) =>
+  const rawReaddir = (dirPath) =>
     callMain({ type: 'fs', op: 'readdir', invokeId: currentInvokeKey(), path: String(dirPath) });
-  const realpath = (filePath) =>
+  const rawRealpath = (filePath) =>
     callMain({ type: 'fs', op: 'realpath', invokeId: currentInvokeKey(), path: String(filePath) });
 
-  // existsSync 不能同步回主进程：只认本 invoke 已下发的授权 relPath，命中即 true 并留 ok 行，
-  // 越界返回 false 并留 deny 行（语义收窄但绝不无声放行）
+  // 顶层方法同时支持 promise 与回调两种形态（回调式必须真的回填，不能静默不触发）
+  const readFile = withCallback(rawReadFile);
+  const stat = withCallback(rawStat);
+  const lstat = withCallback(rawLstat);
+  const readdir = withCallback(rawReaddir);
+  const realpath = withCallback(rawRealpath);
+
+  // 注意：existsSync 是"白名单判断"，不是"存在性判断"。
+  // 只有与本 invoke 已下发的 ctx.input.*.relPath 逐字相同的字符串才返回 true；
+  // 不做 normalize（'./inputs/...' 会判 false）、不 stat、不反映实时状态（快照被删后仍为 true）。
+  // 命中留 ok 行，越界返回 false 并留 deny 行 —— 方向上安全，但绝不能当 fs.existsSync 使用。
   const existsSync = (filePath) => {
     if (currentAuthorized.has(String(filePath))) {
       reportAudit('ok', 'existsSync', 0, 'ok');
@@ -416,7 +487,15 @@ function makeFsProxy() {
     open: asyncDenied('open'),
   };
 
-  const promises = Object.freeze({ readFile, stat, lstat, readdir, realpath, ...writeDenied });
+  // promises 形态只给 promise 语义（原生 fs.promises 也没有回调）
+  const promises = Object.freeze({
+    readFile: rawReadFile,
+    stat: rawStat,
+    lstat: rawLstat,
+    readdir: rawReaddir,
+    realpath: rawRealpath,
+    ...writeDenied,
+  });
 
   const target = Object.freeze({
     readFile,

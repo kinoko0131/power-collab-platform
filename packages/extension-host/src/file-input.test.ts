@@ -23,6 +23,8 @@ const { createHash } = require('node:crypto');
 const { Readable } = require('node:stream');
 let abandoned = null;
 let abandonedStream = null;
+let held = null;
+let heldStream = null;
 module.exports = async function (ctx) {
   const file = ctx.input.file;
   switch (ctx.commandId) {
@@ -135,6 +137,73 @@ module.exports = async function (ctx) {
         inScope: file === undefined ? null : require('fs').existsSync(file.relPath),
       };
     }
+    case 'read-callback': {
+      // 回调式 fs.readFile(path, cb)：1.5s 内 cb 必须真被调用，且 err-first 语义正确
+      let called = 0;
+      let errCode = null;
+      let bytes = 0;
+      let sha256 = null;
+      let returned = 'value';
+      await new Promise((resolve) => {
+        const ret = require('fs').readFile(file.relPath, (error, data) => {
+          called += 1;
+          if (error !== null && error !== undefined) {
+            errCode = error.code ?? 'unknown';
+            resolve();
+            return;
+          }
+          bytes = data.byteLength;
+          sha256 = createHash('sha256').update(data).digest('hex');
+          resolve();
+        });
+        if (ret === undefined) returned = 'undefined';
+        setTimeout(resolve, 1500);
+      });
+      return { called, errCode, bytes, sha256, returned };
+    }
+    case 'stream-utf8': {
+      // encoding 必须真实生效：'data' 帧应为字符串，且跨 1MB 边界的多字节字符不得截断
+      const stream = require('fs').createReadStream(file.relPath, { encoding: 'utf8' });
+      const chunks = [];
+      const types = [];
+      await new Promise((resolve, reject) => {
+        stream.on('data', (chunk) => {
+          types.push(typeof chunk);
+          chunks.push(chunk);
+        });
+        stream.on('error', reject);
+        stream.on('end', resolve);
+      });
+      const text = chunks.map((chunk) => String(chunk)).join('');
+      return {
+        types,
+        bytes: Buffer.byteLength(text, 'utf8'),
+        sha256: createHash('sha256').update(text).digest('hex'),
+      };
+    }
+    case 'stream-hold': {
+      // 保持流存活：本 invoke 返回后 150ms 再开始读，此时 worker 已在跑下一个 invoke
+      const stream = require('fs').createReadStream(file.relPath);
+      heldStream = stream;
+      held = { code: null, message: '', readStarted: false };
+      stream.on('error', (error) => {
+        held = { code: error.code ?? null, message: error.message, readStarted: true };
+      });
+      setTimeout(() => {
+        if (heldStream === null || stream.destroyed) return;
+        held.readStarted = true;
+        stream.on('data', () => undefined);
+        stream.resume();
+      }, 150);
+      return { started: true };
+    }
+    case 'stream-hold-status': {
+      return { held };
+    }
+    case 'sleep-hold': {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return { slept: true };
+    }
     default:
       return { ok: true };
   }
@@ -162,6 +231,11 @@ const MANIFEST = {
     'stream-no-await',
     'write-no-await',
     'exists-out',
+    'read-callback',
+    'stream-utf8',
+    'stream-hold',
+    'stream-hold-status',
+    'sleep-hold',
     'noop',
   ].map((id) => ({
     id,
@@ -516,6 +590,104 @@ describe('代理面与审计面一致性（同步 API / 流式读取）', () => 
       reason: 'fileNotGranted',
     });
     expect(rows[1]?.details).toMatchObject({ op: 'existsSync', bytes: 0, reason: 'ok' });
+  });
+
+  it('⑦ 回调式 fs.readFile(path, cb)：cb 在 1.5s 内真被调用，err-first 回填且返回 undefined', async () => {
+    const payload = makePayload(700);
+    const filePath = path.join(allowedRoot, 'callback.bin');
+    await writeFile(filePath, payload);
+    const result = await host.invoke({
+      packageId: PACKAGE_ID,
+      commandId: 'read-callback',
+      files: { file: filePath },
+    });
+    const probe = result.result as {
+      called: number;
+      errCode: string | null;
+      bytes: number;
+      sha256: string | null;
+      returned: string;
+    };
+    // 不允许"Promise 成功 + callback 静默不触发"
+    expect(probe.called).toBe(1);
+    expect(probe.errCode).toBeNull();
+    expect(probe.bytes).toBe(payload.byteLength);
+    expect(probe.sha256).toBe(createHash('sha256').update(payload).digest('hex'));
+    // 回调式调用的返回值为 undefined（与原生 fs 一致）
+    expect(probe.returned).toBe('undefined');
+    const okRows = auditEvents.filter(
+      (event) => event.action === 'market.file.read' && event.result === 'ok',
+    );
+    expect(okRows).toHaveLength(1);
+    expect(okRows[0]?.details).toMatchObject({ op: 'readFile', reason: 'ok' });
+  });
+
+  it('⑧ createReadStream({encoding:"utf8"})：帧为字符串，跨 1MB 边界的多字节字符不被截断', async () => {
+    // 第 1MB 帧末尾正好切开一个三字节汉字（1048575..1048577）
+    const prefix = 'a'.repeat(1024 * 1024 - 1);
+    const text = prefix + '中文测试'.repeat(80);
+    const filePath = path.join(allowedRoot, 'utf8.bin');
+    await writeFile(filePath, text, 'utf8');
+    const result = await host.invoke({
+      packageId: PACKAGE_ID,
+      commandId: 'stream-utf8',
+      files: { file: filePath },
+    });
+    const probe = result.result as { types: string[]; bytes: number; sha256: string };
+    // encoding 被忽略时会拿到 Buffer（typeof === 'object'）
+    expect(probe.types.every((type) => type === 'string')).toBe(true);
+    expect(probe.types.length).toBe(2);
+    expect(probe.bytes).toBe(Buffer.byteLength(text, 'utf8'));
+    expect(probe.sha256).toBe(createHash('sha256').update(text, 'utf8').digest('hex'));
+  });
+
+  it('⑨ 流跨 invoke 的迟到读：reason 必须是 invokeRevoked，不得落 fileNotGranted', async () => {
+    await writeFile(path.join(allowedRoot, 'hold.bin'), makePayload(2 * 1024 * 1024));
+    const first = await host.invoke({
+      packageId: PACKAGE_ID,
+      commandId: 'stream-hold',
+      files: { file: path.join(allowedRoot, 'hold.bin') },
+    });
+    expect((first.result as { started: boolean }).started).toBe(true);
+    // 新 invoke 占住 worker：旧流 150ms 后的读请求会落在新 invoke 运行期间
+    await host.invoke({ packageId: PACKAGE_ID, commandId: 'sleep-hold' });
+
+    let held: { code: string | null; message: string; readStarted: boolean } | null = null;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const probe = await host.invoke({ packageId: PACKAGE_ID, commandId: 'stream-hold-status' });
+      const current = (
+        probe.result as {
+          held: { code: string | null; message: string; readStarted: boolean } | null;
+        }
+      ).held;
+      if (current !== null && current.code !== null) {
+        held = current;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(held?.code).toBe(EXTENSION_HOST_ERROR.HOST_START_REJECTED);
+
+    const streamDenies = auditEvents.filter((event) => {
+      const details = event.details as { op?: string } | undefined;
+      return (
+        event.action === 'market.file.read' &&
+        event.result === 'deny' &&
+        details?.op === 'createReadStream'
+      );
+    });
+    // 归因根因：旧实现把迟到请求借给新 invoke，reason 退化成 fileNotGranted
+    expect(
+      streamDenies.some(
+        (event) => (event.details as { reason?: string }).reason === 'invokeRevoked',
+      ),
+    ).toBe(true);
+    expect(
+      streamDenies.every(
+        (event) => (event.details as { reason?: string }).reason === 'invokeRevoked',
+      ),
+    ).toBe(true);
+    expect(streamDenies.some((event) => event.invokeId === first.invokeId)).toBe(true);
   });
 
   it('⑥ 未 await 的代理调用不得返回 ok：越权流 / 写操作都以 invoke 失败收场', async () => {

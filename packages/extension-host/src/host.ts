@@ -215,6 +215,11 @@ export class ExtensionHost {
   private readonly workers = new Map<string, SandboxWorker>();
   /** invokeId → 本次调用登记的授权集合；invoke 结束即删除（AC-17 前提） */
   private readonly inputAuthorizations = new Map<string, Map<string, InputAuthorization>>();
+  /**
+   * 已结束的 invoke：worker 若仍拿着旧 invokeId 发起读取，审计必须记 invokeRevoked，
+   * 不能因为授权集合已清空而退化成 fileNotGranted（否则会被误读成"路径越权"）
+   */
+  private readonly revokedInvokes = new Set<string>();
   private disposePromise: Promise<void> | undefined;
 
   constructor(options: ExtensionHostOptions) {
@@ -559,6 +564,12 @@ export class ExtensionHost {
   /** invoke 结束（成功/失败/超时）统一撤销授权并清空 inputs/<invokeId> */
   private async cleanupInputs(target: InstalledPlugin, invokeId: string): Promise<void> {
     this.inputAuthorizations.delete(invokeId);
+    // 记住已撤销的 invokeId（有界，仅用于审计归因）
+    this.revokedInvokes.add(invokeId);
+    if (this.revokedInvokes.size > 64) {
+      const oldest = this.revokedInvokes.values().next().value;
+      if (oldest !== undefined) this.revokedInvokes.delete(oldest);
+    }
     await rm(this.inputsDirOf(target, invokeId), { recursive: true, force: true }).catch(
       () => undefined,
     );
@@ -972,6 +983,28 @@ export class ExtensionHost {
     op: string,
     message: Record<string, unknown>,
   ): Promise<Buffer> {
+    // 归因优先：invoke 已结束（授权撤销）时 reason 必须是 invokeRevoked，
+    // 不能落到 fileNotGranted —— 否则复查会把"授权已过期"误读成"路径越权"。
+    // 该判定必须前置于授权集合匹配，覆盖流存活到 invoke 结束后的迟到读请求。（@sam）
+    const requestInvokeId =
+      typeof message['invokeId'] === 'string' && message['invokeId'].length > 0
+        ? message['invokeId']
+        : active.invokeId;
+    if (this.revokedInvokes.has(requestInvokeId)) {
+      await this.audit({
+        action: 'market.file.read',
+        result: 'deny',
+        packageId: active.target.packageId,
+        version: active.target.version,
+        invokeId: requestInvokeId,
+        details: { op, bytes: 0, reason: 'invokeRevoked' },
+      });
+      throw new ExtensionHostError(
+        EXTENSION_HOST_ERROR.HOST_START_REJECTED,
+        '调用已结束，文件授权已撤销',
+      );
+    }
+
     const relPath = normalizeInputRelPath(rawPath);
     const entry =
       relPath === null ? undefined : this.inputAuthorizations.get(active.invokeId)?.get(relPath);
