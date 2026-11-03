@@ -50,7 +50,7 @@ node scripts/market-content/pack.mjs dist/market-content/pc.skill.official-doc.d
 - 打包产物默认落 `dist/market-content/<id>/`（`dist/` 已在 `.gitignore`），含 `manifest.json` 与 `signature.json`。索引同样只写 `dist/`，不写 `docs/`，避免校验产物混入版本库。
 - 算序见 spec/24 §2.5.2：`integrity.hash` = 内容文件（排除 `manifest.json` / `signature.json`）；`digest` = 除 `signature.json` 外全部文件（含 `manifest.json`）。派生文件在 integrity 之前生成，因此同样进入两段哈希。
 - 值格式（同一节）：`integrity.hash` 是**裸 64 位 hex**（无 `sha256:` 前缀），`signature.digest` 是 `sha256:<hex>`。验签遇到带前缀的 `integrity.hash` 会直接报错，不会静默通过。
-- `signature.json` 含 `schemaVersion` / `algorithm` / `keyId` / `digest` / `manifestHash` / `signedAt` / `signature`。签名对象是**规范化 JSON 载荷**（上列前六项，键字典序、无空白、末尾一个 `\n`），不是 `digest` 原串；`manifestHash = sha256:<hex>` 取 manifest 原始字节。
+- `signature.json` 含 `schemaVersion` / `algorithm` / `keyId` / `digest` / `manifestHash` / `signedAt` / `signature`（字段集是闭集，不增删）。签名对象是**规范化 JSON 载荷**（上列前六项的**声明值**，键字典序、无空白、末尾一个 `\n`），不是 `digest` 原串；`manifestHash = sha256:<hex>` 取 manifest 原始字节。验签先用声明值重建载荷，通过后再拿实算 `digest` / `manifestHash` 与声明值比对，不符报 `INTEGRITY_MISMATCH`——签名只证明「声明字段被签过」，内容是否被改由比对负责。
 - 对已打包目录加 `--verify` 只验签、不重打包；输入若已是包却未加 `--verify`，直接报错退出。
 
 ## 信任边界
@@ -65,6 +65,6 @@ node scripts/market-content/pack.mjs dist/market-content/pc.skill.official-doc.d
 node --test scripts/market-content/pack.test.mjs
 ```
 
-6 条用例全部现场构造最小包（不依赖 `v1/` 下的 26 条资产）：打包→验签通过；改内容一行→integrity / digest / Ed25519 三段独立报错；派生 `variables.json` 与 `template.yaml` 不一致→PKG-003；打包器不写 `fixtures/`（`git status -- fixtures` 为空）；无 `--trust-ring` 且无 `--self-trust`→退出码非 0；`integrity.hash` 带前缀→明确报错。
+7 条用例全部现场构造最小包（不依赖 `v1/` 下的 26 条资产）：① 打包→验签通过；② 改内容一行→`integrity.hash` + `signature.digest` 两段 `INTEGRITY_MISMATCH`，**Ed25519 仍 PASS**（签名只对声明值负责）；③ 派生 `variables.json` 与 `template.yaml` 不一致→PKG-003；④ 打包器不写 `fixtures/`（`git status -- fixtures` 为空）；⑤ 无 `--trust-ring` 且无 `--self-trust`→退出码非 0；⑥ `integrity.hash` 带前缀→明确报错；⑦ 篡改 `signature.json` 的 `digest` 但不重签→Ed25519 失败（证明声明值确在签名保护内）。
 
 校验覆盖：id 规则、`id === packageId`、必填字段与 kind、许可键、运行态字段、frontmatter、验收用例、单文件 ≤ 800 行。id 的类型段只允许 `plugin` / `skill` / `template`（`pc.ppt.*` 非法，PPT 类资产应写 `pc.skill.ppt.*`）。

@@ -335,6 +335,18 @@ function sameJson(left, right) {
   return canonicalJson(left) === canonicalJson(right);
 }
 
+/** signature.json 的字段集是闭集；签名载荷按此顺序取**声明值** */
+const SIGNATURE_FIELDS = ['schemaVersion', 'algorithm', 'keyId', 'digest', 'manifestHash', 'signedAt'];
+
+/** 签名载荷：只取 signature.json 里声明的字段，缺失的键按规范省略，绝不用实算值顶替 */
+function signaturePayloadFields(signature) {
+  const fields = {};
+  for (const key of SIGNATURE_FIELDS) {
+    if (signature[key] !== undefined) fields[key] = signature[key];
+  }
+  return fields;
+}
+
 /** variables.json 是 template.yaml.variables 的机器可读副本，字段原样照搬，不新增 */
 function buildVariables(meta, file) {
   const variables = meta?.['variables'];
@@ -489,24 +501,36 @@ function verifyPackage(packageDir, trust) {
   const notes = [];
   const integrity = digestOf(packageDir, contentFiles(packageDir)).slice('sha256:'.length);
   const digest = digestOf(packageDir, listFiles(packageDir));
+  const manifestHash = `sha256:${createHash('sha256').update(manifestRaw).digest('hex')}`;
+  // 先验签：载荷只取 signature.json 声明的字段（缺失即省略，绝不以实算值顶替）。
+  // 签名证明「这些声明值被签过」，不证明「内容与声明一致」——后者由下面的比对负责。
+  const publicPem = trust.ring[signature.keyId];
+  let signatureOk = false;
+  if (typeof publicPem !== 'string') {
+    notes.push(`信任环缺少 keyId=${signature.keyId}`);
+  } else {
+    const payload = `${canonicalJson(signaturePayloadFields(signature))}\n`;
+    signatureOk = verify(null, Buffer.from(payload, 'utf8'), createPublicKey(publicPem), Buffer.from(String(signature.signature ?? ''), 'base64'));
+    if (!signatureOk) notes.push('Ed25519 验签失败');
+  }
+  // 再比对声明值与实算值：Ed25519 通过不代表内容没被改
   const declared = String(manifest.integrity?.hash ?? '');
   if (declared.startsWith('sha256:')) {
     notes.push('integrity.hash 不得带前缀，见 spec/24 §2.5.2');
   } else if (!HASH_RE.test(declared)) {
     notes.push(`manifest.integrity.hash 形态非法：${declared}`);
   } else if (declared !== integrity) {
-    notes.push(`integrity.hash=${declared} != ${integrity}`);
+    notes.push(`INTEGRITY_MISMATCH integrity.hash=${declared} != ${integrity}`);
   }
-  const manifestHash = `sha256:${createHash('sha256').update(manifestRaw).digest('hex')}`;
   for (const field of MANIFEST_REQUIRED) {
     if (manifest[field] === undefined) notes.push(`manifest 缺必填字段 ${field}`);
   }
   if (manifest.integrity?.algorithm !== 'sha256') notes.push(`integrity.algorithm=${manifest.integrity?.algorithm} 应为 "sha256"`);
   if (!['skill', 'template'].includes(manifest.kind)) notes.push(`kind=${manifest.kind} 不在 skill/template`);
   if (signature.schemaVersion !== 1) notes.push(`signature.schemaVersion=${signature.schemaVersion} 应为 1`);
-  if (signature.digest !== digest) notes.push(`signature.digest=${signature.digest} != ${digest}`);
+  if (signature.digest !== digest) notes.push(`INTEGRITY_MISMATCH signature.digest=${signature.digest} != ${digest}`);
   if (!DIGEST_RE.test(String(signature.digest))) notes.push(`signature.digest 格式非法：${signature.digest}`);
-  if (signature.manifestHash !== manifestHash) notes.push(`signature.manifestHash=${signature.manifestHash} != ${manifestHash}`);
+  if (signature.manifestHash !== manifestHash) notes.push(`INTEGRITY_MISMATCH signature.manifestHash=${signature.manifestHash} != ${manifestHash}`);
   if (signature.algorithm !== 'ed25519') notes.push(`signature.algorithm=${signature.algorithm}`);
   if (typeof signature.signedAt !== 'string' || Number.isNaN(Date.parse(signature.signedAt))) {
     notes.push('signature.signedAt 缺失或不是 ISO-8601');
@@ -540,25 +564,7 @@ function verifyPackage(packageDir, trust) {
       }
     }
   }
-  const publicPem = trust.ring[signature.keyId];
-  if (typeof publicPem !== 'string') {
-    notes.push(`信任环缺少 keyId=${signature.keyId}`);
-  } else {
-    // 签名对象是规范化 JSON 载荷（键字典序、无空白、末尾换行），不是 digest 原串。
-    // 载荷用**实算值**而不是 signature.json 里的声明值：内容被改动时，即使声明值仍自洽，
-    // Ed25519 也必须独立失败（三段哈希/签名各自独立报错，不互相掩盖）。
-    const payload = `${canonicalJson({
-      schemaVersion: signature.schemaVersion,
-      algorithm: signature.algorithm,
-      keyId: signature.keyId,
-      digest,
-      manifestHash,
-      signedAt: signature.signedAt,
-    })}\n`;
-    const ok = verify(null, Buffer.from(payload, 'utf8'), createPublicKey(publicPem), Buffer.from(signature.signature, 'base64'));
-    if (!ok) notes.push('Ed25519 验签失败');
-  }
-  return { integrity, digest, files: listFiles(packageDir).length, notes };
+  return { integrity, digest, signatureOk, files: listFiles(packageDir).length, notes };
 }
 
 function parseArgs(argv) {
@@ -606,9 +612,12 @@ function main() {
     const result = verifyPackage(assetDir, trust);
     if (result.notes.length > 0) {
       process.stdout.write(`VERIFY ${manifest['id']} FAIL ${result.notes.join('；')}\n`);
+      process.stdout.write(`     signature=ed25519 ${result.signatureOk ? 'PASS' : 'FAIL'}\n`);
       process.exit(1);
     }
-    process.stdout.write(`VERIFY ${manifest['id']} PASS files=${result.files} digest=${result.digest}\n`);
+    process.stdout.write(
+      `VERIFY ${manifest['id']} PASS files=${result.files} digest=${result.digest} signature=ed25519 PASS\n`,
+    );
     return;
   }
 
@@ -679,9 +688,12 @@ function main() {
     const result = verifyPackage(outDir, trust);
     if (result.notes.length > 0) {
       process.stdout.write(`VERIFY ${item['id']} FAIL ${result.notes.join('；')}\n`);
+      process.stdout.write(`     signature=ed25519 ${result.signatureOk ? 'PASS' : 'FAIL'}\n`);
       process.exit(1);
     }
-    process.stdout.write(`VERIFY ${item['id']} PASS files=${result.files} digest=${result.digest}\n`);
+    process.stdout.write(
+      `VERIFY ${item['id']} PASS files=${result.files} digest=${result.digest} signature=ed25519 PASS\n`,
+    );
   }
 }
 

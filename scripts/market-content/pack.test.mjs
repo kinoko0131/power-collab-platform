@@ -3,13 +3,14 @@
  *
  * 作者：Sam（@sam）
  *
- * 覆盖验收方要求的 6 条：
+ * 覆盖验收方要求的 7 条：
  *   1. 打包 → 验签通过；
- *   2. 改内容一行 → integrity / digest / Ed25519 三段独立报错；
+ *   2. 改内容一行 → integrity.hash / signature.digest 两段报错，Ed25519 仍 PASS；
  *   3. 派生 variables.json 与 template.yaml 不一致 → PKG-003；
  *   4. 打包器不写 fixtures/（git status -- fixtures 为空）；
  *   5. 无 --trust-ring 且无 --self-trust → 非 0 退出；
- *   6. integrity.hash 带前缀 → 明确报错。
+ *   6. integrity.hash 带前缀 → 明确报错；
+ *   7. 篡改 signature.json 的 digest 但不重签 → Ed25519 失败。
  *
  * 夹具全部现场构造最小包，不依赖 docs/market-content 下的 26 条资产。
  */
@@ -110,7 +111,7 @@ test('1. 打包 → 验签通过', () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-test('2. 改内容一行 → 三段独立报错', () => {
+test('2. 改内容一行 → integrity.hash + digest 两段报错，Ed25519 仍 PASS', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-'));
   const asset = skillAsset(root);
   const out = path.join(root, 'out');
@@ -118,9 +119,13 @@ test('2. 改内容一行 → 三段独立报错', () => {
   writeFile(path.join(out, 'SKILL.md'), `${readFileSync(path.join(out, 'SKILL.md'), 'utf8')}\n篡改一行\n`);
   const result = run([out, '--verify', '--self-trust']);
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stdout, /integrity\.hash=/u);
-  assert.match(result.stdout, /signature\.digest=/u);
-  assert.match(result.stdout, /Ed25519 验签失败/u);
+  // 两段完整性比对失败：integrity.hash（内容段）与 signature.digest（整包段）
+  assert.match(result.stdout, /INTEGRITY_MISMATCH integrity\.hash=/u);
+  assert.match(result.stdout, /INTEGRITY_MISMATCH signature\.digest=/u);
+  // Ed25519 通过是正确语义：签名证明 signature.json 的声明字段被签过，
+  // 内容是否被改由「声明值与实算值比对」负责，不由签名负责
+  assert.match(result.stdout, /signature=ed25519 PASS/u);
+  assert.doesNotMatch(result.stdout, /Ed25519 验签失败/u);
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -171,5 +176,24 @@ test('6. integrity.hash 带前缀 → 明确报错', () => {
   const result = run([out, '--verify', '--self-trust']);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stdout, /integrity\.hash 不得带前缀，见 spec\/24 §2\.5\.2/u);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('7. 篡改 signature.json 的 digest 但不重签 → Ed25519 失败', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-'));
+  const asset = skillAsset(root);
+  const out = path.join(root, 'out');
+  assert.equal(run([asset, '--out', out, '--self-trust']).status, 0);
+  const signatureFile = path.join(out, 'signature.json');
+  const signature = JSON.parse(readFileSync(signatureFile, 'utf8'));
+  // 改成合法形态但错误的值：只动声明值、不重签，签名必须失效
+  signature.digest = `sha256:${'0'.repeat(64)}`;
+  writeFile(signatureFile, `${JSON.stringify(signature, null, 2)}\n`);
+  const result = run([out, '--verify', '--self-trust']);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  // 证明声明值确实在签名保护范围内
+  assert.match(result.stdout, /Ed25519 验签失败/u);
+  assert.match(result.stdout, /signature=ed25519 FAIL/u);
+  assert.match(result.stdout, /INTEGRITY_MISMATCH signature\.digest=/u);
   rmSync(root, { recursive: true, force: true });
 });
