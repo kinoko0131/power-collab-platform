@@ -31,8 +31,8 @@ module.exports = {
     output: 'release',
     buildResources: 'build',
   },
-  // dist 已由 esbuild 打成自包含产物，无需再收集 node_modules
-  files: ['dist/**/*', 'package.json'],
+  // dist 已由 esbuild 打成自包含产物：显式排除 node_modules，避免把第三方源码、测试文件与 devDependencies 带进安装包
+  files: ['dist/**/*', 'package.json', '!**/node_modules/**/*'],
   npmRebuild: false,
   mac,
   dmg: {
