@@ -61,12 +61,15 @@ export interface ResolvedIdentityDependency {
   };
 }
 
-/** 已打包应用忽略非 production 环境变量时的审计事件（fail-closed，不降级到 mock） */
+/** 环境/运行形态审计事件的码值（fail-closed，不降级到 mock） */
+export type DepEnvWarnCode = 'ASTER-DEP-ENV-IGNORED' | 'ASTER-DEP-PACKAGED-UNKNOWN';
+
+/** 环境/运行形态相关审计事件（fail-closed，不降级到 mock） */
 export interface DepEnvWarnEvent {
-  readonly code: 'ASTER-DEP-ENV-IGNORED';
+  readonly code: DepEnvWarnCode;
   readonly message: string;
   readonly envName: 'production';
-  readonly explicitEnv: string;
+  readonly explicitEnv?: string;
 }
 
 export interface ResolveIdentityOptions {
@@ -74,7 +77,7 @@ export interface ResolveIdentityOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /**
    * 运行形态：已打包（Electron `app.isPackaged`）恒按 production 解析。
-   * 未注入时读取 Electron 运行形态；不可判定时按未打包处理（单测/脚本场景）。
+   * 未注入时读取 Electron 运行形态；**不可判定一律按已打包处理（fail-closed）并记 warn**。
    */
   readonly isPackaged?: boolean;
   /** 审计出口；默认写 stderr（单行 JSON），生产应注入正式审计通道 */
@@ -146,13 +149,16 @@ export function resolveEnvName(explicitEnv: string | undefined, isPackaged: bool
   return isPackaged ? 'production' : (explicitEnv ?? 'development');
 }
 
-/** 读取 Electron 运行形态；非 Electron 环境（单测/脚本）视为未打包 */
-async function detectIsPackaged(): Promise<boolean> {
+/** 读取 Electron 运行形态；不可判定（模块缺失/mock 替身/app 未就绪）由调用方按 fail-closed 处理 */
+async function detectPackagedState(): Promise<{ known: boolean; packaged: boolean }> {
   try {
-    const electron = (await import('electron')) as unknown as { app?: { isPackaged?: boolean } };
-    return electron.app?.isPackaged === true;
+    const electron = (await import('electron')) as unknown as { app?: { isPackaged?: unknown } };
+    const value = electron.app?.isPackaged;
+    return typeof value === 'boolean'
+      ? { known: true, packaged: value }
+      : { known: false, packaged: false };
   } catch {
-    return false;
+    return { known: false, packaged: false };
   }
 }
 
@@ -259,23 +265,44 @@ export async function resolveIdentityDependency(
   options: ResolveIdentityOptions = {},
 ): Promise<ResolvedIdentityDependency> {
   const env = options.env ?? process.env;
-  const isPackaged = options.isPackaged ?? (await detectIsPackaged());
+  const warn = (event: DepEnvWarnEvent): void => {
+    if (options.onWarn === undefined) {
+      // 默认审计出口：stderr 单行 JSON（生产应注入正式审计通道）
+      process.stderr.write(`${JSON.stringify(event)}\n`);
+      return;
+    }
+    options.onWarn(event);
+  };
+
+  let isPackaged: boolean;
+  if (options.isPackaged === undefined) {
+    const detected = await detectPackagedState();
+    if (detected.known) {
+      isPackaged = detected.packaged;
+    } else {
+      // fail-closed：运行形态不可判定时按已打包（production）处理。
+      // 生产误判成 mock 会静默走假身份源；开发误判成 production 会立刻报错，可被立即发现。
+      isPackaged = true;
+      warn({
+        code: 'ASTER-DEP-PACKAGED-UNKNOWN',
+        message: '无法判定 app.isPackaged，按已打包（production）处理',
+        envName: 'production',
+      });
+    }
+  } else {
+    isPackaged = options.isPackaged;
+  }
+
   const explicitEnv = env['ASTER_ENV'];
   const envName = resolveEnvName(explicitEnv, isPackaged);
   if (isPackaged && explicitEnv !== undefined && explicitEnv !== 'production') {
     // 已打包但显式给了非 production：忽略并要求审计，不允许借机降级到 mock
-    const event: DepEnvWarnEvent = {
+    warn({
       code: 'ASTER-DEP-ENV-IGNORED',
       message: `已打包应用忽略 ASTER_ENV=${explicitEnv}，按 production 解析`,
       envName: 'production',
       explicitEnv,
-    };
-    if (options.onWarn === undefined) {
-      // 默认审计出口：stderr 单行 JSON（生产应注入正式审计通道）
-      process.stderr.write(`${JSON.stringify(event)}\n`);
-    } else {
-      options.onWarn(event);
-    }
+    });
   }
   const mode = await resolveMode(options, envName);
   const clock = options.clock ?? systemClock;

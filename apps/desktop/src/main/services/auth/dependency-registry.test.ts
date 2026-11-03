@@ -32,6 +32,7 @@ async function configManifest(mode: unknown): Promise<string> {
 describe('mode 解析优先级', () => {
   it('显式 mode > 环境变量 > 策略 > 设置 > 配置清单 > 清单默认 > 兜底', async () => {
     const explicit = await resolveIdentityDependency({
+      isPackaged: false,
       mode: 'real',
       env: { ...DEV, [MODE_ENV]: 'mock' },
       ...REAL_CREDS,
@@ -40,6 +41,7 @@ describe('mode 解析优先级', () => {
     expect(explicit.mode).toBe('real');
 
     const envWins = await resolveIdentityDependency({
+      isPackaged: false,
       env: { ...DEV, [MODE_ENV]: 'mock' },
       policyMode: 'real',
       ...REAL_CREDS,
@@ -48,6 +50,7 @@ describe('mode 解析优先级', () => {
     expect(envWins.mode).toBe('mock');
 
     const policyWins = await resolveIdentityDependency({
+      isPackaged: false,
       env: DEV,
       policyMode: 'real',
       settingsMode: 'mock',
@@ -57,6 +60,7 @@ describe('mode 解析优先级', () => {
     expect(policyWins.mode).toBe('real');
 
     const settingsWins = await resolveIdentityDependency({
+      isPackaged: false,
       env: DEV,
       settingsMode: 'mock',
       configManifestPath: await configManifest('real'),
@@ -66,6 +70,7 @@ describe('mode 解析优先级', () => {
     expect(settingsWins.mode).toBe('mock');
 
     const configWins = await resolveIdentityDependency({
+      isPackaged: false,
       env: DEV,
       configManifestPath: await configManifest('real'),
       manifestMode: 'mock',
@@ -75,6 +80,7 @@ describe('mode 解析优先级', () => {
     expect(configWins.mode).toBe('real');
 
     const manifestWins = await resolveIdentityDependency({
+      isPackaged: false,
       env: DEV,
       manifestMode: 'mock',
       defaultMode: 'real',
@@ -88,7 +94,12 @@ describe('mode 解析优先级', () => {
     expect(fallback.mode).toBe('real');
 
     // 显式 mock 时走仿真 profile
-    const mocked = await resolveIdentityDependency({ mode: 'mock', env: DEV, clock });
+    const mocked = await resolveIdentityDependency({
+      mode: 'mock',
+      isPackaged: false,
+      env: DEV,
+      clock,
+    });
     expect(mocked.mode).toBe('mock');
     expect(mocked.credentials.appKey).toBe('synthetic-dingtalk-v1-app-key');
     expect(mocked.profileId).toBe('dingtalk-v1');
@@ -98,6 +109,7 @@ describe('mode 解析优先级', () => {
 
   it('生产环境兜底 real；显式 mock 被拒绝', async () => {
     const prod = await resolveIdentityDependency({
+      isPackaged: false,
       env: { ASTER_ENV: 'production' },
       ...REAL_CREDS,
       clock,
@@ -136,6 +148,7 @@ describe('真实凭证', () => {
 
   it('显式凭证优先于环境变量，并影响指纹', async () => {
     const envCreds = await resolveIdentityDependency({
+      isPackaged: false,
       mode: 'real',
       env: {
         ...DEV,
@@ -147,6 +160,7 @@ describe('真实凭证', () => {
     expect(envCreds.credentials).toEqual({ appKey: 'env-app', appSecret: 'env-secret' });
 
     const optionCreds = await resolveIdentityDependency({
+      isPackaged: false,
       mode: 'real',
       env: {
         ...DEV,
@@ -167,6 +181,7 @@ describe('profile 解析', () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-fixtures-'));
     await expect(
       resolveIdentityDependency({
+        isPackaged: false,
         mode: 'mock',
         env: { ...DEV, ASTER_DEP_IDP_DINGTALK_PROFILE: 'missing-profile' },
         fixturesRoot: dir,
@@ -198,6 +213,7 @@ describe('config manifest modes 映射', () => {
   it('production 解析为 real，development 解析为 mock', async () => {
     const file = await writeFragment();
     const dev = await resolveIdentityDependency({
+      isPackaged: false,
       env: { ASTER_ENV: 'development' },
       configManifestPath: file,
       clock,
@@ -205,6 +221,7 @@ describe('config manifest modes 映射', () => {
     expect(dev.mode).toBe('mock');
 
     const prod = await resolveIdentityDependency({
+      isPackaged: false,
       env: { ASTER_ENV: 'production' },
       configManifestPath: file,
       ...REAL_CREDS,
@@ -218,6 +235,7 @@ describe('config manifest modes 映射', () => {
     const file = await writeFragment();
     await expect(
       resolveIdentityDependency({
+        isPackaged: false,
         env: { ASTER_ENV: 'production', [MODE_ENV]: 'mock' },
         configManifestPath: file,
         clock,
@@ -307,6 +325,27 @@ describe('运行形态决定环境（fail-closed）', () => {
     expect(resolved.profileId).toBe('dingtalk-v1');
   });
 
+  it('isPackaged 未注入且 Electron 不可用 → production + ASTER-DEP-PACKAGED-UNKNOWN，production+mock 仍抛错', async () => {
+    // 单测/脚本环境下 electron 的 app 对象不可用，触发「不可判定」分支
+    const warns: DepEnvWarnEvent[] = [];
+    const resolved = await resolveIdentityDependency({
+      env: {},
+      onWarn: (event) => warns.push(event),
+      ...REAL_CREDS,
+      clock,
+    });
+    expect(resolved.mode).toBe('real');
+    expect(warns).toHaveLength(1);
+    expect(warns[0]).toMatchObject({
+      code: 'ASTER-DEP-PACKAGED-UNKNOWN',
+      envName: 'production',
+    });
+
+    await expect(resolveIdentityDependency({ mode: 'mock', env: {}, clock })).rejects.toMatchObject(
+      { code: 'ASTER-DEP-MODE-ILLEGAL' },
+    );
+  });
+
   it('任何来源下 production + mock 均抛 ASTER-DEP-MODE-ILLEGAL', async () => {
     await expect(
       resolveIdentityDependency({ mode: 'mock', isPackaged: true, env: {}, clock }),
@@ -341,7 +380,12 @@ describe('DependencyRegistry.resolve', () => {
   });
 
   it('已知依赖透传解析结果', async () => {
-    const registry = new DependencyRegistry({ mode: 'mock', env: DEV, clock });
+    const registry = new DependencyRegistry({
+      mode: 'mock',
+      isPackaged: false,
+      env: DEV,
+      clock,
+    });
     const resolved = await registry.resolve('idp.dingtalk');
     expect(resolved.depId).toBe('idp.dingtalk');
     expect(resolved.mode).toBe('mock');

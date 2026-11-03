@@ -191,6 +191,7 @@ describe('真实模式等价性', () => {
     try {
       const real = await resolveIdentityDependency(await realEndpointsFor(server.origin));
       const mock = await resolveIdentityDependency({
+        isPackaged: false,
         mode: 'mock',
         env: { ASTER_ENV: 'development' },
         clock,
@@ -214,6 +215,7 @@ describe('真实模式等价性', () => {
     try {
       const real = await resolveIdentityDependency(await realEndpointsFor(server.origin));
       const mock = await resolveIdentityDependency({
+        isPackaged: false,
         mode: 'mock',
         env: { ASTER_ENV: 'development' },
         clock,

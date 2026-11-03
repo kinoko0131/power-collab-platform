@@ -113,6 +113,7 @@ async function createHarness(
     clock,
   });
   const base = await resolveIdentityDependency({
+    isPackaged: false,
     mode: 'mock',
     env: { ASTER_ENV: 'development' },
     clock,

@@ -24,6 +24,7 @@ async function makeHarness(faultIds: readonly string[] = []): Promise<{
 }> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'aster-org-'));
   const dependency = await resolveIdentityDependency({
+    isPackaged: false,
     mode: 'mock',
     env: { ASTER_ENV: 'development' },
     clock,
@@ -89,6 +90,7 @@ describe('全量同步', () => {
 
   it('部门重复/自引用与层级超限 → ORG-3003', async () => {
     const dependency = await resolveIdentityDependency({
+      isPackaged: false,
       mode: 'mock',
       env: { ASTER_ENV: 'development' },
       clock,
@@ -148,6 +150,7 @@ describe('全量同步', () => {
 
   it('成员分页按 cursor 推进并去重', async () => {
     const dependency = await resolveIdentityDependency({
+      isPackaged: false,
       mode: 'mock',
       env: { ASTER_ENV: 'development' },
       clock,
@@ -210,6 +213,7 @@ describe('增量同步', () => {
     const store = createJsonOrgStore({ dir: harness.dir });
     await store.save(seeded);
     const faulted = await resolveIdentityDependency({
+      isPackaged: false,
       mode: 'mock',
       env: { ASTER_ENV: 'development' },
       clock,
