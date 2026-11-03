@@ -139,6 +139,7 @@ async function start(): Promise<void> {
       ]);
 
   let authHost: Awaited<ReturnType<typeof assembleAuth>>['host'] | undefined;
+  let taskGate: Awaited<ReturnType<typeof assembleAuth>>['taskGate'] | undefined;
   try {
     // 启动时解析一次，结果直接注入 AuthService；IPC 通道不再重复解析
     const runtime = await assembleAuth({
@@ -151,6 +152,7 @@ async function start(): Promise<void> {
       openBrowser: (url) => shell.openExternal(url),
     });
     authHost = runtime.host;
+    taskGate = runtime.taskGate;
     logger.info('deps.idp.dingtalk', { result: runtime.resolved.mode });
     logger.info('auth.service_assembled', { result: runtime.resolved.mode });
   } catch (error: unknown) {
@@ -182,6 +184,7 @@ async function start(): Promise<void> {
       startedAt,
       agent: agentSupervisor,
       ...(authHost === undefined ? {} : { host: { auth: authHost } }),
+      ...(taskGate === undefined ? {} : { taskGate }),
     }),
   });
 

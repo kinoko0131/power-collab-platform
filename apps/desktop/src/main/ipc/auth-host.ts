@@ -29,6 +29,7 @@ import {
   createLoopbackReceiver,
   createOrgSyncService,
   createRedactingLogger,
+  createTaskGate,
   systemClock,
 } from '../services/auth/index.js';
 import type {
@@ -36,6 +37,7 @@ import type {
   DepMode,
   ResolvedIdentityDependency,
   Session,
+  TaskGate,
 } from '../services/auth/index.js';
 import { createElectronSafeStorageBackend } from '../services/settings/electron-safe-storage.js';
 import { createSecretStore } from '../services/settings/secret-store.js';
@@ -66,6 +68,8 @@ export interface AuthRuntime {
   /** 同一个实例既用于 IPC 端口，也保留给后续会话恢复/诊断使用 */
   readonly authService: AuthService;
   readonly sessions: SessionManager;
+  /** 发起 agent 任务前的统一鉴权门禁（未登录/过期/锁定直接拒绝） */
+  readonly taskGate: TaskGate;
   readonly host: NonNullable<HostServiceAdapters['auth']>;
 }
 
@@ -150,6 +154,8 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
     clock,
     deviceId: options.deviceId,
     ...(gateway === undefined ? {} : { refreshFn: (token: string) => gateway.refresh(token) }),
+    // 登出吊销走网关；不可达时由 SessionManager 记待补吊销
+    ...(gateway === undefined ? {} : { revokeFn: (token: string) => gateway.logout(token) }),
   });
   const orgSync = createOrgSyncService({
     store: createJsonOrgStore({ dir: path.join(options.dir, 'org') }),
@@ -202,6 +208,7 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
     sessions,
     orgSync,
     loopback,
+    ...(gateway === undefined ? {} : { gateway }),
     ...(gateway === undefined
       ? {}
       : {
@@ -216,6 +223,8 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
     logger: authLogger,
     deviceId: options.deviceId,
   });
+
+  const taskGate = createTaskGate({ sessions, clock });
 
   const mode = modeOf(options.dependency);
   const host: NonNullable<HostServiceAdapters['auth']> = {
@@ -245,7 +254,7 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
     },
   };
 
-  return { authService, sessions, host };
+  return { authService, sessions, taskGate, host };
 }
 
 /**
@@ -333,5 +342,21 @@ export async function assembleAuth(options: AssembleAuthOptions): Promise<Assemb
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.env === undefined ? {} : { env: options.env }),
   });
+
+  // 启动补吊销：上次登出时网关不可达会留下待吊销条目，这里补一次；
+  // 失败不阻断启动，保留下次再试。
+  try {
+    const retried = await runtime.sessions.retryPendingRevocations();
+    if (retried === 'revoked') {
+      options.logger.info('auth.logout.revoke_retry', { result: 'revoked' });
+    } else if (retried === 'pending') {
+      options.logger.warn('auth.logout.revoke_retry', { code: 'AUTH-2002' });
+    }
+  } catch (error) {
+    options.logger.warn('auth.logout.revoke_retry', {
+      code: isDomainError(error) ? error.code : 'ASTER-SECRET-UNAVAILABLE',
+    });
+  }
+
   return { ...runtime, resolved };
 }

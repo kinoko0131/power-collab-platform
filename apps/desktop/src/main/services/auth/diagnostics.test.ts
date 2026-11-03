@@ -38,6 +38,7 @@ const org: OrgSnapshot = {
   syncedAt: 1_700_000_000_000,
   stale: false,
   cursor: null,
+  licenses: [],
   departments: [
     {
       deptId: 1,

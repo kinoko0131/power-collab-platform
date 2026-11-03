@@ -9,7 +9,8 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 
-import { DomainError } from './auth-errors.js';
+import { DomainError, isDomainError } from './auth-errors.js';
+import type { DomainErrorCode } from './auth-errors.js';
 import type { DingTalkAdapter } from './oidc-adapter.js';
 import type { Clock, DirectoryUser, Session, TokenSet } from './types.js';
 import type { SecretResult, SecretStore } from '../settings/secret-types.js';
@@ -33,7 +34,18 @@ export interface SessionManagerOptions {
    * 未注入时沿用适配器直连（仅开发验证路径）。
    */
   readonly refreshFn?: (refreshToken: string) => Promise<TokenSet>;
+  /** 网关模式：登出时吊销 refreshToken（POST /auth/logout） */
+  readonly revokeFn?: (refreshToken: string) => Promise<void>;
 }
+
+/** 登出结果：revoked=网关已吊销；pending=网关不可达、本地已清且待补吊销；local-only=无令牌/无网关 */
+export type LogoutOutcome = 'revoked' | 'pending' | 'local-only';
+
+/** 重启恢复的本地令牌检查结果；missing/invalid 都不属于错误 */
+export type RestoreSessionOutcome<T> =
+  | { readonly status: 'missing' }
+  | { readonly status: 'invalid' }
+  | { readonly status: 'valid'; readonly value: T };
 
 export interface EstablishInput {
   readonly user: DirectoryUser;
@@ -50,16 +62,32 @@ function refreshSecretId(deviceId: string): string {
   return `auth.refresh.${createHash('sha256').update(deviceId).digest('hex').slice(0, 16)}`;
 }
 
+/** 待补吊销的 refreshToken：网关不可达时单独落盘，下次启动补一次 */
+function pendingRevokeSecretId(deviceId: string): string {
+  return `auth.revoke.pending.${createHash('sha256').update(deviceId).digest('hex').slice(0, 16)}`;
+}
+
+/** 服务端已判定令牌失效：补吊销视为完成，不再重试 */
+function isTerminalRevokeCode(code: DomainErrorCode): boolean {
+  return code === 'AUTH-2003' || code === 'AUTH-2004' || code === 'AUTH-2008';
+}
+
 export class SessionManager {
   private current: Session | null = null;
   private refreshing: Promise<TokenSet> | null = null;
   private failures = 0;
   private windowStart = 0;
+  /** 上一次刷新失败码：仅用于任务门禁区分"网关不可达"与"凭证失效" */
+  private lastFailure: DomainErrorCode | null = null;
 
   constructor(private readonly options: SessionManagerOptions) {}
 
   currentSession(): Session | null {
     return this.current;
+  }
+
+  lastRefreshFailure(): DomainErrorCode | null {
+    return this.lastFailure;
   }
 
   async establish(input: EstablishInput): Promise<Session> {
@@ -106,6 +134,7 @@ export class SessionManager {
   recordSuccess(): void {
     this.failures = 0;
     this.windowStart = 0;
+    this.lastFailure = null;
   }
 
   async refresh(input: {
@@ -166,6 +195,7 @@ export class SessionManager {
             });
       const rotated = await this.options.secrets.rotate(id, tokens.refreshToken);
       if (!rotated.ok) throw new SessionPersistenceError(rotated.code);
+      this.lastFailure = null;
       const current = this.current;
       if (current !== null) {
         this.current = {
@@ -176,6 +206,7 @@ export class SessionManager {
       }
       return tokens;
     } catch (error) {
+      this.lastFailure = isDomainError(error) ? error.code : null;
       if (error instanceof DomainError && error.code === 'AUTH-2008') {
         await this.options.secrets.delete(id);
         this.current = null;
@@ -184,8 +215,83 @@ export class SessionManager {
     }
   }
 
-  async logout(): Promise<void> {
+  /**
+   * 重启恢复：只把本地 refreshToken 交给调用方的 revalidate（网关 GET /auth/session）。
+   * 网关明确判定无效才清本地；传输失败原样抛出且不删密钥，避免把断网误判为登出。
+   */
+  async restoreSession<T>(
+    revalidate: (
+      refreshToken: string,
+    ) => Promise<{ readonly status: 'valid'; readonly value: T } | { readonly status: 'invalid' }>,
+  ): Promise<RestoreSessionOutcome<T>> {
+    const id = refreshSecretId(this.options.deviceId);
+    const stored: SecretResult<string | null> = await this.options.secrets.get(id);
+    if (!stored.ok) throw new SessionPersistenceError(stored.code);
+    if (stored.value === null) return { status: 'missing' };
+
+    const outcome = await revalidate(stored.value);
+    if (outcome.status === 'invalid') {
+      // 服务端明确无效属于吊销信号：清本地，但不向 UI 抛错误
+      await this.options.secrets.delete(id);
+      this.current = null;
+      return { status: 'invalid' };
+    }
+    return { status: 'valid', value: outcome.value };
+  }
+
+  /**
+   * 登出：先读本地 refreshToken → 立即清本地会话与密文 → 再尝试网关吊销。
+   * 网关不可达时本地凭证必须已经清掉，只把待吊销令牌单独落盘，避免凭证滞留。
+   */
+  async logout(): Promise<LogoutOutcome> {
+    const id = refreshSecretId(this.options.deviceId);
+    const stored: SecretResult<string | null> = await this.options.secrets.get(id);
+    const refreshToken = stored.ok ? stored.value : null;
+
     this.current = null;
-    await this.options.secrets.delete(refreshSecretId(this.options.deviceId));
+    this.lastFailure = null;
+    await this.options.secrets.delete(id);
+
+    if (refreshToken === null) return 'local-only';
+    const revoke = this.options.revokeFn;
+    if (revoke === undefined) return 'local-only';
+
+    try {
+      await revoke(refreshToken);
+      return 'revoked';
+    } catch (error) {
+      if (isDomainError(error) && isTerminalRevokeCode(error.code)) {
+        // 服务端已判定该令牌失效，吊销目的已达成
+        return 'revoked';
+      }
+      const pending = await this.options.secrets.put(
+        pendingRevokeSecretId(this.options.deviceId),
+        refreshToken,
+      );
+      if (!pending.ok) throw new SessionPersistenceError(pending.code);
+      return 'pending';
+    }
+  }
+
+  /** 下次启动（或网络恢复）补一次吊销；令牌本身已失效时直接清待办 */
+  async retryPendingRevocations(): Promise<'none' | 'revoked' | 'pending'> {
+    const id = pendingRevokeSecretId(this.options.deviceId);
+    const stored: SecretResult<string | null> = await this.options.secrets.get(id);
+    if (!stored.ok) throw new SessionPersistenceError(stored.code);
+    if (stored.value === null) return 'none';
+    const revoke = this.options.revokeFn;
+    if (revoke === undefined) return 'none';
+
+    try {
+      await revoke(stored.value);
+      await this.options.secrets.delete(id);
+      return 'revoked';
+    } catch (error) {
+      if (isDomainError(error) && isTerminalRevokeCode(error.code)) {
+        await this.options.secrets.delete(id);
+        return 'revoked';
+      }
+      return 'pending';
+    }
   }
 }

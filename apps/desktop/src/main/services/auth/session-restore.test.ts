@@ -173,6 +173,7 @@ describe('进程重启后的会话恢复', () => {
       syncedAt: clock.now(),
       stale: false,
       cursor: null,
+      licenses: [],
       departments: [
         {
           deptId: 2,
@@ -199,9 +200,11 @@ describe('进程重启后的会话恢复', () => {
     });
 
     const result = await service.restore();
-    expect(result.session.accessToken).toBe(NEW_ACCESS);
-    expect(result.tokens.refreshToken).toBe(NEW_REFRESH);
-    expect(result.session.deptPath).toBe('合成测试组织/研发中心');
+    expect(result.status).toBe('restored');
+    if (result.status !== 'restored') throw new Error('unreachable');
+    expect(result.result.session.accessToken).toBe(NEW_ACCESS);
+    expect(result.result.tokens.refreshToken).toBe(NEW_REFRESH);
+    expect(result.result.session.deptPath).toBe('合成测试组织/研发中心');
 
     // 内存中只有新 accessToken，旧值不残留
     const inMemory = JSON.stringify(after.currentSession());
