@@ -325,9 +325,13 @@ export function createOpenAiCompatibleAdapter(options: OpenAiCompatibleOptions):
       }
       if (!sawDone) {
         if (finishReason === null) {
-          finishReason = 'length';
-          ctx.onDiagnostic?.({ code: 'MODEL-DONE-MISSING' });
+          // spec/14 §4.4：EOF 前既无 [DONE] 也无可用的 finish_reason 属「断流」，
+          // 归 ASTER-MODEL-STREAM-STALLED（partial 由已收 delta 决定），
+          // 不得再用 finishReason='length' 伪装成正常截断
+          throw contextError('ASTER-MODEL-STREAM-STALLED', '上游流在 [DONE] 前意外结束', ctx);
         }
+        // 已收到 finish_reason、仅缺 [DONE]（部分私有实现如此）时按已收到原因收尾并告警
+        ctx.onDiagnostic?.({ code: 'MODEL-DONE-MISSING' });
       }
       if (finishReason === null) finishReason = 'stop';
       if (finishReason === 'content_filter' && ctx.state.receivedDeltas === 0) {

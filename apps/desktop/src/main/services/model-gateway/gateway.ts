@@ -16,6 +16,7 @@ import { GatewayError, isGatewayError } from './errors.js';
 import { createRedactingLogger } from './redaction.js';
 import { buildUsageRecord } from './usage.js';
 import type {
+  AdapterEvent,
   EndpointConfig,
   GatewayAdapterPort,
   GatewayChatRequest,
@@ -24,7 +25,77 @@ import type {
   GatewayTransportResponse,
   ParseContextPort,
   ProviderRequestPort,
+  StreamTimers,
 } from './types.js';
+
+/** 默认阈值：首字节 30s / 流空闲 60s（spec/14 §7.3、spec/12 §5.2） */
+const DEFAULT_STREAM_TIMERS: StreamTimers = { firstByteMs: 30_000, idleMs: 60_000 };
+
+type TimerKind = 'firstByte' | 'idle';
+
+/**
+ * 可重置的单次计时器。
+ * - `fire`：到达阈值，调用方据此 abort 上游并抛出对应错误码；
+ * - `reset`：收到新数据，唤醒正在等待的竞速后重新计时。
+ */
+interface ArmedTimer {
+  promise: Promise<'fire' | 'reset'>;
+  /** 重置：唤醒竞速但不判超时 */
+  wake(): void;
+  /** 正常收尾：清理定时器 */
+  stop(): void;
+}
+
+function armTimer(ms: number, onFire: () => void): ArmedTimer {
+  let settled = false;
+  let fireResolve: (() => void) | null = null;
+  let resetResolve: (() => void) | null = null;
+  const promise = new Promise<'fire' | 'reset'>((resolve) => {
+    fireResolve = () => resolve('fire');
+    resetResolve = () => resolve('reset');
+  });
+  const handle = setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    onFire();
+    fireResolve?.();
+  }, ms);
+  return {
+    promise,
+    wake(): void {
+      if (settled) return;
+      settled = true;
+      clearTimeout(handle);
+      resetResolve?.();
+    },
+    stop(): void {
+      if (settled) return;
+      settled = true;
+      clearTimeout(handle);
+    },
+  };
+}
+
+/** 把调用方 signal 与网关内部 controller 串联：任一 abort 都会终止上游 */
+function linkAbort(signal: AbortSignal, controller: AbortController): AbortSignal {
+  if (signal.aborted) {
+    controller.abort(signal.reason);
+  } else {
+    signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true });
+  }
+  return controller.signal;
+}
+
+/** 包装上游 chunk：每收到一个 chunk 触发一次回调（用于重置空闲计时） */
+async function* observeChunks(
+  chunks: AsyncIterable<Uint8Array>,
+  onChunk: () => void,
+): AsyncGenerator<Uint8Array> {
+  for await (const chunk of chunks) {
+    onChunk();
+    yield chunk;
+  }
+}
 
 function attachSecret(
   request: ProviderRequestPort,
@@ -164,11 +235,68 @@ export async function* streamChat(
   const estimatedOutput = (): number =>
     adapter.estimateTokens([{ role: 'assistant', content: [{ type: 'text', text }] }], []);
 
+  // —— 流式计时器（spec/14 §7.3、spec/12 §5.2）——
+  // 默认 30s 首字节 / 60s 空闲；此处只做判定与终止上游，不做任何重试。
+  const timers: StreamTimers = {
+    firstByteMs: deps.streamTimers?.firstByteMs ?? DEFAULT_STREAM_TIMERS.firstByteMs,
+    idleMs: deps.streamTimers?.idleMs ?? DEFAULT_STREAM_TIMERS.idleMs,
+  };
+  const controller = new AbortController();
+  const upstreamSignal = linkAbort(signal, controller);
+  let firedKind: TimerKind | null = null;
+  /** 触发瞬间的增量快照：不能被后续清理（iterator.return）改动 */
+  let firedDeltas = 0;
+
+  /** 超时错误：首字节归 TIMEOUT（spec/14 §4.4），流空闲归 STREAM-STALLED */
+  const timeoutError = (kind: TimerKind): GatewayError =>
+    kind === 'firstByte'
+      ? new GatewayError({
+          code: 'ASTER-MODEL-TIMEOUT',
+          errorClass: 'timeout',
+          message: `首字节超时（${String(timers.firstByteMs)}ms 内未收到上游数据）`,
+          retryableHint: true,
+          partial: false,
+          receivedDeltas: firedDeltas,
+          attempt,
+        })
+      : new GatewayError({
+          code: 'ASTER-MODEL-STREAM-STALLED',
+          errorClass: 'timeout',
+          message: `模型流空闲超时（${String(timers.idleMs)}ms 未收到新数据）`,
+          retryableHint: true,
+          partial: firedDeltas > 0,
+          receivedDeltas: firedDeltas,
+          attempt,
+        });
+
+  const armKind = (kind: TimerKind): ArmedTimer =>
+    armTimer(kind === 'firstByte' ? timers.firstByteMs : timers.idleMs, () => {
+      firedKind = kind;
+      firedDeltas = ctx.state.receivedDeltas;
+      controller.abort();
+    });
+  let timer = armKind('firstByte');
+  /** 收到新数据：唤醒当前竞速并重新从零计时 */
+  const resetIdle = (): void => {
+    timer.wake();
+    timer = armKind('idle');
+  };
+
   try {
     let response: GatewayTransportResponse;
     try {
-      response = await deps.transport.open(providerRequest, signal);
+      const opened = await Promise.race([
+        deps.transport.open(providerRequest, upstreamSignal).then((value) => ({
+          kind: 'opened' as const,
+          value,
+        })),
+        timer.promise,
+      ]);
+      if (opened === 'fire') throw timeoutError(firedKind ?? 'firstByte');
+      if (opened === 'reset') throw timeoutError('firstByte');
+      response = opened.value;
     } catch (error) {
+      if (firedKind !== null && !isGatewayError(error)) throw timeoutError(firedKind);
       throw toGatewayError(error, adapter, ctx);
     }
     if (response.status < 200 || response.status >= 300) {
@@ -190,21 +318,43 @@ export async function* streamChat(
       });
     }
 
-    for await (const event of adapter.parseStream(response.body, ctx)) {
-      if (event.type === 'gateway.usage') {
-        const input = event['inputTokens'];
-        const output = event['outputTokens'];
-        if (typeof input === 'number' && typeof output === 'number') {
-          providerUsage = { input, output };
-          const cached = event['cachedTokens'];
-          if (typeof cached === 'number') providerUsage.cached = cached;
+    const body = response.body;
+    const iterator = adapter
+      .parseStream(observeChunks(body, resetIdle), ctx)
+      [Symbol.asyncIterator]();
+    let stepPromise: Promise<{ kind: 'step'; result: IteratorResult<AdapterEvent> }> | null = null;
+
+    try {
+      while (true) {
+        stepPromise ??= iterator.next().then((result) => ({ kind: 'step' as const, result }));
+        const raced = await Promise.race([stepPromise, timer.promise]);
+        if (raced === 'reset') continue; // 计时已重置：继续等待同一个 next()
+        if (raced === 'fire') throw timeoutError(firedKind ?? 'idle');
+        const { result } = raced;
+        // 已消费本次 next()：必须置空，否则下一轮会复用已 settle 的 promise 造成空转
+        stepPromise = null;
+        if (result.done === true) break;
+        const event = result.value;
+        // 任一事件都代表上游有数据到达：首字节后转入空闲计时，此后持续重置
+        resetIdle();
+        if (event.type === 'gateway.usage') {
+          const input = event['inputTokens'];
+          const output = event['outputTokens'];
+          if (typeof input === 'number' && typeof output === 'number') {
+            providerUsage = { input, output };
+            const cached = event['cachedTokens'];
+            if (typeof cached === 'number') providerUsage.cached = cached;
+          }
+        } else if (event.type === 'gateway.text_delta' && typeof event['delta'] === 'string') {
+          text += event['delta'];
+        } else if (event.type === 'gateway.done' && typeof event['firstTokenMs'] === 'number') {
+          firstTokenMs = event['firstTokenMs'];
         }
-      } else if (event.type === 'gateway.text_delta' && typeof event['delta'] === 'string') {
-        text += event['delta'];
-      } else if (event.type === 'gateway.done' && typeof event['firstTokenMs'] === 'number') {
-        firstTokenMs = event['firstTokenMs'];
+        yield event;
       }
-      yield event;
+    } finally {
+      timer.stop();
+      await iterator.return?.().catch(() => undefined);
     }
 
     const latencyMs = deps.clock.now() - startedAt;
@@ -241,11 +391,18 @@ export async function* streamChat(
       fields: { latencyMs, usageSource: providerUsage === null ? 'estimated' : 'provider' },
     });
   } catch (error) {
-    const gatewayError = toGatewayError(error, adapter, ctx);
+    // 超时错误已在触发瞬间定格，不能被清理阶段的上下文变化覆盖；
+    // 仍必须走完 usage 记账与日志，不能提前 return
+    const gatewayError: GatewayError =
+      firedKind !== null
+        ? error instanceof GatewayError
+          ? error
+          : timeoutError(firedKind)
+        : toGatewayError(error, adapter, ctx);
     const status =
       gatewayError.errorClass === 'cancelled'
         ? 'cancelled'
-        : ctx.state.receivedDeltas > 0
+        : gatewayError.partial
           ? 'partial'
           : 'error';
     if (!recorded) {

@@ -116,16 +116,31 @@ describe('模型 live mock：DeepSeek', () => {
     expect(Date.now() - started).toBeLessThan(500);
   });
 
-  it('C-MDL-06：断流不发 [DONE]，partial 与增量数一致', async () => {
+  it('C-MDL-06：断流不发 [DONE] → STREAM-STALLED，partial 与增量数一致', async () => {
     await inject(server, 'disconnect', { afterFrames: 2 });
     const diagnostics: string[] = [];
     const ctx: ParseContext = { ...contextOf().ctx, onDiagnostic: (e) => diagnostics.push(e.code) };
-    const events = await collect(await runWithEvents({ server, endpoint, request, ctx }));
-    const deltas = events.filter((event) => event.type === 'gateway.text_delta');
-    expect(deltas).toHaveLength(2);
-    expect(events.at(-1)).toMatchObject({ type: 'gateway.done', finishReason: 'length' });
+    const events: GatewayEvent[] = [];
+    let thrown: unknown = null;
+    try {
+      for await (const event of await runWithEvents({ server, endpoint, request, ctx })) {
+        events.push(event);
+      }
+    } catch (error) {
+      thrown = error;
+    }
+    // 已收的两段文本必须保留在事件流里（供 UI 展示），错误再携带 partial 语义
+    expect(events.filter((event) => event.type === 'gateway.text_delta')).toHaveLength(2);
+    expect(thrown).toMatchObject({
+      code: 'ASTER-MODEL-STREAM-STALLED',
+      errorClass: 'timeout',
+      partial: true,
+      receivedDeltas: 2,
+    });
     expect(ctx.state.receivedDeltas).toBe(2);
-    expect(diagnostics).toContain('MODEL-DONE-MISSING');
+    // 不再以 finishReason='length' 伪装正常收尾，也不再上报 MODEL-DONE-MISSING
+    expect(events.some((event) => event.type === 'gateway.done')).toBe(false);
+    expect(diagnostics).not.toContain('MODEL-DONE-MISSING');
   });
 
   it('畸形分片产生明确错误事件，且不污染后续回合', async () => {

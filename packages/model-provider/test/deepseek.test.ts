@@ -123,18 +123,18 @@ describe('DeepSeek 适配器', () => {
     expect(events.at(-1)).toMatchObject({ type: 'gateway.done', finishReason: 'stop' });
   });
 
-  it('缺失 [DONE] 与 finish_reason 时按 length 收尾并上报诊断', async () => {
+  it('缺失 [DONE] 且无 finish_reason 时判为断流，抛 STREAM-STALLED（partial 随已收 delta）', async () => {
     const adapter = createDeepSeekAdapter(offlineTransport());
-    const diagnostics: Diagnostics = [];
     const { ctx } = contextOf();
-    const events = await collect(
-      adapter.parseStream(streamOf([textChunk('partial')]), {
-        ...ctx,
-        onDiagnostic: (event) => diagnostics.push(event),
-      }),
-    );
-    expect(events.at(-1)).toMatchObject({ type: 'gateway.done', finishReason: 'length' });
-    expect(diagnostics.map((event) => event.code)).toContain('MODEL-DONE-MISSING');
+    // spec/14 §4.4：断流归 ASTER-MODEL-STREAM-STALLED，不得再用 finishReason='length' 正常收尾
+    await expect(
+      collect(adapter.parseStream(streamOf([textChunk('partial')]), ctx)),
+    ).rejects.toMatchObject({
+      code: 'ASTER-MODEL-STREAM-STALLED',
+      errorClass: 'timeout',
+      partial: true,
+      receivedDeltas: 1,
+    });
   });
 
   it('上游未返回 usage 时不伪造用量事件（交由网关估算降级）', async () => {

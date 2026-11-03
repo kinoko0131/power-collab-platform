@@ -31,8 +31,8 @@ export const MODEL_ERRORS = {
   'ASTER-MODEL-SERVER': { errorClass: 'server', retryableHint: true },
   'ASTER-MODEL-NETWORK': { errorClass: 'network', retryableHint: true },
   'ASTER-MODEL-TIMEOUT': { errorClass: 'timeout', retryableHint: true },
-  // 注：ASTER-MODEL-STREAM-STALLED（流空闲超时）当前 M3 源码无抛出点，故不在此登记；
-  // 契约仍保留该码（80 码闭集），待实现空闲超时检测后再登记并由双向对账约束。
+  // spec/14 §4.4、§7.3：流空闲超时或断流归 timeout；partial 与否决定运行时是否可重试
+  'ASTER-MODEL-STREAM-STALLED': { errorClass: 'timeout', retryableHint: true },
   'ASTER-MODEL-CONTENT-FILTER': { errorClass: 'content_filter', retryableHint: false },
   'ASTER-MODEL-CANCELLED': { errorClass: 'cancelled', retryableHint: false },
   'ASTER-MODEL-TOOL-ARGS-INVALID': { errorClass: 'unknown', retryableHint: false },

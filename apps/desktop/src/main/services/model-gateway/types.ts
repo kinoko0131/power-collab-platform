@@ -151,6 +151,18 @@ export interface EgressPolicy {
   allowedHosts: string[];
 }
 
+/**
+ * 流式超时阈值（spec/14 §7.3、spec/12 §5.2）。
+ * 注入点：默认 30s 首字节 / 60s 空闲；测试注入毫秒级阈值，
+ * 以验证网关自身的计时器（而不是测试侧 AbortSignal 模拟）。
+ */
+export interface StreamTimers {
+  /** 首字节守卫：transport.open 返回后至首个上游 chunk/事件到达 */
+  firstByteMs: number;
+  /** 流空闲超时：首个 chunk/事件后开始，每收到一个 chunk 重置 */
+  idleMs: number;
+}
+
 export interface GatewayDeps {
   endpoints: EndpointRegistry;
   secrets: SecretResolverPort;
@@ -160,4 +172,6 @@ export interface GatewayDeps {
   logger: GatewayLoggerPort;
   policy: EgressPolicy;
   clock: { now(): number };
+  /** 未注入时按 DEFAULT_STREAM_TIMERS（30s / 60s） */
+  streamTimers?: StreamTimers;
 }

@@ -236,4 +236,67 @@ describe('模型网关', () => {
       errorCode: 'ASTER-MODEL-CANCELLED',
     });
   });
+
+  // —— 流式计时器（spec/14 §7.3：首字节 30s / 空闲 60s；此处注入毫秒级阈值真跑） ——
+
+  it('首字节守卫：阈值内无任何上游事件 → TIMEOUT，partial=false，并终止上游', async () => {
+    const harness = harnessOf({
+      adapter: { events: [textEvent, doneEvent], firstEventDelayMs: 200 },
+      timers: { firstByteMs: 40, idleMs: 500 },
+    });
+    const error = await captureThrow(
+      streamChat(harness.deps, requestOf(), new AbortController().signal),
+    );
+    expect(error).toBeInstanceOf(GatewayError);
+    expect((error as GatewayError).code).toBe('ASTER-MODEL-TIMEOUT');
+    expect((error as GatewayError).retryableHint).toBe(true);
+    // 未收到任何 delta：partial 必须为 false，运行时才允许重试
+    expect((error as GatewayError).partial).toBe(false);
+    expect((error as GatewayError).receivedDeltas).toBe(0);
+    expect(harness.transport.aborted).toBe(true);
+    expect(harness.usage[0]).toMatchObject({
+      status: 'error',
+      errorCode: 'ASTER-MODEL-TIMEOUT',
+    });
+  });
+
+  it('首字节后停滞超过阈值 → STREAM-STALLED，partial 随已收 delta 为 true', async () => {
+    const harness = harnessOf({
+      adapter: { events: [textEvent, doneEvent], gapMs: 200 },
+      timers: { firstByteMs: 500, idleMs: 50 },
+    });
+    const error = await captureThrow(
+      streamChat(harness.deps, requestOf(), new AbortController().signal),
+    );
+    expect((error as GatewayError).code).toBe('ASTER-MODEL-STREAM-STALLED');
+    expect((error as GatewayError).errorClass).toBe('timeout');
+    expect((error as GatewayError).retryableHint).toBe(true);
+    expect((error as GatewayError).partial).toBe(true);
+    expect((error as GatewayError).receivedDeltas).toBe(1);
+    expect(harness.transport.aborted).toBe(true);
+    // partial=true 时运行时不得自动重试；网关本身也不重发
+    expect(harness.usage[0]).toMatchObject({
+      status: 'partial',
+      errorCode: 'ASTER-MODEL-STREAM-STALLED',
+    });
+    expect(harness.transport.calls).toHaveLength(1);
+  });
+
+  it('每收到一个新 chunk 重置空闲计时：间隔小于阈值时持续输出不触发', async () => {
+    const deltas: AdapterEvent[] = Array.from({ length: 20 }, (_, index) => ({
+      ...textEvent,
+      delta: `片段${String(index)}`,
+    }));
+    const harness = harnessOf({
+      adapter: { events: [...deltas, doneEvent], gapMs: 15 },
+      timers: { firstByteMs: 500, idleMs: 120 },
+    });
+    const events = await collectEvents(
+      streamChat(harness.deps, requestOf(), new AbortController().signal),
+    );
+    expect(events.filter((event) => event.type === 'gateway.text_delta')).toHaveLength(20);
+    expect(events.at(-1)).toMatchObject({ type: 'gateway.done', finishReason: 'stop' });
+    expect(harness.transport.aborted).toBe(false);
+    expect(harness.usage[0]).toMatchObject({ status: 'success' });
+  });
 });

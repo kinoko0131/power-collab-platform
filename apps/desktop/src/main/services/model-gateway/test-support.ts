@@ -13,6 +13,7 @@ import type {
   GatewayLoggerPort,
   GatewayLogEvent,
   ProviderRequestPort,
+  StreamTimers,
   UsageRecord,
 } from './types.js';
 
@@ -41,6 +42,14 @@ export interface FakeAdapterOptions {
   classifyWith?: (httpStatus?: number) => GatewayError;
   tokensPerCall?: number;
   lastRequest?: ProviderRequestPort;
+  /** 首个事件前等待（模拟首字节迟迟不到） */
+  firstEventDelayMs?: number;
+  /** 相邻事件之间等待（模拟 chunk 间隔） */
+  gapMs?: number;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export function fakeAdapter(options: FakeAdapterOptions): GatewayAdapterPort {
@@ -56,7 +65,9 @@ export function fakeAdapter(options: FakeAdapterOptions): GatewayAdapterPort {
       return built;
     },
     async *parseStream(_chunks: AsyncIterable<Uint8Array>, ctx): AsyncGenerator<AdapterEvent> {
+      if (options.firstEventDelayMs !== undefined) await sleep(options.firstEventDelayMs);
       for (let index = 0; index < options.events.length; index += 1) {
+        if (index > 0 && options.gapMs !== undefined) await sleep(options.gapMs);
         if (options.throwAt === index && options.thrown !== undefined) throw options.thrown;
         const event = options.events[index];
         if (event === undefined) continue;
@@ -100,20 +111,24 @@ export interface FakeTransportOptions {
 export interface FakeTransport {
   transport: GatewayDeps['transport'];
   calls: ProviderRequestPort[];
+  /** 网关是否 abort 过上游（用于验证超时会主动终止请求） */
+  aborted: boolean;
 }
 
 export function fakeTransport(options: FakeTransportOptions = {}): FakeTransport {
   const calls: ProviderRequestPort[] = [];
-  return {
+  const handle: FakeTransport = {
     calls,
+    aborted: false,
     transport: {
-      async open(request): Promise<{
+      async open(request, signal): Promise<{
         status: number;
         headers: Record<string, string>;
         body: AsyncIterable<Uint8Array> | null;
         text(): Promise<string>;
       }> {
         calls.push(request);
+        signal.addEventListener('abort', () => { handle.aborted = true; }, { once: true });
         if (options.fail !== undefined) throw options.fail;
         const status = options.status ?? 200;
         const bodyText = options.bodyText ?? '';
@@ -129,6 +144,7 @@ export function fakeTransport(options: FakeTransportOptions = {}): FakeTransport
       },
     },
   };
+  return handle;
 }
 
 export interface TestHarness {
@@ -145,6 +161,8 @@ export function harnessOf(config: {
   transport?: FakeTransportOptions;
   secret?: string | null;
   allowedHosts?: string[];
+  /** 毫秒级注入，验证网关自身计时器；缺省走 30s / 60s */
+  timers?: StreamTimers;
 }): TestHarness {
   const endpoint = config.endpoint ?? endpointOf();
   const adapter = fakeAdapter(config.adapter ?? { events: [] });
@@ -189,6 +207,7 @@ export function harnessOf(config: {
         };
       })(),
     },
+    ...(config.timers !== undefined ? { streamTimers: config.timers } : {}),
   };
   return { deps, logs, usage, adapter, transport };
 }
