@@ -9,6 +9,8 @@
 @import '../../../../packages/ui-kit/src/tokens/theme-dark.css';
 @import '../../../../packages/ui-kit/src/tokens/motion.css';
 @import '../../src/renderer/features/workbench/styles/app.css';
+@import '../../src/renderer/features/workbench/styles/brand.css';
+@import '../../src/renderer/features/workbench/styles/login.css';
 @import '../../src/renderer/features/workbench/styles/workbench.css';
 @import '../../src/renderer/features/workbench/styles/plan-approval.css';
 @import '../../src/renderer/features/workbench/styles/diff.css';

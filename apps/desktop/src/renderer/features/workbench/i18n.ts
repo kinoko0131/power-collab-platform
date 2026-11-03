@@ -6,6 +6,12 @@
 const MESSAGES = {
   'app.name': '电力协作平台',
   'app.tagline': '本地 Agent 工作台',
+  'login.title': '电力协作平台',
+  'login.sub': '本地 Agent 工作台 · 数据留在本机',
+  'login.enter': '进入工作区',
+  'login.hint': '身份由宿主环境提供，本机不保存登录凭证',
+  'login.loading': '正在加载工作区…',
+  'login.logoAlt': '电力协作平台标记',
   'skip.link': '跳到主内容',
   'common.loading': '正在加载',
   'common.retry': '重试',

@@ -37,6 +37,18 @@
   --pn-color-brand-text-light: #2a5c96; /* 兼容位，§8 引用 */
   --pn-color-brand-line: #2a5c96;
 
+  /* ---------- 1.2b 品牌标记色（取自自有 logo 像素实测） ---------- */
+  /* 口径：reports/K2-ui/report.md §12.1（面积占比、白底对比度均为逐像素实测）。
+     只有 deep / primary 达到 4.5:1，可用于文字；light / leaf 只做图形与标记。 */
+  --pn-brand-deep: #05427e; /* 最深蓝，面积 10.21%，白底 10.06:1 */
+  --pn-brand-primary: #1569b1; /* 渐变中段，面积 1.85%，白底 5.70:1 */
+  --pn-brand-light: #47a0d9; /* 高光，面积 2.45%，白底 2.88:1 —— 仅图形 */
+  --pn-brand-leaf: #68a73d; /* 绿叶，面积 1.20%，白底 2.92:1 —— 仅图形 */
+  --pn-brand-surface: #eaf3fb; /* 图标底板（派生值，非取色直出） */
+  --pn-brand-line: #05427e33; /* 标记描边：deep + 20% α */
+  --pn-brand-gradient-start: #2e89c9; /* 渐变亮端（对角采样） */
+  --pn-brand-gradient-end: #05427e; /* 渐变暗端（与 deep 同值） */
+
   /* ---------- 1.3 语义色（文字/图标/描边） ---------- */
   --pn-color-success: #2c784b; /* 白底 5.39:1 */
   --pn-color-success-hover: #23653f;

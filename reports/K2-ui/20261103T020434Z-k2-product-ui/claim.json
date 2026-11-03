@@ -5,7 +5,9 @@
   "paths": {
     "write": [
       "apps/desktop/src/renderer/**",
+      "apps/desktop/build/**",
       "packages/ui-kit/**",
+      "docs/spec/21-UI组件与DesignToken.md",
       "reports/K2-ui/**"
     ],
     "read": [
@@ -16,6 +18,6 @@
       "packages/agent-runtime/**"
     ]
   },
-  "note": "K2 桌面端产品界面：仅在 renderer 与 ui-kit 内新增工作台/对话/变更/终端/设置五页与六态呈现；main/preload/contracts 由 K1 负责，本任务只读不改。",
+  "note": "K2 桌面端产品界面：renderer 与 ui-kit 内实现五页与六态；本轮按用户指令补品牌 logo 接入，写入 apps/desktop/build 图标资源与 docs/spec/21 的 B-01–B-04 段（logo 使用规范），其余仍只读不改。",
   "leaseUntil": "2026-11-06T00:00:00Z"
 }

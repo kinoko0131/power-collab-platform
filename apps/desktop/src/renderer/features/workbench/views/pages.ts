@@ -9,6 +9,7 @@ import { t } from '../i18n.js';
 import { createConversationView } from './conversation-view.js';
 import { createEmptyState } from './empty-state.js';
 import type { PageHandlers } from './handlers.js';
+import { logoMark } from './brand-mark.js';
 import { button, el, icon, stateBadge } from './primitives.js';
 import { createTaskPanel } from './task-panel-view.js';
 
@@ -141,13 +142,16 @@ export function createPanelPage(
     }
 
     if (page === 'artifacts') {
-      const completed = state.sessions.filter((session) => session.state === 'W-SETTLED');
+      // 产物按当前项目归属统计，避免把其他项目的已完成会话混入
+      const completed = state.sessions.filter(
+        (session) => session.state === 'W-SETTLED' && session.projectId === state.activeProjectId,
+      );
       if (completed.length === 0) {
         body.append(el('div', { className: 'pc-panel__empty' }));
         const empty = body.querySelector('.pc-panel__empty');
         if (empty !== null) {
           empty.append(
-            icon('box', 'pc-icon'),
+            logoMark('pc-logo pc-logo--sm'),
             el('p', { text: '还没有已完成的产物。' }),
             el('p', { className: 'pc-panel__note', text: t('panel.placeholder.note') }),
           );
