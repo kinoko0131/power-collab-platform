@@ -1,3 +1,4 @@
+/* global module */
 /**
  * M1 hello-world 插件入口。
  * 只依赖宿主注入的 ctx.readFile：文件读取、快照与审计都发生在宿主侧。
