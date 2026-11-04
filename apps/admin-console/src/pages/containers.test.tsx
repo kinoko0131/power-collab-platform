@@ -48,7 +48,8 @@ describe('许可审批容器', () => {
   it('其他部门申请可通过并产出生效对象与审计', async () => {
     renderWithApi(<EntitlementsPage />, api);
     await screen.findByText('使用许可审批');
-    const row = screen.getByText('李慧').closest('tr');
+    // 数据到达后还有一次 effect 同步提交；必须等行真正出现，不能只等页头
+    const row = (await screen.findByText('李慧')).closest('tr');
     if (!row) throw new Error('未找到申请行');
     fireEvent.click(within(row).getByRole('button', { name: '允许' }));
 
@@ -71,7 +72,7 @@ describe('许可审批容器', () => {
   it('拒绝同样走二次确认并写入审计', async () => {
     renderWithApi(<EntitlementsPage />, api);
     await screen.findByText('使用许可审批');
-    const row = screen.getByText('王建国').closest('tr');
+    const row = (await screen.findByText('王建国')).closest('tr');
     if (!row) throw new Error('未找到申请行');
     fireEvent.click(within(row).getByRole('button', { name: '拒绝' }));
     await screen.findByText('确认禁止使用');
@@ -88,7 +89,7 @@ describe('许可审批容器', () => {
     renderWithApi(<EntitlementsPage />, api);
     await screen.findByText('使用许可审批');
     const before = await api.listGrants();
-    const row = screen.getByText('周敏').closest('tr');
+    const row = (await screen.findByText('周敏')).closest('tr');
     if (!row) throw new Error('未找到申请行');
     fireEvent.click(within(row).getByRole('button', { name: '允许' }));
     await screen.findByText('确认允许使用');
@@ -107,7 +108,7 @@ describe('许可审批容器', () => {
   it('申请人自审被禁用，并给出原因说明', async () => {
     renderWithApi(<EntitlementsPage />, api);
     await screen.findByText('使用许可审批');
-    const row = screen.getByText('张启明').closest('tr');
+    const row = (await screen.findByText('张启明')).closest('tr');
     if (!row) throw new Error('未找到申请行');
     expect((within(row).getByRole('button', { name: '允许' }) as HTMLButtonElement).disabled).toBe(
       true,
