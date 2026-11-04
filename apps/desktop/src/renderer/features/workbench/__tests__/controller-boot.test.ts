@@ -75,4 +75,19 @@ describe('重渲染抖动', () => {
     controller.tick(NOW + 3_000);
     expect(seen).toHaveLength(0);
   });
+
+  it('菜单已关闭时 pointerdown 触发的 closeMenu 不提交状态', async () => {
+    const gateway = new FakeGateway();
+    const controller = new WorkbenchController(gateway, { now: () => NOW });
+    await controller.boot();
+    const before = controller.getState();
+    let notified = 0;
+    controller.subscribe(() => {
+      notified += 1;
+    });
+    controller.closeMenu();
+    // 引用不变：外壳不会重建，按钮不会被替换
+    expect(controller.getState()).toBe(before);
+    expect(notified).toBe(0);
+  });
 });

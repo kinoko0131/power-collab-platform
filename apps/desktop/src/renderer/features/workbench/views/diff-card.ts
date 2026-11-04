@@ -73,8 +73,9 @@ function hunkLines(file: DiffFile): HTMLElement[] {
   return file.hunks.flatMap((hunk) => [
     el('span', { className: 'pc-diff__line pc-diff__line--header', text: hunk.header }),
     ...hunk.lines.map((item) =>
+      // 行首保留统一差异前缀：色觉障碍用户不依赖底色也能读出增删
       line(
-        item.text,
+        `${item.kind === 'add' ? '+' : item.kind === 'del' ? '-' : ' '}${item.text}`,
         item.kind === 'add'
           ? ADD_CLASS
           : item.kind === 'del'
@@ -97,9 +98,10 @@ function unifiedLines(text: string): HTMLElement[] {
       if (row.startsWith('@@')) {
         return el('span', { className: 'pc-diff__line pc-diff__line--header', text: row });
       }
-      if (row.startsWith('+')) return line(row.slice(1), ADD_CLASS);
-      if (row.startsWith('-')) return line(row.slice(1), DEL_CLASS);
-      return line(row.startsWith(' ') ? row.slice(1) : row, 'pc-diff__line--context');
+      // 前缀原样保留（+ / - / 空格），不只靠背景色区分
+      if (row.startsWith('+')) return line(row, ADD_CLASS);
+      if (row.startsWith('-')) return line(row, DEL_CLASS);
+      return line(row.startsWith(' ') ? row : ` ${row}`, 'pc-diff__line--context');
     });
 }
 

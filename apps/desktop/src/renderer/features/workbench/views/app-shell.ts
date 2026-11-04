@@ -75,6 +75,27 @@ export interface AppShell {
   focusActiveInput(): void;
 }
 
+/**
+ * 文档级 pointerdown：点在下拉/选择器之外时关闭菜单。
+ * 导出以便回归用例复用同一监听逻辑；菜单已关闭时控制器不得提交状态，
+ * 否则鼠标按下会重建外壳，按钮在 mousedown 与 click 之间被替换。
+ *
+ * 作者：Sam（@sam）
+ */
+export function bindMenuDismissal(
+  controller: WorkbenchController,
+  target: Document = document,
+): () => void {
+  const listener = (event: Event): void => {
+    const node = event.target;
+    if (!(node instanceof Element)) return;
+    if (node.closest('.pc-picker') !== null || node.closest('.pc-projects') !== null) return;
+    controller.closeMenu();
+  };
+  target.addEventListener('pointerdown', listener);
+  return () => target.removeEventListener('pointerdown', listener);
+}
+
 export function createAppShell(options: AppShellOptions): AppShell {
   const controller = options.controller;
   const element = el('div', { className: 'pc-app' });
@@ -281,12 +302,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     }
   });
 
-  document.addEventListener('pointerdown', (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    if (target.closest('.pc-picker') !== null || target.closest('.pc-projects') !== null) return;
-    controller.closeMenu();
-  });
+  bindMenuDismissal(controller);
 
   if (options.initialSettingsError !== null) {
     settingsView.update({ toast: null, error: options.initialSettingsError });

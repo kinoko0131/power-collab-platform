@@ -445,8 +445,13 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
       return { ...state, toast: action.message };
     case 'error':
       return { ...state, error: action.error };
-    case 'composer.patch':
+    case 'composer.patch': {
+      // 无实质变化（例如重复关闭已关闭的菜单）返回原引用：
+      // controller.commit 据此跳过通知，避免指针事件触发整树重建。
+      const keys = Object.keys(action.patch) as (keyof ComposerState)[];
+      if (keys.every((key) => state.composer[key] === action.patch[key])) return state;
       return { ...state, composer: { ...state.composer, ...action.patch } };
+    }
     case 'models':
       return { ...state, models: action.models };
     case 'preferences':

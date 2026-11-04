@@ -459,6 +459,9 @@ export class WorkbenchController {
   }
 
   closeMenu(): void {
+    // 文档级 pointerdown 会在每次鼠标按下时调用这里：菜单已关闭时必须原地返回，
+    // 否则一次无意义的提交会重建外壳，按钮在 mousedown 与 click 之间被替换。
+    if (this.state.composer.openMenu === null) return;
     this.commit({ type: 'composer.patch', patch: { openMenu: null } });
   }
 
