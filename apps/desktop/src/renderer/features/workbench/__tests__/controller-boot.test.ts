@@ -44,6 +44,25 @@ describe('WorkbenchController 启动回填', () => {
   });
 });
 
+describe('工作区信任只在本次会话内', () => {
+  it('同一会话再次打开同一目录不再弹信任确认', async () => {
+    const gateway = new FakeGateway();
+    let asked = 0;
+    const controller = new WorkbenchController(gateway, {
+      now: () => NOW,
+      askTrust: async () => {
+        asked += 1;
+        return 'trusted';
+      },
+    });
+    await controller.boot();
+    await controller.pickWorkspace();
+    await controller.pickWorkspace();
+    expect(asked).toBe(1);
+    controller.destroy();
+  });
+});
+
 describe('重渲染抖动', () => {
   it('无待审批时每秒 clock 不通知监听者（不整树重渲染）', async () => {
     const gateway = new FakeGateway();
