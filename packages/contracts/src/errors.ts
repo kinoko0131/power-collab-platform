@@ -245,6 +245,17 @@ const MARKET_ERROR_CODES = [
   'ASTER-MKT-SKILL-NOT-EXECUTABLE',
 ] as const;
 
+/**
+ * 自动化域（v1）：只补三条通道自身的失败码。
+ * 许可被拒不复用 `ASTER-POLICY-DENIED`（该码语义钉在工具策略上），
+ * 否则排查时无法区分"工具策略拒绝"与"功能许可未下发"。
+ */
+const AUTOMATION_ERROR_CODES = [
+  'ASTER-AUTOMATION-NOT-FOUND',
+  'ASTER-AUTOMATION-BUSY',
+  'ASTER-AUTOMATION-DENIED',
+] as const;
+
 export const ERROR_CODES = [
   ...CORE_ERROR_CODES,
   ...IPC_ERROR_CODES,
@@ -263,6 +274,7 @@ export const ERROR_CODES = [
   ...ORG_ERROR_CODES,
   ...UPDATE_ERROR_CODES,
   ...MARKET_ERROR_CODES,
+  ...AUTOMATION_ERROR_CODES,
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -625,6 +637,18 @@ const MARKET_ERROR_META = [
   ],
 ] as const satisfies readonly ErrorMetaRow[];
 
+const AUTOMATION_ERROR_META = [
+  ['ASTER-AUTOMATION-NOT-FOUND', '自动化不存在', false, ['copy_diagnostics'], false],
+  ['ASTER-AUTOMATION-BUSY', '已有自动化正在运行', true, ['retry'], false],
+  [
+    'ASTER-AUTOMATION-DENIED',
+    '当前登录态或许可不允许运行自动化',
+    false,
+    ['contact_admin', 'manual_takeover'],
+    false,
+  ],
+] as const satisfies readonly ErrorMetaRow[];
+
 /** 与 `ERROR_CODES` 的分组顺序一一对应，便于逐域核对 */
 const ERROR_META = [
   ...CORE_ERROR_META,
@@ -644,6 +668,7 @@ const ERROR_META = [
   ...ORG_ERROR_META,
   ...UPDATE_ERROR_META,
   ...MARKET_ERROR_META,
+  ...AUTOMATION_ERROR_META,
 ] as const;
 
 /**

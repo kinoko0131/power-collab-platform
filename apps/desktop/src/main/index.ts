@@ -8,12 +8,19 @@
  * 作者：Sam（@sam）
  */
 import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
-import type { UpdateCheckRequest, UpdateInstallRequest } from '@aster/contracts';
+import {
+  createAppError,
+  createTraceId,
+  type ModelChatResult,
+  type UpdateCheckRequest,
+  type UpdateInstallRequest,
+} from '@aster/contracts';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
+import { createAutomationHost } from './host/automation-host.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { resolveModelProfile } from './host/model-egress.js';
 import { createSettingsBridge } from './host/settings-bridge.js';
@@ -64,6 +71,8 @@ let supervisor: AgentSupervisor | null = null;
 let revokeHook: RevokeRetryHook | null = null;
 let hostAdapters: HostAdapters | null = null;
 let updaterService: UpdateService | null = null;
+/** 自动化调度器：退出时先停，避免退出流程继续发起模型请求 */
+let automationScheduler: { stop(): void } | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -85,6 +94,8 @@ function firstExisting(candidates: readonly string[]): string | undefined {
 function registerQuitHandlers(): void {
   app.on('before-quit', () => {
     updaterService?.stop();
+    // 退出先停调度，避免退出流程里继续发起模型请求
+    automationScheduler?.stop();
     if (stopPromise !== null) {
       return;
     }
@@ -300,6 +311,39 @@ async function start(): Promise<void> {
   });
   hostAdapters = host;
 
+  // 账户只读端口：账户页与自动化许可闸复用同一次 /me 读取路径
+  const accountHost = createAccountHost({
+    adminBaseUrl,
+    currentSession: () => authRuntime?.sessions.currentSession() ?? null,
+  });
+
+  // 自动化：定义/账本落 userData/automation-state，执行走用户当前选中的模型端点
+  const automationHost = createAutomationHost({
+    dir: path.join(userData, 'automation-state'),
+    model: {
+      chat: (request, signal) => {
+        const chat = host.model?.chat;
+        if (chat === undefined) {
+          throw createAppError('ASTER-MODEL-UNAVAILABLE', request.traceId);
+        }
+        return chat(request, signal) as Promise<ModelChatResult>;
+      },
+    },
+    gate: {
+      me: async (signal) => {
+        const me = authRuntime?.host.me;
+        if (me === undefined) return { authenticated: false, mode: 'real' as const };
+        return (await me({ traceId: createTraceId() }, signal)) as {
+          authenticated: boolean;
+          mode: 'mock' | 'real';
+        };
+      },
+      account: async (signal) => accountHost({ traceId: createTraceId() }, signal),
+    },
+    logger,
+  });
+  automationScheduler = automationHost.scheduler;
+
   const window = createMainWindow({
     preloadPath,
     logger,
@@ -380,13 +424,14 @@ async function start(): Promise<void> {
       host: {
         ...host,
         // 账户页只读：复用身份会话 token 调后台 /me，桌面端不提供写通道
-        account: {
-          get: createAccountHost({
-            adminBaseUrl,
-            currentSession: () => authRuntime?.sessions.currentSession() ?? null,
-          }),
-        },
+        account: { get: accountHost },
         ...(authRuntime === undefined ? {} : { auth: authRuntime.host }),
+        automation: {
+          list: automationHost.ports.list,
+          apply: automationHost.ports.apply,
+          run: automationHost.ports.run,
+          runs: automationHost.ports.runs,
+        },
         ...(updater === null
           ? {}
           : {
@@ -422,6 +467,11 @@ async function start(): Promise<void> {
 
   // 先渲染界面，再在后台启动恢复：恢复慢不得拖住首屏（门禁由 startup 状态拦截任务）
   await window.loadFile(rendererHtmlPath);
+
+  // 自动化调度在首屏之后启动：对账 running → interrupted 并开始 30s 周期
+  void automationHost.scheduler.start().catch((error: unknown) => {
+    logger.error('automation.scheduler_start_failed', { error: String(error) });
+  });
 
   if (authRuntime !== undefined) {
     const runtime = authRuntime;
