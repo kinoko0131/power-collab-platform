@@ -14,12 +14,11 @@ import { revokeSession } from '../../db/session-repository.js';
 import { HttpProblem } from '../errors.js';
 import { sendHtml, sendRedirect } from '../response.js';
 import {
-  SESSION_COOKIE,
   buildClearedCookie,
   buildSessionCookie,
   issueSession,
-  parseCookies,
   secureCookieFor,
+  sessionSidFrom,
 } from '../session.js';
 import type { Handler, RequestContext, RouteDef } from '../types.js';
 
@@ -115,7 +114,7 @@ const devSession: Handler = async (ctx) => {
 
 const logout: Handler = async (ctx) => {
   // 撤销与会话查询都从 sid 出发；畸形 Cookie 已在解析层丢弃，不会抛 5xx
-  const sid = parseCookies(ctx.req.headers.cookie)[SESSION_COOKIE];
+  const sid = sessionSidFrom(ctx.req.headers.cookie);
   if (sid) await revokeSession(ctx.db, sid, new Date().toISOString());
   return {
     status: 200,

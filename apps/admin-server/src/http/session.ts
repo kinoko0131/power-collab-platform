@@ -29,21 +29,6 @@ function decodeSafely(value: string): string | null {
   }
 }
 
-/** 解析 Cookie 头。任何畸形对都只丢弃自身，绝不抛出（否则会变成 5xx） */
-export function parseCookies(header: string | undefined): Record<string, string> {
-  const jar: Record<string, string> = {};
-  if (!header) return jar;
-  for (const part of header.split(';')) {
-    const index = part.indexOf('=');
-    if (index < 0) continue;
-    const name = part.slice(0, index).trim();
-    const raw = part.slice(index + 1).trim();
-    const value = decodeSafely(raw);
-    if (name && value !== null) jar[name] = value;
-  }
-  return jar;
-}
-
 export interface SessionCookieRead {
   readonly sid: string | null;
   /** 命中会话 Cookie 但无法解码：用于「只记码值与端点」的日志，不打印堆栈 */
