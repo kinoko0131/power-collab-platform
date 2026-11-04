@@ -18,7 +18,6 @@ import { refreshRecentProjectAvailability, type WatchFactory } from '@aster/work
 import { stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { HostServiceAdapters } from '../ipc/handlers.js';
-import type { ApprovalGateway } from '../agent/approval-service.js';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { createAgentStateStore, type AgentStateStore } from './agent-state-store.js';
 import { createMarketHost, type MarketHost } from './market-host.js';
@@ -54,8 +53,6 @@ export interface HostAdapterOptions {
   readonly checkpointRoot?: string;
   /** 事件中心：回合停点事件与审批事件由此发射 */
   readonly events?: AgentEventHub;
-  /** 审批网关：approval 停点注册等待 */
-  readonly approvals?: ApprovalGateway;
   /** M2 提案生产者接入缝 */
   readonly proposePatch?: ProposePatchPort;
   /** 测试可注入状态存储；生产使用真实 JSON 存储 */
@@ -154,7 +151,6 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     checkpointRoot: options.checkpointRoot ?? join(baseDir, 'checkpoints'),
     now,
     ...(options.events === undefined ? {} : { events: options.events }),
-    ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
     // 用户中断必须先停流再落库：把 model-host 的在飞流登记接到回合取消端口
     cancelStream: async ({ sessionId, turnId }) => modelHost.cancel(sessionId, turnId),
     // 装配根默认接线 model-gateway；测试/集成方可用 options.proposePatch 覆盖

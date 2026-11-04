@@ -5,8 +5,9 @@
  * - M2 的 worker 目前只支持 `ping`，计划生成未接通，因此本端口不伪造计划；
  *   `send` 只做真实的回合台账（持久化 user 消息 + 新 turnId），`runStep` 只推进
  *   **已存在**的计划步骤，缺计划时返回 ASTER-TASK-STATE-INVALID（真实状态错误）。
- * - `runStep` 的四个停点按 spec/12 §3.2 真实推进，并按 §6.2 发射运行时事件，
- *   再由事件中心投影到既有 11 类 M→R 事件（映射见 AgentEventHub.publishRuntime）。
+ * - `runStep` 只剩 diff 一个可执行停点（审批统一到 ToolBus 令牌）；非 gate 步骤
+ *   无 artifact/回执即失败，并按 §6.2 发射运行时事件，再由事件中心投影到既有
+ *   11 类 M→R 事件（映射见 AgentEventHub.publishRuntime）。
  * - diff 提案内容由 `proposePatch` 端口提供；装配根默认接线 model-gateway（缺 K3 密钥时
  *   返回 ASTER-SECRET-UNAVAILABLE），集成方可用 M2 的 `fs.propose_patch` 覆盖。
  * - applyDiff / revertDiff 基于 `packages/workspace-fs` 真实落盘与 checkpoint 回滚，
@@ -22,7 +23,6 @@ import {
   type DiffProposal,
   type ErrorCode,
   type StepOutcome,
-  type TaskApprovalRequest,
   type TaskView,
 } from '@aster/contracts';
 import {
@@ -32,8 +32,6 @@ import {
   removeIfExists,
 } from '@aster/agent-runtime';
 import { readTextFile, saveTextFile, type WorkspaceRoot } from '@aster/workspace-fs';
-import type { ApprovalGateway } from '../agent/approval-service.js';
-import { APPROVAL_TIMEOUT_MS } from '../agent/approval-service.js';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { assertFsOk } from './fs-errors.js';
 import type { AgentStateStore, TaskRecord } from './agent-state-store.js';
@@ -118,7 +116,6 @@ export interface ProposePatchPort {
 export interface AgentTurnHostOptions {
   readonly store: AgentStateStore;
   readonly events?: AgentEventHub;
-  readonly approvals?: ApprovalGateway;
   /** 当前工作区（diff/apply/revert 需要真实路径）；未打开时为 null */
   readonly workspace?: () => TurnWorkspace | null;
   /** checkpoint 存储目录（应用状态目录，不放进工作区） */
@@ -483,111 +480,6 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     return { kind: 'failed', error };
   }
 
-  /** 停点 approval：冻结步骤，注册审批等待，返回 request */
-  async function requestApproval(
-    record: TaskRecord,
-    step: PlanStep,
-    traceId: string,
-    at: number,
-  ): Promise<StepOutcome> {
-    if (options.approvals === undefined) {
-      return failStep(
-        record,
-        step,
-        traceId,
-        {
-          code: 'ASTER-INTERNAL',
-          message: '审批服务未装配',
-          recoverAction: 'contact_support',
-        },
-        at,
-      );
-    }
-    const approvalRequestId = `appr_${createId()}`;
-    const callId = `call_${createId()}`;
-    const request: TaskApprovalRequest = {
-      approvalRequestId,
-      taskId: record.view.taskId,
-      stepId: step.stepId,
-      callId,
-      tool: 'agent.step',
-      risk: step.risk,
-      summary: step.summary !== '' ? step.summary : step.title,
-      preview: step.target !== '' ? { paths: [step.target] } : {},
-      policySource: 'user',
-      allowTaskScope: step.risk !== 'R3',
-      askedAt: at,
-      expiresAt: at + APPROVAL_TIMEOUT_MS,
-    };
-    const view: TaskView = {
-      ...record.view,
-      updatedAt: at,
-      runtimeStatus: 'awaiting_tool_approval',
-      plan:
-        record.view.plan === null
-          ? null
-          : {
-              ...record.view.plan,
-              steps: record.view.plan.steps.map((candidate) =>
-                candidate.stepId === step.stepId ? { ...candidate, status: 'running' } : candidate,
-              ),
-            },
-      pendingApproval: { request, softReminder: false },
-    };
-    await persist({ ...record, view });
-
-    // 停点即发射点：ApprovalService 内部走 emitRuntime('tool.approval_required')，
-    // 事件中心投影为 approval.requested；结果不阻塞本通道响应。
-    void options.approvals
-      .ask({
-        approvalId: approvalRequestId,
-        sessionId: record.sessionId,
-        turnId: record.turnId,
-        traceId,
-        callId,
-        risk: step.risk,
-        policy: 'once',
-        scopes: step.risk === 'R3' ? ['once'] : ['once', 'task'],
-        preview: request.summary,
-      })
-      .then(async (outcome) => {
-        // 回合取消已释放 waiter：迟到的审批结果不得再写状态（取消优先级最高）
-        if (outcome.reason === 'task-cancelled') return;
-        const fresh = await options.store.readTask(record.view.taskId);
-        if (fresh === null) return;
-        const decidedAt = now();
-        const denied = outcome.decision === 'denied';
-        const next: TaskView = {
-          ...fresh.view,
-          updatedAt: decidedAt,
-          runtimeStatus: denied ? 'failed' : 'executing',
-          pendingApproval: null,
-          approvals: [
-            ...fresh.view.approvals,
-            {
-              approvalRequestId,
-              // IPC 审批入参是 approved/denied，视图记录面向用户是 allowed/denied
-              decision: denied ? 'denied' : 'allowed',
-              scope: outcome.scope,
-              reason:
-                outcome.decidedBy === 'user'
-                  ? 'user'
-                  : outcome.decidedBy === 'timeout'
-                    ? 'timeout'
-                    : 'policy',
-              at: decidedAt,
-            },
-          ],
-        };
-        await persist({ ...fresh, view: next });
-      })
-      .catch(() => {
-        // 结算/持久化失败不吞掉审批结果；审批侧已按 fail-closed 记录拒绝
-      });
-
-    return { kind: 'approval', request };
-  }
-
   /** 停点 diff：真实读取基线、创建 checkpoint、生成提案并发射 diff.proposed */
   async function proposeDiff(
     record: TaskRecord,
@@ -877,9 +769,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         return { cancelled: false };
       }
 
-      // 1) 先释放审批 waiter：避免取消后还挂到 300s，并阻止迟到结果写状态
-      options.approvals?.cancelTask?.(input.sessionId, input.turnId);
-      // 2) 真正终止在飞流并取回已收文本；失败也只影响取证，不应阻塞用户取消
+      // 1) 真正终止在飞流并取回已收文本；失败也只影响取证，不应阻塞用户取消
       let partial: {
         readonly cancelled: boolean;
         readonly text: string;
@@ -967,8 +857,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       }
       if (record === null || record.turnId !== input.turnId) return;
 
-      // 取消路径已落 cancelled + truncated；释放残留 waiter 后直接返回
-      options.approvals?.cancelTask?.(input.sessionId, input.turnId);
+      // 步骤级审批已移除，本端口不再持有审批 waiter；这里只处理断流落库
       if (record.view.runtimeStatus === 'cancelled' || record.view.runtimeStatus === 'failed') {
         return;
       }
@@ -1050,7 +939,19 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       emit(STEP_STARTED, record, input.traceId, { stepId: step.stepId, title: step.title });
 
       if (step.gate === 'approval') {
-        return requestApproval(record, step, input.traceId, at);
+        // 步骤级审批已删除：审批只能在 ToolBus 执行工具时凭令牌完成。
+        // 计划里残留 approval gate 说明计划来自旧协议，必须显式失败而不是假装已审批。
+        return failStep(
+          record,
+          step,
+          input.traceId,
+          {
+            code: 'ASTER-TASK-STATE-INVALID',
+            message: '步骤级审批已移除；工具审批必须走 ToolBus 令牌',
+            recoverAction: 'fix_plan',
+          },
+          at,
+        );
       }
       if (step.gate === 'diff') {
         return proposeDiff(record, step, input.traceId, at);

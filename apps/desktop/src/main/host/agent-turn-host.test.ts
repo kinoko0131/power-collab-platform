@@ -135,7 +135,6 @@ beforeAll(async () => {
     agentStore: store,
     checkpointRoot: join(root, 'checkpoints'),
     events: hub,
-    approvals,
     // 模拟 M2 fs.propose_patch 的真实产出（基线内容替换），不写死 StepOutcome
     proposePatch: (input) => propose(input),
   });
@@ -212,7 +211,7 @@ describe('T2：runStep 停点事件端到端', () => {
     expect((view as { lastErrorCode?: string }).lastErrorCode).toBe('ASTER-NOT-EXECUTED');
   });
 
-  it('approval 停点：tool.approval_required 投影为 approval.requested，并可被 decide 结算', async () => {
+  it('步骤级审批已删除：gate=approval 显式失败，不再产生 approval.requested', async () => {
     const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
     await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'approval', target: '' }]);
 
@@ -221,26 +220,17 @@ describe('T2：runStep 停点事件端到端', () => {
       traceId: TRACE_ID,
       taskId: created.sessionId,
       stepId: 's1',
-    })) as { kind: string; request: { approvalRequestId: string } };
+    })) as { kind: string; error: { code: string } };
     await flush();
-    expect(outcome.kind).toBe('approval');
-    expect(recorder.events.slice(before).map((event) => event.type)).toEqual([
-      'step.started',
-      'approval.requested',
-    ]);
 
-    approvals.decide(
-      {
-        traceId: TRACE_ID,
-        approvalId: outcome.request.approvalRequestId,
-        decision: 'approved',
-        scope: 'once',
-      },
-      TRACE_ID,
-    );
-    await flush();
+    expect(outcome.kind).toBe('failed');
+    expect(outcome.error.code).toBe('ASTER-TASK-STATE-INVALID');
+    const slice = recorder.events.slice(before);
+    expect(slice.map((event) => event.type)).toEqual(['step.started', 'step.finished']);
+    expect(slice.some((event) => event.type === 'approval.requested')).toBe(false);
+
     const view = await load({ traceId: TRACE_ID, taskId: created.sessionId });
-    expect((view as { approvals: unknown[] }).approvals).toHaveLength(1);
+    expect((view as { approvals: unknown[] }).approvals).toHaveLength(0);
   });
 
   it('diff 停点：diff.proposed 投影为 tool.result；applyDiff 真实落盘、revertDiff 真实回滚', async () => {
