@@ -133,7 +133,7 @@ describe('ToolBus：工作区根是唯一信任边界', () => {
     expect(await readFile(join(workspaceDir, 'a.txt'), 'utf8')).toBe("const hello = '外部改动';\n");
   });
 
-  it('补丁不匹配拒绝（ASTER-FS-PATCH-CONFLICT），文件不变', async () => {
+  it('直接构造 fs.apply_patch 绕过清单也被主进程拒（ASTER-FS-PERMISSION），文件不变', async () => {
     const { workspaceDir, runtime, manifest } = await makeRuntime('patch-conflict');
     const result = await runtime.call({
       tool: 'fs.apply_patch',
@@ -149,8 +149,9 @@ describe('ToolBus：工作区根是唯一信任边界', () => {
       approved: true,
       signal: SIGNAL,
     });
-    expect(result.status).not.toBe('ok');
-    expect(result.error?.code).toBe('ASTER-FS-PATCH-CONFLICT');
+    expect(result.status).toBe('denied');
+    expect(result.error?.code).toBe('ASTER-FS-PERMISSION');
+    expect(result.error?.details).toMatchObject({ reason: 'model_write_forbidden' });
     expect(await readFile(join(workspaceDir, 'a.txt'), 'utf8')).toBe("const hello = 'hello';\n");
   });
 
