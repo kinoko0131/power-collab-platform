@@ -184,13 +184,15 @@ function errorReason(details: unknown): string | null {
 }
 
 /**
- * 可行动出口：只有契约明确给出的原因才换按钮，其余一律「重试」。
+ * 可行动出口的唯一映射：错误码 + 契约 reason + 宿主 recoverAction → 界面按钮。
+ * 事件路径、runStep 失败停点与 IPC 错误信封都走这里，避免同一错误出现两种按钮。
  * - 根不可还原 / 重新绑定校验失败 → 重新绑定项目路径；
- * - 目录未信任 → 允许写入（用户确认后再 setTrust）。
+ * - 目录未信任（含宿主 fix_workspace）→ 允许写入（用户确认后再 setTrust）；
+ * - 其余（含 retry_step 等宿主内部动作）→ 重试。
  *
  * 作者：Sam（@sam）
  */
-function recoverActionOf(code: string, reason: string | null): string {
+function recoverActionOf(code: string, reason: string | null, hostAction = 'retry'): string {
   if (
     reason === 'project_workspace_unrestorable' ||
     reason === 'rebind_refs_not_found' ||
@@ -198,7 +200,10 @@ function recoverActionOf(code: string, reason: string | null): string {
   ) {
     return 'rebind-project';
   }
-  return code === 'ASTER-WORKSPACE-UNTRUSTED' ? 'trust-workspace' : 'retry';
+  if (code === 'ASTER-WORKSPACE-UNTRUSTED') return 'trust-workspace';
+  // 宿主 fix_workspace + 会话根不可还原：只有重新绑定项目路径可解
+  if (hostAction === 'fix_workspace' && code === 'ASTER-AGENT-UNAVAILABLE') return 'rebind-project';
+  return 'retry';
 }
 
 function failFrom<T>(error: unknown, fallback: string): GatewayResult<T> {
@@ -387,18 +392,24 @@ function toUiEvents(event: AgentPushEvent): AgentUiEvent[] {
       return [{ type: 'retry.clear', taskId }];
     }
     case 'error': {
-      const code = event.payload['code'];
+      const code =
+        typeof event.payload['code'] === 'string' ? event.payload['code'] : 'ASTER-INTERNAL';
       // 取消会先推一条 ASTER-MODEL-CANCELLED，真正终态由 turn.done(cancelled) 承载
       if (code === 'ASTER-MODEL-CANCELLED') return [];
+      // 宿主可能带 recoverAction（如 fix_workspace）；与 IPC 返回路径共用同一套映射
+      const hostAction =
+        typeof event.payload['recoverAction'] === 'string'
+          ? event.payload['recoverAction']
+          : 'retry';
       return [
         { type: 'retry.clear', taskId },
         {
           type: 'turn.error',
           taskId,
           error: {
-            code: typeof code === 'string' ? code : 'ASTER-INTERNAL',
+            code,
             message: userMessage(event.payload['message']),
-            recoverAction: 'retry',
+            recoverAction: recoverActionOf(code, errorReason(event.payload['details']), hostAction),
           },
         },
       ];
@@ -900,7 +911,26 @@ export function createHostGateway(): AppGateway {
       if (run === undefined) return unreachable<StepOutcome>();
       try {
         // 真实执行步骤：宿主返回 StepOutcome，plan 缺失时以契约错误上报
-        return unwrap<StepOutcome>(await run({ taskId, stepId }), '执行步骤失败，请稍后重试。');
+        const result = unwrap<StepOutcome>(
+          await run({ taskId, stepId }),
+          '执行步骤失败，请稍后重试。',
+        );
+        if (!result.ok || result.value.kind !== 'failed') return result;
+        // 失败停点同样过统一映射：宿主 fix_workspace 的未信任判定必须是「允许写入」
+        return {
+          ok: true,
+          value: {
+            ...result.value,
+            error: {
+              ...result.value.error,
+              recoverAction: recoverActionOf(
+                result.value.error.code,
+                null,
+                result.value.error.recoverAction,
+              ),
+            },
+          },
+        };
       } catch (error) {
         return failFrom<StepOutcome>(error, '执行步骤失败，请稍后重试。');
       }

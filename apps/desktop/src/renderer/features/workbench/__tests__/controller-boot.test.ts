@@ -44,6 +44,67 @@ describe('WorkbenchController 启动回填', () => {
   });
 });
 
+describe('未信任回合的“允许写入”：确认一次并原地重跑', () => {
+  it('确认后 setTrust 恰好 1 次并重跑失败步骤；取消则零调用、错误保留', async () => {
+    const gateway = new FakeGateway();
+    let decision: 'trusted' | 'restricted' = 'restricted';
+    let granted = false;
+    const runSteps: string[] = [];
+    const runStep = gateway.runStep.bind(gateway);
+    // 模拟宿主：未信任时 diff 步骤失败；真实网关已把 fix_workspace 归一为 trust-workspace
+    gateway.runStep = async (taskId, stepId) => {
+      runSteps.push(stepId);
+      if (!granted && stepId === 's1') {
+        return {
+          ok: true,
+          value: {
+            kind: 'failed',
+            error: {
+              code: 'ASTER-WORKSPACE-UNTRUSTED',
+              message: 'diff 提案需要已信任的可写工作区',
+              recoverAction: 'trust-workspace',
+            },
+          },
+        };
+      }
+      return runStep(taskId, stepId);
+    };
+    const setTrust = gateway.setWorkspaceTrust.bind(gateway);
+    gateway.setWorkspaceTrust = async (workspaceId) => {
+      granted = true;
+      return setTrust(workspaceId);
+    };
+
+    const controller = new WorkbenchController(gateway, {
+      now: () => NOW,
+      askTrust: async () => decision,
+    });
+    await controller.boot();
+    await controller.selectSession('task-k2-001');
+    await controller.approvePlan();
+
+    // 真机同形：错误卡必须是「允许写入」而不是「重试」
+    expect(controller.getState().error?.code).toBe('ASTER-WORKSPACE-UNTRUSTED');
+    expect(controller.getState().error?.recoverAction).toBe('trust-workspace');
+    expect(gateway.trustCalls).toEqual([]);
+    const beforeCancel = runSteps.length;
+
+    // 取消信任确认：不调用 setTrust、不重跑、未信任错误仍在
+    await controller.grantWorkspaceAccess();
+    expect(gateway.trustCalls).toEqual([]);
+    expect(runSteps.length).toBe(beforeCancel);
+    expect(controller.getState().error?.code).toBe('ASTER-WORKSPACE-UNTRUSTED');
+
+    // 确认信任：setTrust 恰好 1 次，并从失败步骤原地重跑
+    decision = 'trusted';
+    await controller.grantWorkspaceAccess();
+    expect(gateway.trustCalls).toEqual(['grid-console']);
+    expect(runSteps.filter((stepId) => stepId === 's1')).toHaveLength(2);
+    expect(controller.getState().error).toBeNull();
+    controller.destroy();
+  });
+});
+
 describe('工作区信任只在本次会话内', () => {
   it('同一会话再次打开同一目录不再弹信任确认', async () => {
     const gateway = new FakeGateway();

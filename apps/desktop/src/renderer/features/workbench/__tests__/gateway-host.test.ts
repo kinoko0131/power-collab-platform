@@ -255,4 +255,78 @@ describe('生产态真实网关', () => {
     });
     off();
   });
+
+  it('事件路径 fix_workspace（未信任）映射为“允许写入”，与失败停点同语义', () => {
+    const bridge = installBridge();
+    const gateway = createHostGateway();
+    const events: unknown[] = [];
+    const off = gateway.subscribe((event) => events.push(event));
+    // 真机路径：主进程在未信任工作区推送 fix_workspace，渲染层必须给写入授权入口
+    bridge.push({
+      traceId: 'trace-1',
+      eventId: 'event-4',
+      seq: 4,
+      ts: NOW,
+      type: 'error',
+      sessionId: 'sess-1',
+      turnId: 'turn-1',
+      payload: {
+        code: 'ASTER-WORKSPACE-UNTRUSTED',
+        message: '工作区尚未信任，写入被拒绝',
+        recoverAction: 'fix_workspace',
+      },
+    });
+    expect(events).toContainEqual({
+      type: 'turn.error',
+      taskId: 'sess-1',
+      error: {
+        code: 'ASTER-WORKSPACE-UNTRUSTED',
+        message: '工作区尚未信任，写入被拒绝',
+        recoverAction: 'trust-workspace',
+      },
+    });
+    off();
+  });
+
+  it('runStep 失败停点走同一映射：未信任→允许写入，根不可还原→重新绑定', async () => {
+    installBridge({
+      runStepImpl: () =>
+        Promise.resolve({
+          ok: true,
+          value: {
+            kind: 'failed',
+            error: {
+              code: 'ASTER-WORKSPACE-UNTRUSTED',
+              message: 'diff 提案需要已信任的可写工作区',
+              recoverAction: 'fix_workspace',
+            },
+          },
+        }),
+    });
+    const untrusted = await createHostGateway().runStep('sess-1', 'step_01', NOW);
+    expect(untrusted.ok).toBe(true);
+    if (untrusted.ok && untrusted.value.kind === 'failed') {
+      expect(untrusted.value.error.recoverAction).toBe('trust-workspace');
+    }
+
+    installBridge({
+      runStepImpl: () =>
+        Promise.resolve({
+          ok: true,
+          value: {
+            kind: 'failed',
+            error: {
+              code: 'ASTER-AGENT-UNAVAILABLE',
+              message: 'diff 提案需要已信任的可写工作区',
+              recoverAction: 'fix_workspace',
+            },
+          },
+        }),
+    });
+    const restorable = await createHostGateway().runStep('sess-1', 'step_01', NOW);
+    expect(restorable.ok).toBe(true);
+    if (restorable.ok && restorable.value.kind === 'failed') {
+      expect(restorable.value.error.recoverAction).toBe('rebind-project');
+    }
+  });
 });

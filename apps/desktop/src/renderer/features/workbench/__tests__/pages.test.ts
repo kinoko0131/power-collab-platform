@@ -250,6 +250,29 @@ describe('WorkbenchPage 与只读面板', () => {
     expect(view.conversation.element.querySelectorAll('.pc-plan__step').length).toBe(5);
   });
 
+  it('未信任错误卡给出“允许写入”入口，而不是“重试”', () => {
+    const onTrustWorkspace = vi.fn();
+    const onRetry = vi.fn();
+    const view = createWorkbenchPage({ ...pageHandlers(), onTrustWorkspace, onRetry });
+    document.body.append(view.element);
+    view.update({
+      ...makeState(makeTask({ runtimeStatus: 'failed' }, NOW), NOW),
+      error: {
+        code: 'ASTER-WORKSPACE-UNTRUSTED',
+        message: '工作区尚未信任，写入被拒绝',
+        recoverAction: 'trust-workspace',
+      },
+    });
+
+    const buttons =
+      view.conversation.element.querySelectorAll<HTMLButtonElement>('.pc-error button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.textContent).toBe(t('error.trust'));
+    buttons[0]?.click();
+    expect(onTrustWorkspace).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
   it('伴随面板呈现待办、时间线与预授权撤销入口', () => {
     const onRevoke = vi.fn();
     const view = createTaskPanel({
