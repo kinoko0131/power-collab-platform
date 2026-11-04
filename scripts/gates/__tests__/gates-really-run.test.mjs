@@ -348,11 +348,44 @@ test('5) --no-ff 合并有 post-merge 记录→通过；删钩子→红；--ff-o
     assert.equal(merged.ok, true, merged.out);
     const after = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).length;
     assert.equal(after, before, '快进合并不应写入任何记录');
-
     const result = audit(ffRepo.dir, ['--strict']);
     assert.equal(result.status, 0, result.stderr);
   } finally {
     rmSync(ffRepo.dir, { recursive: true, force: true });
+  }
+
+  // D. 合并标题超 100 字符被 commit-msg 中止 → git commit 收尾：
+  //    这条路径不会调用 post-merge，post-commit 必须按 HEAD^2 补 note=merge-commit，strict 仍通过
+  const finishRepo = createRepo();
+  try {
+    assert.equal(git(finishRepo.dir, ['checkout', '-qb', 'side']).ok, true);
+    writeCommit(finishRepo.dir, 'side.txt', 'side\n', 'feat: side branch');
+    assert.equal(git(finishRepo.dir, ['checkout', '-q', 'work']).ok, true);
+    const longTitle = `chore(merge): ${'x'.repeat(110)}`;
+    const aborted = git(finishRepo.dir, ['merge', '--no-ff', '-q', '-m', longTitle, 'side']);
+    assert.equal(aborted.ok, false, '超长标题应被 commit-msg 中止');
+    // 中止只停了"自动提交"，合并本身已暂存（MERGE_HEAD 仍在）
+    assert.equal(
+      git(finishRepo.dir, ['rev-parse', '-q', '--verify', 'MERGE_HEAD']).ok,
+      true,
+      '中止后应保留 MERGE_HEAD',
+    );
+    const finish = git(finishRepo.dir, ['commit', '-m', 'chore: finish merge']);
+    assert.equal(finish.ok, true, finish.out);
+    const mergeSha = headSha(finishRepo.dir);
+    const line = readFileSync(path.join(finishRepo.dir, '.git', 'hook-audit.log'), 'utf8')
+      .split('\n')
+      .find((item) => item.includes(mergeSha));
+    assert.ok(line, '收尾提交必须有审计记录');
+    const record = JSON.parse(line);
+    assert.deepEqual(record.hooks, ['pre-commit', 'commit-msg']);
+    assert.equal(record.note, 'merge-commit', 'post-commit 必须按 HEAD^2 标注合并');
+
+    const result = audit(finishRepo.dir, ['--strict']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.payload.warnings.length, 0);
+  } finally {
+    rmSync(finishRepo.dir, { recursive: true, force: true });
   }
 });
 
