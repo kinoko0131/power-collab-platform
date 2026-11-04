@@ -339,8 +339,11 @@ function findRunningStepId(task: TaskView): string {
 
 function clock(state: WorkbenchState, now: number): WorkbenchState {
   const task = activeTask(state);
-  if (task === null || task.pendingApproval === null) {
-    return { ...state, now };
+  // 时钟只为审批/预授权倒计时服务：两者都不存在时保持同一引用，
+  // 触发方（controller.commit）据此跳过监听通知，避免每秒整树重渲染。
+  if (task === null) return state;
+  if (task.pendingApproval === null) {
+    return task.preauth === null ? state : { ...state, now };
   }
   if (now >= task.pendingApproval.request.expiresAt) {
     return mapTask({ ...state, now }, (item) => timeoutApproval(item, now));

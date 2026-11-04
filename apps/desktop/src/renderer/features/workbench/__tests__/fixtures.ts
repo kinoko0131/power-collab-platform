@@ -377,6 +377,10 @@ export class FakeGateway implements AppGateway {
     );
   }
 
+  async setWorkspaceTrust(): Promise<GatewayResult<null>> {
+    return ok(null);
+  }
+
   async listModels(): Promise<GatewayResult<readonly ModelOption[]>> {
     return ok(MODELS);
   }

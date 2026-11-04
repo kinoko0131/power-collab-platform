@@ -3,8 +3,11 @@
  * 端到端证据：假模型端口 → 真实宿主（createHostAdapters + createIpcHandlers）
  * → 真实渲染层控制器与 diff 卡片 → 真实磁盘写入/回滚。
  *
- * 断言链路：新建会话 → 发送 → 收到 plan.proposed → 自动 pump（不走 agent.approve）
- * → runStep 返回 diff → 卡片出现且按钮可点 → apply 落盘 → revert 还原。
+ * 覆盖两段真实用户回合：
+ * 1. 打开目录但选择「仅浏览」：不做 workspace.setTrust，runStep 以
+ *    ASTER-WORKSPACE-UNTRUSTED 可见失败，卡片不出现，磁盘不变；
+ * 2. 信任确认（渲染层经 aster.v1.workspace.setTrust）后：发送 → plan.proposed
+ *    → 自动 pump（不走 agent.approve）→ diff 卡片出现 → apply 落盘 → revert 还原。
  *
  * 作者：Sam（@sam）
  */
@@ -37,8 +40,6 @@ let host: HostAdapters;
 let store: AgentStateStore;
 let hub: AgentEventHub;
 let handlers: ReadonlyMap<string, unknown>;
-/** 渲染层最近一次 workspace.open 得到的 workspaceId（用于补信任态） */
-let latestWorkspaceId: string | null = null;
 
 /** 调用真实 IPC handler 并包成 preload 的 IpcResult 信封 */
 function invoke(
@@ -103,103 +104,156 @@ beforeAll(async () => {
     sessions: host.sessions,
     turns: host.turns,
   }) as unknown as ReadonlyMap<string, unknown>;
-
-  const workspaceApi = host.workspace;
-  if (workspaceApi?.open === undefined || workspaceApi.setTrust === undefined) {
-    throw new Error('workspace 适配器未装配');
-  }
 });
 
 afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-describe('端到端：假模型端口驱动 plan → pump → diff → apply → revert', () => {
-  it('真实用户回合可跑通，应用/回滚断言落在磁盘', async () => {
+interface Mounted {
+  readonly controller: WorkbenchController;
+  readonly card: ReturnType<typeof createDiffCard>;
+  readonly trustCalls: Array<{ workspaceId: string; trust: string }>;
+  readonly approveCalls: () => number;
+  dispose(): void;
+}
+
+/**
+ * 装配一次真实用户回合：全部通道落到真实 handler；
+ * `decision` 代表用户在信任确认中的选择，askTrust 只在确认时被调用。
+ */
+function mount(decision: 'trusted' | 'restricted'): Mounted {
+  let approveCalls = 0;
+  const trustCalls: Array<{ workspaceId: string; trust: string }> = [];
+
+  // 假模型端口：只产出模型文本；计划必须由主进程 agent.send 的真实计划线生成，
+  // 用例不得在此伪造 plan（否则等于绕过被测链路）
+  const chat = async (request: unknown): Promise<Record<string, unknown>> => {
+    const input = request as { sessionId: string; turnId: string };
+    const record = await store.readTask(input.sessionId);
+    if (record === null) throw new Error('任务不存在');
+    return { ok: true, value: { text: '已按要求修改 a.ts' } };
+  };
+
+  const v1 = {
+    project: { list: invoke('aster.v1.project.list') },
+    session: {
+      list: invoke('aster.v1.session.list'),
+      create: invoke('aster.v1.session.create'),
+      load: invoke('aster.v1.session.load'),
+    },
+    model: { list: invoke('aster.v1.model.list'), chat },
+    agent: {
+      send: invoke('aster.v1.agent.send'),
+      cancel: invoke('aster.v1.agent.cancel'),
+      subscribeEvents: (handler: (event: AgentPushEvent) => void) => {
+        const id = hub.subscribe({
+          send: (channel, payload) => {
+            if (channel === AGENT_EVENTS_CHANNEL) handler(payload as AgentPushEvent);
+          },
+          isDestroyed: () => false,
+        });
+        return () => {
+          hub.unsubscribe(id);
+        };
+      },
+      runStep: invoke('aster.v1.agent.runStep'),
+      applyDiff: invoke('aster.v1.agent.applyDiff'),
+      revertDiff: invoke('aster.v1.agent.revertDiff'),
+      approve: (request?: Record<string, unknown>) => {
+        approveCalls += 1;
+        return invoke('aster.v1.agent.approve')(request);
+      },
+    },
+    workspace: {
+      pickFolder: () => Promise.resolve({ ok: true, value: { path: workspaceDir } }),
+      open: invoke('aster.v1.workspace.open'),
+      // 渲染层真实调用点：记录后透传给真实 handler
+      setTrust: (request?: Record<string, unknown>) => {
+        const input = request as { workspaceId: string; trust: string };
+        trustCalls.push(input);
+        return invoke('aster.v1.workspace.setTrust')(request);
+      },
+    },
+  };
+  Object.defineProperty(window, 'aster', { value: { v1 }, configurable: true });
+
+  const controller = new WorkbenchController(createHostGateway(), {
+    now: () => Date.now(),
+    askTrust: async () => decision,
+  });
+  const card = createDiffCard({
+    onApply: () => controller.applyDiff(),
+    onRevert: () => controller.revertDiff(),
+  });
+  document.body.append(card.element);
+  const unsubscribe = controller.subscribe((state) => {
+    const task = activeTask(state);
+    if (task !== null) card.update(task);
+  });
+
+  return {
+    controller,
+    card,
+    trustCalls,
+    approveCalls: () => approveCalls,
+    dispose: () => {
+      unsubscribe();
+      controller.destroy();
+      card.element.remove();
+    },
+  };
+}
+
+describe('端到端：工作区信任门控与 plan → pump → diff → apply → revert', () => {
+  it('选择「仅浏览」时可见失败且卡片不出现，磁盘不变', async () => {
     await writeFile(filePath, ORIGINAL, 'utf8');
-    let approveCalls = 0;
-
-    // 假模型端口：只产出模型文本；计划必须由主进程 agent.send 的真实计划线生成，
-    // 用例不得在此伪造 plan（否则等于绕过被测链路）
-    const chat = async (request: unknown): Promise<Record<string, unknown>> => {
-      const input = request as { sessionId: string; turnId: string };
-      const record = await store.readTask(input.sessionId);
-      if (record === null) throw new Error('任务不存在');
-      return { ok: true, value: { text: '已按要求修改 a.ts' } };
-    };
-
-    const v1 = {
-      project: { list: invoke('aster.v1.project.list') },
-      session: {
-        list: invoke('aster.v1.session.list'),
-        create: invoke('aster.v1.session.create'),
-        load: invoke('aster.v1.session.load'),
-      },
-      model: { list: invoke('aster.v1.model.list'), chat },
-      agent: {
-        send: invoke('aster.v1.agent.send'),
-        cancel: invoke('aster.v1.agent.cancel'),
-        subscribeEvents: (handler: (event: AgentPushEvent) => void) => {
-          const id = hub.subscribe({
-            send: (channel, payload) => {
-              if (channel === AGENT_EVENTS_CHANNEL) handler(payload as AgentPushEvent);
-            },
-            isDestroyed: () => false,
-          });
-          return () => {
-            hub.unsubscribe(id);
-          };
-        },
-        runStep: invoke('aster.v1.agent.runStep'),
-        applyDiff: invoke('aster.v1.agent.applyDiff'),
-        revertDiff: invoke('aster.v1.agent.revertDiff'),
-        approve: (request?: Record<string, unknown>) => {
-          approveCalls += 1;
-          return invoke('aster.v1.agent.approve')(request);
-        },
-      },
-      workspace: {
-        pickFolder: () => Promise.resolve({ ok: true, value: { path: workspaceDir } }),
-        open: async (request?: Record<string, unknown>) => {
-          const result = await invoke('aster.v1.workspace.open')(request);
-          const value = result['value'] as { workspaceId?: unknown } | undefined;
-          if (typeof value?.workspaceId === 'string') latestWorkspaceId = value.workspaceId;
-          return result;
-        },
-      },
-    };
-    Object.defineProperty(window, 'aster', { value: { v1 }, configurable: true });
-
-    const controller = new WorkbenchController(createHostGateway(), { now: () => Date.now() });
-    const card = createDiffCard({
-      onApply: () => controller.applyDiff(),
-      onRevert: () => controller.revertDiff(),
-    });
-    document.body.append(card.element);
-    const unsubscribe = controller.subscribe((state) => {
-      const task = activeTask(state);
-      if (task !== null) card.update(task);
-    });
-
+    const mounted = mount('restricted');
     try {
-      await controller.boot();
-      await controller.pickWorkspace();
-      const projectId = controller.getState().activeProjectId;
-      expect(projectId).not.toBeNull();
+      await mounted.controller.boot();
+      await mounted.controller.pickWorkspace();
+      expect(mounted.controller.getState().activeProjectId).not.toBeNull();
+      // 取消信任不调用 setTrust，宿主保持 restricted
+      expect(mounted.trustCalls).toHaveLength(0);
 
-      // 打开目录后用户授予信任：activeWorkspace 才能放行 diff 读取/写盘
-      const workspaceApi = host.workspace;
-      if (workspaceApi?.setTrust === undefined || latestWorkspaceId === null) {
-        throw new Error('workspace 未打开');
-      }
-      await workspaceApi.setTrust(
-        { traceId: TRACE_ID, workspaceId: latestWorkspaceId, trust: 'trusted' },
-        new AbortController().signal,
+      await mounted.controller.newTask();
+      mounted.controller.setDraft('把 a.ts 里的 hello 改成 hello world');
+      await mounted.controller.send();
+
+      await vi.waitFor(
+        () => {
+          expect(activeTask(mounted.controller.getState())?.plan).not.toBeNull();
+        },
+        { timeout: 5_000 },
       );
+      await vi.waitFor(
+        () => {
+          expect(mounted.controller.getState().error?.code).toBe('ASTER-WORKSPACE-UNTRUSTED');
+        },
+        { timeout: 5_000 },
+      );
+      expect(mounted.card.element.hidden).toBe(true);
+      expect(await readFile(filePath, 'utf8')).toBe(ORIGINAL);
+      expect(mounted.approveCalls()).toBe(0);
+    } finally {
+      mounted.dispose();
+    }
+  }, 20_000);
 
-      await controller.newTask();
-      controller.setDraft('把 a.ts 里的 hello 改成 hello world');
-      await controller.send();
+  it('信任确认后 diff 卡片出现，应用/回滚断言落在磁盘', async () => {
+    await writeFile(filePath, ORIGINAL, 'utf8');
+    const mounted = mount('trusted');
+    try {
+      await mounted.controller.boot();
+      await mounted.controller.pickWorkspace();
+      const projectId = mounted.controller.getState().activeProjectId;
+      expect(projectId).not.toBeNull();
+      // 用户确认后渲染层真实调用 setTrust，参数来自 workspace.open 的 workspaceId
+      expect(mounted.trustCalls).toEqual([{ workspaceId: projectId, trust: 'trusted' }]);
+
+      await mounted.controller.newTask();
+      mounted.controller.setDraft('把 a.ts 里的 hello 改成 hello world');
+      await mounted.controller.send();
 
       // 会话归属真实落库：session.create 下发的 projectId 由宿主持久化
       const sessions = await host.sessions.list(new AbortController().signal);
@@ -208,23 +262,25 @@ describe('端到端：假模型端口驱动 plan → pump → diff → apply →
       // 计划到达后自动推进：卡片出现且应用按钮可点，不必手动批准计划
       await vi.waitFor(
         () => {
-          const task = activeTask(controller.getState());
+          const task = activeTask(mounted.controller.getState());
           expect(task?.plan).not.toBeNull();
-          expect(card.element.hidden).toBe(false);
+          expect(mounted.card.element.hidden).toBe(false);
           expect(
-            card.element.querySelector<HTMLButtonElement>('.pc-diff__actions button'),
+            mounted.card.element.querySelector<HTMLButtonElement>('.pc-diff__actions button'),
           ).not.toBeNull();
-          // 形状锁定：主进程 diff 事件必须带 per-file unified，卡片才渲染出代码行；
-          // 若两边形状漂移（缺 unified），这里会空而失败，而不是静默丢弃整个事件
-          expect(
-            card.element.querySelector('.pc-diff__line--add')?.textContent ?? '',
-          ).toContain('hello world');
         },
         { timeout: 5_000 },
       );
-      expect(approveCalls).toBe(0);
+      expect(mounted.approveCalls()).toBe(0);
+      // 形状锁定：主进程 diff 事件必须带 per-file unified，卡片才渲染出代码行；
+      // 若两边形状漂移（缺 unified），这里会空而失败，而不是静默丢弃整个事件
+      expect(
+        mounted.card.element.querySelector('.pc-diff__line--add')?.textContent ?? '',
+      ).toContain('hello world');
 
-      const applyButton = card.element.querySelector<HTMLButtonElement>('.pc-diff__actions button');
+      const applyButton = mounted.card.element.querySelector<HTMLButtonElement>(
+        '.pc-diff__actions button',
+      );
       applyButton?.click();
       await vi.waitFor(
         async () => {
@@ -235,11 +291,11 @@ describe('端到端：假模型端口驱动 plan → pump → diff → apply →
 
       await vi.waitFor(
         () => {
-          expect(card.element.dataset['status']).toBe('applied');
+          expect(mounted.card.element.dataset['status']).toBe('applied');
         },
         { timeout: 5_000 },
       );
-      const revertButton = card.element.querySelector<HTMLButtonElement>(
+      const revertButton = mounted.card.element.querySelector<HTMLButtonElement>(
         '.pc-diff__actions button',
       );
       revertButton?.click();
@@ -249,11 +305,9 @@ describe('端到端：假模型端口驱动 plan → pump → diff → apply →
         },
         { timeout: 5_000 },
       );
-      expect(card.element.dataset['status']).toBe('reverted');
+      expect(mounted.card.element.dataset['status']).toBe('reverted');
     } finally {
-      unsubscribe();
-      controller.destroy();
-      card.element.remove();
+      mounted.dispose();
     }
   }, 20_000);
 });

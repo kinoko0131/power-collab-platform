@@ -56,6 +56,13 @@ export interface UiError {
   readonly recoverAction: string;
 }
 
+/** 打开目录后的信任确认入参；由视图呈现，控制器只消费结论 */
+export interface TrustPromptInput {
+  readonly projectId: string;
+  readonly path: string;
+  readonly name: string;
+}
+
 /**
  * 变更预览：按主进程真实推送形状消费（tool.result / fs.propose_patch）。
  * 只有 path/status/additions/deletions 是宿主给定的事实；`unified` 若宿主提供则原样渲染，
@@ -377,6 +384,11 @@ export interface AppGateway {
   pickFolder(): Promise<GatewayResult<string>>;
   /** 真实打开所选目录（aster.v1.workspace.open），返回可关联会话的 projectId */
   openWorkspace(path: string): Promise<GatewayResult<string>>;
+  /** 用户确认后的目录信任（aster.v1.workspace.setTrust）；仅本次会话有效，不按路径持久化 */
+  setWorkspaceTrust(
+    workspaceId: string,
+    trust: 'trusted' | 'restricted',
+  ): Promise<GatewayResult<null>>;
   listModels(): Promise<GatewayResult<readonly ModelOption[]>>;
   subscribe(listener: (event: AgentUiEvent) => void): () => void;
   startTask(goal: string, context: SendContext, now: number): Promise<GatewayResult<TaskStart>>;

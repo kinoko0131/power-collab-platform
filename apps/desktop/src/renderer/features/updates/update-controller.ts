@@ -18,7 +18,10 @@ import {
 } from './update-model.js';
 
 export const SKIPPED_VERSION_KEY = 'aster.update.skippedVersion';
-const DEFAULT_POLL_MS = 1_000;
+/** 宿主未配置更新源时，status 返回 UNIMPLEMENTED：据此进入 disabled 并停止轮询 */
+const UNCONFIGURED_CODE = 'ASTER-IPC-UNIMPLEMENTED';
+const DEFAULT_POLL_MS = 30_000;
+const MAX_POLL_MS = 10 * 60_000;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -44,8 +47,12 @@ export class UpdateOverlayController {
   private running = false;
   private status: UpdateStatus | null = null;
   private currentView: UpdateCardView | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
   private inFlight = false;
+  private started = false;
+  /** 无更新源：完全不轮询、不弹失败 */
+  private disabled = false;
+  private failures = 0;
 
   constructor(options: UpdateControllerOptions) {
     this.bridge = options.bridge;
@@ -55,26 +62,24 @@ export class UpdateOverlayController {
     this.skippedVersion = this.readSkippedVersion();
   }
 
-  /** 启动时立即取一次宿主状态，再按间隔轮询；无桥时保持静默 */
+  /** 启动时只探一次；无源即 disabled，有源按 30 秒起步并指数退避 */
   start(): void {
-    if (this.bridge === null || this.timer !== null) return;
-    void this.refresh();
-    if (this.pollIntervalMs > 0) {
-      this.timer = setInterval(() => {
-        void this.refresh();
-      }, this.pollIntervalMs);
-    }
+    if (this.bridge === null || this.started) return;
+    this.started = true;
+    void this.poll();
   }
 
   stop(): void {
-    if (this.timer !== null) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.started = false;
+    this.clearTimer();
   }
 
   get skipped(): string | null {
     return this.skippedVersion;
+  }
+
+  get isDisabled(): boolean {
+    return this.disabled;
   }
 
   get lastStatus(): UpdateStatus | null {
@@ -91,16 +96,24 @@ export class UpdateOverlayController {
     this.emit();
   }
 
-  /** 轮询宿主状态；页面隐藏时跳过，不制造无意义 IPC */
+  /** 轮询宿主状态；disabled/页面隐藏时直接跳过，不制造无意义 IPC */
   async refresh(): Promise<void> {
-    if (this.bridge === null || this.inFlight) return;
+    if (this.bridge === null || this.disabled || this.inFlight) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     this.inFlight = true;
     try {
       const result = await this.bridge.status();
-      if (result.ok) this.apply(result.value);
-      else this.apply(null);
+      if (result.ok) {
+        this.failures = 0;
+        this.apply(result.value);
+      } else if (result.error.code === UNCONFIGURED_CODE) {
+        this.disable();
+      } else {
+        this.failures += 1;
+        this.apply(null);
+      }
     } catch {
+      this.failures += 1;
       this.apply(null);
     } finally {
       this.inFlight = false;
@@ -109,6 +122,7 @@ export class UpdateOverlayController {
 
   /** 手动检查：本次会话忽略 skip；返回检查后的真实宿主状态，供设置页反馈 */
   async checkManually(): Promise<UpdateStatus | null> {
+    if (this.disabled) return null;
     if (this.bridge?.check === undefined) return this.status;
     this.ignoreSkip = true;
     this.dismissedState = null;
@@ -155,6 +169,37 @@ export class UpdateOverlayController {
       await this.refresh();
     }
     return true;
+  }
+
+  /** 单次轮询 + 调度下一次；失败次数驱动指数退避（30s → 60s → … → 10min） */
+  private async poll(): Promise<void> {
+    if (!this.started || this.disabled) return;
+    await this.refresh();
+    if (!this.started || this.disabled) return;
+    this.scheduleNext();
+  }
+
+  private scheduleNext(): void {
+    if (this.pollIntervalMs <= 0) return;
+    const delay = Math.min(this.pollIntervalMs * 2 ** Math.min(this.failures, 5), MAX_POLL_MS);
+    this.clearTimer();
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.poll();
+    }, delay);
+  }
+
+  private disable(): void {
+    this.disabled = true;
+    this.clearTimer();
+    this.apply(null);
+  }
+
+  private clearTimer(): void {
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
   }
 
   /** 关闭：写版本级 skip，不全局关闭更新 */

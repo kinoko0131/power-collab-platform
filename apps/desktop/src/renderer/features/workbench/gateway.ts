@@ -51,6 +51,11 @@ interface AsterV1Bridge {
   readonly workspace?: {
     pickFolder?(): Promise<unknown>;
     open?(input: { readonly path: string }): Promise<unknown>;
+    /** 契约已暴露的信任通道：用户确认后由渲染层真实调用 */
+    setTrust?(input: {
+      readonly workspaceId: string;
+      readonly trust: 'trusted' | 'restricted';
+    }): Promise<unknown>;
   };
   readonly model?: {
     list?(): Promise<unknown>;
@@ -495,6 +500,20 @@ export function createHostGateway(): AppGateway {
         return { ok: true, value: result.value.workspaceId };
       } catch (error) {
         return failFrom<string>(error, '工作区打开失败。');
+      }
+    },
+    async setWorkspaceTrust(workspaceId, trust) {
+      const setTrust = api()?.workspace?.setTrust;
+      if (setTrust === undefined) return unreachable<null>();
+      try {
+        // 只透传用户确认结果；信任范围由宿主决定（进程内），渲染层不落盘
+        const result = unwrap<{ workspaceId: string }>(
+          await setTrust({ workspaceId, trust }),
+          '目录信任设置失败。',
+        );
+        return result.ok ? { ok: true, value: null } : result;
+      } catch (error) {
+        return failFrom<null>(error, '目录信任设置失败。');
       }
     },
     async listModels() {

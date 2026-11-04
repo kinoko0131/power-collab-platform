@@ -209,4 +209,91 @@ describe('UpdateOverlayController', () => {
     expect(sink.decisions).toHaveLength(0);
     controller.stop();
   });
+
+  it('无更新源（UNIMPLEMENTED）：36 秒内只探一次，之后完全不轮询', async () => {
+    vi.useFakeTimers();
+    try {
+      const status = vi.fn(async () => ({
+        ok: false as const,
+        error: {
+          code: 'ASTER-IPC-UNIMPLEMENTED' as const,
+          message: '未装配更新服务',
+          retryable: false,
+          recoverActions: [],
+          traceId: 'test',
+        },
+      }));
+      const sink = collect();
+      const controller = new UpdateOverlayController({
+        bridge: { status },
+        storage: new MemoryStorage(),
+        onChange: sink.onChange,
+      });
+      controller.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(controller.isDisabled).toBe(true);
+      expect(sink.decisions.at(-1)?.view).toBeNull();
+      await vi.advanceTimersByTimeAsync(36_000);
+      expect(status).toHaveBeenCalledTimes(1);
+      controller.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('有更新源时拉长间隔：36 秒内只轮询到个位数', async () => {
+    vi.useFakeTimers();
+    try {
+      const status = vi.fn(async () => ({
+        ok: true as const,
+        value: downloaded(),
+        traceId: 'test',
+      }));
+      const controller = new UpdateOverlayController({
+        bridge: { status },
+        storage: new MemoryStorage(),
+        onChange: () => undefined,
+      });
+      controller.start();
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(36_000);
+      expect(status.mock.calls.length).toBeLessThanOrEqual(3);
+      controller.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('状态失败时指数退避：60s → 120s，不再每秒重试', async () => {
+    vi.useFakeTimers();
+    try {
+      const status = vi.fn(async () => ({
+        ok: false as const,
+        error: {
+          code: 'ASTER-INTERNAL' as const,
+          message: '状态不可用',
+          retryable: true,
+          recoverActions: [],
+          traceId: 'test',
+        },
+      }));
+      const controller = new UpdateOverlayController({
+        bridge: { status },
+        storage: new MemoryStorage(),
+        onChange: () => undefined,
+      });
+      controller.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(status).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(status).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(status).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(status).toHaveBeenCalledTimes(3);
+      controller.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

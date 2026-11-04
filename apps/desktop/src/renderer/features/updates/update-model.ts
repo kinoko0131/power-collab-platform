@@ -231,7 +231,9 @@ export function skippedVersionOf(view: UpdateCardView): string | null {
  * 设置页「检查更新」的结果文案：只映射宿主的真实状态。
  * 有更新时返回空串——提示交给浮层，避免设置页与浮层重复表达。
  */
-export function updateCheckMessage(status: UpdateStatus | null): string {
+export function updateCheckMessage(status: UpdateStatus | null, disabled = false): string {
+  // 未配置更新源是“禁用”，不是“检查失败”
+  if (disabled) return t('update.settings.disabled');
   if (status === null) {
     return t('update.settings.failed', { message: t('update.settings.retry') });
   }

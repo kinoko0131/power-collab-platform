@@ -18,6 +18,7 @@ import type {
   PageId,
   StepOutcome,
   TaskView,
+  TrustPromptInput,
   UiError,
   UiPreferences,
   WorkbenchState,
@@ -28,6 +29,10 @@ export interface ControllerOptions {
   readonly autoTick?: boolean;
   /** 模型切换持久化（本机偏好，非运行时真相） */
   readonly persistModel?: (modelId: string) => void;
+  /** settings.get 回传的已选端点；仅在本地无最近选择时用于回填选择器 */
+  readonly preferredModelId?: string | null;
+  /** 打开目录/最近项目后的用户确认；缺失时按“仅浏览”处理，绝不默认信任 */
+  readonly askTrust?: (input: TrustPromptInput) => Promise<'trusted' | 'restricted'>;
 }
 
 const TOAST_MS = 3_000;
@@ -59,6 +64,13 @@ export class WorkbenchController {
   private readonly now: () => number;
   private readonly gateway: AppGateway;
   private readonly unsubscribe: () => void;
+  private readonly preferredModelId: string | null;
+  private readonly savedModelId: string | null;
+  private readonly askTrust:
+    | ((input: TrustPromptInput) => Promise<'trusted' | 'restricted'>)
+    | null;
+  /** 本次会话内的工作区确认结果：不落盘，重启后重新确认 */
+  private readonly trustDecisions = new Map<string, 'trusted' | 'restricted'>();
   private pumping = false;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -66,10 +78,15 @@ export class WorkbenchController {
   constructor(gateway: AppGateway, options: ControllerOptions = {}) {
     this.gateway = gateway;
     this.now = options.now ?? (() => Date.now());
+    this.preferredModelId = options.preferredModelId ?? null;
+    this.askTrust = options.askTrust ?? null;
     this.state = createInitialState(this.now(), gateway.available, gateway.source);
-    const savedModel = readSavedModel();
-    if (savedModel !== null) {
-      this.state = reduce(this.state, { type: 'composer.patch', patch: { modelId: savedModel } });
+    this.savedModelId = readSavedModel();
+    if (this.savedModelId !== null) {
+      this.state = reduce(this.state, {
+        type: 'composer.patch',
+        patch: { modelId: this.savedModelId },
+      });
     }
     this.unsubscribe = gateway.subscribe((event) => this.applyEvent(event));
     if (options.autoTick === true) {
@@ -117,11 +134,18 @@ export class WorkbenchController {
     const models = await this.gateway.listModels();
     if (models.ok) {
       this.commit({ type: 'models', models: models.value });
-      if (!models.value.some((model) => model.id === this.state.composer.modelId)) {
-        const first = models.value[0];
-        if (first !== undefined) {
-          this.commit({ type: 'composer.patch', patch: { modelId: first.id } });
-        }
+      // 回填顺序：最近一次选择（localStorage）→ settings.get 的已选端点 → 列表首项。
+      // 不固定取首项，避免用户已选端点被列表顺序覆盖。
+      const available = new Set(models.value.map((model) => model.id));
+      const candidate = [this.savedModelId, this.preferredModelId].find(
+        (id): id is string => id !== null && available.has(id),
+      );
+      const target =
+        candidate ??
+        (available.has(this.state.composer.modelId) ? this.state.composer.modelId : undefined) ??
+        models.value[0]?.id;
+      if (target !== undefined && target !== this.state.composer.modelId) {
+        this.commit({ type: 'composer.patch', patch: { modelId: target } });
       }
     }
     const projects = await this.gateway.listProjects();
@@ -156,7 +180,24 @@ export class WorkbenchController {
     this.commit({ type: 'toast', message: '项目列表已刷新' });
   }
 
-  async selectProject(projectId: string): Promise<void> {
+  /**
+   * 选择项目。`askTrust` 为用户点击最近项目时传入：先真实 workspace.open，
+   * 再按本次会话记录决定是否弹信任确认（同一工作区不重复弹）。
+   */
+  async selectProject(projectId: string, askTrust = false): Promise<void> {
+    const project = this.state.projects.find((item) => item.projectId === projectId);
+    if (askTrust && project !== undefined) {
+      const opened = await this.gateway.openWorkspace(project.path);
+      if (!opened.ok) {
+        this.commit({ type: 'error', error: opened.error });
+      } else {
+        // 重新 open 会把宿主 descriptor 还原为 restricted；已确认过的工作区在此静默恢复信任
+        const decision = await this.resolveWorkspaceTrust(opened.value, project.path, project.name);
+        if (decision === 'restricted') {
+          this.commit({ type: 'toast', message: '仅浏览：Agent 不会写入此目录' });
+        }
+      }
+    }
     this.commit({ type: 'project.selected', projectId });
     this.commit({ type: 'project.expanded', projectId, expanded: true });
     await this.loadSessions(projectId);
@@ -449,7 +490,48 @@ export class WorkbenchController {
     });
     this.commit({ type: 'project.selected', projectId });
     this.commit({ type: 'composer.patch', patch: { workspacePath: path, openMenu: null } });
-    this.commit({ type: 'toast', message: `已打开工作区：${name}` });
+    // 用户确认目录信任后才允许 Agent 写入；取消则保持 restricted
+    const trust = await this.resolveWorkspaceTrust(projectId, path, name);
+    this.commit({
+      type: 'toast',
+      message: trust === 'trusted' ? `已打开工作区：${name}` : '仅浏览：Agent 不会写入此目录',
+    });
+  }
+
+  /**
+   * 本次会话内的信任决定：
+   * - 已确认过的工作区不再弹窗；trusted 在重新 open 后静默恢复；
+   * - 首次打开必须由用户显式确认，缺失确认入口时按 restricted；
+   * - 信任只作用于宿主进程内 descriptor，不写入任何偏好文件。
+   */
+  private async resolveWorkspaceTrust(
+    projectId: string,
+    path: string,
+    name: string,
+  ): Promise<'trusted' | 'restricted'> {
+    const known = this.trustDecisions.get(projectId);
+    if (known === 'restricted') return 'restricted';
+    if (known === 'trusted') {
+      return (await this.applyWorkspaceTrust(projectId)) ? 'trusted' : 'restricted';
+    }
+    const decision =
+      this.askTrust === null ? 'restricted' : await this.askTrust({ projectId, path, name });
+    if (decision === 'restricted') {
+      this.trustDecisions.set(projectId, 'restricted');
+      return 'restricted';
+    }
+    const applied = await this.applyWorkspaceTrust(projectId);
+    this.trustDecisions.set(projectId, applied ? 'trusted' : 'restricted');
+    return applied ? 'trusted' : 'restricted';
+  }
+
+  private async applyWorkspaceTrust(projectId: string): Promise<boolean> {
+    const result = await this.gateway.setWorkspaceTrust(projectId, 'trusted');
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return false;
+    }
+    return true;
   }
 
   setPreferences(preferences: UiPreferences): void {
@@ -621,7 +703,11 @@ export class WorkbenchController {
   }
 
   private commit(action: WorkbenchAction): void {
-    this.state = reduce(this.state, action);
+    const next = reduce(this.state, action);
+    // 归约器用同一引用表示“无变化”（如无审批时的每秒 clock）：
+    // 此时不通知监听者，避免外壳每秒整树重渲染。
+    if (next === this.state) return;
+    this.state = next;
     if (action.type === 'toast' || action.type === 'diff.applied') {
       this.scheduleToastClear();
     }
