@@ -36,7 +36,7 @@
 | F-08 | 后台许可表 `license(subject_type ∈ ('user','role'), resource_type, resource_id, effect ∈ ('allow','deny'))`，**deny 优先**；与网关的 org/user 白名单模型不同 | `apps/admin-server/migrations/0001_init.sql`（`license` 表）、`src/http/guard.ts:52-79` |
 | F-09 | 后台角色矩阵已有 `package`/`template`/`entitlement`/`report` 资源位；`package` 目前全员只读，`template` 由 `ADM-TPL` 写 | `apps/admin-server/src/domain/policy.ts:32-107` |
 | F-10 | 后台 `package` 与 `template` 是两张独立的只读演示表；`package.type` 只允许 `plugin|skill`，不含 `template` | `apps/admin-server/migrations/0001_init.sql` |
-| F-11 | 桌面端 IPC 契约基线当前 **40 条**（`integration/real-merge-20261103` 的 `registry.ts` 已含 `authLoginCancel` / `authStartupState`，脚本实数 40），无任何市场通道；`market.install`/`template.apply` 在 spec/15 §7 退役项中被明确列为"M0 规划项，不并入基线"，该文字在 **spec/15:972**（`:924` 是 `AuthStartupStateSchema` 的核实表，不是规划项） | `packages/contracts/src/ipc/registry.ts:49-88`、`docs/spec/15-数据模型与接口清单.md:972` |
+| F-11 | 桌面端 IPC 契约基线**历史口径 40 条（旧基线，保留用于追溯；当前实测 45）**（`integration/real-merge-20261103` 的 `registry.ts` 已含 `authLoginCancel` / `authStartupState`，脚本当时实数 40），无任何市场通道；`market.install`/`template.apply` 在 spec/15 §7 退役项中被明确列为"M0 规划项，不并入历史基线 40"，该文字在 **spec/15:972**（`:924` 是 `AuthStartupStateSchema` 的核实表，不是规划项） | `packages/contracts/src/ipc/registry.ts:49-88`、`docs/spec/15-数据模型与接口清单.md:972` |
 | F-12 | 桌面端错误码按域分组登记，已有 CORE/IPC/AGENT/TASK/WORKSPACE/FS/MODEL/SETTINGS/AUTH/ORG，无 NET/MARKET 域 | `packages/contracts/src/errors.ts:26-36` 及后续分组 |
 | F-13 | updater 已实现 Ed25519 验签、`keyId` 查找、规范化 JSON、密钥环增量轮换、`sequence` 防重放 | `apps/desktop/src/main/services/updater/manifest.ts:181-260`、`config-loader.ts:14-32` |
 | F-14 | `packages/extension-host` 仅有 `.gitkeep`；桌面端 `apps/desktop/src` 搜索无 `market`/`entitlement`/`ExtensionHost` 实现代码 | `packages/extension-host/.gitkeep` |
@@ -736,7 +736,7 @@ type Column = {
 
 **流式进度：支持，但只用于上报进度，不承载结果。**
 
-进度通过 §6.3 已有的 `market.events` 推送（**不新增通道**，通道台账仍为 47），事件形状：
+进度通过 §6.3 已有的 `market.events` 推送（**不新增通道**；当时通道台账为 47——历史口径，旧基线，保留用于追溯；当前实测 45），事件形状：
 
 ```ts
 {
@@ -1430,7 +1430,7 @@ effective(u, p):
 
 ### 6.3 桌面端 IPC 面
 
-**结论：新增 8 条通道（7 条 `aster.v1.market.*` + 1 条 `aster.v1.skills.load`）；不修改现有 40 条。**
+**结论：新增 8 条通道（7 条 `aster.v1.market.*` + 1 条 `aster.v1.skills.load`）；不修改现有历史基线 40 条（旧基线，保留用于追溯；当前实测 45）。**
 
 | 通道 | 方向 | 用途 | 必须新增？ |
 |---|---|---|---|
@@ -1452,11 +1452,11 @@ effective(u, p):
 | 文件写入 | `fs.save`（仅用于模板产出，不用于安装包落盘；安装落盘由 main 内部完成） |
 | 事件订阅 | 不复用 `agent.subscribeEvents`；市场事件单独 `market.events`，避免 seq 域混淆 |
 
-通道台账影响：**40 → 48**（补入 `market.invoke` 与 `skills.load`）。门禁生效集合（spec/15 §7）**43 → 44**（40 基线 + M1 三条市场通道 + `skills.load`），**HEAD 已实测为 44**。必须同步更新 `packages/contracts/src/ipc/registry.ts`、preload、main handler、`gate:ipc-ledger` 三面计数，并在 spec/15 §7 对账表登记。**本文只提出契约申请，不实现。**
+通道台账影响：**40（历史口径，旧基线，保留用于追溯）→ 48（目标值，v1.1 起）**（该目标阶梯补入 `market.invoke` 与 `skills.load`；`account.get` 另由用户面并入当前实测）。门禁生效集合（spec/15 §7）**43（历史口径）→ 45（当前实测）**（40 历史基线 + M1 三条市场通道 + `skills.load` + `account.get`），**HEAD 已实测为 45**。必须同步更新 `packages/contracts/src/ipc/registry.ts`、preload、main handler、`gate:ipc-ledger` 三面计数，并在 spec/15 §7 对账表登记。**本文只提出契约申请，不实现。**
 
-**实现现状对账（实测 `pnpm gate:ipc-ledger` @ `5b828ac`）**：契约 44 条、preload 44 条、差集 0。上表 8 条新增中，`market.list` / `market.install` / `market.invoke` / `skills.load` 已接线；`market.detail` / `market.uninstall` / `market.update` / `market.events` 仍为**已登记未接线**。`skills.load` 接线位置：契约 `packages/contracts/src/ipc/skills.ts`、注册 `packages/contracts/src/ipc/registry.ts`、main `apps/desktop/src/main/ipc/handlers.ts`（绑 `host.market.loadSkill`）、preload `apps/desktop/src/preload/api.ts`。**48 是含未接线项的目标值**；当前实测值 = 44（与 spec/15 §7.2 权威表行数一致）。
+**实现现状对账（实测 `pnpm gate:ipc-ledger` @ `0853e95`，已并入 `aster.v1.account.get`）**：契约 45 条、preload 45 条、差集 0。上表 8 条新增中，`market.list` / `market.install` / `market.invoke` / `skills.load` 已接线；`market.detail` / `market.uninstall` / `market.update` / `market.events` 仍为**已登记未接线**。`skills.load` 接线位置：契约 `packages/contracts/src/ipc/skills.ts`、注册 `packages/contracts/src/ipc/registry.ts`、main `apps/desktop/src/main/ipc/handlers.ts`（绑 `host.market.loadSkill`）、preload `apps/desktop/src/preload/api.ts`。**48 是含未接线项的目标值（v1.1 起）**；当前实测值 = 45（与 spec/15 §7.2 权威表行数一致）。
 
-**`market.list` 响应字段扩展（v0.11 登记：纯字段，不新增通道、不改错误码）**：`MarketItemSchema` 新增两个**可选**字段——`requiredLicense?: string`（缺省即"公开条目"，无需许可即可见）、`commands?: { id: string; title: string }[]`（**仅 `installed === true` 的条目可携带**；`installed === false` 却携带 `commands` 即**违约**，由契约测试拒绝）。两字段**不新增通道**（通道台账仍 48，本段不新增）、**不改错误码**（`market.list` 仍用 `MARKET_ERRORS`）。与 §6.1 兼容别名 `GET /market/plugins` 无关：别名响应保持 `id/name/version/summary/kind/requiredLicense/updatedAt`。
+**`market.list` 响应字段扩展（v0.11 登记：纯字段，不新增通道、不改错误码）**：`MarketItemSchema` 新增两个**可选**字段——`requiredLicense?: string`（缺省即"公开条目"，无需许可即可见）、`commands?: { id: string; title: string }[]`（**仅 `installed === true` 的条目可携带**；`installed === false` 却携带 `commands` 即**违约**，由契约测试拒绝）。两字段**不新增通道**（通道台账当前实测 45，本段不新增；48 为目标值，v1.1 起）、**不改错误码**（`market.list` 仍用 `MARKET_ERRORS`）。与 §6.1 兼容别名 `GET /market/plugins` 无关：别名响应保持 `id/name/version/summary/kind/requiredLicense/updatedAt`。
 
 **`market.list` 响应字段缺口（v0.13 登记：真缺口，仅 `kind`）**：网关 `idp.market_items` 已下发 `kind`，但 `MarketItemSchema`（`packages/contracts/src/ipc/market.ts:34-53`）未声明 `kind`，`RemoteMarketItem`（`apps/desktop/src/main/host/market-host.ts:35-40`）也未声明——过 IPC 时 `kind` 被 schema 剥离，renderer 永远拿不到资产类型，无法区分 plugin/skill/template。v0.13 起 `kind` 为**必填** `enum(['plugin','skill','template'])`。**纠正**：`requiredLicense` 与 `commands` 已在 `market.ts:49/51` 落码，v0.11“三字段都缺”的登记作废，不再重复计入缺口。
 
@@ -1744,7 +1744,7 @@ P0-a 不包含：审核队列 UI、灰度、吊销、模板双审、评分、任
 | 编号 | 判定方法 | 通过条件 |
 |---|---|---|
 | P0-AC-01 | 真机脚本：u-1001 发布测试插件 → 管理员直批 → 桌面列表可见 → 安装 → `market.invoke` 调用 `hello.greet` → 输出 `hello sam` | 全链路一次通过；u-1002 在"列表可见"步骤即为不可见；日志可作证据 |
-| P0-AC-02 | `gate:ipc-ledger` | 契约/preload/main 三面计数均为 **47**；双向差集为 0；spec/15 §7 对账表同步 |
+| P0-AC-02 | `gate:ipc-ledger` / `gate:bridge-shape` | 契约 **45**、preload **45**、差集 **0**（当前实测值，以 `gate:ipc-ledger` / `gate:bridge-shape` 的实跑输出为准）；spec/15 §7 对账表同步 |
 | P0-AC-03 | `pnpm test`（全量） | exit 0；`tests.lock.json` 不改不签 |
 | P0-AC-04 | `g0`/`g1`/`test:coverage`/`no-skip`/`secrets`/`gate:scope` | 全部通过，无 skip 用例 |
 
@@ -1925,10 +1925,10 @@ P2 验收标准：
 | U-04 | **已结案（不进 P0）** | 模板不进 P0，作为 **P1 首项**。理由：模板是纯内容包、无宿主依赖、无进程风险；放进 P0 会稀释 P0-b 的宿主风险验收。P1-AC-07 已覆盖双审 | 已从 P0 范围移除；P0 只做插件与 Skill |
 | U-05 | 待核实 | `config/external-deps.manifest.json` 是否已有 `market` 条目 | 决定 D-1 的基址注入方式 |
 | U-06 | 待核实 | 后台 `package`/`template` 演示数据是否允许删除重建 | 决定迁移脚本策略 |
-| U-07 | **已结案：40 → 48 一次到位（v0.13 由 47 增至 48）** | 8 条通道同批加入（7 条 `market.*` + 1 条 `skills.load`）。理由：`gate:ipc-ledger` 要求契约/preload/main 三面同时对齐，拆批会产生两次对账与两次验收；P0-b 未完成时，写侧通道可先注册为 `ASTER-IPC-UNIMPLEMENTED` 占位（已有先例），但台账计数仍为 48。若评审要求拆批，备选为"只读 3 条 → 43，写侧 4 条 → 47，`skills.load` → 48" | P0 联调门禁按 48 判定（P0-AC-02）；`skills.load` 已接线，门禁生效集合当前实测 44（不再是"未接线前的 43"） |
+| U-07 | **已结案：目标值 48（v1.1 起）**；由历史口径 40 → 47 → 48 一次到位（v0.13 登记时由 47 增至 48） | 8 条通道同批加入（7 条 `market.*` + 1 条 `skills.load`）。理由：`gate:ipc-ledger` 要求契约/preload/main 三面同时对齐，拆批会产生两次对账与两次验收；P0-b 未完成时，写侧通道可先注册为 `ASTER-IPC-UNIMPLEMENTED` 占位（已有先例），但台账目标值仍为 48（v1.1 起）。若评审要求拆批，历史备选口径为"只读 3 条 → 43，写侧 4 条 → 47，`skills.load` → 48" | P0 联调门禁按当前实测 45 判定（P0-AC-02，以 `gate:ipc-ledger` / `gate:bridge-shape` 实跑输出为准）；`skills.load` 已接线并计入 |
 | U-08 | 待核实 | 生产环境是否已有企业根密钥与 keyring 分发通道 | 决定签名方案能否直接复用 updater |
 | U-09 | 待核实 | `services/market-api`（当前 services 目录下）与 `apps/market-server` 的定位 | 避免新建第四个市场实现 |
-| U-10 | 待核实 | spec/15 §7 的 **40 条**对账表是否需本文同步修改（纪律禁止改现有 spec，本文只给映射建议） | 决定是否单独提契约申请 |
+| U-10 | 待核实 | spec/15 §7 的 **45 条（当前实测）** 对账表是否需本文同步修改（纪律禁止改现有 spec，本文只给映射建议） | 决定是否单独提契约申请 |
 | U-11 | 待实测校准 | 扩展宿主内存阈值（软 384MB / 硬 512MB）需在目标交付机型与真实插件集上实测后定稿；本机 Node v22.23.2 基线为空载 37.7MB、zod+jsdom 103.7MB；**另需用 50MB PDF / 50MB xlsx 跑解析类插件记录峰值（P0b-AC-19）**；若使用 Electron 二进制（`fork` + `ELECTRON_RUN_AS_NODE`）需另测基线 | 决定最终阈值；不阻塞 P0-b 开工 |
 | U-12 | **已结案（v0.11 实测：fork 路径生效、`utilityProcess` 路径不生效）** | Electron 35.7.5 / Node 22.16 实测：① `utilityProcess` 的 `execArgv` 能被 API 接收但**对 Node 运行时无效**——传 `--max-old-space-size=128` 后堆上限仍是 4096MB，传 `--permission` 后仍能读 `/etc/hosts` 且 `process.permission` **不存在**；② `NODE_OPTIONS` 在打包态被剥离（`Most NODE_OPTIONs are not supported in packaged apps`）；③ `utilityProcess` 能 `require('electron')` 取得 `net`/`systemPreferences`，**多一条网络出口**；④ `child_process.fork` + `ELECTRON_RUN_AS_NODE` + `--permission`：`process.permission.has('fs.read','/etc/hosts') === false`，读取报 `ERR_ACCESS_DENIED`。**结论：OS 层断言在 fork 路径成立，实现取 fork；`utilityProcess` 不满足 AC-21 的①③** | 已解除对 P0-b 出口的阻塞；门禁仍由 P0b-AC-21 判定（fork 路径）。若未来 Electron 修复 `utilityProcess` 对 Node 权限模型的透传，可回归，判定条件不变 |
 | U-13 | 待实测校准 | main 进程 RSS 阈值（软 1.2GB / 硬 1.5GB）需在目标机型与真实插件集上以 AC-22 的 4×50MB 场景实测校准；初始值只允许上调，不允许下调到基线 ×2 以下 | 决定 §3.4.3.2 的最终阈值；不阻塞 P0-b 开工 |
@@ -1937,9 +1937,9 @@ P2 验收标准：
 
 | # | 记录 | 结论 / 处理 |
 |---|---|---|
-| P2-1 | F-11 过时：`auth.login.cancel` / `auth.startupState` 已在 `integration/real-merge-20261103` 的 `ipc/*.ts` 中，脚本实数 40；原文引 `spec/15:924` 实为 `AuthStartupStateSchema` 表 | 已改为"40 已在集成分支"并改引 `spec/15:972` |
+| P2-1 | F-11 过时：`auth.login.cancel` / `auth.startupState` 已在 `integration/real-merge-20261103` 的 `ipc/*.ts` 中，脚本当时实数 40（历史口径，保留用于追溯）；原文引 `spec/15:924` 实为 `AuthStartupStateSchema` 表 | 已改为"40（历史口径）已在集成分支"并改引 `spec/15:972` |
 | P2-2 | 46 号文档不在集成分支，只存在于 `e668d42` | **建议**随 `feat/k2-auth-ui-wiring` 合并一并带入（与 47 同批交付）；合并前本文只引编号与标题、不引其正文，避免把未合入内容当既有基线 |
-| P2-3 | `market.install` 与 spec/15 已退役的 M0 规划项同名 | 新基线 47 取代旧规划项。改 spec/15 §7 对账表的责任人 = spec/15 owner，时点 = P0-a 契约申请通过后；U-10 的"纪律禁止改现有 spec"约束本文作者，不约束 owner |
+| P2-3 | `market.install` 与 spec/15 已退役的 M0 规划项同名 | 新基线 47（历史口径，旧基线，保留用于追溯）取代旧规划项。改 spec/15 §7 对账表的责任人 = spec/15 owner，时点 = P0-a 契约申请通过后；U-10 的"纪律禁止改现有 spec"约束本文作者，不约束 owner |
 | P2-4 | K2 composer 附件是"原生文件选择 → chip 显示路径"，与 §3.4.6"renderer 拿不到路径"是两套交互 | 边界：composer 附件属于用户消息，不进入任何插件授权；插件文件入参的 chip 只显示 `name/size`，不显示路径。需在 UI 规范单列，本文不展开 |
 | P2-5 | `FILE-PICK-CANCELLED` 用 400 表达"用户取消" | 语义偏好，保留；如需与"拒绝"区分，P1 再评估 499/自定义码，P0 不为它单开码 |
 | P2-6 | 输入/输出扩展名白名单不对称（输入含 docx/xlsx/pdf/txt/md，输出仅 png/pdf/xlsx/csv/json） | 有意为之：输入只读快照、解析风险由插件承担；输出需经宿主复制与渲染，白名单更窄。不是缺陷 |
@@ -1997,6 +1997,8 @@ P2 验收标准：
 ---
 
 ## 11. 版本与作者
+
+> 下表通道数均为**历史口径**，保留用于追溯；当前实测 45，48 为目标值（v1.1 起）。
 
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
