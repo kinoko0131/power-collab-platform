@@ -83,9 +83,13 @@ describe('按身份与许可过滤市场内容', () => {
       bearer: pro.accessToken,
     });
     expect(proPlugins.status).toBe(200);
+    // pc.plugin.hello 为 003 迁移登记的公开条目（required_license NULL）；
+    // spec/47 F-02 判定规则「为空即公开」，与本用例既有的 pc.plugin.basic 同类，
+    // 「无许可即不可见」只约束带许可键的条目，不约束公开条目
     expect(itemIds(proPlugins).sort()).toEqual([
       'pc.plugin.basic',
       'pc.plugin.docs',
+      'pc.plugin.hello',
       'pc.plugin.pro',
     ]);
 
@@ -98,7 +102,7 @@ describe('按身份与许可过滤市场内容', () => {
     const basicPlugins = await httpCall(gateway.baseUrl, 'GET', '/market/plugins', {
       bearer: basic.accessToken,
     });
-    expect(itemIds(basicPlugins)).toEqual(['pc.plugin.basic']);
+    expect(itemIds(basicPlugins)).toEqual(['pc.plugin.basic', 'pc.plugin.hello']);
     expect(basicPlugins.text).not.toContain('pc.plugin.pro');
     expect(basicPlugins.text).not.toContain('pc.plugin.docs');
 
@@ -107,7 +111,8 @@ describe('按身份与许可过滤市场内容', () => {
     });
     expect(itemIds(basicSkills)).toEqual(['pc.skill.basic']);
     expect(basicSkills.text).not.toContain('pc.skill.review');
-    expect(basicPlugins.json['total']).toBe(1);
+    // 公开条目（basic + hello）共 2 条，带许可条目对无许可身份不可见
+    expect(basicPlugins.json['total']).toBe(2);
 
     // 组织快照的 licenses 也只含「org 级 ∪ 当前请求者」，不得泄露其他成员许可
     const basicSync = await httpCall(gateway.baseUrl, 'GET', '/org/sync/full', {
