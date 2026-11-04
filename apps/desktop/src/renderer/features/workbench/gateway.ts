@@ -517,6 +517,5 @@ export function createHostGateway(): AppGateway {
     },
     applyDiff: () => Promise.resolve(unreachable<null>()),
     revertDiff: () => Promise.resolve(unreachable<null>()),
-    cancelTerminal: () => Promise.resolve(unreachable<null>()),
   };
 }

@@ -72,36 +72,6 @@
     inset 0 0 0 1px var(--pc-brand);
 }
 
-.pc-prompt__context {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 2px 2px 8px;
-  border: 0;
-  background: transparent;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--pc-text-3);
-  text-align: left;
-  cursor: pointer;
-}
-
-.pc-prompt__context:hover {
-  color: var(--pc-text-2);
-}
-
-.pc-prompt__context svg {
-  color: var(--pc-text-3);
-}
-
-.pc-prompt__context-text {
-  flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .pc-prompt__input {
   width: 100%;
   min-height: 40px;
@@ -209,12 +179,6 @@
   text-overflow: ellipsis;
 }
 
-.pc-picker__label--muted,
-.pc-picker__separator {
-  color: var(--pc-text-3);
-}
-
-/* 模型与权限共用一张面板：外壳负责定位与阴影，内部分组只保留内容 */
 .pc-picker__sheet {
   position: absolute;
   left: 0;
@@ -747,22 +711,7 @@
   color: var(--pc-text-3);
 }
 
-.pc-panel__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 64px 0;
-  color: var(--pc-text-3);
-  text-align: center;
-}
-
-.pc-panel__empty p {
-  margin: 0;
-  font-size: 12.5px;
-}
-
-/* ---------- 页面头（diff / terminal / settings 共用） ---------- */
+/* ---------- 页面头（设置等页面共用） ---------- */
 .pc-pagehead {
   display: flex;
   align-items: flex-end;
@@ -778,12 +727,6 @@
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
-}
-
-.pc-pagehead__sub {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--pc-text-3);
 }
 
 .pc-pagehead__actions {

@@ -227,27 +227,6 @@ svg.pc-icon {
   background: #fff;
 }
 
-.pc-sidebar__back {
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--pc-text-3);
-  transition:
-    background var(--pc-duration) ease,
-    color var(--pc-duration) ease;
-}
-
-.pc-sidebar__back:hover {
-  background: var(--pc-bg-hover);
-  color: var(--pc-text);
-}
-
 .pc-newtask {
   display: flex;
   align-items: center;
@@ -274,23 +253,11 @@ svg.pc-icon {
   flex: 1;
 }
 
-.pc-newtask__key {
-  color: var(--pc-text-3);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
 .pc-navlist {
   display: flex;
   flex-direction: column;
   gap: 4px; /* 32px 行高 + 4px = 36px 节距 */
   margin-top: 10px;
-}
-
-.pc-navlist--tools {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--pc-border-soft);
 }
 
 .pc-navlist__item {
