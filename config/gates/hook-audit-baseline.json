@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
-  "baselineSha": "5b828ac56da54f204fb55789ed6979d420252394",
-  "note": "基线及其祖先提交豁免 hook-audit 缺失记录：启用共享日志前的历史提交，记录分散在各 worktree 的 .git 里，无法回溯补齐。基线之后的新提交缺记录即违规（strict 退 1）。",
-  "updatedAt": "2026-11-04",
+  "baselineSha": "1bd062609fda0ce446f72c23becb9194a6bf7758",
+  "previousBaselineSha": "5b828ac56da54f204fb55789ed6979d420252394",
+  "reason": "post-merge 钩子新增前产生的 merge 提交，无记录来源",
+  "migratedAt": "2026-11-04T00:04:56Z",
+  "note": "一次性基线迁移：把基线从 5b828ac 前推到 1bd0626（post-merge 存在之前集成分支上唯一的无记录 merge 提交），只前推到已知历史、不推到 HEAD。基线及其祖先提交豁免缺失记录；基线之后的新提交（含 merge）缺记录即违规（strict 退 1）。此后修改本文件属于受保护路径变更，必须携带验收方票据。",
   "author": "Sam (@sam)"
 }
