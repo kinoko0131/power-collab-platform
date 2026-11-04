@@ -197,9 +197,6 @@ export class ToolBus<TContext> {
     const ordered = results.sort(
       (left, right) => (left.indexInBatch ?? 0) - (right.indexInBatch ?? 0),
     );
-    if (ordered.length !== input.calls.length) {
-      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'result_pairing_mismatch' });
-    }
 
     this.deps.journal.append({
       taskId: input.task.taskId,
