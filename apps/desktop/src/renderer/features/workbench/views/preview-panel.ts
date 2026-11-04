@@ -15,8 +15,8 @@ import { activeTask } from '../machine.js';
 import { button, el, icon } from './primitives.js';
 
 /**
- * 与主进程 `PREVIEW_PARTITION` 必须一致：guest 落在预览专用内存会话，
- * 与宿主默认会话隔离。漂移只影响隔离强度，不影响可用性（一致性由单测守护）。
+ * 必须与主进程 `PREVIEW_PARTITION` 同名：主进程在 `will-attach-webview` 里还会再固定一次。
+ * 漂移只影响会话隔离强度，不影响可用性；权威值以主进程为准。
  */
 export const PREVIEW_PARTITION_ATTR = 'aster-preview';
 
