@@ -1,9 +1,11 @@
 /**
- * 桌面主进程的工具运行时（spec/54 §2–§4、§7）。
+ * 桌面主进程的工具运行时（spec/54 §2–§4、§7、spec/57 §1）。
  *
  * 职责边界：
  * - 只负责「装配 ToolBus + 注入工作区/快照/审批/日志端口」，不实现回合业务闭环；
- * - 写路径统一走 fs.write_file / fs.apply_patch，工具自身校验工作区根和 checkpoint；
+ * - 模型可见的写路径只有 fs.propose_patch（只出 diff + checkpoint，不落盘）；
+ *   fs.write_file / fs.apply_patch 保留为内部执行器，仅供用户 applyDiff 触发的落盘使用，
+ *   不登记 schema、不进 listTools，并在 call() 入口对直接调用显式拒绝；
  * - 审批令牌仅由「用户已通过 applyDiff 审阅」的调用方签发，令牌一次性、绑定参数哈希。
  *
  * 作者：Sam（@sam）
@@ -12,13 +14,16 @@ import {
   AgentRuntimeError,
   ApprovalService,
   BROWSER_EXECUTORS,
+  EMPTY_METRICS,
   EventJournal,
   ToolBus,
   assertDescriptor,
   applyPatchTool,
   createMemoryEventSink,
+  createMarketTools,
   InMemoryTodoStore,
   listDirTool,
+  proposePatchTool,
   readFileTool,
   readOptionalBoolean,
   readOptionalString,
@@ -30,6 +35,7 @@ import {
   DEFAULT_MAX_READ_BYTES,
   type CheckpointPort,
   type CommandRunner,
+  type MarketToolPort,
   type TaskPlan,
   type TaskRecord,
   type PreviewToolPort,
@@ -195,7 +201,7 @@ export function toRuntimePlan(taskId: string, plan: ToolPlanView): TaskPlan {
     steps: plan.steps.map((step) => ({
       stepId: step.stepId,
       intent: step.title,
-      tools: step.gate === 'diff' ? ['fs.propose_patch', 'fs.write_file'] : ['fs.read_file'],
+      tools: step.gate === 'diff' ? ['fs.propose_patch'] : ['fs.read_file'],
       targets: step.target === '' ? [] : [step.target],
       risk: step.risk,
       acceptance: step.acceptance,
@@ -211,6 +217,8 @@ export interface CreateToolRuntimeOptions {
   readonly now: () => number;
   /** P7 二期：注入后额外注册 browser.navigate/screenshot/console，走同一条 ToolBus 审计 */
   readonly preview?: PreviewToolPort;
+  /** 市场端口；缺省时不注册 market.* 工具（无能力的工具不出现） */
+  readonly market?: MarketToolPort;
 }
 
 export interface ToolCallInput {
@@ -226,6 +234,8 @@ export interface ToolCallInput {
 
 export interface TaskToolRuntime {
   readonly bus: ToolBus<ToolContext>;
+  /** 本回合装配的工具描述符（模型可见清单的唯一来源，spec/57 §2） */
+  listTools(): readonly ToolDescriptor[];
   /** 单次调用：返回结构化 ToolResult，越界/冲突不抛异常到回合层 */
   call(input: ToolCallInput): Promise<ToolResult>;
   /** apply 专用：整文件写入（审批 + checkpoint + 原子替换） */
@@ -248,6 +258,28 @@ function nextCallId(): string {
   return `call_${Date.now().toString(36)}_${callSeq.toString(36)}`;
 }
 
+/** 模型侧禁止直接调用的写盘工具：只能由用户 apply 的内部路径使用（spec/57 §4） */
+const MODEL_FORBIDDEN_WRITE_TOOLS: ReadonlySet<string> = new Set([
+  'fs.write_file',
+  'fs.apply_patch',
+]);
+
+/** 直接写盘的结构化拒绝：不执行、不签发令牌、不产生任何磁盘改动 */
+function modelWriteDenied(callId: string, tool: string): ToolResult {
+  return {
+    callId,
+    status: 'denied',
+    settledBy: 'synthesized',
+    error: {
+      code: 'ASTER-FS-PERMISSION',
+      message: '模型侧不允许直接写盘，只能提出补丁并由用户确认应用',
+      retryable: false,
+      details: { reason: 'model_write_forbidden', tool },
+    },
+    metrics: { ...EMPTY_METRICS },
+  };
+}
+
 /**
  * 构造任务级工具运行时：一个 apply 批次一个 ToolBus，执行完即丢弃，不跨请求共享状态。
  */
@@ -259,10 +291,14 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
   const tools: readonly ToolExecutor<ToolContext>[] = [
     readFileTool,
     listDirTool,
+    // 模型唯一写路径：只出 diff + checkpoint，不落盘
+    proposePatchTool,
+    // 内部执行器：仅由用户 applyDiff 触发的 writeFile 使用；模型不可见且 call() 拒绝
     createWriteFileTool(options.workspace),
     applyPatchTool,
     // 未注入预览端口时不注册浏览器工具：没有真实实现就不出能力
     ...(options.preview === undefined ? [] : BROWSER_EXECUTORS),
+    ...(options.market === undefined ? [] : createMarketTools()),
   ];
   const registry: ToolRegistry<ToolContext> = {
     get: (name) => tools.find((tool) => tool.descriptor.name === name),
@@ -284,6 +320,7 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
       todos: emptyTodos,
       askUser: undefined,
       ...(options.preview === undefined ? {} : { preview: options.preview }),
+      ...(options.market === undefined ? {} : { market: options.market }),
       now: options.now,
     }),
     now: options.now,
@@ -304,10 +341,11 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
     };
   }
 
-  async function call(input: ToolCallInput): Promise<ToolResult> {
-    const callId = nextCallId();
+  async function invoke(input: ToolCallInput, callId: string): Promise<ToolResult> {
     // 参数哈希绑定审批令牌，避免「批准 A 却执行 B」
     const argsHash = sha256Text(JSON.stringify(input.args));
+    // 令牌风险必须与工具描述符一致：R2 的市场工具不能被 R1 令牌降级执行
+    const descriptor = tools.find((tool) => tool.descriptor.name === input.tool)?.descriptor;
     const token =
       input.approved === true
         ? approvals.issue(
@@ -316,7 +354,7 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
               callId,
               tool: input.tool,
               argsHash,
-              risk: input.tool === 'fs.read_file' || input.tool === 'fs.list_dir' ? 'R0' : 'R1',
+              risk: descriptor?.risk ?? 'R1',
             },
             'once',
           ).token
@@ -345,25 +383,43 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
     return outcome.results[0] as ToolResult;
   }
 
+  async function call(input: ToolCallInput): Promise<ToolResult> {
+    const callId = nextCallId();
+    // 模型侧没有直接写盘通道：即使不经工具清单直接构造调用，也在主进程入口拒绝
+    if (MODEL_FORBIDDEN_WRITE_TOOLS.has(input.tool)) {
+      return modelWriteDenied(callId, input.tool);
+    }
+    return invoke(input, callId);
+  }
+
   return {
     bus,
+    // 模型可见清单的唯一来源：写盘执行器在这里就被剔除，schema 闸门再兜一层
+    listTools: () =>
+      tools
+        .filter((tool) => !MODEL_FORBIDDEN_WRITE_TOOLS.has(tool.descriptor.name))
+        .map((tool) => tool.descriptor),
     call,
     async writeFile(input) {
-      return call({
-        tool: 'fs.write_file',
-        args: {
-          path: input.path,
-          content: input.content,
-          checkpointId: input.checkpointId,
-          dryRun: false,
-          ...(input.baselineSha256 === null ? {} : { expectedSha256: input.baselineSha256 }),
+      // 用户点击「应用」的内部落盘路径：跳过模型侧闸门，仍受审批令牌与 checkpoint 约束
+      return invoke(
+        {
+          tool: 'fs.write_file',
+          args: {
+            path: input.path,
+            content: input.content,
+            checkpointId: input.checkpointId,
+            dryRun: false,
+            ...(input.baselineSha256 === null ? {} : { expectedSha256: input.baselineSha256 }),
+          },
+          plan: input.plan,
+          stepId: input.stepId,
+          traceId: input.traceId,
+          approved: true,
+          ...(input.signal === undefined ? {} : { signal: input.signal }),
         },
-        plan: input.plan,
-        stepId: input.stepId,
-        traceId: input.traceId,
-        approved: true,
-        ...(input.signal === undefined ? {} : { signal: input.signal }),
-      });
+        nextCallId(),
+      );
     },
   };
 }

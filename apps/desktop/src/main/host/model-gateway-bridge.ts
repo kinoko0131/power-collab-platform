@@ -84,6 +84,10 @@ function adaptAdapter(provider: ProviderAdapter): GatewayAdapterPort {
           ...(request.metadata.taskId !== undefined ? { taskId: request.metadata.taskId } : {}),
         },
         ...(request.attempt !== undefined ? { attempt: request.attempt } : {}),
+        // 工具清单必须随请求下发，否则模型永远看不到工具（spec/57 §2）
+        ...(request.tools !== undefined && request.tools.length > 0
+          ? { tools: request.tools as ToolSchema[] }
+          : {}),
       };
       return provider.buildRequest(
         chat,

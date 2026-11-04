@@ -11,6 +11,7 @@
  *
  * 作者：Sam（@sam）
  */
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -290,6 +291,13 @@ describe('T2：runStep 停点事件端到端', () => {
     const proposed = recorder.events.slice(before);
     expect(proposed.map((event) => event.type)).toEqual(['step.started', 'tool.result']);
     expect(proposed[1]?.payload['toolName']).toBe('fs.propose_patch');
+    // 提出补丁阶段绝不落盘：磁盘 sha256 与提议前逐字节一致
+    const original = "const hello = 'hello';\n";
+    const originalSha = createHash('sha256').update(original, 'utf8').digest('hex');
+    const proposedSha = createHash('sha256')
+      .update(await readFile(join(workspaceDir, 'a.ts'), 'utf8'), 'utf8')
+      .digest('hex');
+    expect(proposedSha).toBe(originalSha);
 
     await applyDiff({
       traceId: TRACE_ID,
@@ -301,6 +309,11 @@ describe('T2：runStep 停点事件端到端', () => {
     expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe(
       "const hello world = 'hello';\n",
     );
+    // 用户点击「应用」后磁盘才变化
+    const appliedSha = createHash('sha256')
+      .update(await readFile(join(workspaceDir, 'a.ts'), 'utf8'), 'utf8')
+      .digest('hex');
+    expect(appliedSha).not.toBe(originalSha);
     const applied = (await load({ traceId: TRACE_ID, taskId: created.sessionId })) as {
       runtimeStatus: string;
     };
@@ -313,7 +326,12 @@ describe('T2：runStep 停点事件端到端', () => {
       checkpointId: outcome.diff.checkpointId,
     });
     await flush();
-    expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe("const hello = 'hello';\n");
+    expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe(original);
+    // 回滚后逐字节还原（sha256 与原始一致）
+    const revertedSha = createHash('sha256')
+      .update(await readFile(join(workspaceDir, 'a.ts'), 'utf8'), 'utf8')
+      .digest('hex');
+    expect(revertedSha).toBe(originalSha);
   });
 
   it('回合把已使用技能与注入失败写入任务活动流', async () => {

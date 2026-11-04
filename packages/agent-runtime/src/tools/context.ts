@@ -6,6 +6,7 @@
  */
 import type { PreviewArtifact } from '@aster/contracts';
 import type { CheckpointPort } from '../checkpoint/types.js';
+import type { MarketToolPort } from './market.js';
 
 export type TodoStatus = 'pending' | 'in_progress' | 'completed';
 
@@ -101,5 +102,7 @@ export interface ToolContext {
   readonly askUser: AskPort | undefined;
   /** 预览端口：缺失时 browser.* 工具不注册 / 显式失败 */
   readonly preview?: PreviewToolPort;
+  /** 市场端口；未装配时 market.* 工具显式失败，不伪造结果 */
+  readonly market?: MarketToolPort;
   readonly now: () => number;
 }

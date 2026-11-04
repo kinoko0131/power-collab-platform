@@ -272,8 +272,18 @@ describe('preload API 暴露面', () => {
     expect(Object.keys(api.settings).sort()).toEqual(['get', 'set']);
     expect(Object.keys(api.model).sort()).toEqual(['chat', 'list', 'remove', 'save']);
     expect(Object.keys(api.update).sort()).toEqual(['check', 'download', 'install', 'status']);
-    // 市场命名空间由 M1 引入，只允许 list / install / invoke，不得随 UI 扩展而增方法
-    expect(Object.keys(api.market).sort()).toEqual(['install', 'invoke', 'list']);
+    // 市场命名空间：三通道闭环 + 治理四通道 + 下载 + 变化订阅；新增能力必须先在契约登记
+    expect(Object.keys(api.market).sort()).toEqual([
+      'detail',
+      'download',
+      'events',
+      'install',
+      'invoke',
+      'list',
+      'setEnabled',
+      'uninstall',
+      'update',
+    ]);
     // skill 通道只允许 load，不得把选择逻辑下放到 renderer
     expect(Object.keys(api.skills).sort()).toEqual(['load']);
     // 终端不暴露任何执行细节（pid/路径/进程组），只有四个受控入口

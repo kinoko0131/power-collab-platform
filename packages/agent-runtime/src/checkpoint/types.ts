@@ -42,6 +42,11 @@ export interface CheckpointPort {
     taskId: string,
     expectations: readonly CheckpointExpectation[],
   ): Promise<boolean>;
+  /**
+   * 可选：创建基线快照（仅 propose_patch 使用）。
+   * 只读替身可省略；缺失时 propose_patch 显式失败，不伪造 checkpointId。
+   */
+  create?(input: CheckpointCreateInput): Promise<CheckpointManifest>;
 }
 
 export interface CheckpointCreateInput {

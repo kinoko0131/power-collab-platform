@@ -42,6 +42,7 @@ import {
   type PlanProposalInput,
   type PlanProposalPort,
 } from './plan-proposal.js';
+import type { ModelDiffProposal, ModelDiffRegistry } from './model-diff-registry.js';
 
 export interface AgentSendInput {
   readonly sessionId: string;
@@ -190,6 +191,11 @@ export interface AgentTurnHostOptions {
   readonly proposePatch?: ProposePatchPort;
   /** 计划生产者；缺省使用确定性计划器（spec/54 §6.1） */
   readonly planProposal?: PlanProposalPort;
+  /**
+   * 模型循环提案登记表（spec/57 §2）：有任务记录的 diff 走原路径，
+   * 模型循环内提出的补丁没有任务记录，applyDiff/revertDiff 按 diffId 回退查找。
+   */
+  readonly modelDiffs?: ModelDiffRegistry;
   /** 整文件写入端口（由 agent-tools 的 ToolBus 实现）；缺省视为未接线 */
   readonly writePatch?: (input: WritePatchInput) => Promise<void>;
   /**
@@ -551,6 +557,19 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     });
   }
 
+  /**
+   * 无任务记录信封：模型循环提案的 apply/revert 不属于任何 TaskRecord，
+   * 但仍要走既有的 tool.result 推送通道（渲染层按 toolName 决定是否重绘卡片）。
+   */
+  function emitEnvelope(
+    sessionId: string,
+    turnId: string,
+    traceId: string,
+    payload: Record<string, unknown>,
+  ): void {
+    options.events?.publish({ type: 'tool.result', sessionId, turnId, traceId, payload });
+  }
+
   async function readRecord(taskId: string, traceId: string, channel: string): Promise<TaskRecord> {
     let record: TaskRecord | null;
     try {
@@ -612,6 +631,135 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       throw createAppError('ASTER-WORKSPACE-UNTRUSTED', traceId, { channel });
     }
     return current;
+  }
+
+  /**
+   * 模型循环提案的落盘（spec/57 §2）：用户在循环外点击「应用」才走到这里。
+   * 与任务记录路径共用同一套基线校验与 ToolBus 原子写，差别只在记录来源。
+   */
+  async function applyModelProposal(
+    pending: ModelDiffProposal,
+    input: AgentDiffInput,
+    signal: AbortSignal,
+  ): Promise<{ readonly ok: true }> {
+    if (pending.checkpointId !== input.checkpointId) {
+      throw createAppError('ASTER-CKPT-CONFLICT', input.traceId, {
+        channel: 'aster.v1.agent.applyDiff',
+        reason: 'checkpoint_mismatch',
+      });
+    }
+    const workspace = await requireWorkspace(
+      pending.sessionId,
+      input.traceId,
+      'aster.v1.agent.applyDiff',
+    );
+    const checkpointStore = new CheckpointStore({
+      workspaceRoot: workspace.root.realRootPath,
+      checkpointRoot: options.checkpointRoot,
+      now,
+    });
+    let manifest;
+    try {
+      manifest = await checkpointStore.get(pending.checkpointId);
+    } catch (error) {
+      throw mapRuntimeError(error, input.traceId, 'aster.v1.agent.applyDiff');
+    }
+    if (manifest === null || manifest.taskId !== pending.checkpointTaskId) {
+      throw createAppError('ASTER-CKPT-NOT-FOUND', input.traceId, {
+        channel: 'aster.v1.agent.applyDiff',
+        checkpointId: pending.checkpointId,
+      });
+    }
+    const baseline = manifest.files.find((item) => item.path === pending.path);
+    if (baseline === undefined) {
+      throw createAppError('ASTER-CKPT-CONFLICT', input.traceId, {
+        channel: 'aster.v1.agent.applyDiff',
+        reason: 'checkpoint_missing_path',
+      });
+    }
+    // INV-04：磁盘必须仍是提案时的基线，外部修改一律拒绝
+    const absolutePath = join(workspace.root.realRootPath, pending.path);
+    const disk = await hashFileOrNull(absolutePath);
+    if (disk !== pending.baselineSha256) {
+      throw createAppError('ASTER-FS-CHANGED', input.traceId, {
+        channel: 'aster.v1.agent.applyDiff',
+        path: pending.path,
+      });
+    }
+    const writePatch = options.writePatch;
+    if (writePatch === undefined) {
+      throw createAppError('ASTER-AGENT-UNAVAILABLE', input.traceId, {
+        channel: 'aster.v1.agent.applyDiff',
+        reason: 'write_patch_unwired',
+      });
+    }
+    try {
+      await writePatch({
+        workspace,
+        checkpointRoot: options.checkpointRoot,
+        // checkpoint 清单与校验都按回合级 taskId 记录
+        taskId: pending.checkpointTaskId,
+        sessionId: pending.sessionId,
+        traceId: input.traceId,
+        plan: pending.plan,
+        stepId: pending.stepId,
+        path: pending.path,
+        content: pending.afterContent,
+        baselineSha256: pending.baselineSha256,
+        checkpointId: pending.checkpointId,
+        signal,
+      });
+    } catch (error) {
+      await checkpointStore.restore(pending.checkpointId).catch(() => undefined);
+      throw mapRuntimeError(error, input.traceId, 'aster.v1.agent.applyDiff');
+    }
+    options.modelDiffs?.markApplied(pending.diffId);
+    emitEnvelope(pending.sessionId, pending.turnId, input.traceId, {
+      toolName: 'fs.write_file',
+      status: 'success',
+      diffId: pending.diffId,
+      checkpointId: pending.checkpointId,
+      files: [pending.path],
+      stats: { additions: pending.additions, deletions: pending.deletions },
+      unified: pending.unified,
+    });
+    return { ok: true };
+  }
+
+  /** 模型循环提案的回滚：恢复提案基线 checkpoint，字节级还原 */
+  async function revertModelProposal(
+    pending: ModelDiffProposal,
+    input: AgentDiffInput,
+    signal: AbortSignal,
+  ): Promise<{ readonly ok: true }> {
+    signal.throwIfAborted();
+    if (pending.checkpointId !== input.checkpointId) {
+      throw createAppError('ASTER-CKPT-CONFLICT', input.traceId, {
+        channel: 'aster.v1.agent.revertDiff',
+        reason: 'checkpoint_mismatch',
+      });
+    }
+    const workspace = await requireWorkspace(
+      pending.sessionId,
+      input.traceId,
+      'aster.v1.agent.revertDiff',
+    );
+    const checkpointStore = new CheckpointStore({
+      workspaceRoot: workspace.root.realRootPath,
+      checkpointRoot: options.checkpointRoot,
+      now,
+    });
+    try {
+      await checkpointStore.restore(pending.checkpointId);
+    } catch (error) {
+      throw mapRuntimeError(error, input.traceId, 'aster.v1.agent.revertDiff');
+    }
+    options.modelDiffs?.markReverted(pending.diffId);
+    emitEnvelope(pending.sessionId, pending.turnId, input.traceId, {
+      checkpointId: pending.checkpointId,
+      files: [pending.path],
+    });
+    return { ok: true };
   }
 
   function allStepsDone(view: TaskView): boolean {
@@ -992,7 +1140,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       steps: plan.steps.map((step) => ({
         stepId: step.stepId,
         intent: step.title,
-        tools: step.gate === 'diff' ? ['fs.propose_patch', 'fs.write_file'] : ['fs.read_file'],
+        tools: step.gate === 'diff' ? ['fs.propose_patch'] : ['fs.read_file'],
         targets: step.target === '' ? [] : [step.target],
         risk: step.risk,
         acceptance: step.acceptance,
@@ -1418,6 +1566,9 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
 
     async applyDiff(input, signal) {
       signal.throwIfAborted();
+      // 模型循环内提出的补丁没有任务记录：按 diffId 回退到提案登记表
+      const pending = options.modelDiffs?.find(input.taskId, input.diffId);
+      if (pending !== undefined) return applyModelProposal(pending, input, signal);
       const record = await readRecord(input.taskId, input.traceId, 'aster.v1.agent.applyDiff');
       const diff = record.view.diff;
       if (diff === null || diff.diffId !== input.diffId) {
@@ -1582,6 +1733,9 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
 
     async revertDiff(input, signal) {
       signal.throwIfAborted();
+      // 同 applyDiff：模型循环提案走登记表，不要求任务记录
+      const pending = options.modelDiffs?.find(input.taskId, input.diffId);
+      if (pending !== undefined) return revertModelProposal(pending, input, signal);
       const record = await readRecord(input.taskId, input.traceId, 'aster.v1.agent.revertDiff');
       const diff = record.view.diff;
       if (diff === null || diff.diffId !== input.diffId) {

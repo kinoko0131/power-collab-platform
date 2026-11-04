@@ -7,11 +7,29 @@
  * 作者：Sam（@sam）
  */
 import type { z } from 'zod';
-import type { MarketCommandSchema, MarketItemSchema, marketInvoke } from '@aster/contracts';
+import type {
+  MarketCommandSchema,
+  MarketDetailSchema,
+  MarketItemSchema,
+  marketInvoke,
+} from '@aster/contracts';
 
 export type MarketItem = z.infer<typeof MarketItemSchema>;
 export type MarketCommand = z.infer<typeof MarketCommandSchema>;
 export type MarketInvokeOutput = z.infer<typeof marketInvoke.response>;
+/** 详情抽屉数据：已安装条目来自本地已验签清单，未安装条目只含网关字段 */
+export type MarketDetail = z.infer<typeof MarketDetailSchema>;
+
+/**
+ * 通道能力探测结果：旧版主进程可能只有 list/install/invoke。
+ * 视图据此决定是否渲染详情/卸载/更新/启停按钮（无通道就不出按钮）。
+ */
+export interface MarketCapabilities {
+  readonly detail: boolean;
+  readonly uninstall: boolean;
+  readonly update: boolean;
+  readonly setEnabled: boolean;
+}
 
 export interface MarketFailure {
   readonly code: string;
@@ -30,6 +48,7 @@ export interface MarketRun {
 export interface MarketState {
   readonly phase: MarketPhase;
   readonly channelAvailable: boolean;
+  readonly capabilities: MarketCapabilities;
   readonly items: readonly MarketItem[];
   readonly error: MarketFailure | null;
   readonly selectedId: string | null;
@@ -39,12 +58,30 @@ export interface MarketState {
   readonly invoking: boolean;
   readonly invokeError: MarketFailure | null;
   readonly run: MarketRun | null;
+  /** 详情抽屉：数据只来自 market.detail，不用列表字段拼装 */
+  readonly detail: MarketDetail | null;
+  readonly detailLoading: boolean;
+  readonly detailError: MarketFailure | null;
+  /** 卸载/更新/启停进行中；同一时刻只允许一个管理动作 */
+  readonly busy: MarketBusy | null;
+  /** 二次确认：卸载必须先进入该态，再点确认 */
+  readonly confirmUninstallId: string | null;
+  readonly actionError: MarketFailure | null;
 }
 
-export function createInitialMarketState(channelAvailable: boolean): MarketState {
+export type MarketBusy = {
+  readonly action: 'uninstall' | 'update' | 'toggle';
+  readonly packageId: string;
+};
+
+export function createInitialMarketState(
+  channelAvailable: boolean,
+  capabilities: MarketCapabilities,
+): MarketState {
   return {
     phase: 'loading',
     channelAvailable,
+    capabilities,
     items: [],
     error: null,
     selectedId: null,
@@ -53,6 +90,12 @@ export function createInitialMarketState(channelAvailable: boolean): MarketState
     invoking: false,
     invokeError: null,
     run: null,
+    detail: null,
+    detailLoading: false,
+    detailError: null,
+    busy: null,
+    confirmUninstallId: null,
+    actionError: null,
   };
 }
 
@@ -67,6 +110,7 @@ const FALLBACK_REASONS: Readonly<Record<string, string>> = {
   'ASTER-MKT-FILE-NOT-GRANTED': '文件不在本次调用的授权范围内',
   'ASTER-MKT-FILE-REJECTED': '文件超出读取限制或不是常规文件',
   'ASTER-MKT-PLUGIN-ERROR': '插件执行失败',
+  'ASTER-IPC-DENIED': '当前状态下不允许执行该操作',
   'ASTER-IPC-UNIMPLEMENTED': '宿主未提供该通道',
   'AUTH-2006': '登录凭证已失效，请重新登录',
   'AUTH-2002': '身份网关不可达，请稍后重试',
@@ -116,4 +160,35 @@ export function markInstalled(state: MarketState, packageId: string, version: st
       item.packageId === packageId ? { ...item, installed: true, installedVersion: version } : item,
     ),
   };
+}
+
+/**
+ * 版本比较只用于"是否显示更新按钮"：按数字段比较，段数不同按缺失段补 0。
+ * 非数字段退化为字符串比较；无法判定时一律返回 false（宁可不显示也不误报）。
+ */
+export function isNewerVersion(candidate: string, installed: string): boolean {
+  const left = candidate.split('.');
+  const right = installed.split('.');
+  const length = Math.max(left.length, right.length);
+  for (let index = 0; index < length; index += 1) {
+    const a = left[index] ?? '0';
+    const b = right[index] ?? '0';
+    const na = Number(a);
+    const nb = Number(b);
+    if (Number.isFinite(na) && Number.isFinite(nb)) {
+      if (na !== nb) return na > nb;
+      continue;
+    }
+    if (a !== b) return a > b;
+  }
+  return false;
+}
+
+/** 有新版才显示更新按钮：以列表里的市场版本与已安装版本为准 */
+export function hasUpdate(item: MarketItem): boolean {
+  return (
+    item.installed &&
+    item.installedVersion !== null &&
+    isNewerVersion(item.version, item.installedVersion)
+  );
 }

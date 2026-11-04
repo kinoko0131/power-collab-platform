@@ -429,6 +429,17 @@ const ChatMessageSchema = z.object({
   toolCalls: z.array(ToolCallSchema).optional(),
 });
 
+/**
+ * 模型可见工具清单（spec/57 单一事实源）。
+ * name/description/parameters 三件套直接进请求体 `tools`，模型据此产生 tool_call；
+ * 风险级与审批语义不在请求体里（属主进程执行侧口径），由 spec/57 全表登记。
+ */
+const ModelToolSchema = z.object({
+  name: z.string().min(1).max(128),
+  description: z.string().max(2_000),
+  parameters: z.record(z.string(), z.unknown()),
+});
+
 export const modelChat = defineIpcChannel({
   name: 'aster.v1.model.chat',
   version: 1,
@@ -440,6 +451,8 @@ export const modelChat = defineIpcChannel({
     /** 缺省时取 settings.preferences.modelId，再退回内置 DeepSeek */
     modelId: z.string().min(1).max(128).optional(),
     messages: z.array(ChatMessageSchema).min(1),
+    /** 回合工具清单；缺省表示本轮不开放工具（纯文本回合） */
+    tools: z.array(ModelToolSchema).max(64).optional(),
   }),
   response: z.object({
     text: z.string(),
@@ -449,6 +462,8 @@ export const modelChat = defineIpcChannel({
       completionTokens: z.number().int().min(0),
     }),
     modelId: z.string().min(1).max(128),
+    /** 模型本轮产生的工具调用；主进程循环执行并回灌后才继续下一轮 */
+    toolCalls: z.array(ToolCallSchema).optional(),
   }),
   /**
    * `ASTER-MODEL-UNAVAILABLE` 仅保留给“网关装配缺失”等异常场景；

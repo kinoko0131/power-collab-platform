@@ -247,6 +247,16 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onInvoke: (packageId, commandId, filePath) => {
       void marketController.invoke(packageId, commandId, filePath);
     },
+    onCloseDetail: () => marketController.closeDetail(),
+    onRetryDetail: () => marketController.retryDetail(),
+    // 卸载二次确认：第一次只进确认态，确认后才真正调通道
+    onRequestUninstall: (packageId) => marketController.requestUninstall(packageId),
+    onConfirmUninstall: (packageId) => void marketController.confirmUninstall(packageId),
+    onCancelUninstall: () => marketController.cancelUninstall(),
+    onUpdate: (packageId) => void marketController.update(packageId),
+    onToggleEnabled: (packageId, enabled) => {
+      void marketController.setEnabled(packageId, enabled);
+    },
   });
   marketController.subscribe((marketState) => {
     marketView.update(marketState);

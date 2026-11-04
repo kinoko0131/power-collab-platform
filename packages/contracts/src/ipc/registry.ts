@@ -58,7 +58,17 @@ import {
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
-import { marketInstall, marketInvoke, marketList } from './market.js';
+import {
+  marketDetail,
+  marketEvents,
+  marketInstall,
+  marketInvoke,
+  marketList,
+  marketSetEnabled,
+  marketDownload,
+  marketUninstall,
+  marketUpdate,
+} from './market.js';
 import { skillsLoad } from './skills.js';
 import { terminalCancel, terminalRun, terminalSubscribe, terminalUnsubscribe } from './terminal.js';
 import { updateCheck, updateDownload, updateInstall, updateStatus } from './update.js';
@@ -119,6 +129,12 @@ export const IPC_CHANNELS = [
   marketList,
   marketInstall,
   marketInvoke,
+  marketDetail,
+  marketUninstall,
+  marketUpdate,
+  marketSetEnabled,
+  marketDownload,
+  marketEvents,
   skillsLoad,
   terminalRun,
   terminalCancel,

@@ -18,6 +18,7 @@ import {
   AgentRuntimeError,
   CheckpointStore,
   RUNTIME_ERROR_CODES,
+  type MarketToolPort,
   type RuntimeErrorCode,
 } from '@aster/agent-runtime';
 import {
@@ -39,7 +40,7 @@ import type { HostServiceAdapters } from '../ipc/handlers.js';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { createAgentStateStore, type AgentStateStore } from './agent-state-store.js';
 import { createTaskToolRuntime } from './agent-tools.js';
-import { createMarketHost, type MarketHost } from './market-host.js';
+import { createMarketHost, type MarketChangeDraft, type MarketHost } from './market-host.js';
 import { createMarketAuditSink } from './market-audit.js';
 import { ExtensionHost } from '@aster/extension-host';
 import {
@@ -64,6 +65,9 @@ import {
   type ModelHost,
   type ModelHostOptions,
 } from './model-host.js';
+import { createToolLoop } from './tool-loop.js';
+import { createModelDiffRegistry, publishModelDiffProposal } from './model-diff-registry.js';
+import type { ApprovalGateway } from '../agent/approval-service.js';
 import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
 import { createSessionHost, type SessionPort } from './session-host.js';
 import type { SettingsPort } from './settings-host.js';
@@ -105,7 +109,7 @@ export interface HostAdapterOptions {
   readonly planProposal?: PlanProposalPort;
   /** 测试可注入状态存储；生产使用真实 JSON 存储 */
   readonly agentStore?: AgentStateStore;
-  /** M1 市场端口的装配参数；未配置时市场三条通道保持 UNIMPLEMENTED */
+  /** M1 市场端口的装配参数；未配置时市场通道保持 UNIMPLEMENTED */
   readonly market?: MarketAdapterOptions;
   /**
    * skill 注入：用户级选择与总开关。
@@ -122,6 +126,10 @@ export interface HostAdapterOptions {
   readonly preview?: HostServiceAdapters['preview'];
   /** 浏览器工具使用的同一份预览端口（与 IPC 共用实现） */
   readonly previewToolPort?: PreviewToolPort;
+  /** 市场状态变化出口；由主进程注入 MarketEventHub.publish */
+  readonly onMarketChange?: (draft: MarketChangeDraft) => void;
+  /** 用户审批网关；注入后 R2 工具调用才有"批准"来源（缺失时按拒绝回灌） */
+  readonly approvals?: ApprovalGateway;
 }
 
 export interface MarketAdapterOptions {
@@ -335,10 +343,13 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     defaultProjectId: () => workspaceHost.activeProjectId(),
   });
   const checkpointRoot = options.checkpointRoot ?? join(baseDir, 'checkpoints');
+  // 模型循环提案登记：applyDiff/revertDiff 在任务记录缺失时按 diffId 回退查找
+  const modelDiffs = createModelDiffRegistry();
   /**
    * diff 落盘端口：每次 apply 构造任务级 ToolBus（生命周期 = 一次 apply 批次）。
    * 写盘统一走 fs.write_file：checkpoint 覆盖校验 + 一次性审批令牌 + 原子替换。
    */
+  let marketPortRef: MarketToolPort | undefined;
   const writePatch = async (input: WritePatchInput): Promise<void> => {
     const checkpoints = new CheckpointStore({
       workspaceRoot: input.workspace.root.realRootPath,
@@ -352,6 +363,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       sessionId: input.sessionId,
       now,
       ...(options.previewToolPort === undefined ? {} : { preview: options.previewToolPort }),
+      ...(marketPortRef === undefined ? {} : { market: marketPortRef }),
     });
     const result = await runtime.writeFile({
       path: input.path,
@@ -473,6 +485,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
         },
       }),
     ...(options.planProposal === undefined ? {} : { planProposal: options.planProposal }),
+    modelDiffs,
     writePatch,
   });
   // 延迟绑定：model-host 构造时回合端口还不存在，这里补上断流落库通路
@@ -519,7 +532,72 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
           tokenProvider: options.market.tokenProvider,
           catalogSourceDir: options.market.catalogSourceDir,
           extensionHost: marketExtensionHost,
+          ...(options.onMarketChange === undefined ? {} : { emitChange: options.onMarketChange }),
         });
+  // 市场端口只在这里落地：Agent 工具层不直接持有 ExtensionHost，许可与审计仍走 market-host
+  marketPortRef = marketHost === undefined ? undefined : createMarketToolPort(marketHost);
+
+  /**
+   * 回合工具循环（spec/57 §3）。
+   * 每个回合现建任务级 ToolBus（不跨回合共享状态）；无工作区或无会话上下文时退化为纯文本。
+   */
+  const buildTurnRuntime = async (
+    sessionId: string,
+    turnId: string,
+  ): Promise<Awaited<ReturnType<typeof createTaskToolRuntime>> | null> => {
+    const resolution = await workspaceForSession(sessionId);
+    // 会话归属不可还原时拒绝装配工具：宁可退化为纯文本，也不把回合写到活动根（fail-closed）
+    if (resolution.kind === 'unresolvable') return null;
+    const workspace =
+      resolution.kind === 'resolved'
+        ? resolution.workspace.root
+        : (workspaceHost.activeWorkspace()?.root ?? null);
+    if (workspace === null) return null;
+    const checkpoints = new CheckpointStore({
+      workspaceRoot: workspace.realRootPath,
+      checkpointRoot,
+      now,
+    });
+    return createTaskToolRuntime({
+      workspace,
+      checkpoints,
+      taskId: turnId,
+      sessionId,
+      now,
+      ...(marketPortRef === undefined ? {} : { market: marketPortRef }),
+    });
+  };
+
+  const modelWithTools: ModelHost = {
+    ...modelHost,
+    chat: async (input, signal) => {
+      // 纯文本回合（无 sessionId/turnId 或无可装配工具）不进入循环
+      if (input.sessionId === undefined || input.turnId === undefined) {
+        return modelHost.chat(input, signal);
+      }
+      const runtime = await buildTurnRuntime(input.sessionId, input.turnId);
+      if (runtime === null) return modelHost.chat(input, signal);
+      const loop = createToolLoop({
+        // 每轮都先展开 @引用再交给模型宿主：既有文件引用能力不被工具循环绕过
+        chat: (request, loopSignal) => modelWithFileRefs.chat(request, loopSignal),
+        runtime,
+        ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
+        now,
+        // 模型自主提议 → 登记提案 + 推送 tool.result（渲染层复用既有 diff 卡片）
+        onDiffProposed: (proposal) => {
+          publishModelDiffProposal(
+            { ...proposal, now: now() },
+            {
+              registry: modelDiffs,
+              ...(options.events === undefined ? {} : { events: options.events }),
+            },
+          );
+        },
+      });
+      const outcome = await loop.run(input, signal);
+      return outcome.result;
+    },
+  };
 
   /**
    * 重新绑定（P8 补）：复用 workspace.open 通道，不新增通道。
@@ -602,7 +680,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     workspace: { ...workspaceHost.workspace, open: openWorkspaceWithRebind },
     fs: workspaceHost.fs,
     settings: settingsHost,
-    model: modelWithFileRefs,
+    model: modelWithTools,
     sessions,
     turns,
     /** P1 终端：按 projectId 解析已打开工作区的根与信任度，渲染层不能指定路径 */
@@ -616,4 +694,48 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
   };
   // exactOptionalPropertyTypes 下不能把 market: undefined 塞进可选字段，分两支返回
   return marketHost === undefined ? adapters : { ...adapters, market: marketHost };
+}
+
+/**
+ * 把 MarketHost 收窄成 Agent 工具可用的端口。
+ * Agent 只能"安装/调用/列出"，拿不到包目录与审计句柄；许可校验仍在 market-host 内。
+ */
+function createMarketToolPort(host: MarketHost): MarketToolPort {
+  // 工具调用不共享取消信号；超时由宿主内部 AbortSignal.timeout 兜底
+  const signal = new AbortController().signal;
+  return {
+    async list() {
+      const listed = await host.list({ traceId: createTraceId() }, signal);
+      return {
+        items: listed.items.map((item) => ({
+          packageId: item.packageId,
+          name: item.name,
+          version: item.version,
+          installed: item.installed,
+          installedVersion: item.installedVersion,
+        })),
+      };
+    },
+    async install(packageId) {
+      const result = await host.install({ traceId: createTraceId(), packageId }, signal);
+      return {
+        packageId: result.packageId,
+        version: result.version,
+        digest: result.digest,
+        keyId: result.keyId,
+      };
+    },
+    async invoke(input) {
+      const result = await host.invoke(
+        {
+          traceId: createTraceId(),
+          packageId: input.packageId,
+          commandId: input.commandId,
+          ...(input.files === undefined ? {} : { files: input.files }),
+        },
+        signal,
+      );
+      return { invokeId: result.invokeId, result: result.result, durationMs: result.durationMs };
+    },
+  };
 }

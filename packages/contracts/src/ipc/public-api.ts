@@ -34,7 +34,18 @@ import type {
   automationRun,
   automationRuns,
 } from './automation.js';
-import type { marketInstall, marketInvoke, marketList } from './market.js';
+import type {
+  MarketChangeEvent,
+  marketDetail,
+  marketDownload,
+  marketEvents,
+  marketInstall,
+  marketInvoke,
+  marketList,
+  marketSetEnabled,
+  marketUninstall,
+  marketUpdate,
+} from './market.js';
 import type { skillsLoad } from './skills.js';
 import type {
   TerminalEvent,
@@ -216,13 +227,23 @@ export interface PreloadApi {
     download(): Promise<IpcResult<UpdateActionResult>>;
     install(input?: RequestInput<typeof updateInstall>): Promise<IpcResult<UpdateInstallResult>>;
   };
-  /** M1 市场最小闭环：列表 / 验签安装 / 带文件入参调用 */
+  /** M1 市场闭环：列表 / 验签安装 / 带文件入参调用 / 详情 / 卸载 / 更新 / 启停 / 变化订阅 */
   readonly market: {
     list(): Promise<IpcResult<z.infer<typeof marketList.response>>>;
     install(packageId: string): Promise<IpcResult<z.infer<typeof marketInstall.response>>>;
     invoke(
       input: Omit<RequestInput<typeof marketInvoke>, 'traceId'>,
     ): Promise<IpcResult<z.infer<typeof marketInvoke.response>>>;
+    detail(packageId: string): Promise<IpcResult<z.infer<typeof marketDetail.response>>>;
+    uninstall(packageId: string): Promise<IpcResult<z.infer<typeof marketUninstall.response>>>;
+    update(packageId: string): Promise<IpcResult<z.infer<typeof marketUpdate.response>>>;
+    setEnabled(
+      input: Omit<RequestInput<typeof marketSetEnabled>, 'traceId'>,
+    ): Promise<IpcResult<z.infer<typeof marketSetEnabled.response>>>;
+    /** 真实下载并安装：下载地址只能来自服务端目录，渲染层无法指定 url */
+    download(packageId: string): Promise<IpcResult<z.infer<typeof marketDownload.response>>>;
+    /** 订阅安装/更新/卸载/启停变化；返回退订函数，页面不轮询 */
+    events(listener: (event: MarketChangeEvent) => void): () => void;
   };
   /** skill 数据资产的受控读取；renderer 只消费结果，选择逻辑在 main 内 selector */
   readonly skills: {
