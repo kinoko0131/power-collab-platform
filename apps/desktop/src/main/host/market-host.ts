@@ -102,7 +102,9 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
           throw createAppError('AUTH-2002', traceId);
         }
         const body = (await response.json()) as { items?: RemoteMarketItem[] };
-        return (body.items ?? []).map((item) => ({
+        // 缺 items 属于上游响应结构违约：显式报错，不能降级成"空市场"（否则无法归因）
+        if (!Array.isArray(body.items)) throw createAppError('AUTH-2002', traceId);
+        return body.items.map((item) => ({
           ...item,
           kind: item.kind ?? endpoint.kind,
         }));

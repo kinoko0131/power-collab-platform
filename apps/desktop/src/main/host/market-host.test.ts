@@ -75,6 +75,36 @@ describe('market.list 统一条目', () => {
   });
 });
 
+describe('market 响应结构违约', () => {
+  it('缺 items 时显式报错，不伪装成空市场', async () => {
+    vi.stubGlobal('fetch', async () => {
+      // 上游返回 200 但结构缺 items：这是契约违约，不是"该组织没有资产"
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const { host } = hostStub();
+    const market = createMarketHost({
+      gatewayBaseUrl: 'http://127.0.0.1:8792',
+      tokenProvider: () => 'session-token',
+      extensionHost: host,
+      catalogSourceDir: '/tmp/not-used',
+    });
+
+    const error = await market
+      .list({ traceId: TRACE_ID }, new AbortController().signal)
+      .then(
+        () => null,
+        (cause: unknown) => cause,
+      );
+    if (!isAppError(error)) {
+      throw error;
+    }
+    expect(error.code).toBe('AUTH-2002');
+  });
+});
+
 describe('market.invoke 许可判定', () => {
   it('无许可时拒绝调用并返回 ASTER-MKT-NOT-ENTITLED', async () => {
     const calls: string[] = [];
