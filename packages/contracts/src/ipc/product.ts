@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { defineIpcChannel, TraceIdSchema } from './channel.js';
-import { TaskViewSchema } from './task-view.js';
+import { TaskViewSchema, SkillPackageIdsSchema } from './task-view.js';
 
 const IPC_BASE_ERRORS = ['ASTER-IPC-INVALID-ARGS', 'ASTER-TIMEOUT', 'ASTER-INTERNAL'] as const;
 
@@ -87,6 +87,8 @@ export const sessionCreate = defineIpcChannel({
     name: z.string().min(1).max(128).optional(),
     /** 项目归属（= workspace.open 的 workspaceId）；缺省由主进程取活动工作区 */
     projectId: z.string().min(1).max(128).optional(),
+    /** 建立会话时即指定技能选择；缺省沿用用户级默认 */
+    skillPackageIds: SkillPackageIdsSchema.optional(),
   }),
   response: z.object({
     sessionId: z.string().min(1).max(128),
@@ -105,6 +107,11 @@ export const sessionRename = defineIpcChannel({
     traceId: TraceIdSchema,
     sessionId: z.string().min(1).max(128),
     name: z.string().min(1).max(128),
+    /**
+     * 会话元数据更新（沿用既有写通道，避免新增通道）：
+     * 提供该字段时一并保存技能选择；缺省表示不改动。
+     */
+    skillPackageIds: SkillPackageIdsSchema.optional(),
   }),
   response: z.object({
     sessionId: z.string().min(1).max(128),

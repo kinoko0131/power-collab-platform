@@ -119,8 +119,28 @@ export interface ProposePatchInput {
   readonly instruction?: string;
 }
 
+/** 回合级技能使用摘要：只含可展示元数据，不含 SKILL.md 正文 */
+export interface SkillUsageSummary {
+  readonly injected: readonly {
+    readonly packageId: string;
+    readonly version: string;
+    readonly name: string;
+  }[];
+  readonly failures: readonly {
+    readonly packageId: string;
+    readonly code: string;
+    readonly reason: string;
+  }[];
+}
+
+export interface ProposePatchResult {
+  readonly content: string;
+  /** 本次上下文组装实际使用/失败的 skill；无选择时为缺省 */
+  readonly skillUsage?: SkillUsageSummary;
+}
+
 export interface ProposePatchPort {
-  (input: ProposePatchInput): Promise<{ readonly content: string }>;
+  (input: ProposePatchInput): Promise<ProposePatchResult>;
 }
 
 /** apply 的落盘端口：由 agent-tools 的 ToolBus 实现（审批 + checkpoint + 原子替换） */
@@ -609,6 +629,34 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     return { kind: 'done', summary };
   }
 
+  /** 把技能使用摘要渲染为活动流条目；成功与失败都可见，失败带错误码 */
+  function skillActivityLines(
+    usage: SkillUsageSummary | undefined,
+    at: number,
+  ): TaskView['activities'] {
+    if (usage === undefined) return [];
+    const lines: TaskView['activities'] = [];
+    if (usage.injected.length > 0) {
+      lines.push({
+        id: `act_${createId()}`,
+        kind: 'note',
+        text: `已使用：${usage.injected.map((item) => `${item.name}@${item.version}`).join('、')}`,
+        at,
+        status: 'note',
+      });
+    }
+    for (const failure of usage.failures) {
+      lines.push({
+        id: `act_${createId()}`,
+        kind: 'note',
+        text: `技能未注入：${failure.packageId}（${failure.code}：${failure.reason}）`,
+        at,
+        status: 'note',
+      });
+    }
+    return lines;
+  }
+
   /**
    * 停点 failed：记录失败步骤并发射 step.failed，不伪造完成。
    * terminal=true 用于“没有可核验产出”的确定性失败：任务与回合都落 failed，避免留在 executing。
@@ -620,6 +668,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     error: { code: string; message: string; recoverAction: string },
     at: number,
     terminal = false,
+    extraActivities: readonly TaskView['activities'][number][] = [],
   ): Promise<StepOutcome> {
     const failedView: TaskView = {
       ...record.view,
@@ -636,6 +685,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       activities: [
         ...record.view.activities,
         { id: `act_${createId()}`, kind: 'step', text: step.title, at, status: 'failed' },
+        ...extraActivities,
       ],
     };
     const view: TaskView = terminal
@@ -740,22 +790,25 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     let content = '';
     let shape: PatchShape | null = null;
     let thrown: unknown = null;
+    let skillUsage: SkillUsageSummary | undefined;
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       try {
-        content = (
-          await options.proposePatch({
-            taskId: record.view.taskId,
-            stepId: step.stepId,
-            target: step.target,
-            baseline,
-            baselineSha256,
-            sessionId: record.sessionId,
-            instruction,
-          })
-        ).content;
+        const proposal = await options.proposePatch({
+          taskId: record.view.taskId,
+          stepId: step.stepId,
+          target: step.target,
+          baseline,
+          baselineSha256,
+          sessionId: record.sessionId,
+          instruction,
+        });
+        skillUsage = proposal.skillUsage ?? skillUsage;
+        content = proposal.content;
         shape = validatePatchContent(content, baseline);
       } catch (error) {
         thrown = error;
+        // 即使模型调用失败，也要把已完成的 skill 使用/失败情况保留下来
+        skillUsage = (error as { skillUsage?: SkillUsageSummary } | null)?.skillUsage ?? skillUsage;
         shape = null;
         break;
       }
@@ -763,6 +816,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       // 仅“非代码前缀”允许重试一次；围栏/硬阈值问题重试也不会改变结果
       if (shape.ok || shape.reason !== 'prose_prefix' || attempt === 2) break;
     }
+    const usageLines = skillActivityLines(skillUsage, at);
     if (shape === null) {
       // 保留执行体抛出的契约错误码：例如 K3 密钥未接线时为 ASTER-SECRET-UNAVAILABLE，
       // 不能把真实失败原因统一吞成 ASTER-AGENT-UNAVAILABLE。
@@ -777,6 +831,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
           recoverAction: 'retry_step',
         },
         at,
+        false,
+        usageLines,
       );
     }
     if (!shape.ok) {
@@ -791,6 +847,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
           recoverAction: 'retry_step',
         },
         at,
+        false,
+        usageLines,
       );
     }
     content = shape.content;
@@ -806,6 +864,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
           recoverAction: 'fix_plan',
         },
         at,
+        false,
+        usageLines,
       );
     }
 
@@ -836,6 +896,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
           recoverAction: 'fix_workspace',
         },
         at,
+        false,
+        usageLines,
       );
     }
 
@@ -854,6 +916,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       updatedAt: at,
       runtimeStatus: 'reviewing_diff',
       diff,
+      activities: [...record.view.activities, ...usageLines],
       plan:
         record.view.plan === null
           ? null

@@ -21,6 +21,7 @@ import {
 import { buildTurnContext, DEFAULT_WINDOW_TOKENS } from './context-pipeline.js';
 import { createModelHost } from './model-host.js';
 import { createModelProposePatch } from './index.js';
+import { createSessionHost } from './session-host.js';
 
 const SESSION_ID = 'sess_skill_inject';
 const TASK_ID = 'task_skill_inject';
@@ -119,30 +120,34 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
+function buildModelHost(transport: Transport) {
+  return createModelHost({
+    transport,
+    profile: 'dev',
+    now: () => 1,
+    settings: {
+      list: () => [
+        {
+          endpointId: 'ep_test',
+          label: 'fake',
+          provider: 'deepseek',
+          baseUrl: 'https://api.deepseek.com',
+          model: 'fake-model',
+          keyRef: 'k',
+          enabled: true,
+          source: 'preset',
+        },
+      ],
+      resolveSecret: async () => 'sk-test',
+    },
+  });
+}
+
 describe('回合内 skill 注入', () => {
   it('注入 / 不注入两回合：系统提示与端点响应均不同', async () => {
     const requests: string[] = [];
     const transport = createSkillAwareTransport(requests);
-    const modelHost = createModelHost({
-      transport,
-      profile: 'dev',
-      now: () => 1,
-      settings: {
-        list: () => [
-          {
-            endpointId: 'ep_test',
-            label: 'fake',
-            provider: 'deepseek',
-            baseUrl: 'https://api.deepseek.com',
-            model: 'fake-model',
-            keyRef: 'k',
-            enabled: true,
-            source: 'preset',
-          },
-        ],
-        resolveSecret: async () => 'sk-test',
-      },
-    });
+    const modelHost = buildModelHost(transport);
     const loadSkill = async (input: { packageId: string }) => {
       if (input.packageId !== SKILL_ID) {
         throw Object.assign(new Error(`未安装 ${input.packageId}`), {
@@ -181,6 +186,63 @@ describe('回合内 skill 注入', () => {
     // 端点按系统提示返回不同内容，证明注入改变了模型行为
     expect(plain.content).toContain('const hello = "world";');
     expect(skilled.content).toBe('{"format":"json","ok":true}');
+    // 回合级追溯：注入结果随提案返回，供上层写入任务活动流
+    expect(plain.skillUsage).toBeUndefined();
+    expect(skilled.skillUsage?.injected).toEqual([
+      { packageId: SKILL_ID, version: '1.0.0', name: 'JSON Only' },
+    ]);
+  });
+
+  it('经 session.rename 保存的选择在下一次回合进入系统提示', async () => {
+    await writeSession();
+    const sessions = createSessionHost({ store });
+    await sessions.rename(
+      {
+        sessionId: SESSION_ID,
+        name: '技能会话',
+        skillPackageIds: [SKILL_ID],
+        traceId: 't-rename-skill',
+      },
+      new AbortController().signal,
+    );
+    const loadSkill = async () => ({
+      packageId: SKILL_ID,
+      version: '1.0.0',
+      digest: `sha256:${'1'.repeat(64)}`,
+      body: SKILL_BODY,
+      name: 'JSON Only',
+    });
+    const requests: string[] = [];
+    const result = await createModelProposePatch(
+      buildModelHost(createSkillAwareTransport(requests)),
+      store,
+      {
+        loadSkill,
+      },
+    )({
+      taskId: TASK_ID,
+      stepId: 'step_02',
+      target: 'a.txt',
+      baseline: "const hello = 'hello';\n",
+      baselineSha256: null,
+      sessionId: SESSION_ID,
+      instruction: '把 hello 改成 world',
+    });
+
+    // 请求体片段：系统提示中确实带上了 SKILL.md 正文
+    expect(requests[0]).toContain('【技能资产（由会话/用户选择）】');
+    expect(requests[0]).toContain(SKILL_BODY);
+    if (process.env['SKILL_INJECT_EVIDENCE'] === '1') {
+      const body = requests[0] ?? '';
+      const marker = body.indexOf('【技能资产');
+      // eslint-disable-next-line no-console -- 仅在显式证据模式下输出请求体片段
+      console.log(
+        `[skill request body] ${JSON.stringify(body.slice(marker, marker + SKILL_BODY.length + 80))}`,
+      );
+    }
+    expect(result.skillUsage?.injected).toEqual([
+      { packageId: SKILL_ID, version: '1.0.0', name: 'JSON Only' },
+    ]);
   });
 
   it('会话级选择优先于用户级默认；总开关可关闭', async () => {
@@ -201,6 +263,12 @@ describe('回合内 skill 注入', () => {
     const selected = await buildTurnContext(baseInput);
     expect(selected.injectedSkills.map((item) => item.packageId)).toEqual([SKILL_ID]);
     expect((selected.messages[0]?.content[0] as { text: string }).text).toContain(SKILL_BODY);
+
+    // 取消勾选（会话显式空数组）优先于用户级默认，下一回合不再注入
+    await writeSession([]);
+    const emptied = await buildTurnContext(baseInput);
+    expect(emptied.injectedSkills).toEqual([]);
+    expect((emptied.messages[0]?.content[0] as { text: string }).text).not.toContain(SKILL_BODY);
 
     const disabled = await buildTurnContext({
       ...baseInput,

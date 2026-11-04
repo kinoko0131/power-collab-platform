@@ -675,7 +675,20 @@ export class WorkbenchController {
           this.commit({ type: 'error', error: result.error });
           break;
         }
-        if (!this.applyOutcome(step.stepId, result.value)) break;
+        const outcome = result.value;
+        // diff/failed 是模型真实调用后的停点：只把落盘的活动流合并回当前任务，
+        // 不覆盖本轮已推进的状态（避免与本地 diff/审批态竞争）
+        if (outcome.kind === 'diff' || outcome.kind === 'failed') {
+          const restored = await this.gateway.loadTask(task.taskId);
+          const current = activeTask(this.getState());
+          if (restored.ok && current !== null) {
+            this.commit({
+              type: 'task.restored',
+              task: { ...current, activities: restored.value.activities },
+            });
+          }
+        }
+        if (!this.applyOutcome(step.stepId, outcome)) break;
       }
     } finally {
       this.pumping = false;

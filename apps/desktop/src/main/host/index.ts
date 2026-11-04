@@ -42,6 +42,7 @@ import {
   createAgentTurnHost,
   type AgentTurnPort,
   type ProposePatchPort,
+  type SkillUsageSummary,
   type WritePatchInput,
 } from './agent-turn-host.js';
 import { buildSkillInjection, type SkillPromptLoader } from '@aster/agent-runtime';
@@ -178,48 +179,75 @@ export function createModelProposePatch(
 ): ProposePatchPort {
   return async (input) => {
     // 主进程自建上下文：系统提示 + 会话历史 + 本轮目标；超预算由流水线先压缩
-    const base =
-      input.sessionId === undefined
-        ? await buildSessionlessBase(input, skillOptions)
-        : (
-            await buildTurnContext({
-              store,
-              sessionId: input.sessionId,
-              instruction: input.instruction ?? '',
-              windowTokens: (await modelHost.contextWindow?.()) ?? DEFAULT_WINDOW_TOKENS,
-              target: input.target,
-              ...(skillOptions?.loadSkill === undefined
-                ? {}
-                : {
-                    skillInjection: {
-                      ...(skillOptions.enabled === undefined
-                        ? {}
-                        : { enabled: skillOptions.enabled }),
-                      packageIds: skillOptions.packageIds ?? [],
-                      load: skillOptions.loadSkill,
-                    },
-                  }),
-            })
-          ).messages;
-    const result = await modelHost.chat(
-      {
-        traceId: createTraceId(),
-        messages: [
-          ...base,
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'text',
-                text: `目标文件 ${input.target} 的当前内容：\n${input.baseline}`,
+    let base: ModelChatRequest['messages'];
+    let skillUsage: SkillUsageSummary | undefined;
+    if (input.sessionId === undefined) {
+      base = await buildSessionlessBase(input, skillOptions);
+    } else {
+      const context = await buildTurnContext({
+        store,
+        sessionId: input.sessionId,
+        instruction: input.instruction ?? '',
+        windowTokens: (await modelHost.contextWindow?.()) ?? DEFAULT_WINDOW_TOKENS,
+        target: input.target,
+        ...(skillOptions?.loadSkill === undefined
+          ? {}
+          : {
+              skillInjection: {
+                ...(skillOptions.enabled === undefined ? {} : { enabled: skillOptions.enabled }),
+                packageIds: skillOptions.packageIds ?? [],
+                load: skillOptions.loadSkill,
               },
-            ],
-          },
-        ],
-      },
-      new AbortController().signal,
-    );
-    return { content: result.text };
+            }),
+      });
+      base = context.messages;
+      // 回合级追溯：把实际注入与失败原因带回 turn-host，写入任务活动流
+      if (context.injectedSkills.length > 0 || context.skillFailures.length > 0) {
+        skillUsage = {
+          injected: context.injectedSkills.map((skill) => ({
+            packageId: skill.packageId,
+            version: skill.version,
+            name: skill.name,
+          })),
+          failures: context.skillFailures.map((failure) => ({
+            packageId: failure.packageId,
+            code: failure.code,
+            reason: failure.reason,
+          })),
+        };
+      }
+    }
+    try {
+      const result = await modelHost.chat(
+        {
+          traceId: createTraceId(),
+          messages: [
+            ...base,
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'text',
+                  text: `目标文件 ${input.target} 的当前内容：\n${input.baseline}`,
+                },
+              ],
+            },
+          ],
+        },
+        new AbortController().signal,
+      );
+      return { content: result.text, ...(skillUsage === undefined ? {} : { skillUsage }) };
+    } catch (error) {
+      // 模型失败时仍保留技能使用情况，供上层写入活动流后继续失败路径
+      if (skillUsage !== undefined && typeof error === 'object' && error !== null) {
+        Object.defineProperty(error, 'skillUsage', {
+          value: skillUsage,
+          enumerable: false,
+          configurable: true,
+        });
+      }
+      throw error;
+    }
   };
 }
 

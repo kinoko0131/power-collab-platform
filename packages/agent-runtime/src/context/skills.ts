@@ -61,9 +61,15 @@ function failureFor(packageId: string, error: unknown): SkillInjectionFailure {
   return { packageId, code, reason: reason.slice(0, 200) };
 }
 
+/** 单个 SKILL.md 正文字节上限（约 8k token），超限拒绝注入而非截断 */
+export const SKILL_BODY_BYTE_LIMIT = 32_000;
+/** 一次回合内所有 skill 正文字节总量上限（约 16k token） */
+export const SKILL_TOTAL_BYTE_LIMIT = 64_000;
+
 /**
  * 按选择顺序加载并渲染 skill；去重但保留首次出现顺序。
  * 单个失败不会抛出，只进入 failures。
+ * 超限的 skill 直接拒绝并记录原因，避免挤压其他上下文层。
  */
 export async function buildSkillInjection(input: {
   readonly packageIds: readonly string[];
@@ -73,6 +79,7 @@ export async function buildSkillInjection(input: {
   const failures: SkillInjectionFailure[] = [];
   const blocks: string[] = [];
   const seen = new Set<string>();
+  let totalBytes = 0;
 
   for (const rawId of input.packageIds) {
     const packageId = rawId.trim();
@@ -88,12 +95,30 @@ export async function buildSkillInjection(input: {
         });
         continue;
       }
+      const bytes = new TextEncoder().encode(skill.body).length;
+      if (bytes > SKILL_BODY_BYTE_LIMIT) {
+        failures.push({
+          packageId,
+          code: 'ASTER-MKT-SKILL-LOAD-FAILED',
+          reason: `SKILL.md 超过单条上限：${bytes} > ${SKILL_BODY_BYTE_LIMIT} 字节`,
+        });
+        continue;
+      }
+      if (totalBytes + bytes > SKILL_TOTAL_BYTE_LIMIT) {
+        failures.push({
+          packageId,
+          code: 'ASTER-MKT-SKILL-LOAD-FAILED',
+          reason: `技能注入超过总量上限：${totalBytes + bytes} > ${SKILL_TOTAL_BYTE_LIMIT} 字节`,
+        });
+        continue;
+      }
+      totalBytes += bytes;
       const name = skill.name ?? skill.packageId;
       injected.push({
         packageId: skill.packageId,
         version: skill.version,
         digest: skill.digest,
-        bytes: new TextEncoder().encode(skill.body).length,
+        bytes,
         name,
       });
       blocks.push(`### ${name} (${skill.packageId}@${skill.version})\n${skill.body.trim()}`);

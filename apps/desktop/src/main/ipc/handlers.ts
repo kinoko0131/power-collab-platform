@@ -291,6 +291,9 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
       {
         ...(request.name === undefined ? {} : { name: request.name }),
         ...(request.projectId === undefined ? {} : { projectId: request.projectId }),
+        ...(request.skillPackageIds === undefined
+          ? {}
+          : { skillPackageIds: request.skillPackageIds }),
         traceId: request.traceId,
       },
       context.signal,
@@ -300,7 +303,14 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
   const handleSessionRename: IpcChannelHandler = async (rawRequest, context) => {
     const request = sessionRename.request.parse(rawRequest);
     return requireSessions(context.traceId).rename(
-      { sessionId: request.sessionId, name: request.name, traceId: request.traceId },
+      {
+        sessionId: request.sessionId,
+        name: request.name,
+        ...(request.skillPackageIds === undefined
+          ? {}
+          : { skillPackageIds: request.skillPackageIds }),
+        traceId: request.traceId,
+      },
       context.signal,
     );
   };

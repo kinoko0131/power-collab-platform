@@ -118,9 +118,18 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
     case sessionLoad.name:
       return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
     case sessionCreate.name:
-      return { traceId: VALID_TRACE_ID, name: '新会话' };
+      return {
+        traceId: VALID_TRACE_ID,
+        name: '新会话',
+        skillPackageIds: ['pc.skill.json'],
+      };
     case sessionRename.name:
-      return { traceId: VALID_TRACE_ID, sessionId: 's-1', name: '改名' };
+      return {
+        traceId: VALID_TRACE_ID,
+        sessionId: 's-1',
+        name: '改名',
+        skillPackageIds: ['pc.skill.json', 'pc.skill.zh'],
+      };
     case agentSend.name:
       return { traceId: VALID_TRACE_ID, sessionId: 's-1', content: '你好' };
     case agentCancel.name:

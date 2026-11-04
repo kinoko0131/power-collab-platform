@@ -282,6 +282,8 @@ export interface TaskView {
   readonly cancelledAt?: number | null;
   /** 断流失败保留的契约错误码（重启后仍可诊因） */
   readonly lastErrorCode?: string;
+  /** 会话级技能选择：由 session.load 从会话记录回填 */
+  readonly skillPackageIds?: readonly string[];
 }
 
 export interface WorkbenchState {
