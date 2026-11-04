@@ -788,7 +788,7 @@
 
 **决定**：选 B。
 
-1. **profile**：由 `app.isPackaged` 判定（打包态 = `production`，否则 `dev`），允许 `ASTER_MODEL_PROFILE` 显式覆盖（仅运维排障）。
+1. **profile**：由 `app.isPackaged && !process.defaultApp` 单点判定（真正打包态 = `production`，否则 `dev`）；身份、更新、模型档位共用该值，不保留 `ASTER_MODEL_PROFILE` 环境变量覆盖（避免绕过运行形态判定造成档位分裂）。
 2. **生产**：只允许内网/回环/链路本地地址段（`127/8`、`10/8`、`172.16/12`、`192.168/16`、`169.254/16`、`::1`、`fc00::/7`）与管理员显式注入的域名白名单（`ASTER_MODEL_ALLOWED_HOSTS`）；`api.deepseek.com` 及任何公网主机一律拒绝，错误码 `ASTER-MODEL-EGRESS-DENIED`（既有码，落点为 `packages/contracts/src/errors.ts`）。
 3. **生产且没有任何可用私有端点**：`model.chat` 直接抛 `ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED`（新增码，503 语义、`retryable=false`、`recoverActions=['contact_admin']`），不回落云端、不回落任意默认值。
 4. **dev/test**：放行官方云端 `https://api.deepseek.com` 用于行为对齐验证；Key 不进仓库、不进日志。

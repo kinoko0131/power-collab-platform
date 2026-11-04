@@ -85,7 +85,7 @@ export interface ResolveIdentityOptions {
   readonly mode?: DepMode;
   readonly env?: Readonly<Record<string, string | undefined>>;
   /**
-   * 运行形态：已打包（Electron `app.isPackaged`）恒按 production 解析。
+   * 运行形态：`app.isPackaged && !process.defaultApp` 才是已打包，按 production 解析。
    * 未注入时读取 Electron 运行形态；**不可判定一律按已打包处理（fail-closed）并记 warn**。
    */
   readonly isPackaged?: boolean;
