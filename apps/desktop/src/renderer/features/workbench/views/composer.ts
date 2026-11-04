@@ -7,15 +7,23 @@
 import type { ComposerState, ModelOption, WorkbenchState } from '../types.js';
 import { activeTask } from '../machine.js';
 import { t } from '../i18n.js';
+import { createMentionMenu, type MentionMenu } from '../files/mention-menu.js';
+import type { MentionItem } from '../files/workspace-files-controller.js';
 import { button, el, icon } from './primitives.js';
 
 export interface ComposerHandlers {
   readonly onDraft: (value: string) => void;
-  readonly onSend: () => void;
+  /** fileRefs 为 @ 选中的真实文件相对路径，正文由主进程展开 */
+  readonly onSend: (fileRefs?: readonly string[]) => void;
   readonly onStop: () => void;
   readonly onModel: (modelId: string) => void;
   readonly onMenu: (menu: ComposerState['openMenu']) => void;
   readonly onNotice: (message: string) => void;
+}
+
+export interface ComposerOptions {
+  /** 提供 @ 候选查询；未接通真实工作区时不传，输入框不会出现假候选 */
+  readonly mentionQuery?: (prefix: string) => Promise<readonly MentionItem[]>;
 }
 
 export interface ComposerView {
@@ -25,14 +33,18 @@ export interface ComposerView {
   focus(): void;
 }
 
-export function createComposer(handlers: ComposerHandlers): ComposerView {
+export function createComposer(
+  handlers: ComposerHandlers,
+  options: ComposerOptions = {},
+): ComposerView {
   const element = el('form', {
     className: 'pc-prompt',
     attrs: { 'aria-label': t('composer.aria') },
   });
   element.addEventListener('submit', (event) => {
     event.preventDefault();
-    handlers.onSend();
+    handlers.onSend(currentRefs());
+    clearRefs();
   });
 
   const input = el('textarea', {
@@ -45,15 +57,80 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
       title: t('composer.placeholder.title'),
     },
   });
+  /**
+   * `@文件引用`：只记录用户在候选列表里真实点选过的路径。
+   * 发送时再从草稿里做一次存在性过滤，避免用户删掉引用后仍把文件塞进上下文。
+   */
+  const chosen = new Set<string>();
+  let mentionStart = -1;
+  const mentionMenu: MentionMenu | null =
+    options.mentionQuery === undefined
+      ? null
+      : createMentionMenu({
+          labels: { empty: t('mention.empty'), loading: t('mention.loading') },
+          query: options.mentionQuery,
+          onPick: (item) => insertMention(item),
+        });
+  if (mentionMenu !== null) {
+    const wrap = el('div', { className: 'pc-prompt__mention' });
+    wrap.append(mentionMenu.element);
+    element.append(wrap);
+  }
+
+  function currentRefs(): readonly string[] {
+    return [...chosen].filter((path) => input.value.includes(`@${path}`));
+  }
+
+  function clearRefs(): void {
+    chosen.clear();
+    mentionStart = -1;
+    mentionMenu?.close();
+  }
+
+  /** 把 `@前缀` 替换为选中的真实路径；目录补 `/` 以便继续输入 */
+  function insertMention(item: MentionItem): void {
+    const caret = input.selectionStart;
+    const before = input.value.slice(0, caret);
+    const start = mentionStart >= 0 ? mentionStart : before.lastIndexOf('@');
+    if (start < 0) return;
+    const inserted = item.kind === 'dir' ? `@${item.path}/` : `@${item.path} `;
+    input.value = `${input.value.slice(0, start)}${inserted}${input.value.slice(caret)}`;
+    const nextCaret = start + inserted.length;
+    input.setSelectionRange(nextCaret, nextCaret);
+    handlers.onDraft(input.value);
+    if (item.kind === 'file') chosen.add(item.path);
+    mentionStart = -1;
+    mentionMenu?.close();
+    input.focus({ preventScroll: true });
+  }
+
+  function syncMention(): void {
+    if (mentionMenu === null) return;
+    const caret = input.selectionStart;
+    const before = input.value.slice(0, caret);
+    const match = /(?:^|\s)@([^\s@]*)$/u.exec(before);
+    if (match === null) {
+      mentionStart = -1;
+      if (mentionMenu.isOpen()) mentionMenu.close();
+      return;
+    }
+    const prefix = match[1] ?? '';
+    mentionStart = caret - prefix.length;
+    mentionMenu.open(prefix);
+  }
+
   input.addEventListener('input', () => {
     handlers.onDraft(input.value);
     input.style.height = 'auto';
     input.style.height = `${String(Math.min(160, input.scrollHeight))}px`;
+    syncMention();
   });
   input.addEventListener('keydown', (event) => {
+    if (mentionMenu !== null && mentionMenu.handleKey(event)) return;
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
     event.preventDefault();
-    handlers.onSend();
+    handlers.onSend(currentRefs());
+    clearRefs();
   });
 
   const bar = el('div', { className: 'pc-prompt__bar' });
@@ -114,7 +191,8 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
       handlers.onNotice(t('composer.send.blocked'));
       return;
     }
-    handlers.onSend();
+    handlers.onSend(currentRefs());
+    clearRefs();
   });
 
   const notice = el('p', {

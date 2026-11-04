@@ -3,10 +3,14 @@
  * 作者：Sam（@sam）
  */
 import type { GatewayResult, PageId } from '../types.js';
+import type { MentionItem } from '../files/workspace-files-controller.js';
 
 export interface PageHandlers {
   readonly onDraft: (value: string) => void;
-  readonly onSend: () => void;
+  /** fileRefs：@ 选中的真实文件路径，正文由主进程展开 */
+  readonly onSend: (fileRefs?: readonly string[]) => void;
+  /** @ 候选查询；未接通真实工作区时为 undefined，输入框不展示假候选 */
+  readonly mentionQuery?: ((prefix: string) => Promise<readonly MentionItem[]>) | undefined;
   readonly onStop: () => void;
   readonly onModel: (modelId: string) => void;
   readonly onMenu: (menu: 'model' | 'workspace' | 'projectFilter' | null) => void;

@@ -576,6 +576,39 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
       if (current !== undefined) tasks.set(taskId, { ...current, diffAppliedAt: null });
       return { ok: true, value: null };
     },
+    /** 预览模式不读真实磁盘：明确失败，避免用假数据撑起文件树/编辑器 */
+    fs: {
+      async readDir() {
+        return {
+          ok: false as const,
+          error: {
+            code: 'ASTER-IPC-UNIMPLEMENTED',
+            message: '预览模式不读取真实目录。',
+            recoverAction: 'retry',
+          },
+        };
+      },
+      async readFile() {
+        return {
+          ok: false as const,
+          error: {
+            code: 'ASTER-IPC-UNIMPLEMENTED',
+            message: '预览模式不读取真实文件。',
+            recoverAction: 'retry',
+          },
+        };
+      },
+      async saveFile() {
+        return {
+          ok: false as const,
+          error: {
+            code: 'ASTER-IPC-UNIMPLEMENTED',
+            message: '预览模式不写入磁盘。',
+            recoverAction: 'retry',
+          },
+        };
+      },
+    },
     async loadTask(taskId) {
       const task = tasks.get(taskId);
       if (task === undefined) {

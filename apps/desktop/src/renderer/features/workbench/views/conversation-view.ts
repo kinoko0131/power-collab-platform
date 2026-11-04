@@ -58,14 +58,17 @@ export function createConversationView(handlers: PageHandlers): ConversationView
   const errorSlot = el('div', { className: 'pc-chat__error' });
   scroll.append(thread, empty, planSlot, approvalSlot, errorSlot);
 
-  const composer = createComposer({
-    onDraft: handlers.onDraft,
-    onSend: handlers.onSend,
-    onStop: handlers.onStop,
-    onModel: handlers.onModel,
-    onMenu: handlers.onMenu,
-    onNotice: handlers.onNotice,
-  });
+  const composer = createComposer(
+    {
+      onDraft: handlers.onDraft,
+      onSend: handlers.onSend,
+      onStop: handlers.onStop,
+      onModel: handlers.onModel,
+      onMenu: handlers.onMenu,
+      onNotice: handlers.onNotice,
+    },
+    handlers.mentionQuery === undefined ? {} : { mentionQuery: handlers.mentionQuery },
+  );
   const composerWrap = el('div', { className: 'pc-chat__composer' });
   composerWrap.append(composer.element);
 

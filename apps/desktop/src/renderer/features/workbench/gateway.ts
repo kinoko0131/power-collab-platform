@@ -10,12 +10,20 @@
  *
  * 作者：Sam（@sam）
  */
-import { PlanSchema, type AgentPushEvent } from '@aster/contracts';
+import {
+  createTraceId,
+  PlanSchema,
+  type AgentPushEvent,
+  type DirectoryPageResult,
+  type OpenedTextFileResult,
+  type SavedTextFileResult,
+} from '@aster/contracts';
 import type {
   AgentUiEvent,
   AppGateway,
   ChatMessage,
   DiffPreviewFile,
+  FsEventsBatch,
   GatewayResult,
   ModelOption,
   ProjectSummary,
@@ -65,9 +73,44 @@ interface AsterV1Bridge {
       readonly modelId: string;
       readonly messages: readonly {
         readonly role: 'system' | 'user' | 'assistant';
-        readonly content: readonly { readonly type: 'text'; readonly text: string }[];
+        readonly content: readonly (
+          | { readonly type: 'text'; readonly text: string }
+          /** 只传引用路径；正文由主进程 file-ref-expander 展开 */
+          | {
+              readonly type: 'file_ref';
+              readonly path: string;
+              readonly startLine?: number;
+              readonly endLine?: number;
+            }
+        )[];
       }[];
     }): Promise<unknown>;
+  };
+  readonly fs?: {
+    readDir?(input: {
+      readonly traceId: string;
+      readonly workspaceId: string;
+      readonly path: string;
+      readonly pageSize?: number;
+      readonly cursor?: string;
+    }): Promise<unknown>;
+    readFile?(input: {
+      readonly traceId: string;
+      readonly workspaceId: string;
+      readonly path: string;
+    }): Promise<unknown>;
+    save?(input: {
+      readonly traceId: string;
+      readonly workspaceId: string;
+      readonly path: string;
+      readonly content: string;
+      readonly expectedSha256?: string;
+      readonly overwrite?: boolean;
+    }): Promise<unknown>;
+    subscribeEvents?(
+      workspaceId: string,
+      listener: (payload: FsEventsBatch & { readonly subscriptionId: string }) => void,
+    ): () => void;
   };
   readonly agent?: {
     send?(input: { readonly sessionId: string; readonly content: string }): Promise<unknown>;
@@ -349,6 +392,7 @@ export function createHostGateway(): AppGateway {
     modelId: string,
     history: readonly ChatMessage[],
     goal: string,
+    fileRefs: readonly string[] = [],
   ): Promise<void> => {
     const chat = api()?.model?.chat;
     if (chat === undefined) {
@@ -363,12 +407,19 @@ export function createHostGateway(): AppGateway {
     }
     // TODO(上下文流水线)：messages 目前由渲染层手拼（仅 role+text），
     // 待主进程上下文组装与压缩落地后收口，本轮保持现状不改。
+    // @引用只在此追加 `file_ref` 路径段，正文由主进程展开（渲染层不读文件）。
     const messages = [
       ...history.map((message) => ({
         role: message.role,
         content: [{ type: 'text' as const, text: message.text }],
       })),
-      { role: 'user' as const, content: [{ type: 'text' as const, text: goal }] },
+      {
+        role: 'user' as const,
+        content: [
+          { type: 'text' as const, text: goal },
+          ...fileRefs.map((path) => ({ type: 'file_ref' as const, path })),
+        ],
+      },
     ];
     try {
       const result = unwrap<unknown>(
@@ -516,6 +567,65 @@ export function createHostGateway(): AppGateway {
         return failFrom<null>(error, '目录信任设置失败。');
       }
     },
+    fs: {
+      async readDir(workspaceId, path, cursor) {
+      const readDir = api()?.fs?.readDir;
+      if (readDir === undefined) return unreachable<DirectoryPageResult>();
+      try {
+        return unwrap<DirectoryPageResult>(
+          await readDir({
+            traceId: createTraceId(),
+            workspaceId,
+            path,
+            pageSize: 1000,
+            ...(cursor === undefined || cursor === null ? {} : { cursor }),
+          }),
+          '目录读取失败。',
+        );
+      } catch (error) {
+        return failFrom<DirectoryPageResult>(error, '目录读取失败。');
+      }
+    },
+    async readFile(workspaceId, path) {
+      const readFile = api()?.fs?.readFile;
+      if (readFile === undefined) return unreachable<OpenedTextFileResult>();
+      try {
+        return unwrap<OpenedTextFileResult>(
+          await readFile({ traceId: createTraceId(), workspaceId, path }),
+          '文件读取失败。',
+        );
+      } catch (error) {
+        return failFrom<OpenedTextFileResult>(error, '文件读取失败。');
+      }
+    },
+    async saveFile(workspaceId, path, content, options) {
+      const save = api()?.fs?.save;
+      if (save === undefined) return unreachable<SavedTextFileResult>();
+      try {
+        return unwrap<SavedTextFileResult>(
+          await save({
+            traceId: createTraceId(),
+            workspaceId,
+            path,
+            content,
+            ...(options?.expectedSha256 === undefined
+              ? {}
+              : { expectedSha256: options.expectedSha256 }),
+            ...(options?.overwrite === undefined ? {} : { overwrite: options.overwrite }),
+          }),
+          '保存失败，请稍后重试。',
+        );
+      } catch (error) {
+        return failFrom<SavedTextFileResult>(error, '保存失败，请稍后重试。');
+      }
+      },
+      subscribeEvents(workspaceId, listener) {
+        const subscribe = api()?.fs?.subscribeEvents;
+        // 预览网关没有 watcher：返回空取消函数，UI 仍可手动刷新
+        if (subscribe === undefined) return () => {};
+        return subscribe(workspaceId, listener);
+      },
+    },
     async listModels() {
       const list = api()?.model?.list;
       if (list === undefined) return unreachable<readonly ModelOption[]>();
@@ -583,7 +693,7 @@ export function createHostGateway(): AppGateway {
         for (const listener of listened) listener({ type: 'turn.start', taskId: sessionId });
         // 让 task.created 先落地，再启动模型流，避免瞬时失败先于任务创建清掉 busy
         setTimeout(() => {
-          void streamTurn(sessionId, turnId, context.modelId, context.history, goal);
+          void streamTurn(sessionId, turnId, context.modelId, context.history, goal, context.fileRefs ?? []);
         }, 0);
         return { ok: true, value: { task } satisfies TaskStart };
       } catch (error) {

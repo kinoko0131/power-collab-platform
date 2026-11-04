@@ -23,6 +23,7 @@ import type {
   UiPreferences,
   WorkbenchState,
 } from './types.js';
+import type { WorkspaceFilesController } from './files/workspace-files-controller.js';
 
 export interface ControllerOptions {
   readonly now?: () => number;
@@ -33,6 +34,11 @@ export interface ControllerOptions {
   readonly preferredModelId?: string | null;
   /** 打开目录/最近项目后的用户确认；缺失时按“仅浏览”处理，绝不默认信任 */
   readonly askTrust?: (input: TrustPromptInput) => Promise<'trusted' | 'restricted'>;
+  /**
+   * 文件面板控制器：由 boot 组装后注入，控制器只在项目/会话切换点同步根目录。
+   * 读写细节全部在新模块中，本控制器不持有文件内容。
+   */
+  readonly files?: WorkspaceFilesController;
 }
 
 const TOAST_MS = 3_000;
@@ -69,6 +75,7 @@ export class WorkbenchController {
   private readonly askTrust:
     | ((input: TrustPromptInput) => Promise<'trusted' | 'restricted'>)
     | null;
+  private readonly files: WorkspaceFilesController | null;
   /** 本次会话内的工作区确认结果：不落盘，重启后重新确认 */
   private readonly trustDecisions = new Map<string, 'trusted' | 'restricted'>();
   private pumping = false;
@@ -80,6 +87,7 @@ export class WorkbenchController {
     this.now = options.now ?? (() => Date.now());
     this.preferredModelId = options.preferredModelId ?? null;
     this.askTrust = options.askTrust ?? null;
+    this.files = options.files ?? null;
     this.state = createInitialState(this.now(), gateway.available, gateway.source);
     this.savedModelId = readSavedModel();
     if (this.savedModelId !== null) {
@@ -155,7 +163,18 @@ export class WorkbenchController {
     }
     this.commit({ type: 'projects.loaded', projects: projects.value });
     const first = projects.value[0];
-    if (first !== undefined) await this.loadSessions(first.projectId);
+    if (first !== undefined) {
+      await this.loadSessions(first.projectId);
+      // 文件树按当前项目根渲染；未信任时只读浏览，不弹信任确认
+      await this.files?.openProject(first.projectId, first.path);
+    }
+  }
+
+  /** 按项目 ID 解析真实路径并挂载文件根目录（同一项目复用已打开 descriptor） */
+  private async openFilesForProject(projectId: string): Promise<void> {
+    const project = this.state.projects.find((item) => item.projectId === projectId);
+    if (project === undefined) return;
+    await this.files?.openProject(projectId, project.path);
   }
 
   private async loadSessions(projectId: string): Promise<void> {
@@ -196,11 +215,19 @@ export class WorkbenchController {
         if (decision === 'restricted') {
           this.commit({ type: 'toast', message: '仅浏览：Agent 不会写入此目录' });
         }
+        // 直接把「已打开的工作区 + 信任结论」交给文件面板，避免再次 open 重置信任
+        await this.files?.attach({
+          projectId,
+          path: project.path,
+          workspaceId: opened.value,
+          trustState: decision,
+        });
       }
     }
     this.commit({ type: 'project.selected', projectId });
     this.commit({ type: 'project.expanded', projectId, expanded: true });
     await this.loadSessions(projectId);
+    if (!askTrust) await this.openFilesForProject(projectId);
   }
 
   async toggleProject(projectId: string): Promise<void> {
@@ -218,6 +245,9 @@ export class WorkbenchController {
   }
 
   async selectSession(taskId: string): Promise<void> {
+    // 会话所属项目决定文件树根：切会话即切根目录（同一项目复用，不重复 open）
+    const session = this.state.sessions.find((item) => item.taskId === taskId);
+    if (session !== undefined) void this.openFilesForProject(session.projectId);
     const existing = this.state.tasks.find((task) => task.taskId === taskId);
     if (existing !== undefined) {
       this.commit({ type: 'session.selected', taskId });
@@ -257,9 +287,11 @@ export class WorkbenchController {
     this.commit({ type: 'clock', now });
   }
 
-  async send(): Promise<void> {
+  async send(fileRefs: readonly string[] = []): Promise<void> {
     const goal = this.state.draft.trim();
     if (goal.length === 0 || this.state.busy) return;
+    // 只保留仍出现在草稿里的引用，避免用户删除后仍把旧文件塞进上下文
+    const refs = fileRefs.filter((path) => goal.includes(`@${path}`));
     this.commit({ type: 'error', error: null });
     this.commit({ type: 'busy', value: true });
     this.commit({ type: 'cancel.requested', value: false });
@@ -273,6 +305,7 @@ export class WorkbenchController {
         sessionId: this.state.activeTaskId,
         projectId: this.state.activeProjectId,
         history: activeTask(this.state)?.messages ?? [],
+        ...(refs.length === 0 ? {} : { fileRefs: refs }),
       },
       this.now(),
     );
@@ -492,6 +525,8 @@ export class WorkbenchController {
     this.commit({ type: 'composer.patch', patch: { workspacePath: path, openMenu: null } });
     // 用户确认目录信任后才允许 Agent 写入；取消则保持 restricted
     const trust = await this.resolveWorkspaceTrust(projectId, path, name);
+    // 工作区已经真实打开，这里只把 descriptor 与信任结论同步给文件面板
+    await this.files?.attach({ projectId, path, workspaceId: projectId, trustState: trust });
     this.commit({
       type: 'toast',
       message: trust === 'trusted' ? `已打开工作区：${name}` : '仅浏览：Agent 不会写入此目录',

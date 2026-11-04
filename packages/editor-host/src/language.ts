@@ -4,10 +4,10 @@
  * 只做「路径 → Monaco languageId」的确定性映射；未知扩展名回退 plaintext，
  * 不做内容嗅探，避免每次打开都付出额外解析成本。
  *
+ * 这里刻意不依赖 node:path：同一份逻辑要同时供主进程与渲染层复用。
+ *
  * 作者：Sam（@sam）
  */
-import path from 'node:path';
-
 const EXTENSION_LANGUAGE: Readonly<Record<string, string>> = {
   '.ts': 'typescript',
   '.tsx': 'typescript',
@@ -65,9 +65,22 @@ const BASENAME_LANGUAGE: Readonly<Record<string, string>> = {
   '.editorconfig': 'ini',
 };
 
+/** 取路径最后一段，兼容 `/` 与 `\` 分隔符 */
+function basename(filePath: string): string {
+  const normalized = filePath.replace(/\\/gu, '/');
+  const index = normalized.lastIndexOf('/');
+  return index < 0 ? normalized : normalized.slice(index + 1);
+}
+
+/** 返回最后一个 `.` 之后的部分（含点）；无扩展名返回空串 */
+function extension(filePath: string): string {
+  const index = filePath.lastIndexOf('.');
+  return index <= 0 ? '' : filePath.slice(index);
+}
+
 /** 返回 Monaco languageId；大小写不敏感，未知类型回退 plaintext */
 export function languageForPath(filePath: string): string {
-  const base = path.basename(filePath).toLowerCase();
+  const base = basename(filePath).toLowerCase();
   const byName = BASENAME_LANGUAGE[base];
   if (byName !== undefined) {
     return byName;
@@ -76,6 +89,6 @@ export function languageForPath(filePath: string): string {
   if (base.endsWith('.d.ts')) {
     return 'typescript';
   }
-  const extension = path.extname(base);
-  return EXTENSION_LANGUAGE[extension] ?? 'plaintext';
+  const ext = extension(base);
+  return EXTENSION_LANGUAGE[ext] ?? 'plaintext';
 }
