@@ -1,6 +1,7 @@
 /**
- * 成员与角色（P0 只读）。
- * spec/45 §1.5：P0 阶段成员与角色只读，页面不提供启用/停用、许可开关或角色分配等写按钮。
+ * 成员与角色。
+ * E6 起本页具备真实写路径：详情内可调整后台角色（POST /admin/members/{userId}/roles），
+ * 服务端执行范围/越级/自我变更三重守卫并写入审计；启停与许可仍属 P1，不提供入口。
  * 作者：Sam（@sam）
  */
 import { useState } from 'react';
@@ -13,6 +14,7 @@ import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
 import { Skeleton, StateBlock } from '../components/States';
+import { useToast } from '../components/Toast';
 import { formatDateTime } from '../lib/format';
 import { ROLES, getRole } from '../domain/permissions';
 
@@ -76,6 +78,8 @@ interface MembersViewProps {
   canNext?: boolean;
   onPrev?: () => void;
   onNext?: () => void;
+  /** E6 写路径：角色调整，成功后由调用方刷新列表 */
+  onAssignRoles: (userId: string, roles: RoleId[], reason: string) => Promise<Member>;
   loading?: boolean;
   error?: Error | null;
 }
@@ -93,10 +97,39 @@ export function MembersView({
   canNext = false,
   onPrev,
   onNext,
+  onAssignRoles,
   loading = false,
   error = null,
 }: MembersViewProps): JSX.Element {
+  const { notify } = useToast();
   const [detail, setDetail] = useState<Member | null>(null);
+  const [roleDraft, setRoleDraft] = useState<RoleId[]>([]);
+  const [roleReason, setRoleReason] = useState('');
+  const [roleBusy, setRoleBusy] = useState(false);
+  const [roleError, setRoleError] = useState<string | null>(null);
+
+  const openDetail = (member: Member): void => {
+    setDetail(member);
+    setRoleDraft(member.roles);
+    setRoleReason('');
+    setRoleError(null);
+    setRoleBusy(false);
+  };
+
+  const submitRoles = async (): Promise<void> => {
+    if (!detail) return;
+    setRoleBusy(true);
+    setRoleError(null);
+    try {
+      const fresh = await onAssignRoles(detail.userId, roleDraft, roleReason);
+      notify('success', `${fresh.name} 的角色已更新为 ${fresh.roles.length} 项并留痕。`);
+      setDetail(fresh);
+    } catch (err) {
+      setRoleError(err instanceof Error ? err.message : '角色保存失败，请重试');
+    } finally {
+      setRoleBusy(false);
+    }
+  };
   // 同步时间取当前页成员的真实 lastSyncedAt，不再使用写死的演示时间
   const latestSync = members.reduce<string | null>((latest, member) => {
     if (!latest) return member.lastSyncedAt;
@@ -109,9 +142,9 @@ export function MembersView({
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="P0 · 组织治理（只读）"
+        eyebrow="P0 · 组织治理"
         title="成员与角色"
-        description="账号主数据以钉钉通讯录为准，角色映射到 7 类管理角色。按 spec/45 §1.5，P0 阶段本页只读，不提供任何写操作。"
+        description="账号主数据以钉钉通讯录为准，角色映射到 7 类管理角色。E6 起支持后台角色调整：服务端按部门范围/越级/自我变更守卫并留审计。"
         actions={
           <Button variant="secondary" icon="refresh" onClick={onReload}>
             刷新
@@ -122,8 +155,8 @@ export function MembersView({
       <div className="notice notice-info" role="note">
         <Icon name="info" />
         <span>
-          P0 边界：启用/停用、许可开关与角色分配属于
-          P1，本期不提供入口；如需变更，请走组织管理员工单。
+          边界：详情内可调整后台角色（需填写理由，落审计哈希链）；启用/停用与许可开关属
+          P1，本页仍不提供入口。权限不足或越出部门范围时服务端返回 SCOPE_DENIED。
         </span>
       </div>
 
@@ -315,7 +348,7 @@ export function MembersView({
                           <button
                             type="button"
                             className="btn btn-link btn-sm"
-                            onClick={() => setDetail(member)}
+                            onClick={() => openDetail(member)}
                             aria-label={`查看 ${member.name} 的详情`}
                           >
                             查看
@@ -429,8 +462,58 @@ export function MembersView({
               </div>
             </div>
 
-            <div className="notice notice-warning" role="note">
-              本页为只读。角色分配与许可变更需在 P1 开放后由具备权限的角色执行，并写入审计。
+            <div>
+              <div className="card-title" style={{ marginBottom: 'var(--pn-space-2)' }}>
+                后台角色调整（真实写入服务端并留审计）
+              </div>
+              <div className="tag-row" style={{ marginBottom: 'var(--pn-space-2)' }}>
+                {ROLES.map((role) => (
+                  <label
+                    key={role.id}
+                    className="badge"
+                    title={role.duty}
+                    style={{ cursor: 'pointer', userSelect: 'none' }}
+                  >
+                    <input
+                      type="checkbox"
+                      style={{ marginRight: 6 }}
+                      checked={roleDraft.includes(role.id)}
+                      disabled={roleBusy}
+                      onChange={(event) =>
+                        setRoleDraft((current) =>
+                          event.target.checked
+                            ? [...current, role.id]
+                            : current.filter((id) => id !== role.id),
+                        )
+                      }
+                    />
+                    {role.name} · {role.id}
+                  </label>
+                ))}
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="member-role-reason">
+                  变更理由（≥5 字，写入审计）
+                </label>
+                <input
+                  id="member-role-reason"
+                  className="input"
+                  value={roleReason}
+                  disabled={roleBusy}
+                  onChange={(event) => setRoleReason(event.target.value)}
+                  placeholder="例如：岗位调动至信息化管理部"
+                />
+              </div>
+              {roleError ? (
+                <div className="notice notice-warning" role="alert">
+                  {roleError}
+                </div>
+              ) : null}
+              <div style={{ marginTop: 'var(--pn-space-2)' }}>
+                <Button variant="primary" onClick={() => void submitRoles()} disabled={roleBusy}>
+                  {roleBusy ? '保存中…' : '保存角色变更'}
+                </Button>
+              </div>
             </div>
           </div>
         ) : null}
@@ -483,6 +566,11 @@ export function MembersPage(): JSX.Element {
       canPrev={cursors.length > 1}
       canNext={Boolean(data?.nextCursor)}
       onPrev={() => setCursors((current) => current.slice(0, -1))}
+      onAssignRoles={async (userId, roles, reason) => {
+        const fresh = await api.assignMemberRoles(userId, { roles, reason });
+        memberState.reload();
+        return fresh;
+      }}
       onNext={() =>
         setCursors((current) => {
           const next = memberState.data?.nextCursor;

@@ -9,6 +9,8 @@
 export const DECISION_PATH_TEMPLATE = '/admin/entitlements/{requestId}/decision';
 export const UPDATE_CHANNEL_PATH_TEMPLATE = '/admin/updates/channels/{channelId}';
 export const YANK_RELEASE_PATH_TEMPLATE = '/admin/updates/releases/{releaseId}/yank';
+export const MEMBER_ROLES_PATH_TEMPLATE = '/admin/members/{userId}/roles';
+export const PACKAGE_DISABLE_PATH_TEMPLATE = '/market/packages/{packageId}/disable';
 
 export const ADMIN_PATHS = {
   session: '/me',
@@ -17,6 +19,7 @@ export const ADMIN_PATHS = {
   auditList: '/admin/audit',
   auditExport: '/admin/audit/export',
   auditEventWrite: '/admin/audit/events',
+  auditNote: '/admin/audit/notes',
   dingtalkSnapshot: '/admin/dingtalk/snapshot',
   departments: '/admin/departments',
   members: '/admin/members',
@@ -37,4 +40,16 @@ export function updateChannelPath(channelId: string): string {
 
 export function yankReleasePath(releaseId: string): string {
   return YANK_RELEASE_PATH_TEMPLATE.replace('{releaseId}', encodeURIComponent(releaseId));
+}
+
+/**
+ * E6 写端点路径：已登记进 ADMIN_ENDPOINTS（createMember / updateMemberRoles /
+ * createPackage / disablePackage / addAuditNote），与 endpoints.test.ts 的逐条对照同批生效。
+ */
+export function memberRolesPath(userId: string): string {
+  return MEMBER_ROLES_PATH_TEMPLATE.replace('{userId}', encodeURIComponent(userId));
+}
+
+export function packageDisablePath(packageId: string): string {
+  return PACKAGE_DISABLE_PATH_TEMPLATE.replace('{packageId}', encodeURIComponent(packageId));
 }

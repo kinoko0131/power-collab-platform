@@ -27,10 +27,6 @@ export interface ApiConfig {
 
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8787/api/v1';
 
-/** 构建期常量：生产构建里 import.meta.env.DEV 被静态替换为 false，可用于剔除 Mock 分支 */
-export const DEV_MOCK_MODE: boolean =
-  import.meta.env.DEV && import.meta.env.VITE_ADMIN_API_MODE === 'mock';
-
 /** 解析 API 配置（纯函数，便于覆盖 生产/DEV/flag 组合矩阵） */
 export function resolveApiConfig(env: ApiEnv): ApiConfig {
   const requested = env.VITE_ADMIN_API_MODE?.trim() ?? '';

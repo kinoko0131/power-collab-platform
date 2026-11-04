@@ -18,10 +18,13 @@ import type {
   EntitlementGrant,
   EntitlementRequest,
   Member,
+  MemberCreateInput,
   MemberQuery,
   Paged,
+  PackageCreateInput,
   PackageQuery,
   PackageSummary,
+  RoleId,
   Session,
   TemplateItem,
   UpdateChannel,
@@ -344,14 +347,178 @@ export class MockAdminApi implements AdminApi {
   }
 
   /**
-   * 仅用于本地演示「篡改检出」：改写中间一条的 detail 但不重算 hash。
-   * 不暴露到 AdminApi 接口，页面只在 DEV + mock 模式下挂演练入口。
+   * E6 写路径的 Mock 镜像：与 httpApi 同名方法保持一致的形状与留痕语义，
+   * 仅用于本地无后端联调；真实权限/校验以 admin-server 为准。
    */
-  public async tamperAuditForDemo(): Promise<void> {
+  public async createMember(input: MemberCreateInput): Promise<Member> {
+    if (this.members.some((member) => member.userId === input.userId)) {
+      throw new MockApiError('INVALID_REQUEST', '该用户已存在于目录中。', 400, this.nextTraceId());
+    }
+    const departments = await this.getDepartments();
+    const dept = departments.find((item) => item.deptId === input.deptId);
+    if (!dept) {
+      throw new MockApiError('NOT_FOUND', '部门不存在', 404, this.nextTraceId());
+    }
+    const at = nowIso();
+    const member: Member = {
+      userId: input.userId,
+      personId: `ding-${input.userId}`,
+      name: input.name,
+      primaryDeptId: dept.deptId,
+      primaryDeptName: dept.name,
+      deptIds: [dept.deptId],
+      deptNames: [dept.name],
+      title: input.title ?? '',
+      status: 'active',
+      roles: [],
+      joinedAt: at,
+      lastSyncedAt: at,
+      entitlements: [],
+    };
+    this.members.push(member);
+    await this.writeAudit(
+      'member.create',
+      '成员建档',
+      'member',
+      member.userId,
+      member.name,
+      `新建成员 ${member.name}（${member.userId}），主部门 ${dept.name}。`,
+    );
+    return clone(member);
+  }
+
+  public async assignMemberRoles(
+    userId: string,
+    input: { roles: RoleId[]; reason: string },
+  ): Promise<Member> {
+    const member = this.members.find((item) => item.userId === userId);
+    if (!member) {
+      throw new MockApiError('NOT_FOUND', '成员不存在', 404, this.nextTraceId());
+    }
+    const reason = input.reason.trim();
+    if (reason.length < 5) {
+      throw new MockApiError('REASON_REQUIRED', '变更理由至少 5 个字。', 400, this.nextTraceId());
+    }
+    if (userId === CURRENT_USER.userId) {
+      throw new MockApiError(
+        'SCOPE_DENIED',
+        '不能修改本人的后台角色（防自提权/自锁）。',
+        403,
+        this.nextTraceId(),
+      );
+    }
+    const before = member.roles.join(',') || '（无）';
+    member.roles = [...input.roles];
+    member.lastSyncedAt = nowIso();
+    await this.writeAudit(
+      'member.roles.update',
+      '角色调整',
+      'member',
+      userId,
+      member.name,
+      `角色 ${before} → ${member.roles.join(',') || '（无）'}；理由：${reason}`,
+    );
+    return clone(member);
+  }
+
+  public async createPackage(input: PackageCreateInput): Promise<PackageSummary> {
+    const source = input.type === 'plugin' ? this.plugins : this.skills;
+    if (source.some((item) => item.packageId === input.packageId)) {
+      throw new MockApiError('INVALID_REQUEST', '包标识已存在。', 400, this.nextTraceId());
+    }
+    const summary: PackageSummary = {
+      packageId: input.packageId,
+      type: input.type,
+      displayName: { 'zh-CN': input.displayNameZh },
+      summary: { 'zh-CN': input.summaryZh },
+      latestVersion: input.latestVersion,
+      publisher: { id: CURRENT_USER.userId, name: CURRENT_USER.name, verified: true },
+      classification: 'internal',
+      downloads: 0,
+      rating: 0,
+      updatedAt: nowIso(),
+      status: 'published',
+      tags: [],
+      compatible: true,
+      category: input.category,
+      signature: { status: 'unsigned', keyId: 'key-pending' },
+      visibility: { scope: 'org', deptIds: [], roles: [] },
+      source: input.type === 'plugin' ? null : 'internal',
+    };
+    source.push(summary);
+    await this.writeAudit(
+      'market.package.create',
+      '包上架',
+      'package',
+      input.packageId,
+      input.displayNameZh,
+      `上架 ${input.type} 包 ${input.packageId}（${input.displayNameZh}）。`,
+    );
+    return clone(summary);
+  }
+
+  public async disablePackage(packageId: string): Promise<PackageSummary> {
+    const target = [...this.plugins, ...this.skills].find((item) => item.packageId === packageId);
+    if (!target) {
+      throw new MockApiError('NOT_FOUND', '包不存在', 404, this.nextTraceId());
+    }
+    const before = target.status;
+    target.status = 'deprecated';
+    target.updatedAt = nowIso();
+    await this.writeAudit(
+      'market.package.disable',
+      '包下架',
+      'package',
+      packageId,
+      target.displayName['zh-CN'],
+      `状态 ${before} → deprecated（下架）。`,
+    );
+    return clone(target);
+  }
+
+  /** 审计页人工批注：走与导出/审批同一条哈希链（替代已删除的篡改演示入口） */
+  public async addAuditNote(note: string): Promise<{ ok: boolean; eventId: string }> {
     await this.ensureAudit();
-    const target = this.auditAscending[Math.floor(this.auditAscending.length / 2)];
-    if (!target) return;
-    target.detail = `${target.detail}（演示改写入侵）`;
+    const trimmed = note.trim();
+    if (trimmed.length < 5 || trimmed.length > 500) {
+      throw new MockApiError('INVALID_REQUEST', '批注需为 5-500 字。', 400, this.nextTraceId());
+    }
+    return this.writeAudit('audit.note', '人工批注', 'audit', 'manual', '审计台账', trimmed);
+  }
+
+  /** 追加一条审计并返回事件 id（内部共用：所有写动作都必须留痕） */
+  private async writeAudit(
+    action: string,
+    actionLabel: string,
+    targetType: string,
+    targetId: string,
+    targetLabel: string,
+    detail: string,
+  ): Promise<{ ok: boolean; eventId: string }> {
+    await this.ensureAudit();
+    const eventId = `AUD-${Date.now()}-${this.sequence++}-${action.slice(0, 6).toUpperCase()}`;
+    const traceId = this.nextTraceId();
+    await this.appendAudit({
+      eventId,
+      at: nowIso(),
+      actor: {
+        id: CURRENT_USER.userId,
+        name: CURRENT_USER.name,
+        role: CURRENT_USER.roles[0] ?? 'ADM-ORG',
+      },
+      orgId: ORG.orgId,
+      action,
+      actionLabel,
+      targetType,
+      targetId,
+      targetLabel,
+      result: 'allow',
+      detail,
+      traceId,
+      prevHash: '',
+      hash: '',
+    });
+    return { ok: true, eventId };
   }
 
   public async exportAudit(input: AuditExportInput): Promise<AuditExportResult> {

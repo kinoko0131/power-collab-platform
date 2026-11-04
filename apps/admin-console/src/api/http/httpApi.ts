@@ -18,10 +18,13 @@ import type {
   EntitlementGrant,
   EntitlementRequest,
   Member,
+  MemberCreateInput,
   MemberQuery,
   Paged,
+  PackageCreateInput,
   PackageQuery,
   PackageSummary,
+  RoleId,
   Session,
   TemplateItem,
   UpdateChannel,
@@ -30,7 +33,14 @@ import type {
   UpdateRelease,
   UpdateReleasePublishInput,
 } from '../types';
-import { ADMIN_PATHS, decisionPath, updateChannelPath, yankReleasePath } from './endpoints';
+import {
+  ADMIN_PATHS,
+  decisionPath,
+  memberRolesPath,
+  packageDisablePath,
+  updateChannelPath,
+  yankReleasePath,
+} from './endpoints';
 
 export class HttpApiError extends Error implements ApiErrorShape {
   public readonly code: string;
@@ -225,6 +235,43 @@ export class HttpAdminApi implements AdminApi {
     return this.request<UpdateRelease>(yankReleasePath(releaseId), {
       method: 'POST',
       body: JSON.stringify({ reason }),
+    });
+  }
+
+  /* ---------------- E6 写路径（端点已登记进 ADMIN_ENDPOINTS，见 endpoints.test.ts 对照） ---------------- */
+
+  public createMember(input: MemberCreateInput): Promise<Member> {
+    return this.request<Member>(ADMIN_PATHS.members, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  public assignMemberRoles(
+    userId: string,
+    input: { roles: RoleId[]; reason: string },
+  ): Promise<Member> {
+    return this.request<Member>(memberRolesPath(userId), {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  public createPackage(input: PackageCreateInput): Promise<PackageSummary> {
+    return this.request<PackageSummary>(ADMIN_PATHS.packages, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  public disablePackage(packageId: string): Promise<PackageSummary> {
+    return this.request<PackageSummary>(packageDisablePath(packageId), { method: 'POST' });
+  }
+
+  public addAuditNote(note: string): Promise<{ ok: boolean; eventId: string }> {
+    return this.request<{ ok: boolean; eventId: string }>(ADMIN_PATHS.auditNote, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
     });
   }
 }

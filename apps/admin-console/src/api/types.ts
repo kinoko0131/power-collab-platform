@@ -463,8 +463,32 @@ export interface AdminApi {
   listUpdateReleases(channelId?: string): Promise<UpdateRelease[]>;
   publishUpdateRelease(input: UpdateReleasePublishInput): Promise<UpdateRelease>;
   yankUpdateRelease(releaseId: string, reason: string): Promise<UpdateRelease>;
-  /** 仅 Mock 数据源提供的演示入口：篡改一条审计用于验证链断裂能被检出 */
-  tamperAuditForDemo?(): Promise<void>;
+  /** E6 写路径：人员页新建成员（服务端 Zod 校验 + 审计留行） */
+  createMember(input: MemberCreateInput): Promise<Member>;
+  /** E6 写路径：成员角色调整（服务端做越级/范围/自我变更三重守卫） */
+  assignMemberRoles(userId: string, input: { roles: RoleId[]; reason: string }): Promise<Member>;
+  /** E6 写路径：市场页上架包 */
+  createPackage(input: PackageCreateInput): Promise<PackageSummary>;
+  /** E6 写路径：市场页下架包（status → deprecated） */
+  disablePackage(packageId: string): Promise<PackageSummary>;
+  /** E6 写路径：审计页人工批注，落同一条哈希链（替代已删除的 Mock 篡改演示） */
+  addAuditNote(note: string): Promise<{ ok: boolean; eventId: string }>;
+}
+
+export interface MemberCreateInput {
+  userId: string;
+  name: string;
+  title?: string;
+  deptId: string;
+}
+
+export interface PackageCreateInput {
+  packageId: string;
+  type: 'plugin' | 'skill';
+  displayNameZh: string;
+  summaryZh: string;
+  latestVersion: string;
+  category: string;
 }
 
 export interface ApiErrorShape {
