@@ -78,6 +78,8 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
   function update(state: MarketState): void {
     currentState = state;
     refresh.disabled = state.phase === 'loading';
+    // 类型页签只展示当前数据里真实存在的类型，避免出现永远为空的分类
+    if (kind !== 'all' && !state.items.some((item) => item.kind === kind)) kind = 'all';
     body.replaceChildren();
 
     if (state.phase === 'loading' && state.items.length === 0) {
@@ -179,7 +181,7 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
       className: 'pc-market__kinds',
       attrs: { role: 'group', 'aria-label': t('market.filterLabel') },
     });
-    kindButtons = FILTERS.map((value) => {
+    kindButtons = availableFilters().map((value) => {
       const node = el('button', {
         className: 'pc-market__kind',
         attrs: { type: 'button' },
@@ -207,6 +209,11 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
 
     wrap.append(search, kinds, only);
     return wrap;
+  }
+
+  function availableFilters(): MarketFilter[] {
+    const present = new Set((currentState?.items ?? []).map((item) => item.kind));
+    return FILTERS.filter((value) => value === 'all' || present.has(value as MarketItem['kind']));
   }
 
   function syncKindButtons(): void {
