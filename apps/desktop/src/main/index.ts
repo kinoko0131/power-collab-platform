@@ -414,6 +414,20 @@ async function start(): Promise<void> {
             }
           },
           logger: (message) => logger.info('updater', { message }),
+          // real 模式命中服务端通道端点；mock 继续用本地静态夹具，避免开发态需要后台
+          ...(updaterConfig.mode === 'real'
+            ? {
+                manifestPath: ({
+                  platform,
+                  arch,
+                  channel,
+                }: {
+                  platform: NodeJS.Platform;
+                  arch: string;
+                  channel: string;
+                }) => `updates/${platform}/${arch}/${channel}/manifest.json`,
+              }
+            : {}),
         });
   if (updater !== null) {
     updaterService = updater;
