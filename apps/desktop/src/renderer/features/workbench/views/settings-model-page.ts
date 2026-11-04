@@ -33,7 +33,7 @@ export interface ModelPageHandlers {
     endpointId: string,
   ) => Promise<GatewayResult<{ readonly keyRef: string | null }>>;
   readonly onRequestAccess: () => void;
-  /** 仅开发构建允许填写密钥；生产构建只展示只读说明（缺省读构建期常量） */
+  /** 仅影响提示文案等体验项；能否填写密钥由端点来源 + 许可决定 */
   readonly devBuild?: boolean;
 }
 
@@ -47,6 +47,17 @@ export interface LicenseGate {
   readonly allowed: boolean;
   readonly reason: string | null;
   readonly loaded: boolean;
+}
+
+/** 端点来源：预置端点由管理员发放，用户端点是自带地址与密钥 */
+export type EndpointSource = 'preset' | 'user';
+
+/**
+ * 密钥收集判据（唯一判据）：只有「用户自带端点 + 许可放行」才渲染密钥输入。
+ * 预置端点的密钥由组织提供，界面不收集；构建档位不参与该判定。
+ */
+export function allowsSecretEntry(source: EndpointSource, gate: LicenseGate): boolean {
+  return source === 'user' && gate.allowed;
 }
 
 /** 许可判定：同键 deny 优先；没有 allow 即拒绝（fail-closed） */
@@ -104,7 +115,7 @@ function field(
 }
 
 export function createModelPage(handlers: ModelPageHandlers): ModelPage {
-  // 密钥输入只在开发构建出现；生产构建由安全存储托管，界面不提供明文入口
+  // 档位只用于提示文案：密钥入口的真实判据是「端点来源 + 许可」
   // 构建期常量被替换为字面量 true/false，测试环境未注入时按生产档处理
   const devBuild =
     handlers.devBuild ?? (typeof __ASTER_DEV_BUILD__ === 'boolean' ? __ASTER_DEV_BUILD__ : false);
@@ -120,7 +131,13 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
   const presetHead = el('div', { className: 'pc-card__head' });
   presetHead.append(el('h3', { text: t('settings.model.preset') }));
   const presetBody = el('div', { className: 'pc-card__body' });
-  presetCard.append(presetHead, presetBody);
+  // 预置端点只读说明：密钥由组织发放，界面不收集明文
+  const presetKeyNote = el('p', {
+    className: 'pc-settings__local',
+    text: t('settings.model.apiKey.orgManaged'),
+    attrs: { id: 'pc-model-preset-key-note' },
+  });
+  presetCard.append(presetHead, presetBody, presetKeyNote);
 
   const customCard = el('section', { className: 'pc-card' });
   customCard.dataset['searchable'] = '1';
@@ -137,7 +154,10 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
   });
   requestAccess.id = 'pc-model-request-access';
   requestAccess.addEventListener('click', () => handlers.onRequestAccess());
-  const gateNote = el('p', { className: 'pc-settings__local' });
+  const gateNote = el('p', {
+    className: 'pc-settings__local',
+    attrs: { id: 'pc-model-gate-note' },
+  });
   customCard.append(customHead, customBody, gateNote, requestAccess);
 
   const formHost = el('div', { className: 'pc-model-form' });
@@ -193,20 +213,23 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
   });
   const keyRow = el('div', { className: 'pc-model-form__key' });
   keyRow.append(keyField.wrap, keyToggle);
-  // 生产构建的只读说明：明确密钥只能由安全存储提供，界面不收集明文
-  const keyManagedNote = el('p', {
-    className: 'pc-settings__local',
-    text: t('settings.model.apiKey.managed'),
-    attrs: { id: 'pc-model-apikey-managed' },
-  });
 
-  const hint = el('p', { className: 'pc-settings__local', text: t('settings.model.verifyHint') });
+  const hint = el('p', {
+    className: 'pc-settings__local',
+    text: devBuild
+      ? `${t('settings.model.verifyHint')} ${t('settings.model.verifyHint.dev')}`
+      : t('settings.model.verifyHint'),
+    attrs: { id: 'pc-model-verify-hint' },
+  });
   const formStatus = el('p', { className: 'pc-settings__status', attrs: { role: 'status' } });
   const resetButton = button(t('settings.model.reset'), { variant: 'secondary' });
   const submitButton = button(t('settings.model.add'), { variant: 'primary' });
+  // 表单提交走 form 的 submit 事件：按钮必须是 submit 型，否则点击不会触发表单提交
+  submitButton.type = 'submit';
   const cancelButton = button(t('settings.model.cancel'), { variant: 'secondary' });
   const actions = el('div', { className: 'pc-model-form__actions' });
   actions.append(resetButton, cancelButton, submitButton);
+  // 密钥行初始不入 DOM，由 syncSecretRow 按「端点来源 + 许可」挂载
   form.append(
     nameField.wrap,
     modelField.wrap,
@@ -215,12 +238,25 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
     fullUrlRow,
     ctxField.wrap,
     outField.wrap,
-    ...(devBuild ? [keyRow] : [keyManagedNote]),
     hint,
     formStatus,
     actions,
   );
   formHost.append(form);
+
+  let secretRowAttached = false;
+
+  /** 单一判据挂载/摘除密钥行：用户端点 + 许可放行才收集明文密钥 */
+  function syncSecretRow(): void {
+    const show = allowsSecretEntry('user', gate);
+    if (show && !secretRowAttached) {
+      form.insertBefore(keyRow, hint);
+      secretRowAttached = true;
+    } else if (!show && secretRowAttached) {
+      keyRow.remove();
+      secretRowAttached = false;
+    }
+  }
 
   // ── 数据加载 ────────────────────────────────────────────
   async function refresh(): Promise<void> {
@@ -332,6 +368,7 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
     gateNote.textContent = gate.allowed ? '' : (gate.reason ?? '');
     gateNote.hidden = gate.allowed;
     gateNote.dataset['searchable'] = gate.allowed ? '' : '1';
+    syncSecretRow();
   }
 
   async function selectModel(endpointId: string, control: HTMLButtonElement): Promise<void> {
@@ -392,6 +429,7 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
     formHost.hidden = false;
     formStatus.textContent = '';
     formStatus.className = 'pc-settings__status';
+    syncSecretRow();
     nameField.input.value = item === null ? '' : item.displayName;
     modelField.input.value = item === null ? '' : item.model;
     // 自定义模型的地址由服务端回显；预置端点不回显地址
@@ -440,7 +478,7 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
       formStatus.className = 'pc-settings__status pc-settings__status--error';
       return;
     }
-    if (devBuild && editing === null && keyField.input.value.length === 0) {
+    if (allowsSecretEntry('user', gate) && editing === null && keyField.input.value.length === 0) {
       formStatus.textContent = t('settings.model.requireApiKey');
       formStatus.className = 'pc-settings__status pc-settings__status--error';
       return;
@@ -454,7 +492,8 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
       model: modelId,
       contextWindowLimit: numberOrNull(ctxField.input.value),
       maxOutputTokens: numberOrNull(outField.input.value),
-      apiKey: devBuild ? keyField.input.value : '',
+      // 无密钥入口时不提交该字段（client 只在非空时带入）
+      apiKey: allowsSecretEntry('user', gate) ? keyField.input.value : '',
     };
     submitButton.disabled = true;
     resetButton.disabled = true;
