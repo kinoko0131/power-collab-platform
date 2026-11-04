@@ -7,6 +7,7 @@
  * 作者：Sam（@sam）
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { TrustedKey } from './manifest.js';
 import { UpdaterError } from './updater-error.js';
 
@@ -51,6 +52,35 @@ export interface UpdaterConfigOptions {
 
 export type DepEnvName = 'development' | 'test' | 'production' | 'default';
 export type DepMode = 'mock' | 'real' | 'deferred';
+
+/**
+ * 生成外部依赖清单候选路径（按优先级）。
+ *
+ * 关键事实：以 `electron dist/main/index.js` 运行时，`app.getAppPath()` 是 `dist/main`，
+ * 不是 app root；只查 `appPath/config` 会漏掉 `apps/desktop/config`，导致 updater 未装配。
+ * 因此沿 appPath 逐级向上查找，并兜底 cwd；打包态仍优先 process.resourcesPath。
+ */
+export function externalDepsCandidates(input: {
+  readonly envPath?: string | undefined;
+  readonly resourcesPath: string;
+  readonly appPath: string;
+  readonly cwd: string;
+}): string[] {
+  const manifestName = join('config', 'external-deps.manifest.json');
+  const candidates: Array<string | undefined> = [
+    input.envPath,
+    join(input.resourcesPath, manifestName),
+  ];
+  let dir = input.appPath;
+  for (let level = 0; level < 5; level += 1) {
+    candidates.push(join(dir, manifestName));
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  candidates.push(join(input.cwd, manifestName));
+  return candidates.filter((candidate): candidate is string => candidate !== undefined);
+}
 
 const DEP_MODES: readonly DepMode[] = ['mock', 'real', 'deferred'];
 const DEP_ENV_NAMES: readonly DepEnvName[] = ['development', 'test', 'production', 'default'];

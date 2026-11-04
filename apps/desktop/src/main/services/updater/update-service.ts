@@ -460,7 +460,7 @@ export class UpdateService {
       this.schedule(this.timing.intervalMs);
       return this.getStatus();
     } catch (error) {
-      const mapped = this.toUpdaterError(error, 'ASTER-UPD-INTERNAL', '检查更新失败');
+      const mapped = this.toCheckError(error);
       this.failures += 1;
       this.status = {
         ...this.status,
@@ -610,6 +610,18 @@ export class UpdateService {
       return error;
     }
     return new UpdaterError(fallback, message, fallback === 'ASTER-UPD-NETWORK');
+  }
+
+  /** 检查阶段的错误分类：网络不可达/超时必须可重试；验签与清单错误保持宿主原码 */
+  private toCheckError(error: unknown): UpdaterError {
+    if (isUpdaterError(error)) {
+      return error;
+    }
+    const name = (error as { name?: unknown } | null)?.name;
+    if (error instanceof TypeError || name === 'AbortError' || name === 'TimeoutError') {
+      return new UpdaterError('ASTER-UPD-NETWORK', '无法连接更新源，请检查网络后重试', true);
+    }
+    return new UpdaterError('ASTER-UPD-INTERNAL', '检查更新失败', false);
   }
 
   private persist(): void {

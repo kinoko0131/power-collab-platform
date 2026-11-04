@@ -31,8 +31,8 @@ export interface AppShellOptions {
     readonly onPreferences: (preferences: UiPreferences) => void;
   };
   readonly initialSettingsError: string | null;
-  /** 设置页「检查更新」入口；不提供时不渲染该卡片 */
-  readonly onCheckUpdate?: () => void;
+  /** 设置页「检查更新」入口；返回结果文案，不提供时不渲染该卡片 */
+  readonly onCheckUpdate?: () => Promise<string | null>;
 }
 
 export interface AppShell {

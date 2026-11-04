@@ -163,7 +163,7 @@ describe('插件市场控制器', () => {
 
 describe('许可标记', () => {
   it('按网关字段显示，不自造文案', () => {
-    expect(licenseLabel('license.pro')).toBe('需要 pro');
+    expect(licenseLabel('license.pro')).toBe('专业版');
     expect(licenseLabel(null)).toBeNull();
     expect(licenseLabel(undefined)).toBeNull();
   });

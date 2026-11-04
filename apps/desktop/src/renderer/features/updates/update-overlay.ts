@@ -6,6 +6,7 @@
  *
  * 作者：Sam（@sam）
  */
+import type { UpdateStatus } from '@aster/contracts';
 import { t } from '../workbench/i18n.js';
 import { button, el, icon } from '../workbench/views/primitives.js';
 import { createBrandSlot } from './brand-slot.js';
@@ -30,7 +31,8 @@ export interface UpdateOverlay {
   start(): void;
   stop(): void;
   setRunning(running: boolean): void;
-  checkManually(): void;
+  /** 手动检查并返回真实结果；设置页据此显示「无需更新 / 检查失败」 */
+  checkManually(): Promise<UpdateStatus | null>;
   /** 主动刷新宿主状态（测试与手动入口均可复用） */
   refresh(): Promise<void>;
 }
@@ -178,12 +180,13 @@ export function createUpdateOverlay(options: UpdateOverlayOptions): UpdateOverla
     else if (action.action === 'cancel') void controller.cancel();
     else void controller.checkManually();
   });
-  nodes.element.addEventListener('keydown', (event) => {
+  /** 键盘关闭：在文档级监听，焦点不在浮层内也能 Esc 关闭；不可关闭态直接忽略 */
+  const onEscape = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
     if (currentView === null || !currentView.canClose) return;
-    event.stopPropagation();
     controller.dismiss();
-  });
+  };
+  let escaping = false;
 
   return {
     element: nodes.element,
@@ -191,15 +194,23 @@ export function createUpdateOverlay(options: UpdateOverlayOptions): UpdateOverla
     available: options.bridge !== null,
     start(): void {
       controller.start();
+      if (!escaping) {
+        nodes.element.ownerDocument.addEventListener('keydown', onEscape);
+        escaping = true;
+      }
     },
     stop(): void {
       controller.stop();
+      if (escaping) {
+        nodes.element.ownerDocument.removeEventListener('keydown', onEscape);
+        escaping = false;
+      }
     },
     setRunning(running: boolean): void {
       controller.setRunning(running);
     },
-    checkManually(): void {
-      void controller.checkManually();
+    checkManually(): Promise<UpdateStatus | null> {
+      return controller.checkManually();
     },
     refresh(): Promise<void> {
       return controller.refresh();

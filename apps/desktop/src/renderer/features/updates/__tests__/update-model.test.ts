@@ -79,21 +79,26 @@ describe('deriveUpdateDecision 六态', () => {
     expect(viewOf(status('required', { required: true }))?.phase).toBe('forced');
   });
 
-  it('非强制的 available 不弹浮层；idle / up-to-date / managed 保持静默', () => {
-    expect(viewOf(status('available'))).toBeNull();
+  it('非强制的 available 弹「更新就绪」但只提示；idle / up-to-date / managed 保持静默', () => {
+    const available = viewOf(status('available'));
+    expect(available?.phase).toBe('ready');
+    expect(available?.title).toBe('更新就绪');
+    expect(available?.body).toBe('');
+    expect(available?.primary).toMatchObject({ label: '立即更新', action: 'download' });
+    expect(available?.canClose).toBe(true);
     expect(viewOf(status('idle'))).toBeNull();
     expect(viewOf(status('up-to-date'))).toBeNull();
     expect(viewOf(status('allowed' as UpdateStatus['state']))).toBeNull();
     expect(viewOf(status('managed', { managed: true }))).toBeNull();
   });
 
-  it('ready 只留标题与「重启并更新」，正文不再解释', () => {
+  it('ready 只留标题与「立即更新」，正文不再解释', () => {
     const view = viewOf(status('downloaded'));
     expect(view?.title).toBe('更新就绪');
     // U-01：下载已完成属于隐性事实，不再用正文复述
     expect(view?.body).toBe('');
     expect(view?.primary).toMatchObject({
-      label: '重启并更新',
+      label: '立即更新',
       action: 'install',
       disabled: false,
     });

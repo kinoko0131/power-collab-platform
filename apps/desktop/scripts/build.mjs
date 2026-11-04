@@ -8,7 +8,7 @@
  * 作者：Sam（@sam）
  */
 import { build } from 'esbuild';
-import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -118,6 +118,21 @@ async function buildAll() {
     await copyFile(asset.source, targetPath);
     artifacts.push(targetPath);
   }
+
+  // 本地开发/验收的信任锚：写入 fixtures 里的测试公钥（绝不进生产信任链）。
+  // electron-builder 的 extraResources 只复制清单、不复制 resources/，安装包内不含该文件。
+  const keyringPath = path.join(appRoot, 'config', 'resources', 'update-keyring.json');
+  const testPublicKey = await readFile(
+    path.join(repoRoot, 'fixtures', 'mock', 'updater', 'keys', 'test-ed25519.pub.pem'),
+    'utf8',
+  );
+  await mkdir(path.dirname(keyringPath), { recursive: true });
+  await writeFile(
+    keyringPath,
+    `${JSON.stringify({ keys: [{ keyId: 'test-2026-a', publicKeyPem: testPublicKey }] }, null, 2)}\n`,
+    'utf8',
+  );
+  artifacts.push(keyringPath);
 
   await reportArtifacts(artifacts);
 }

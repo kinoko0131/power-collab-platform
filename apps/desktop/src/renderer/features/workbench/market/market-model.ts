@@ -89,7 +89,7 @@ export function failureText(failure: MarketFailure): string {
   return `${failure.code} · ${failure.message}`;
 }
 
-/** `license.pro` → `需要 pro`；公开条目返回 null，不显示标记 */
+/** `license.pro` → `专业版`、`license.docs` → `需安装 Docs`；公开条目返回 null，不显示标记 */
 export function licenseLabel(requiredLicense: string | null | undefined): string | null {
   if (requiredLicense === null || requiredLicense === undefined || requiredLicense === '') {
     return null;
@@ -97,7 +97,9 @@ export function licenseLabel(requiredLicense: string | null | undefined): string
   const key = requiredLicense.startsWith('license.')
     ? requiredLicense.slice('license.'.length)
     : requiredLicense;
-  return `需要 ${key}`;
+  if (key === 'pro') return '专业版';
+  if (key === 'docs') return '需安装 Docs';
+  return `需安装 ${key}`;
 }
 
 export function selectedItem(state: MarketState): MarketItem | null {
