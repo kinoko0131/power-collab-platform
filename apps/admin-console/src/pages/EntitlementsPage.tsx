@@ -3,7 +3,7 @@
  * 企业内部不做额度限制，审批结果只落 allow / deny。
  * 作者：Sam（@sam）
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type {
   EntitlementGrant,
   EntitlementRequest,
@@ -400,17 +400,29 @@ export function EntitlementsPage(): JSX.Element {
   const sessionState = useAsync(() => api.getSession(), 'session');
   const requestState = useAsync(() => api.listEntitlementRequests(), 'entitlements');
   const grantState = useAsync(() => api.listGrants(), 'grants');
-  const [requests, setRequests] = useState<EntitlementRequest[]>([]);
-  const [grants, setGrants] = useState<EntitlementGrant[]>([]);
   const [lastGrant, setLastGrant] = useState<EntitlementGrant | null>(null);
+  /**
+   * 乐观覆盖直接叠加在请求结果上，不再把结果二次拷进 state：
+   * 数据到达的那次提交就能渲染出行，不会先闪一帧「没有申请」。
+   * base 与服务端结果引用不一致时覆盖自动失效，刷新后不会显示旧行。
+   */
+  const [requestOverlay, setRequestOverlay] = useState<{
+    base: EntitlementRequest[] | null;
+    rows: EntitlementRequest[];
+  } | null>(null);
+  const [grantOverlay, setGrantOverlay] = useState<{
+    base: EntitlementGrant[] | null;
+    rows: EntitlementGrant[];
+  } | null>(null);
 
-  useEffect(() => {
-    if (requestState.data) setRequests(requestState.data);
-  }, [requestState.data]);
-
-  useEffect(() => {
-    if (grantState.data) setGrants(grantState.data);
-  }, [grantState.data]);
+  const serverRequests = requestState.data;
+  const serverGrants = grantState.data;
+  const requests =
+    requestOverlay && requestOverlay.base === serverRequests
+      ? requestOverlay.rows
+      : (serverRequests ?? []);
+  const grants =
+    grantOverlay && grantOverlay.base === serverGrants ? grantOverlay.rows : (serverGrants ?? []);
 
   const decide = async (
     request: EntitlementRequest,
@@ -425,7 +437,10 @@ export function EntitlementsPage(): JSX.Element {
         : item,
     );
     let grant: EntitlementGrant | null = null;
-    const result = await runOptimistic(snapshot, optimistic, setRequests, async () => {
+    const applyRequests = (rows: EntitlementRequest[]): void => {
+      setRequestOverlay({ base: serverRequests, rows });
+    };
+    const result = await runOptimistic(snapshot, optimistic, applyRequests, async () => {
       const decided = await api.decideEntitlement({
         requestId: request.requestId,
         decision,
@@ -442,7 +457,7 @@ export function EntitlementsPage(): JSX.Element {
         const created = grantsNow[0] ?? null;
         if (created) {
           setLastGrant(created);
-          setGrants(grantsNow);
+          setGrantOverlay({ base: serverGrants, rows: grantsNow });
         }
         notify(
           'success',
