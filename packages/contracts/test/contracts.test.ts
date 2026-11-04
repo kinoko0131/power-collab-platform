@@ -24,6 +24,9 @@ import {
   agentSubscribeEvents,
   agentUnsubscribeEvents,
   appGetVersion,
+  automationApply,
+  automationRun,
+  automationRuns,
   createAppError,
   createIpcResultSchema,
   createTraceId,
@@ -183,18 +186,28 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
         modelId: 'deepseek',
         messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
       };
+    case automationApply.name:
+      return {
+        op: 'create',
+        traceId: VALID_TRACE_ID,
+        draft: { name: '汇总', prompt: '写一段摘要', trigger: { kind: 'manual' }, enabled: false },
+      };
+    case automationRun.name:
+    case automationRuns.name:
+      return { traceId: VALID_TRACE_ID, automationId: 'aut_1' };
     default:
       return { traceId: VALID_TRACE_ID };
   }
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 47 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+  it('登记 51 条通道，名称、版本、超时、权限与错误码全部合法', () => {
     // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
     // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）
     // + 1（v1-userface account.get 只读账户）
     // + 2（settings-model model.save/model.remove，与 settings.set 分离）= 47
-    expect(IPC_CHANNELS).toHaveLength(47);
+    // + 4（自动化 v1: automation.list/apply/run/runs）= 51
+    expect(IPC_CHANNELS).toHaveLength(51);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -333,15 +346,16 @@ describe('统一结果信封', () => {
 });
 
 describe('错误码注册表', () => {
-  it('基线 137 个码，其中市场域 11 个（spec/47 §6.4 已实现子集）', () => {
+  it('基线 140 个码，其中市场域 11 个（spec/47 §6.4 已实现子集）', () => {
     // 120（HEAD 基线：ASTER 103 + AUTH 13 + ORG 4）+ 11 个 ASTER-MKT-*
     // （M1 的 9 个 + v0.13 的 SKILL-LOAD-FAILED / SKILL-NOT-EXECUTABLE）
     // + 1 个 ASTER-ACCOUNT-UNCONFIGURED + 1 个 ASTER-ACCOUNT-UPSTREAM-UNAVAILABLE
     // + 4 个自定义模型码（CUSTOM-DISABLED / ENDPOINT-NOT-USER / HOST-NOT-ALLOWED / CUSTOM-LIMIT）= 137
-    expect(ERROR_CODES).toHaveLength(137);
+    // + 3 个自动化码（NOT-FOUND / BUSY / DENIED）= 140
+    expect(ERROR_CODES).toHaveLength(140);
     expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-MKT-'))).toHaveLength(11);
     // 元数据与码必须一一对应，零缺口
-    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(137);
+    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(140);
   });
 
   it('每个错误码都有中文文案、恢复动作与布尔可重试标记', () => {

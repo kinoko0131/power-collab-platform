@@ -29,6 +29,10 @@ import {
   authLogout,
   authMe,
   authStartupState,
+  automationApply,
+  automationList,
+  automationRun,
+  automationRuns,
   createAppError,
   fsReadDir,
   fsReadFile,
@@ -166,6 +170,13 @@ export interface HostServiceAdapters {
     readonly invoke?: HostCall<z.infer<typeof marketInvoke.request>>;
     /** skill 数据资产读取；由 main 内 selector 调用，renderer 只消费结果 */
     readonly loadSkill?: HostCall<z.infer<typeof skillsLoad.request>>;
+  };
+  /** 自动化端口：定义 CRUD、手动运行与运行历史；未注入时四条通道 UNIMPLEMENTED */
+  readonly automation?: {
+    readonly list?: HostCall<z.infer<typeof automationList.request>>;
+    readonly apply?: HostCall<z.infer<typeof automationApply.request>>;
+    readonly run?: HostCall<z.infer<typeof automationRun.request>>;
+    readonly runs?: HostCall<z.infer<typeof automationRuns.request>>;
   };
 }
 
@@ -453,5 +464,9 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [marketInstall.name, bind(marketInstall, host, (h) => h.market?.install)],
     [marketInvoke.name, bind(marketInvoke, host, (h) => h.market?.invoke)],
     [skillsLoad.name, bind(skillsLoad, host, (h) => h.market?.loadSkill)],
+    [automationList.name, bind(automationList, host, (h) => h.automation?.list)],
+    [automationApply.name, bind(automationApply, host, (h) => h.automation?.apply)],
+    [automationRun.name, bind(automationRun, host, (h) => h.automation?.run)],
+    [automationRuns.name, bind(automationRuns, host, (h) => h.automation?.runs)],
   ]);
 }

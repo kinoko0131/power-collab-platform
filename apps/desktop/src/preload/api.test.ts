@@ -209,6 +209,8 @@ const NAMESPACES = [
   'agent',
   'app',
   'auth',
+  // 自动化 v1：定义 CRUD、手动运行与运行历史四个方法
+  'automation',
   'fs',
   // market 由 M1 引入（94936cd），仅暴露 list / install / invoke 三个方法
   'market',
@@ -223,7 +225,7 @@ const NAMESPACES = [
 ] as const;
 
 describe('preload API 暴露面', () => {
-  it('只暴露 13 个白名单命名空间，方法与对象全部冻结', () => {
+  it('只暴露 14 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),

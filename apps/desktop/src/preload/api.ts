@@ -29,6 +29,10 @@ import {
   authLogout,
   authMe,
   authStartupState,
+  automationApply,
+  automationList,
+  automationRun,
+  automationRuns,
   createAppError,
   createTraceId,
   fsReadDir,
@@ -180,6 +184,49 @@ export function createPreloadApi(
           appHealth.name,
           appHealth,
           buildRequest(appHealth, undefined, traceId),
+          traceId,
+        );
+      },
+    }),
+    automation: Object.freeze({
+      async list() {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          automationList.name,
+          automationList,
+          buildRequest(automationList, undefined, traceId),
+          traceId,
+        );
+      },
+      async apply(input: InputOf<typeof automationApply>) {
+        const traceId = createTraceId();
+        // apply 的 request 是 discriminated union，buildRequest 取不到顶层 shape，显式展开
+        return invokeChecked(
+          invoke,
+          automationApply.name,
+          automationApply,
+          { ...input, traceId },
+          traceId,
+        );
+      },
+      async run(input: Omit<InputOf<typeof automationRun>, 'traceId'>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          automationRun.name,
+          automationRun,
+          { ...input, traceId },
+          traceId,
+        );
+      },
+      async runs(input: Omit<InputOf<typeof automationRuns>, 'traceId'>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          automationRuns.name,
+          automationRuns,
+          { ...input, traceId },
           traceId,
         );
       },
