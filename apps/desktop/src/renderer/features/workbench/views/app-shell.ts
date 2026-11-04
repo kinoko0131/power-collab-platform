@@ -13,6 +13,8 @@ import type { AccountView as AccountData } from '@aster/contracts';
 import { createAccountView } from './account-view.js';
 import type { PageHandlers } from './handlers.js';
 import { createPalette } from './palette.js';
+import { createAutomationView } from '../automation/automation-view.js';
+import { readAutomationBridge } from '../automation/automation-bridge.js';
 import { createPanelPage, createWorkbenchPage, type PanelView } from './pages.js';
 import { el } from './primitives.js';
 import { createSidebar } from './sidebar.js';
@@ -213,7 +215,8 @@ export function createAppShell(options: AppShellOptions): AppShell {
   marketView.update(marketController.getState());
   let marketLoaded = false;
 
-  const automationPanel = createPanelPage('automations', panelHandlers);
+  // 自动化页独立目录，只在这里替换既有面板装配，不改导航结构
+  const automationPanel = createAutomationView(readAutomationBridge());
   const templatePanel = createPanelPage('templates', panelHandlers);
   const panels: Record<'automations' | 'templates', PanelView> = {
     automations: automationPanel,

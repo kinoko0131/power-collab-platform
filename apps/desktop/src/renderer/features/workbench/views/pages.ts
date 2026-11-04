@@ -86,7 +86,7 @@ const TEMPLATES: readonly { title: string; desc: string; prompt: string }[] = [
 ];
 
 export function createPanelPage(
-  page: Extract<PageId, 'plugins' | 'automations' | 'templates'>,
+  page: Extract<PageId, 'plugins' | 'templates'>,
   handlers: PanelHandlers,
 ): PanelView {
   const element = el('section', {
@@ -134,10 +134,7 @@ export function createPanelPage(
     // P-03：通道未接通时没有可重试对象，"重试"按钮语义不成立，只保留设置入口
     unavailable.append(
       icon('alert', 'pc-icon'),
-      el('p', {
-        text:
-          page === 'plugins' ? t('panel.plugins.unavailable') : t('panel.automations.unavailable'),
-      }),
+      el('p', { text: t('panel.plugins.unavailable') }),
       el('div', { className: 'pc-unavailable__actions' }),
     );
     const actions = unavailable.querySelector('.pc-unavailable__actions');

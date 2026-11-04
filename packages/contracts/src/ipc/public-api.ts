@@ -81,6 +81,9 @@ type RequestInput<C extends { readonly request: z.ZodTypeAny }> = Omit<
   'traceId'
 >;
 
+/** 联合请求必须逐支 Omit，否则 Omit 会把 op 分发结构压平成公共字段 */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
 /**
  * `window.aster.v1` 的全部暴露面。键路径必须与契约通道路径完全一致：
  * `agent.subscribeEvents` / `agent.unsubscribeEvents` 直接对应同名通道，
@@ -195,7 +198,7 @@ export interface PreloadApi {
   readonly automation: {
     list(): Promise<IpcResult<z.infer<typeof automationList.response>>>;
     apply(
-      input: Omit<RequestInput<typeof automationApply>, 'traceId'>,
+      input: DistributiveOmit<z.infer<typeof automationApply.request>, 'traceId'>,
     ): Promise<IpcResult<z.infer<typeof automationApply.response>>>;
     run(
       input: Omit<RequestInput<typeof automationRun>, 'automationId'> & {
