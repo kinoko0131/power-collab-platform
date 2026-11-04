@@ -216,8 +216,14 @@ export async function loginViaDeviceFlow(
   const confirm = await httpCall(gatewayBase, 'POST', '/auth/device/verify/confirm', {
     form: { user_code: userCode },
   });
-  if (confirm.status !== 302 || confirm.location === undefined) throw new Error('确认未跳转');
-  const authorize = await httpCall(fakeBase, 'GET', confirm.location);
+  // 确认腿是同源 200 中间页（CSP form-action 'self' 不允许表单链跨源 302），
+  // 再由同源 /proceed 端点发起真正的授权跳转
+  if (confirm.status !== 200) throw new Error(`确认未受理：${confirm.status}`);
+  const proceedPath = confirm.text.match(/url=([^"'>\s]+)/u)?.[1];
+  if (proceedPath === undefined) throw new Error('确认页缺少跳转目标');
+  const proceed = await httpCall(gatewayBase, 'GET', proceedPath);
+  if (proceed.status !== 302 || proceed.location === undefined) throw new Error('proceed 未跳转');
+  const authorize = await httpCall(fakeBase, 'GET', proceed.location);
   if (authorize.status !== 302 || authorize.location === undefined) throw new Error('假钉钉未回调');
   const callback = await httpCall(gatewayBase, 'GET', authorize.location);
   if (callback.status !== 200)

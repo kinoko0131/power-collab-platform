@@ -150,6 +150,92 @@ describe('核对页', () => {
   });
 });
 
+describe('CSP 与确认腿（E1 缺陷回归）', () => {
+  it("核对页 CSP 保持 form-action 'self'，页面内表单动作全部同源", async () => {
+    const { userCode } = await createCode();
+    const page = await httpCall(
+      gateway.baseUrl,
+      'GET',
+      `/auth/device/verify?user_code=${encodeURIComponent(userCode)}`,
+    );
+    // 修复方式不是放宽 CSP：头必须逐字保留 form-action 'self'
+    expect(page.headers.get('content-security-policy')).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+    );
+    // 页面内不存在任何跨源表单动作/跳转目标（相对路径即同源）
+    const actions = [...page.text.matchAll(/(?:action|url|href)="([^"]+)"/gu)].map((m) => m[1]);
+    expect(actions.length).toBeGreaterThan(0);
+    expect(actions.every((target) => target.startsWith('/'))).toBe(true);
+    expect(page.text).not.toMatch(/action="https?:/u);
+  });
+
+  it('确认 POST 返回同源 200 中间页（不再有跨源 Location），确认链在 form-action 下可被浏览器完整执行', async () => {
+    const { userCode } = await createCode();
+    const confirm = await httpCall(gateway.baseUrl, 'POST', '/auth/device/verify/confirm', {
+      form: { user_code: userCode },
+    });
+    expect(confirm.status).toBe(200);
+    expect(confirm.location).toBeUndefined();
+    expect(confirm.headers.get('content-security-policy')).toContain("form-action 'self'");
+    const proceedPath = confirm.text.match(/url=([^"'>\s]+)/u)?.[1];
+    expect(proceedPath).toBeDefined();
+    expect(proceedPath).toMatch(/^\/auth\/device\/verify\/proceed\?user_code=/u);
+    // proceed 是文档导航（GET），授权 302 由它发出，不再位于表单提交链内
+    const proceed = await httpCall(gateway.baseUrl, 'GET', proceedPath as string);
+    expect(proceed.status).toBe(302);
+    expect(proceed.location).toContain(fake.baseUrl);
+    expect(proceed.location).toContain('state=');
+  });
+
+  it('过期核对码：确认与 proceed 均 410，不产生授权', async () => {
+    const { userCode } = await createCode();
+    clock.advance((LIMITS.deviceTtlSec + 1) * 1000);
+    const confirm = await httpCall(gateway.baseUrl, 'POST', '/auth/device/verify/confirm', {
+      form: { user_code: userCode },
+    });
+    expect(confirm.status).toBe(410);
+    const proceed = await httpCall(
+      gateway.baseUrl,
+      'GET',
+      `/auth/device/verify/proceed?user_code=${encodeURIComponent(userCode)}`,
+    );
+    expect(proceed.status).toBe(410);
+    expect(proceed.location).toBeUndefined();
+  });
+
+  it('proceed 不得绕过状态校验：已授权（非 pending）事务返回 409', async () => {
+    const login = await loginViaDeviceFlow(gateway.baseUrl, fake.baseUrl, 'u-1001');
+    const proceed = await httpCall(
+      gateway.baseUrl,
+      'GET',
+      `/auth/device/verify/proceed?user_code=${encodeURIComponent(login.userCode)}`,
+    );
+    expect(proceed.status).toBe(409);
+    expect(proceed.location).toBeUndefined();
+  });
+
+  it('伪造 state 的回调返回 400 且零新增会话行', async () => {
+    const before = await pool.query<{ n: string }>('SELECT count(*)::text AS n FROM idp.sessions');
+    const reply = await httpCall(
+      gateway.baseUrl,
+      'GET',
+      '/auth/dingtalk/callback?code=fake_code&state=TAMPERED-STATE',
+    );
+    expect(reply.status).toBe(400);
+    expect(reply.location).toBeUndefined();
+    const after = await pool.query<{ n: string }>('SELECT count(*)::text AS n FROM idp.sessions');
+    expect(after.rows[0]?.n).toBe(before.rows[0]?.n);
+  });
+
+  it('授权令牌响应携带服务端 sessionId，与 idp.sessions 主键同一口径', async () => {
+    const login = await loginViaDeviceFlow(gateway.baseUrl, fake.baseUrl, 'u-1001');
+    const row = await pool.query<{ id: string }>(
+      'SELECT id FROM idp.sessions ORDER BY created_at DESC LIMIT 1',
+    );
+    expect(login.body['sessionId']).toBe(row.rows[0]?.id);
+  });
+});
+
 describe('轮询状态机', () => {
   it('未知 device_code 返回 unknown，不泄露是否存在', async () => {
     const reply = await httpCall(gateway.baseUrl, 'POST', '/auth/device/token', {

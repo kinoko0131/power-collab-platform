@@ -288,7 +288,10 @@ describe('多实例一致性（同库两实例）', () => {
     const confirm = await httpCall(gatewayA.baseUrl, 'POST', '/auth/device/verify/confirm', {
       form: { user_code: userCode },
     });
-    const authorize = await httpCall(fake.baseUrl, 'GET', confirm.location as string);
+    expect(confirm.status).toBe(200); // 确认腿为同源 200 中间页（CSP form-action 'self' 修复）
+    const proceedPath = confirm.text.match(/url=([^"'>\s]+)/u)?.[1] as string;
+    const proceed = await httpCall(gatewayA.baseUrl, 'GET', proceedPath);
+    const authorize = await httpCall(fake.baseUrl, 'GET', proceed.location as string);
     const callback = await httpCall(gatewayA.baseUrl, 'GET', authorize.location as string);
     expect(callback.status).toBe(200);
 
