@@ -317,14 +317,14 @@ describe('统一结果信封', () => {
 });
 
 describe('错误码注册表', () => {
-  it('基线 132 个码，其中市场域 11 个（spec/47 §6.4 已实现子集）', () => {
+  it('基线 133 个码，其中市场域 11 个（spec/47 §6.4 已实现子集）', () => {
     // 120（HEAD 基线：ASTER 103 + AUTH 13 + ORG 4）+ 11 个 ASTER-MKT-*
     // （M1 的 9 个 + v0.13 的 SKILL-LOAD-FAILED / SKILL-NOT-EXECUTABLE）
-    // + 1 个 ASTER-ACCOUNT-UNCONFIGURED = 132
-    expect(ERROR_CODES).toHaveLength(132);
+    // + 1 个 ASTER-ACCOUNT-UNCONFIGURED + 1 个 ASTER-ACCOUNT-UPSTREAM-UNAVAILABLE = 133
+    expect(ERROR_CODES).toHaveLength(133);
     expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-MKT-'))).toHaveLength(11);
     // 元数据与码必须一一对应，零缺口
-    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(132);
+    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(133);
   });
 
   it('每个错误码都有中文文案、恢复动作与布尔可重试标记', () => {

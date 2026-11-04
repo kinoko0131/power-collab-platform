@@ -49,6 +49,8 @@ const IPC_ERROR_CODES = [
   'ASTER-IPC-UNIMPLEMENTED',
   /** 桌面端未配置 ASTER_ADMIN_BASE_URL，账户只读数据不可用 */
   'ASTER-ACCOUNT-UNCONFIGURED',
+  /** 后台 `/me` 返回 5xx：上游服务暂不可用，与“未配置”必须是两个可区分的码 */
+  'ASTER-ACCOUNT-UPSTREAM-UNAVAILABLE',
 ] as const;
 
 const AGENT_ERROR_CODES = ['ASTER-AGENT-UNAVAILABLE', 'ASTER-AGENT-SEQ-INVALID'] as const;
@@ -321,6 +323,13 @@ const IPC_ERROR_META = [
     '桌面端未配置管理服务地址，无法读取账户信息',
     false,
     ['contact_admin'],
+    true,
+  ],
+  [
+    'ASTER-ACCOUNT-UPSTREAM-UNAVAILABLE',
+    '账户服务暂不可用（上游返回 5xx），请稍后重试',
+    true,
+    ['retry', 'contact_admin'],
     true,
   ],
 ] as const satisfies readonly ErrorMetaRow[];
