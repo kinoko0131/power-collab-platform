@@ -240,6 +240,8 @@ export interface ModelSettingsHostOptions {
   readonly licenses: () => Promise<readonly AccountLicense[]>;
   /** 真实连通性测试：注入 model-host 的单次请求；未注入时报 UNAVAILABLE */
   readonly verify?: (draft: VerifyDraft, traceId: string, signal: AbortSignal) => Promise<void>;
+  /** 测试注入：自定义端点 ID 生成器；缺省随机 8 位十六进制 */
+  readonly newId?: () => string;
 }
 
 export interface ModelSettingsHost {
@@ -389,13 +391,21 @@ export function createModelSettingsHost(options: ModelSettingsHostOptions): Mode
           limit: MAX_USER_ENDPOINTS,
         });
       }
-      const endpointId = input.mode === 'create' ? newEndpointId() : (input.endpointId as string);
-      const preset = await options.presetIds();
-      const conflict =
-        preset.includes(endpointId) ||
-        options.store.list().some((record) => record.endpointId === endpointId);
-      if (conflict) {
-        throw createAppError('ASTER-SETTINGS-INVALID', traceId, { reason: 'endpoint-id-conflict' });
+      const endpointId =
+        input.mode === 'create'
+          ? (options.newId?.() ?? newEndpointId())
+          : (input.endpointId as string);
+      // ID 冲突只对新生成的记录有意义；update 的 ID 已由 store 校验存在，不能再次判重
+      if (input.mode === 'create') {
+        const preset = await options.presetIds();
+        const conflict =
+          preset.includes(endpointId) ||
+          options.store.list().some((record) => record.endpointId === endpointId);
+        if (conflict) {
+          throw createAppError('ASTER-SETTINGS-INVALID', traceId, {
+            reason: 'endpoint-id-conflict',
+          });
+        }
       }
 
       const label = input.label.trim() === '' ? input.model : input.label.trim();

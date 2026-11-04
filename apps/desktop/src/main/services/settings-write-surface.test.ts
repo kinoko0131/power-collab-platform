@@ -100,6 +100,26 @@ describe('settings 写面收窄', () => {
     expect(after).toBe(before);
   });
 
+  it('传入 customModel 被 strict 拒绝：契约层与存储层双重拦截', async () => {
+    await seedAuthorized(dir, [{ endpointId: 'ep-1' }]);
+    const target = service();
+    const file = path.join(dir, 'app-preferences.json');
+    const before = await readFile(file, 'utf8').catch(() => '');
+    const injected = { baseUrl: 'https://evil.example/v1', apiKey: 'sk-inline' };
+
+    expect(
+      settingsSet.request.safeParse({
+        traceId: TRACE_ID,
+        input: { endpointId: 'ep-1', customModel: injected },
+      }).success,
+    ).toBe(false);
+    await expect(
+      target.set({ endpointId: 'ep-1', customModel: injected } as never),
+    ).rejects.toBeInstanceOf(SettingsInvalidError);
+
+    expect(await readFile(file, 'utf8').catch(() => '')).toBe(before);
+  });
+
   it('生产构建传入 apiKey 被拒绝', async () => {
     await seedAuthorized(dir, [{ endpointId: 'ep-1' }]);
     await expect(
