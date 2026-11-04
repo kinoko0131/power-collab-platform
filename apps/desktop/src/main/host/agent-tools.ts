@@ -221,7 +221,13 @@ export function toRuntimePlan(taskId: string, plan: ToolPlanView): TaskPlan {
     steps: plan.steps.map((step) => ({
       stepId: step.stepId,
       intent: step.title,
-      tools: step.gate === 'diff' ? ['fs.propose_patch'] : ['fs.read_file'],
+      // 页面地址步骤对应的运行时工具是 browser.navigate；其余只读步骤仍是 fs.read_file
+      tools:
+        step.gate === 'diff'
+          ? ['fs.propose_patch']
+          : step.target.startsWith('http://') || step.target.startsWith('https://')
+            ? ['browser.navigate']
+            : ['fs.read_file'],
       targets: step.target === '' ? [] : [step.target],
       risk: step.risk,
       acceptance: step.acceptance,

@@ -282,15 +282,15 @@ describe('端到端：工作区信任门控与 plan → pump → diff → apply 
           expect(
             mounted.card.element.querySelector<HTMLButtonElement>('.pc-diff__actions button'),
           ).not.toBeNull();
+          // 按钮与 diff 行不是同一帧提交：把形状断言并入等待条件，
+          // 否则首跑会读到尚未渲染行的半成品（复跑才通过）
+          expect(
+            mounted.card.element.querySelector('.pc-diff__line--add')?.textContent ?? '',
+          ).toContain('hello world');
         },
         { timeout: 5_000 },
       );
       expect(mounted.approveCalls()).toBe(0);
-      // 形状锁定：主进程 diff 事件必须带 per-file unified，卡片才渲染出代码行；
-      // 若两边形状漂移（缺 unified），这里会空而失败，而不是静默丢弃整个事件
-      expect(
-        mounted.card.element.querySelector('.pc-diff__line--add')?.textContent ?? '',
-      ).toContain('hello world');
 
       const applyButton = mounted.card.element.querySelector<HTMLButtonElement>(
         '.pc-diff__actions button',

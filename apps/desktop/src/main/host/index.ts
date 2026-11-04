@@ -507,6 +507,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     modelDiffs,
     writePatch,
     ...(options.diffAuditFile === undefined ? {} : { auditDiff }),
+    // 计划里的“打开/检查页面”步骤需要真实导航端口；缺省时该步骤显式失败
+    ...(options.previewToolPort === undefined ? {} : { preview: options.previewToolPort }),
   });
   // 延迟绑定：model-host 构造时回合端口还不存在，这里补上断流落库通路
   turnsRef.current = turns;
@@ -584,6 +586,9 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       taskId: turnId,
       sessionId,
       now,
+      // 回合内浏览器工具与 IPC preview.* 共用同一份预览端口：
+      // 注入后 browser.navigate/screenshot/console 才真正注册进本回合 ToolBus。
+      ...(options.previewToolPort === undefined ? {} : { preview: options.previewToolPort }),
       ...(marketPortRef === undefined ? {} : { market: marketPortRef }),
     });
   };

@@ -110,6 +110,23 @@ export const TOOL_PARAMETER_SCHEMAS: Readonly<Record<string, Record<string, unkn
     },
     ['packageId', 'commandId'],
   ),
+  // 浏览器工具：参数与 browser.ts 的 execute 实际读取项一致。
+  // 地址合法性仍由宿主 preview-policy 判定，这里只声明形状。
+  'browser.navigate': objectSchema(
+    {
+      url: stringProp(
+        '要打开的 http/https 地址；file:/data:/javascript: 与本地绝对路径会被宿主拒绝',
+      ),
+    },
+    ['url'],
+  ),
+  'browser.screenshot': objectSchema({}, []),
+  'browser.console': objectSchema(
+    {
+      limit: { type: 'number', description: '最多返回的控制台条目数；宿主会再次收敛上限' },
+    },
+    [],
+  ),
 };
 
 /**
