@@ -52,7 +52,9 @@ export interface DiffCardHandlers {
   readonly onApply?: (() => Promise<GatewayResult<null>>) | undefined;
   readonly onRevert?: (() => Promise<GatewayResult<null>>) | undefined;
   /** 逐 hunk 表态：只在卡片拿得到真实 hunkId 时可用 */
-  readonly onHunkDecision?: ((hunkId: string, decision: Exclude<HunkDecision, 'pending'>) => void) | undefined;
+  readonly onHunkDecision?:
+    | ((hunkId: string, decision: Exclude<HunkDecision, 'pending'>) => void)
+    | undefined;
 }
 
 export interface DiffCardView {
@@ -92,10 +94,7 @@ function lineOf(item: DiffHunk['lines'][number]): HTMLElement {
 }
 
 /** 单个 hunk：头行 + 接受/拒绝按钮 + 行内容；拒绝后保留内容但标注状态 */
-function hunkBlock(
-  hunk: DiffHunk,
-  onDecision: DiffCardHandlers['onHunkDecision'],
-): HTMLElement {
+function hunkBlock(hunk: DiffHunk, onDecision: DiffCardHandlers['onHunkDecision']): HTMLElement {
   const wrap = el('div', {
     className: `pc-diff__hunk${hunk.decision === 'rejected' ? ' pc-diff__hunk--rejected' : ''}`,
   });
@@ -302,7 +301,8 @@ export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
     const apply = handlers.onApply;
     const revert = handlers.onRevert;
     const rejected = files.reduce(
-      (count, item) => count + (item.hunks ?? []).filter((hunk) => hunk.decision === 'rejected').length,
+      (count, item) =>
+        count + (item.hunks ?? []).filter((hunk) => hunk.decision === 'rejected').length,
       0,
     );
     // 没有真实 ID 时绝不显示按钮，只保留只读说明
@@ -362,7 +362,7 @@ export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
     element,
     update(task) {
       current = task;
-      if (selected >= (task.diff?.files.length ?? (task.diffPreview?.length ?? 1))) selected = 0;
+      if (selected >= (task.diff?.files.length ?? task.diffPreview?.length ?? 1)) selected = 0;
       if (status !== 'applying' && status !== 'reverting' && status !== 'failed') {
         status = initialDiffStatus(task);
       }

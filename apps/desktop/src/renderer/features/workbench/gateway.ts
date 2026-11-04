@@ -310,7 +310,8 @@ function previewHunks(value: unknown): readonly DiffHunk[] | null | undefined {
     const header = record['header'];
     const decision = record['decision'];
     const lines = record['lines'];
-    if (typeof hunkId !== 'string' || hunkId.length === 0 || typeof header !== 'string') return null;
+    if (typeof hunkId !== 'string' || hunkId.length === 0 || typeof header !== 'string')
+      return null;
     if (decision !== 'pending' && decision !== 'accepted' && decision !== 'rejected') return null;
     if (!Array.isArray(lines)) return null;
     const parsed: DiffLine[] = [];
