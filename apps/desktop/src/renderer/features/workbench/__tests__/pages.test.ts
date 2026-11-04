@@ -15,6 +15,7 @@ import {
   createSettingsView,
   type SettingsForm,
 } from '../views/settings-view.js';
+import { createAccountView } from '../views/account-view.js';
 import { createPalette } from '../views/palette.js';
 import { createWorkbenchPage, createPanelPage } from '../views/pages.js';
 import { createTaskPanel } from '../views/task-panel-view.js';
@@ -170,19 +171,28 @@ describe('TerminalView', () => {
 describe('SettingsView', () => {
   beforeEach(() => document.body.replaceChildren());
 
-  it('保存模型设置后回显密钥引用并清空输入', async () => {
+  const baseHandlers = {
+    onPreferences: vi.fn(),
+    onProbe: vi.fn(async () => ({ ok: true as const, message: '已连通' })),
+    capabilities: () => ({ available: true, pluginsInstalled: 2, skillsInstalled: 1 }),
+    onOpenMarket: vi.fn(),
+    onRequestAccess: vi.fn(),
+  };
+
+  it('仅开发构建渲染 apiKey 输入，保存后回显 keyRef 并清空', async () => {
     const onSave = vi.fn(async (form: SettingsForm) => {
       expect(form.apiKey).toBe('sk-test');
       return { ok: true as const, value: { keyRef: 'key-k2-001' } };
     });
     const view = createSettingsView(
-      { onSave, onPreferences: vi.fn() },
+      { ...baseHandlers, onSave, devBuild: true },
       DEFAULT_SETTINGS_FORM,
       DEFAULT_PREFERENCES,
     );
     document.body.append(view.element);
 
     const apiKey = view.element.querySelector<HTMLInputElement>('#pc-apiKey');
+    expect(apiKey).not.toBeNull();
     if (apiKey !== null) apiKey.value = 'sk-test';
     view.element.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
     await Promise.resolve();
@@ -196,19 +206,41 @@ describe('SettingsView', () => {
     expect(view.element.querySelector('.pc-settings__keyref')?.textContent).toContain('key-k2-001');
   });
 
-  it('插件开关与动效偏好立即回传并写入本机偏好', () => {
-    const onPreferences = vi.fn();
+  it('生产构建不出现 apiKey 输入', () => {
     const view = createSettingsView(
-      { onSave: vi.fn(), onPreferences },
+      { ...baseHandlers, onSave: vi.fn() },
+      DEFAULT_SETTINGS_FORM,
+      DEFAULT_PREFERENCES,
+    );
+    document.body.append(view.element);
+    expect(view.element.querySelector('#pc-apiKey')).toBeNull();
+  });
+
+  it('插件与 Skills 只展示安装状态，假开关已移除', () => {
+    const view = createSettingsView(
+      { ...baseHandlers, onSave: vi.fn() },
       DEFAULT_SETTINGS_FORM,
       DEFAULT_PREFERENCES,
     );
     document.body.append(view.element);
 
-    view.element.querySelector<HTMLInputElement>('#pc-plugins')?.click();
-    expect(onPreferences).toHaveBeenLastCalledWith(
-      expect.objectContaining({ plugins: false, skills: true, theme: 'light', motion: 'full' }),
+    expect(view.element.querySelector('#pc-plugins')).toBeNull();
+    expect(view.element.querySelector('#pc-skills')).toBeNull();
+    expect(view.element.querySelector('#pc-plugin-status')?.textContent).toContain('2');
+    expect(view.element.querySelector('#pc-skills-status')?.textContent).toContain('1');
+
+    view.element.querySelector<HTMLButtonElement>('#pc-open-market')?.click();
+    expect(baseHandlers.onOpenMarket).toHaveBeenCalledTimes(1);
+  });
+
+  it('动效偏好仍立即回传', () => {
+    const onPreferences = vi.fn();
+    const view = createSettingsView(
+      { ...baseHandlers, onSave: vi.fn(), onPreferences },
+      DEFAULT_SETTINGS_FORM,
+      DEFAULT_PREFERENCES,
     );
+    document.body.append(view.element);
 
     const motion = view.element.querySelector<HTMLSelectElement>('#pc-motion');
     if (motion !== null) {
@@ -216,6 +248,50 @@ describe('SettingsView', () => {
       motion.dispatchEvent(new Event('change'));
     }
     expect(onPreferences).toHaveBeenLastCalledWith(expect.objectContaining({ motion: 'reduced' }));
+  });
+});
+
+describe('AccountView', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  it('只读展示许可与被拒原因，页面没有写入控件', async () => {
+    const load = vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        userId: 'u-1',
+        name: '张三',
+        title: '工程师',
+        orgId: 'org-1',
+        orgName: '示例组织',
+        orgStatus: 'active' as const,
+        deptId: 'dept-7',
+        deptName: '安全合规部',
+        deptPath: '示例组织/安全合规部',
+        roles: ['employee'],
+        licenses: [
+          {
+            resourceType: 'model',
+            resourceId: 'endpoint-a',
+            label: '端点 A',
+            effect: 'deny' as const,
+            reason: '部门未申请该许可',
+          },
+        ],
+        loginAt: '2026-04-01T00:00:00.000Z',
+      },
+    }));
+    const view = createAccountView({ load, onLogout: vi.fn(), onLoggedOut: vi.fn() });
+    document.body.append(view.element);
+    view.update({});
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(view.element.textContent).toContain('示例组织');
+    expect(view.element.textContent).toContain('部门未申请该许可');
+    expect(view.element.querySelector('input, textarea, select')).toBeNull();
+    expect(view.element.querySelectorAll('button')).toHaveLength(1);
   });
 });
 

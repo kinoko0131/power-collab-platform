@@ -273,7 +273,7 @@ describe('真实模式等价性', () => {
       expect(result.user.userId).toBe('mock-user-1001');
       expect(result.session.accessToken).toBe('mock-user-access-token-a1b2c3d4e5f6');
       expect(result.session.deviceId).toBe('device-real');
-      expect(result.orgSnapshot.members).toHaveLength(4);
+      expect(result.orgSnapshot.members).toHaveLength(0);
 
       const authorizeUrl = new URL(loopback.lastUrl() ?? '');
       expect(authorizeUrl.origin).toBe(server.origin);

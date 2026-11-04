@@ -159,18 +159,7 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
     case settingsGet.name:
       return { traceId: VALID_TRACE_ID };
     case settingsSet.name:
-      return {
-        traceId: VALID_TRACE_ID,
-        input: {
-          endpointId: 'ep-1',
-          label: '默认端点',
-          provider: 'deepseek',
-          baseUrl: 'https://api.deepseek.com',
-          model: 'deepseek-chat',
-          contextWindowLimit: 64000,
-          enabled: true,
-        },
-      };
+      return { traceId: VALID_TRACE_ID, input: { endpointId: 'ep-1' } };
     case modelChat.name:
       return {
         traceId: VALID_TRACE_ID,
@@ -185,10 +174,11 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 44 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+  it('登记 45 条通道，名称、版本、超时、权限与错误码全部合法', () => {
     // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
-    // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）= 44
-    expect(IPC_CHANNELS).toHaveLength(44);
+    // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）
+    // + 1（v1-userface account.get 只读账户）= 45
+    expect(IPC_CHANNELS).toHaveLength(45);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -327,13 +317,14 @@ describe('统一结果信封', () => {
 });
 
 describe('错误码注册表', () => {
-  it('基线 131 个码，其中市场域 11 个（spec/47 §6.4 已实现子集）', () => {
+  it('基线 132 个码，其中市场域 11 个（spec/47 §6.4 已实现子集）', () => {
     // 120（HEAD 基线：ASTER 103 + AUTH 13 + ORG 4）+ 11 个 ASTER-MKT-*
-    // （M1 的 9 个 + v0.13 的 SKILL-LOAD-FAILED / SKILL-NOT-EXECUTABLE）= 131
-    expect(ERROR_CODES).toHaveLength(131);
+    // （M1 的 9 个 + v0.13 的 SKILL-LOAD-FAILED / SKILL-NOT-EXECUTABLE）
+    // + 1 个 ASTER-ACCOUNT-UNCONFIGURED = 132
+    expect(ERROR_CODES).toHaveLength(132);
     expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-MKT-'))).toHaveLength(11);
     // 元数据与码必须一一对应，零缺口
-    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(131);
+    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(132);
   });
 
   it('每个错误码都有中文文案、恢复动作与布尔可重试标记', () => {
@@ -541,7 +532,7 @@ describe('K1 渲染面事件（M→R 推送）', () => {
     expect(AgentPushEventSchema.safeParse({ ...base, seq: 0 }).success).toBe(false);
   });
 
-  it('settings.set 接受偏好补丁，并拒绝既无偏好又无完整端点的空写入', () => {
+  it('settings.set 只接受偏好与端点选择，拒绝运维字段与空写入', () => {
     const base = { traceId: VALID_TRACE_ID };
     expect(
       settingsSet.request.safeParse({ ...base, input: { preferences: { theme: 'dark' } } }).success,
@@ -558,6 +549,25 @@ describe('K1 渲染面事件（M→R 推送）', () => {
       }).success,
     ).toBe(true);
     expect(settingsSet.request.safeParse({ ...base, input: {} }).success).toBe(false);
+    // 运维参数属于部署/服务端，用户侧一律拒绝
+    for (const key of ['baseUrl', 'provider', 'model', 'contextWindowLimit']) {
+      expect(
+        settingsSet.request.safeParse({
+          ...base,
+          input: { endpointId: 'ep-1', [key]: key === 'baseUrl' ? 'https://x.test' : 1 },
+        }).success,
+      ).toBe(false);
+    }
+    // 密钥必须绑定端点；偏好里的未知字段同样拒绝
+    expect(settingsSet.request.safeParse({ ...base, input: { apiKey: 'sk-test' } }).success).toBe(
+      false,
+    );
+    expect(
+      settingsSet.request.safeParse({
+        ...base,
+        input: { preferences: { theme: 'dark', baseUrl: 'https://x.test' } },
+      }).success,
+    ).toBe(false);
   });
 });
 

@@ -192,8 +192,10 @@ describe('AuthService 正常登录', () => {
     expect(result.session.orgId).toBe('synthetic-org-100');
     expect(result.session.deptPath).toBe('合成测试组织/安全合规部');
     expect(result.session.roles).toEqual([]);
-    expect(result.orgSnapshot.departments).toHaveLength(4);
-    expect(result.orgSnapshot.members).toHaveLength(4);
+    // 桌面端只保留所属部门路径，部门树与成员名单不入登录结果
+    expect(result.orgSnapshot.departments).toHaveLength(1);
+    expect(result.orgSnapshot.departments[0]?.path).toBe('合成测试组织/安全合规部');
+    expect(result.orgSnapshot.members).toHaveLength(0);
     expect(harness.sessions.currentSession()?.accessToken).toBe(result.tokens.accessToken);
     expect((await harness.secrets.list()).ok).toBe(true);
     expect(harness.events.map((event) => event.event)).toEqual([

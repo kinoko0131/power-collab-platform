@@ -350,21 +350,13 @@ describe('K1 装配态通道：明确不可用码而非 UNIMPLEMENTED', () => {
   it('settings.get/set 未注入 K3 端口时 fail-closed', async () => {
     expectFailure(await harness.api.settings.get(), 'ASTER-SETTINGS-UNAVAILABLE');
 
-    const baseInput = {
-      endpointId: 'ep-1',
-      label: '默认端点',
-      provider: 'deepseek' as const,
-      baseUrl: 'https://api.deepseek.com',
-      model: 'deepseek-chat',
-      contextWindowLimit: 64000,
-      enabled: true,
-    };
+    // 写面收窄后用户侧只能提交端点选择；运维字段连请求校验都过不去
     expectFailure(
-      await harness.api.settings.set({ input: baseInput }),
+      await harness.api.settings.set({ input: { endpointId: 'ep-1' } }),
       'ASTER-SETTINGS-UNAVAILABLE',
     );
     expectFailure(
-      await harness.api.settings.set({ input: { ...baseInput, apiKey: 'sk-plain' } }),
+      await harness.api.settings.set({ input: { endpointId: 'ep-1', apiKey: 'sk-plain' } }),
       'ASTER-SECRET-UNAVAILABLE',
     );
   });
@@ -379,12 +371,14 @@ describe('K1 装配态通道：明确不可用码而非 UNIMPLEMENTED', () => {
           displayName: 'DeepSeek Chat',
           provider: 'deepseek',
           isDefault: true,
+          model: 'deepseek-chat',
         },
         {
           id: 'deepseek-reasoner',
           displayName: 'DeepSeek Reasoner',
           provider: 'deepseek',
           isDefault: false,
+          model: 'deepseek-reasoner',
         },
       ]);
     }

@@ -20,13 +20,18 @@ import { createSettingsBridge } from './host/settings-bridge.js';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
 import { createLogger } from './lifecycle/logger.js';
+import { createAccountHost } from './ipc/account-host.js';
 import { assembleAuth } from './ipc/auth-host.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
 import { createRevokeRetryHook } from './services/auth/index.js';
 import type { RevokeRetryHook } from './services/auth/index.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
-import { createApiKeySettings, type ApiKeySettings } from './services/settings/api-key-settings.js';
+import {
+  createApiKeySettings,
+  migrateLegacySettings,
+  type ApiKeySettings,
+} from './services/settings/api-key-settings.js';
 import { createElectronSafeStorageBackend } from './services/settings/electron-safe-storage.js';
 import { createSecretStore } from './services/settings/secret-store.js';
 import {
@@ -212,6 +217,15 @@ async function start(): Promise<void> {
   // K3 设置宿主接线：端点记录 + 应用偏好落盘，apiKey 只进 safeStorage（绝不写明文）
   const settingsDir = path.join(userData, 'settings');
   const secretBackend = createElectronSafeStorageBackend();
+  const modelProfile = resolveModelProfile(app.isPackaged);
+  // 一次性迁移：旧混合结构里的选择/keyRef 搬到 app-preferences.json，端点字段留在授权清单。
+  // 失败不阻塞启动（设置损坏仍由 settings.get 暴露 ASTER-SETTINGS-STORE）
+  await migrateLegacySettings({
+    dir: settingsDir,
+    log: (line) => logger.info(line),
+  }).catch((error: unknown) => {
+    logger.warn('settings.legacy_migration_failed', { error: String(error) });
+  });
   const apiKeySettings: ApiKeySettings = createApiKeySettings({
     dir: settingsDir,
     secrets: createSecretStore({
@@ -222,6 +236,8 @@ async function start(): Promise<void> {
     clock: { now: Date.now },
     // 仅作记录来源的元数据；后端不可用时 SecretStore 自身 fail-closed，不存在明文降级
     secretStorageMode: safeStorage.isEncryptionAvailable() ? 'system-keychain' : 'encrypted-file',
+    // 生产构建不出现 apiKey 写入路径
+    allowApiKey: modelProfile === 'dev',
   });
   const settingsBridge = createSettingsBridge(apiKeySettings);
   // 预热快照，使同步的 model.list() 启动即可用（失败不阻塞启动，由 settings.get 暴露错误）
@@ -272,7 +288,7 @@ async function start(): Promise<void> {
     model: {
       settings: settingsBridge.model,
       // M1：打包态 fail-closed，只允许内网/白名单私有端点；开发态放行官方云端
-      profile: resolveModelProfile(app.isPackaged),
+      profile: modelProfile,
       emit: (input) => {
         events.publish(input);
       },
@@ -363,6 +379,13 @@ async function start(): Promise<void> {
       // 宿主适配器并入 K3 身份端口与 K8 更新端口：缺省对应通道保持 UNIMPLEMENTED
       host: {
         ...host,
+        // 账户页只读：复用身份会话 token 调后台 /me，桌面端不提供写通道
+        account: {
+          get: createAccountHost({
+            adminBaseUrl,
+            currentSession: () => authRuntime?.sessions.currentSession() ?? null,
+          }),
+        },
         ...(authRuntime === undefined ? {} : { auth: authRuntime.host }),
         ...(updater === null
           ? {}

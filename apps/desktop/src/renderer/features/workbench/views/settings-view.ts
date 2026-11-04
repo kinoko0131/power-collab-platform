@@ -1,7 +1,6 @@
 /**
- * PG-SETTINGS：模型接入（DeepSeek / 私有化端点）、插件与 Skills 开关、主题与动效。
- * 模型字段走既有 settings.get/save 通道；插件宿主管道尚未由 K1 提供，
- * 开关只保存本机偏好并在界面明确标注，不伪装成已生效。
+ * PG-SETTINGS：模型端点（只读展示已授权项）、插件与 Skills 状态、主题与动效。
+ * 用户只「使用」已授权端点；配置由服务端/部署下发，桌面端不提供自由填写。
  *
  * 作者：Sam（@sam）
  */
@@ -9,17 +8,39 @@ import { t } from '../i18n.js';
 import type { GatewayResult } from '../types.js';
 import { button, el, icon } from './primitives.js';
 
+/** 已授权端点：来自部署预置清单，桌面端只读展示与选择（地址不下发） */
+export interface SettingsEndpoint {
+  readonly endpointId: string;
+  readonly label: string;
+  readonly provider: 'deepseek' | 'openai-compatible';
+  readonly model: string;
+  /** 能力值：未声明时为 null，界面显示“未探测” */
+  readonly contextWindowLimit: number | null;
+  readonly keyRef: string | null;
+}
+
 export interface SettingsForm {
   endpointId: string;
   label: string;
   provider: 'deepseek' | 'openai-compatible';
-  baseUrl: string;
   model: string;
   apiKey: string;
-  contextWindowLimit: number;
-  maxOutputTokens: number;
-  enabled: boolean;
+  contextWindowLimit: number | null;
   keyRef: string | null;
+  /** 部署下发的授权端点清单；空数组表示尚未授权 */
+  endpoints: readonly SettingsEndpoint[];
+}
+
+/** 能力状态：只读展示，数据来自真实市场通道 */
+export interface CapabilityStatus {
+  readonly available: boolean;
+  readonly pluginsInstalled: number;
+  readonly skillsInstalled: number;
+}
+
+export interface ProbeResult {
+  readonly ok: boolean;
+  readonly message: string;
 }
 
 export interface UiPreferences {
@@ -36,6 +57,16 @@ export interface SettingsSaveValue {
 export interface SettingsViewHandlers {
   readonly onSave: (form: SettingsForm) => Promise<GatewayResult<SettingsSaveValue>>;
   readonly onPreferences: (preferences: UiPreferences) => void;
+  /** 真实连通性探测：会向所选端点发起一次最小模型请求 */
+  readonly onProbe: (endpointId: string) => Promise<ProbeResult>;
+  /** 能力状态只读快照；市场通道不可用时 available=false */
+  readonly capabilities: () => CapabilityStatus;
+  /** 「去市场」入口 */
+  readonly onOpenMarket: () => void;
+  /** 「申请接入」入口：不在桌面端写入，只提示联系管理员 */
+  readonly onRequestAccess: () => void;
+  /** 仅开发构建允许填写 apiKey；生产构建不渲染该输入 */
+  readonly devBuild?: boolean;
   /** 「检查更新」入口：返回要展示的结果文案（空串表示有更新、交给浮层）；能力缺失时不渲染该卡片 */
   readonly onCheckUpdate?: () => Promise<string | null>;
 }
@@ -43,23 +74,23 @@ export interface SettingsViewHandlers {
 export interface SettingsView {
   readonly element: HTMLElement;
   update(state: { readonly toast: string | null; readonly error: string | null }): void;
+  /** 市场状态变化后重取能力快照，避免展示过期的安装数 */
+  refreshCapabilities(): void;
 }
 
 /**
- * 默认表单必须与主进程内置预设一致（endpointId/baseUrl/model），
- * 避免 UI 出现空白 baseUrl，也避免同一端点长出两条记录。
+ * 默认表单必须与主进程内置授权端点一致（endpointId/model），
+ * 避免 UI 出现空白模型名。
  */
 export const DEFAULT_SETTINGS_FORM: SettingsForm = {
   endpointId: 'deepseek',
   label: 'DeepSeek Chat',
   provider: 'deepseek',
-  baseUrl: 'https://api.deepseek.com',
   model: 'deepseek-chat',
   apiKey: '',
-  contextWindowLimit: 65_536,
-  maxOutputTokens: 8_192,
-  enabled: true,
+  contextWindowLimit: null,
   keyRef: null,
+  endpoints: [],
 };
 
 export const DEFAULT_PREFERENCES: UiPreferences = {
@@ -89,96 +120,100 @@ export function createSettingsView(
     attrs: { id: 'pc-settings-form', novalidate: 'true' },
   });
   const status = el('div', { className: 'pc-settings__status', attrs: { role: 'status' } });
-  // S-02：模型分区不再挂说明文案
   const modelCard = card(t('settings.model'), '');
-  const fields = el('div', { className: 'pc-fieldgrid' });
 
   const state = { form: { ...initialForm }, preferences: { ...initialPreferences }, saving: false };
 
-  const provider = select(
-    'provider',
-    t('settings.provider'),
-    [
-      ['deepseek', 'DeepSeek'],
-      ['openai-compatible', 'OpenAI 兼容 / 私有化'],
-    ],
-    state.form.provider,
-  );
-  const endpoint = textField(
-    'endpointId',
-    t('settings.endpoint'),
-    state.form.endpointId,
-    'deepseek',
-  );
-  const label = textField('label', '名称', state.form.label, 'DeepSeek Chat');
-  const baseUrl = textField(
-    'baseUrl',
-    t('settings.baseurl'),
-    state.form.baseUrl,
-    'https://api.deepseek.com',
-  );
-  // M1：baseUrl 不允许自由填写（防止数据外流），只读展示部署注入值或开发态云端默认值
-  baseUrl.input.readOnly = true;
-  baseUrl.input.setAttribute('aria-describedby', 'pc-baseurl-hint');
-  // S-03：策略说明收进字段右侧 info 图标的 tooltip，读屏仍可访问
-  const baseUrlHint = el('span', {
-    className: 'pc-field__info',
-    text: 'ⓘ',
-    attrs: {
-      id: 'pc-baseurl-hint',
-      title: t('settings.baseurlLocked'),
-      'aria-label': t('settings.baseurlLocked'),
-      role: 'note',
-    },
+  // 已授权端点：只读列表 + 单选；用户不能在桌面端新建或改端点地址
+  const endpointList = el('div', {
+    className: 'pc-field pc-endpointlist',
+    attrs: { role: 'radiogroup', 'aria-label': t('settings.endpoints') },
   });
-  baseUrl.wrap.appendChild(baseUrlHint);
-  const model = textField('model', t('settings.modelname'), state.form.model, 'deepseek-chat');
-  // 内置两个官方模型作为建议项：既便于选择，也允许自定义端点手填模型名
-  const modelOptions = el('datalist', { attrs: { id: 'pc-model-options' } });
-  for (const id of ['deepseek-chat', 'deepseek-reasoner']) {
-    modelOptions.appendChild(el('option', { attrs: { value: id } }));
+  const endpointEmpty = el('p', {
+    className: 'pc-settings__local',
+    text: t('settings.endpoints.empty'),
+  });
+  endpointEmpty.hidden = state.form.endpoints.length > 0;
+  endpointList.hidden = state.form.endpoints.length === 0;
+  for (const endpoint of state.form.endpoints) {
+    const id = `pc-endpoint-${endpoint.endpointId}`;
+    const row = el('label', { className: 'pc-radio', attrs: { for: id } });
+    const input = el('input', {
+      attrs: { id, type: 'radio', name: 'endpoint', value: endpoint.endpointId },
+    });
+    input.checked = endpoint.endpointId === state.form.endpointId;
+    input.addEventListener('change', () => {
+      selectEndpoint(endpoint);
+    });
+    row.append(input, el('span', { text: `${endpoint.label} · ${endpoint.model}` }));
+    endpointList.appendChild(row);
   }
-  model.input.setAttribute('list', 'pc-model-options');
-  const apiKey = textField(
-    'apiKey',
-    t('settings.apikey'),
-    '',
-    t('settings.apikey.placeholder'),
-    'password',
-  );
-  const ctx = numberField('contextWindowLimit', t('settings.ctx'), state.form.contextWindowLimit);
-  const enabled = checkbox('enabled', t('settings.enabled'), state.form.enabled);
-  // S-01：密钥存储事实放在密钥字段下，替代原页头说明
-  const apiKeyHint = el('small', {
-    className: 'pc-settings-hint',
-    text: t('settings.apikey.hint'),
-  });
-  apiKey.wrap.appendChild(apiKeyHint);
-  fields.append(
-    provider.wrap,
-    endpoint.wrap,
-    label.wrap,
-    baseUrl.wrap,
-    model.wrap,
-    modelOptions,
-    apiKey.wrap,
-    ctx.wrap,
-    enabled.wrap,
+
+  const summary = el('div', { className: 'pc-fieldgrid' });
+  const modelName = readonlyRow(t('settings.modelname'), state.form.model);
+  const ctx = readonlyRow(
+    t('settings.ctx'),
+    state.form.contextWindowLimit === null
+      ? t('settings.ctx.unknown')
+      : String(state.form.contextWindowLimit),
   );
   const keyRef = el('p', { className: 'pc-settings__keyref' });
-  modelCard.body.append(fields, keyRef);
+  // 地址属于运维参数，界面不再展示
+  summary.append(modelName.wrap, ctx.wrap);
+
+  // 连通状态来自真实探测：初始未检测，不做任何假装
+  const probeStatus = el('p', { className: 'pc-settings__local', text: t('settings.probe.idle') });
+  const probe = button(t('settings.probe'), { variant: 'secondary' });
+  probe.addEventListener('click', () => {
+    void runProbe();
+  });
+  const requestAccess = button(t('settings.requestAccess'), { variant: 'secondary' });
+  requestAccess.addEventListener('click', () => handlers.onRequestAccess());
+
+  // apiKey 只在开发构建出现，并明确标注；生产构建不渲染该输入
+  let apiKeyField: Field | null = null;
+  if (handlers.devBuild === true) {
+    apiKeyField = textField(
+      'apiKey',
+      t('settings.apikey'),
+      '',
+      t('settings.apikey.placeholder'),
+      'password',
+    );
+    const hint = el('small', { className: 'pc-settings-hint', text: t('settings.apikey.hint') });
+    apiKeyField.wrap.appendChild(hint);
+  }
+
+  modelCard.body.append(
+    endpointList,
+    endpointEmpty,
+    summary,
+    keyRef,
+    probe,
+    probeStatus,
+    requestAccess,
+  );
+  if (apiKeyField !== null) modelCard.body.appendChild(apiKeyField.wrap);
   const modelSubmit = button(t('settings.save'), { variant: 'primary' });
   modelSubmit.addEventListener('click', () => {
     form.requestSubmit();
   });
   modelCard.element.appendChild(modelSubmit);
 
-  // S-04：能力分区不再挂说明文案
+  // 能力状态：只读观察真实市场数据，不再提供任何「看起来能开关」的控件
   const capabilityCard = card(t('settings.capabilities'), '');
-  // S-05 / S-06：开关行只留标题，能力范围不再逐条描述
-  const pluginToggle = switchRow('plugins', t('settings.plugin'), state.preferences.plugins);
-  const skillsToggle = switchRow('skills', t('settings.skills'), state.preferences.skills);
-  capabilityCard.body.append(pluginToggle.wrap, skillsToggle.wrap);
+  const pluginStatus = el('p', {
+    className: 'pc-settings__local',
+    attrs: { id: 'pc-plugin-status' },
+  });
+  const skillsStatus = el('p', {
+    className: 'pc-settings__local',
+    attrs: { id: 'pc-skills-status' },
+  });
+  const openMarket = button(t('settings.goMarket'), { variant: 'secondary' });
+  openMarket.id = 'pc-open-market';
+  openMarket.addEventListener('click', () => handlers.onOpenMarket());
+  capabilityCard.body.append(pluginStatus, skillsStatus, openMarket);
 
   const appearanceCard = card(t('settings.appearance'), '');
   const theme = radioRow(
@@ -234,26 +269,84 @@ export function createSettingsView(
   form.appendChild(status);
   element.append(header, form);
   keyRef.hidden = state.form.keyRef === null;
+  renderKeyRef();
+  refreshCapabilities();
+
+  function selectedEndpoint(): SettingsEndpoint | null {
+    return state.form.endpoints.find((item) => item.endpointId === state.form.endpointId) ?? null;
+  }
+
+  /** 选择端点只更新本地表单镜像，保存时才写回设置记录 */
+  function selectEndpoint(endpoint: SettingsEndpoint): void {
+    state.form = {
+      ...state.form,
+      endpointId: endpoint.endpointId,
+      label: endpoint.label,
+      provider: endpoint.provider,
+      model: endpoint.model,
+      contextWindowLimit: endpoint.contextWindowLimit,
+      keyRef: endpoint.keyRef,
+    };
+    modelName.value.textContent = endpoint.model;
+    ctx.value.textContent =
+      endpoint.contextWindowLimit === null
+        ? t('settings.ctx.unknown')
+        : String(endpoint.contextWindowLimit);
+    renderKeyRef();
+    probeStatus.textContent = t('settings.probe.idle');
+  }
+
+  function renderKeyRef(): void {
+    keyRef.textContent =
+      state.form.keyRef === null ? '' : t('settings.keyref', { ref: state.form.keyRef });
+    keyRef.hidden = state.form.keyRef === null;
+  }
+
+  async function runProbe(): Promise<void> {
+    const endpoint = selectedEndpoint();
+    if (endpoint === null) {
+      probeStatus.textContent = t('settings.probe.noEndpoint');
+      return;
+    }
+    probe.disabled = true;
+    probeStatus.textContent = t('settings.probe.running');
+    try {
+      const result = await handlers.onProbe(endpoint.endpointId);
+      probeStatus.textContent = result.ok
+        ? t('settings.probe.ok')
+        : t('settings.probe.fail', { message: result.message });
+    } catch (error) {
+      probeStatus.textContent = t('settings.probe.fail', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      probe.disabled = false;
+    }
+  }
+
+  /** 能力状态来自真实市场通道；不可用时照实说明，不显示假状态 */
+  function refreshCapabilities(): void {
+    const caps = handlers.capabilities();
+    if (!caps.available) {
+      pluginStatus.textContent = t('settings.capabilities.unavailable');
+      skillsStatus.textContent = '';
+      return;
+    }
+    pluginStatus.textContent = t('settings.plugins.status', { count: caps.pluginsInstalled });
+    skillsStatus.textContent = t('settings.skills.status', { count: caps.skillsInstalled });
+  }
 
   function readForm(): SettingsForm {
     return {
-      endpointId: endpoint.input.value.trim(),
-      label: label.input.value.trim(),
-      provider: provider.input.value === 'openai-compatible' ? 'openai-compatible' : 'deepseek',
-      baseUrl: baseUrl.input.value.trim(),
-      model: model.input.value.trim(),
-      apiKey: apiKey.input.value,
-      contextWindowLimit: Number(ctx.input.value),
-      maxOutputTokens: state.form.maxOutputTokens,
-      enabled: enabled.input.checked,
-      keyRef: state.form.keyRef,
+      ...state.form,
+      apiKey: apiKeyField?.input.value ?? '',
+      endpoints: state.form.endpoints,
     };
   }
 
   function syncPreferences(): void {
     const next: UiPreferences = {
-      plugins: pluginToggle.input.checked,
-      skills: skillsToggle.input.checked,
+      ...state.preferences,
       theme: theme.inputs[0]?.checked === true ? 'light' : 'dark',
       motion: motion.input.value === 'reduced' ? 'reduced' : 'full',
     };
@@ -261,8 +354,6 @@ export function createSettingsView(
     handlers.onPreferences(next);
   }
 
-  pluginToggle.input.addEventListener('change', syncPreferences);
-  skillsToggle.input.addEventListener('change', syncPreferences);
   theme.inputs.forEach((input) => input.addEventListener('change', syncPreferences));
   motion.input.addEventListener('change', syncPreferences);
 
@@ -282,10 +373,8 @@ export function createSettingsView(
         return;
       }
       state.form = { ...current, apiKey: '', keyRef: result.value.keyRef };
-      apiKey.input.value = '';
-      keyRef.textContent =
-        result.value.keyRef === null ? '' : t('settings.keyref', { ref: result.value.keyRef });
-      keyRef.hidden = result.value.keyRef === null;
+      if (apiKeyField !== null) apiKeyField.input.value = '';
+      renderKeyRef();
       status.textContent = t('settings.saved');
       status.className = 'pc-settings__status pc-settings__status--ok';
     });
@@ -302,7 +391,10 @@ export function createSettingsView(
         status.textContent = state2.toast;
         status.className = 'pc-settings__status pc-settings__status--ok';
       }
+      // 进入设置页时刷新只读能力状态
+      refreshCapabilities();
     },
+    refreshCapabilities,
   };
 }
 
@@ -343,10 +435,13 @@ function textField(
   return { wrap, input };
 }
 
-function numberField(id: string, labelText: string, value: number): Field {
-  const field = textField(id, labelText, String(value), '65536', 'number');
-  field.input.min = '1';
-  return field;
+/** 只读字段：用文本而非禁用的输入框，避免被误认为可编辑 */
+function readonlyRow(labelText: string, value: string): { wrap: HTMLElement; value: HTMLElement } {
+  const wrap = el('div', { className: 'pc-field' });
+  const label = el('span', { className: 'pc-field__label', text: labelText });
+  const text = el('p', { className: 'pc-settings__local', text: value });
+  wrap.append(label, text);
+  return { wrap, value: text };
 }
 
 function select(
@@ -368,45 +463,6 @@ function select(
     input.appendChild(option);
   }
   wrap.append(label, input);
-  return { wrap, input };
-}
-
-function checkbox(
-  id: string,
-  labelText: string,
-  checked: boolean,
-): { wrap: HTMLElement; input: HTMLInputElement } {
-  const wrap = el('div', { className: 'pc-field pc-field--check' });
-  const input = el('input', {
-    className: 'pc-checkbox',
-    attrs: { id: `pc-${id}`, type: 'checkbox' },
-  });
-  input.checked = checked;
-  wrap.append(
-    input,
-    el('label', { className: 'pc-field__label', text: labelText, attrs: { for: `pc-${id}` } }),
-  );
-  return { wrap, input };
-}
-
-interface SwitchField {
-  readonly wrap: HTMLElement;
-  readonly input: HTMLInputElement;
-}
-
-function switchRow(id: string, title: string, checked: boolean): SwitchField {
-  const wrap = el('div', { className: 'pc-switchrow' });
-  const text = el('div', {});
-  text.append(el('strong', { text: title }));
-  const input = el('input', {
-    className: 'pc-switch',
-    attrs: { id: `pc-${id}`, type: 'checkbox', role: 'switch' },
-  });
-  input.checked = checked;
-  wrap.append(text, input);
-  wrap.addEventListener('click', (event) => {
-    if (event.target !== input) input.click();
-  });
   return { wrap, input };
 }
 

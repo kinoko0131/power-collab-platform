@@ -19,6 +19,7 @@ import {
   agentUnsubscribeEvents,
 } from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
+import { accountGet } from './account.js';
 import { authLogin, authLoginCancel, authLogout, authMe, authStartupState } from './auth.js';
 import { projectList, sessionCreate, sessionList, sessionLoad, sessionRename } from './product.js';
 import type { AnyIpcChannel } from './channel.js';
@@ -58,6 +59,7 @@ export const IPC_CHANNELS = [
   authMe,
   authLoginCancel,
   authStartupState,
+  accountGet,
   projectList,
   sessionList,
   sessionCreate,

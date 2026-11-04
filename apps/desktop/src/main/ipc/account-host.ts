@@ -1,0 +1,100 @@
+/**
+ * 账户只读数据：向后台 `/me` 发起 Bearer 读取，不做任何写操作。
+ *
+ * 桌面端只持身份网关 access token；后台 `/me` 已支持该 Bearer 形态，
+ * 返回的身份/组织/许可与 Web 后台同源，避免桌面端自己拼装。
+ *
+ * 作者：Sam（@sam）
+ */
+import { createAppError, SessionSchema } from '@aster/contracts';
+import type { Session } from '../services/auth/types.js';
+
+export interface AccountHostOptions {
+  /** 后台地址；未配置时账户页如实报错 */
+  readonly adminBaseUrl: string | undefined;
+  /** 取当前登录会话（含 access token 与部门路径） */
+  readonly currentSession: () => Session | null;
+}
+
+export type AccountGetHost = (
+  request: { readonly traceId: string },
+  signal: AbortSignal,
+) => Promise<import('@aster/contracts').AccountView>;
+
+/** 组合调用方 signal 与超时，任一触发即中止 */
+function timedSignal(signal: AbortSignal, timeoutMs: number): AbortSignal {
+  return AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+}
+
+export function createAccountHost(options: AccountHostOptions): AccountGetHost {
+  return async (request, signal) => {
+    const base = options.adminBaseUrl?.trim();
+    if (base === undefined || base === '') {
+      throw createAppError('ASTER-ACCOUNT-UNCONFIGURED', request.traceId);
+    }
+    const session = options.currentSession();
+    if (session === null) {
+      throw createAppError('AUTH-2006', request.traceId);
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`${base.replace(/\/+$/u, '')}/me`, {
+        headers: { authorization: `Bearer ${session.accessToken}` },
+        signal: timedSignal(signal, 8_000),
+      });
+    } catch (error) {
+      const timeout = error instanceof Error && error.name === 'TimeoutError';
+      throw createAppError(timeout ? 'ASTER-TIMEOUT' : 'ASTER-INTERNAL', request.traceId, {
+        channel: 'aster.v1.account.get',
+      });
+    }
+
+    if (response.status === 401) throw createAppError('AUTH-2006', request.traceId);
+    if (!response.ok) {
+      throw createAppError('ASTER-INTERNAL', request.traceId, {
+        channel: 'aster.v1.account.get',
+        status: response.status,
+      });
+    }
+
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw createAppError('ASTER-INTERNAL', request.traceId, {
+        channel: 'aster.v1.account.get',
+        reason: 'invalid_json',
+      });
+    }
+    const parsed = SessionSchema.safeParse(body);
+    if (!parsed.success) {
+      throw createAppError('ASTER-INTERNAL', request.traceId, {
+        channel: 'aster.v1.account.get',
+        reason: 'invalid_shape',
+      });
+    }
+    const data = parsed.data;
+    return {
+      userId: data.user.userId,
+      name: data.user.name,
+      title: data.user.title,
+      orgId: data.org.orgId,
+      orgName: data.org.name,
+      orgStatus: data.org.status,
+      deptId: data.user.primaryDeptId,
+      deptName: data.user.primaryDeptName,
+      // 部门路径来自身份会话；后台 /me 只保证主部门名
+      deptPath: session.deptPath || data.user.primaryDeptName,
+      roles: [...data.user.roles],
+      licenses: data.licenses.map((item) => ({
+        resourceType: item.resourceType,
+        resourceId: item.resourceId,
+        label: item.label,
+        effect: item.effect,
+        reason: item.reason,
+      })),
+      loginAt: data.loginAt,
+    };
+  };
+}

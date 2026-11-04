@@ -27,6 +27,7 @@ export type IconName =
   | 'template'
   | 'box'
   | 'settings'
+  | 'user'
   | 'grid'
   | 'chat'
   | 'diff'
@@ -64,6 +65,7 @@ const ICON_PATHS: Record<IconName, string> = {
   template: 'M4 4h12v12H4zM4 8h12M8 8v8',
   box: 'M10 3l6 3v8l-6 3-6-3V6zM4 6l6 3 6-3M10 9v8',
   settings: 'M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM10 3v2M10 15v2M3 10h2M15 10h2',
+  user: 'M10 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 17c1.5-3 4-4 6-4s4.5 1 6 4',
   grid: 'M4 4h5v5H4zM11 4h5v5h-5zM4 11h5v5H4zM11 11h5v5h-5z',
   chat: 'M4 5h12v8H10l-3 3v-3H4z',
   diff: 'M5 4h6l4 4v8H5zM7 9h6M7 12h4',

@@ -12,6 +12,7 @@
  */
 import {
   AgentPingResultSchema,
+  accountGet,
   agentApplyDiff,
   agentApprove,
   agentCancel,
@@ -113,6 +114,9 @@ export interface HostServiceAdapters {
     readonly list?: HostCall<z.infer<typeof projectList.request>>;
   };
   /** K3 身份端口：由组合根注入同一个 AuthService 实例，缺省时登录通道 UNIMPLEMENTED */
+  readonly account?: {
+    readonly get?: HostCall<z.infer<typeof accountGet.request>>;
+  };
   readonly auth?: {
     readonly login?: HostCall<z.infer<typeof authLogin.request>>;
     readonly cancelLogin?: HostCall<z.infer<typeof authLoginCancel.request>>;
@@ -396,6 +400,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [appGetVersion.name, handleGetVersion],
     [appHealth.name, handleHealth],
     [agentPing.name, handlePing],
+    [accountGet.name, bind(accountGet, host, (h) => h.account?.get)],
     [authLogin.name, bind(authLogin, host, (h) => h.auth?.login)],
     [authLoginCancel.name, bind(authLoginCancel, host, (h) => h.auth?.cancelLogin)],
     [authLogout.name, bind(authLogout, host, (h) => h.auth?.logout)],

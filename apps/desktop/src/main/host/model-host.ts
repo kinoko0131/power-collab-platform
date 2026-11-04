@@ -188,6 +188,9 @@ function toEndpoint(record: ModelSettingsRecordView): EndpointConfig {
     baseUrl: record.baseUrl,
     model: record.model,
     ...(record.keyRef !== undefined ? { keyRef: record.keyRef } : {}),
+    ...(record.contextWindowLimit !== undefined
+      ? { contextWindowLimit: record.contextWindowLimit }
+      : {}),
     authStyle: 'bearer',
     enabled: record.enabled,
     maxOutputTokens: record.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
@@ -419,6 +422,11 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
           displayName: endpoint.label,
           provider: endpoint.provider === 'deepseek' ? 'deepseek' : 'openai-compatible',
           isDefault: endpoint.id === defaultId,
+          // 只读能力值：来自授权端点清单，用户侧不可写
+          model: endpoint.model,
+          ...(endpoint.contextWindowLimit === undefined
+            ? {}
+            : { contextWindowLimit: endpoint.contextWindowLimit }),
         })),
       };
     },

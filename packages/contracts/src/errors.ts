@@ -47,6 +47,8 @@ const IPC_ERROR_CODES = [
   'ASTER-IPC-UNKNOWN-CHANNEL',
   'ASTER-IPC-DENIED',
   'ASTER-IPC-UNIMPLEMENTED',
+  /** 桌面端未配置 ASTER_ADMIN_BASE_URL，账户只读数据不可用 */
+  'ASTER-ACCOUNT-UNCONFIGURED',
 ] as const;
 
 const AGENT_ERROR_CODES = ['ASTER-AGENT-UNAVAILABLE', 'ASTER-AGENT-SEQ-INVALID'] as const;
@@ -314,6 +316,13 @@ const IPC_ERROR_META = [
   ['ASTER-IPC-UNKNOWN-CHANNEL', 'IPC 通道未注册', false, ['manual_takeover'], true],
   ['ASTER-IPC-DENIED', 'IPC 调用来源不被信任', false, ['manual_takeover'], true],
   ['ASTER-IPC-UNIMPLEMENTED', '通道已登记但对应模块尚未装配', false, ['contact_admin'], true],
+  [
+    'ASTER-ACCOUNT-UNCONFIGURED',
+    '桌面端未配置管理服务地址，无法读取账户信息',
+    false,
+    ['contact_admin'],
+    true,
+  ],
 ] as const satisfies readonly ErrorMetaRow[];
 
 const AGENT_ERROR_META = [

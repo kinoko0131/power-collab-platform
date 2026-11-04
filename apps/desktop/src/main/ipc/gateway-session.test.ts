@@ -601,7 +601,7 @@ describe('登出：调用 POST /auth/logout', () => {
 });
 
 describe('组织同步：消费 GET /org/sync/full', () => {
-  it('正常拉取：部门/成员/许可整体落库', async () => {
+  it('正常拉取：仅落本人所属部门与许可', async () => {
     const gateway = await startFakeGateway();
     const h = await createHarness({ gatewayUrl: gateway.url });
     await login(h.runtime);
@@ -610,8 +610,9 @@ describe('组织同步：消费 GET /org/sync/full', () => {
     expect(call?.authorization).toBe('Bearer gw-access-1');
     const snapshot = await createJsonOrgStore({ dir: path.join(h.dir, 'org') }).load();
     expect(snapshot?.orgVersion).toBe('org-v1');
-    expect(snapshot?.departments.map((item) => item.deptId)).toEqual([1, 7]);
-    expect(snapshot?.members.map((item) => item.userId)).toEqual(['u-1']);
+    // 只落本人所属部门，不落全量部门树与成员名单
+    expect(snapshot?.departments.map((item) => item.deptId)).toEqual([7]);
+    expect(snapshot?.members).toEqual([]);
     expect(snapshot?.licenses).toEqual(['pkg.basic']);
     await gateway.close();
   });
