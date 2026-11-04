@@ -17,5 +17,6 @@
 | `market-content/` | 首批市场内容资产（skill/template）与市场索引 |
 | `incidents/` | 事故复盘与模板 |
 | `规范/` | 仓库治理规范 |
+| `install.md` | 安装与首次运行步骤 |
 | `p0-behavior-contract.md` | P0 行为契约（80 条） |
 | `PROGRESS.md` | 任务进度唯一账本 |
