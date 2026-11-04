@@ -131,12 +131,6 @@ const MESSAGES = {
   // 半截消息只给一行事实提示，不再加二级说明
   'chat.truncated': '回复已中断',
   'chat.cancelled': '已取消',
-  // 变更 / 终端不再独立成页，只在对话流里以卡片出现并可跳右侧面板
-  'chat.diff.card': '已生成变更',
-  'chat.diff.expand': '查看差异',
-  'chat.diff.collapse': '收起差异',
-  'chat.terminal.card': '命令输出',
-  'chat.terminal.open': '打开终端',
 
   'state.W-DRAFT': '草稿',
   'state.W-PLAN': '待批准',
@@ -163,17 +157,13 @@ const MESSAGES = {
   'task.acceptance': '验收',
   // C-03：未生成计划时只留一行等待提示
   'task.no.plan': '等待计划',
-  // 对话伴随面板：任务摘要 / 待办 / 文件与视图切换
+  // 对话伴随面板：任务摘要与待办
   'panel.summary': '任务摘要',
   'panel.todos': '待办',
   'panel.todos.empty': '暂无待办',
   'panel.todos.hint': '复杂任务的进展会显示在这里。',
-  'panel.files': '文件',
   'panel.open': '任务面板',
   'panel.close': '关闭任务面板',
-  'panel.tab.summary': '摘要',
-  'panel.tab.diff': '变更',
-  'panel.tab.terminal': '终端',
   'task.preauth': '本任务授权',
   'task.preauth.revoke': '撤销授权',
   'task.preauth.remaining': '剩余 {time}',
@@ -202,17 +192,6 @@ const MESSAGES = {
   'approval.soft': '剩余不足 {n} 秒，超时将按拒绝处理',
   'approval.remaining': '剩余 {time}',
   'approval.gated.input': '处理审批前不能继续输入',
-
-  // 变更/终端只在对话伴随视图里出现，仅保留实际用到的动作文案
-  'diff.apply': '应用变更',
-  'diff.revert': '回退到回退点',
-  'diff.applied': '已应用',
-  'diff.reverted': '已回退',
-
-  // T-03：取消语义移入按钮 tooltip
-  'terminal.cancelled': '已取消',
-  'terminal.cancel': '取消命令',
-  'terminal.cancel.hint': '取消会请求运行时终止进程。',
 
   'settings.title': '设置',
   // S-01：页头不再重复分区说明；密钥存储事实移到 API Key 字段提示

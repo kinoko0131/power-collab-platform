@@ -1,6 +1,6 @@
 /**
- * 对话主区：消息流 + 计划 + 审批 + 变更/终端卡片 + 悬浮输入器 + 右侧伴随面板。
- * 变更与终端不再独立成页，只在对话流出现入口，详情在伴随面板里看。
+ * 对话主区：消息流 + 计划 + 审批 + 悬浮输入器 + 右侧伴随面板。
+ * 变更与终端没有可达的真实事件，对话流与面板均不提供入口。
  * 作者：Sam（@sam）
  */
 import type { ChatMessage, TaskView, WorkbenchState } from '../types.js';
@@ -11,7 +11,7 @@ import { createComposer, type ComposerView } from './composer.js';
 import { createPlanCard } from './plan-card.js';
 import type { PageHandlers } from './handlers.js';
 import { button, el, formatTime, icon, skeleton, stateBadge } from './primitives.js';
-import { createTaskPanel, diffContent } from './task-panel-view.js';
+import { createTaskPanel } from './task-panel-view.js';
 
 export interface ConversationView {
   readonly element: HTMLElement;
@@ -54,10 +54,8 @@ export function createConversationView(handlers: PageHandlers): ConversationView
   );
   const planSlot = el('div', { className: 'pc-chat__plan' });
   const approvalSlot = el('div', { className: 'pc-chat__approval' });
-  const diffSlot = el('div', { className: 'pc-chat__diff' });
-  const terminalSlot = el('div', { className: 'pc-chat__diff' });
   const errorSlot = el('div', { className: 'pc-chat__error' });
-  scroll.append(thread, empty, planSlot, approvalSlot, diffSlot, terminalSlot, errorSlot);
+  scroll.append(thread, empty, planSlot, approvalSlot, errorSlot);
 
   const composer = createComposer({
     onDraft: handlers.onDraft,
@@ -76,9 +74,6 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     onOpenChange: (open) => {
       panelToggle.hidden = open;
     },
-    onApplyDiff: handlers.onApplyDiff,
-    onRevertDiff: handlers.onRevertDiff,
-    onCancelTerminal: handlers.onCancelTerminal,
   });
   panelToggle.addEventListener('click', () => panel.setOpen(true));
   panel.element.hidden = true;
@@ -106,10 +101,7 @@ export function createConversationView(handlers: PageHandlers): ConversationView
 
   let lastMessageSignature = '';
   let lastBadgeState = '';
-  let lastDiffKey = '';
-  let lastTerminalKey = '';
   let lastApprovalId: string | null = null;
-  let diffExpanded = false;
 
   function update(state: WorkbenchState): void {
     const task = activeTask(state);
@@ -134,10 +126,6 @@ export function createConversationView(handlers: PageHandlers): ConversationView
       thread.replaceChildren();
       lastMessageSignature = '';
       lastApprovalId = null;
-      lastDiffKey = '';
-      lastTerminalKey = '';
-      diffSlot.replaceChildren();
-      terminalSlot.replaceChildren();
       return;
     }
 
@@ -172,9 +160,6 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     } else if (task.messages.at(-1)?.streaming === true) {
       scrollToBottom();
     }
-
-    renderDiffCard(task);
-    renderTerminalCard(task);
   }
 
   function renderThread(task: TaskView, state: WorkbenchState): void {
@@ -241,97 +226,6 @@ export function createConversationView(handlers: PageHandlers): ConversationView
       article.append(el('div', { className: 'pc-msg__truncated', text: t('chat.truncated') }));
     }
     return article;
-  }
-
-  /** 变更卡片：摘要一行 + 展开真实 diff + 跳到右侧面板 */
-  function renderDiffCard(task: TaskView): void {
-    const diff = task.diff;
-    const key =
-      diff === null
-        ? ''
-        : `${diff.diffId}|${String(task.diffAppliedAt)}|${String(task.diffRevertedAt)}`;
-    if (key === lastDiffKey) return;
-    lastDiffKey = key;
-    diffSlot.replaceChildren();
-    diffExpanded = false;
-    if (diff === null || diff.files.length === 0) return;
-
-    const files = `${String(diff.files.length)} 个文件`;
-    const status =
-      task.diffAppliedAt !== null
-        ? t('diff.applied')
-        : task.diffRevertedAt !== null
-          ? t('diff.reverted')
-          : t('chat.diff.card');
-    const card = el('div', { className: 'pc-diffcard' });
-    const row = el('div', { className: 'pc-diffcard__head' });
-    row.append(
-      icon('diff', 'pc-icon pc-icon--inline'),
-      el('span', { className: 'pc-diffcard__text', text: `${status} · ${files}` }),
-    );
-    const apply = button(t('diff.apply'), {
-      variant: 'primary',
-      size: 'sm',
-      // 没有检查点无法回退，应用也不可用；已应用/已回退后不再提供重复动作
-      disabled:
-        task.diffAppliedAt !== null || task.diffRevertedAt !== null || diff.checkpointId === '',
-      onClick: handlers.onApplyDiff,
-    });
-    const toggle = button(t('chat.diff.expand'), {
-      variant: 'ghost',
-      size: 'sm',
-      onClick: () => {
-        diffExpanded = !diffExpanded;
-        detail.hidden = !diffExpanded;
-        toggle.textContent = diffExpanded ? t('chat.diff.collapse') : t('chat.diff.expand');
-      },
-    });
-    const openPanel = button(t('panel.tab.diff'), {
-      variant: 'ghost',
-      size: 'sm',
-      onClick: () => {
-        panel.setOpen(true);
-        panel.showTab('diff');
-      },
-    });
-    row.append(apply, toggle, openPanel);
-    const detail = el('div', { className: 'pc-diffcard__body' });
-    detail.hidden = true;
-    detail.append(diffContent(diff));
-    card.append(row, detail);
-    diffSlot.append(card);
-  }
-
-  /** 终端卡片：只在真的有命令输出时出现，点开进右侧终端视图 */
-  function renderTerminalCard(task: TaskView): void {
-    const terminal = task.terminal;
-    const key =
-      terminal === null
-        ? ''
-        : `${terminal.command}|${terminal.running ? '1' : '0'}|${String(terminal.lines.length)}`;
-    if (key === lastTerminalKey) return;
-    lastTerminalKey = key;
-    terminalSlot.replaceChildren();
-    if (terminal === null) return;
-    const card = el('div', { className: 'pc-diffcard' });
-    const row = el('div', { className: 'pc-diffcard__head' });
-    row.append(
-      icon('terminal', 'pc-icon pc-icon--inline'),
-      el('span', {
-        className: 'pc-diffcard__text',
-        text: `${t('chat.terminal.card')} · ${terminal.command}`,
-      }),
-      button(t('chat.terminal.open'), {
-        variant: 'ghost',
-        size: 'sm',
-        onClick: () => {
-          panel.setOpen(true);
-          panel.showTab('terminal');
-        },
-      }),
-    );
-    card.append(row);
-    terminalSlot.append(card);
   }
 
   function renderError(state: WorkbenchState): void {

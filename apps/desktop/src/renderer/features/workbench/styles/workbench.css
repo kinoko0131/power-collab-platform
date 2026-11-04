@@ -525,7 +525,6 @@
 
 .pc-chat__plan,
 .pc-chat__approval,
-.pc-chat__diff,
 .pc-chat__error {
   max-width: 760px;
   margin: 16px auto 0;
@@ -670,38 +669,6 @@
   50% {
     opacity: 0;
   }
-}
-
-/* 对话内的变更/终端卡片：只在真实数据存在时出现 */
-.pc-diffcard {
-  border: 1px solid var(--pc-border);
-  border-radius: var(--pc-radius);
-  background: #fff;
-}
-
-.pc-diffcard__head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-}
-
-.pc-diffcard__head svg {
-  color: var(--pc-text-3);
-}
-
-.pc-diffcard__text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  color: var(--pc-text-2);
-}
-
-.pc-diffcard__body {
-  padding: 0 10px 10px;
 }
 
 /* ---------- 只读面板（插件 / 自动化 / 模板 / 产物） ---------- */
