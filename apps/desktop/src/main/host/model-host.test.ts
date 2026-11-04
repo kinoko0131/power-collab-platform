@@ -185,6 +185,45 @@ describe('model.chat：鉴权 fail-closed', () => {
     if (isAppError(error)) expect(error.code).toBe('ASTER-MODEL-ENDPOINT-UNKNOWN');
   });
 
+  it('P0-2 超上下文预算：发请求前返回 ASTER-MODEL-CONTEXT，且不打开传输', async () => {
+    let transportCalls = 0;
+    const host = createModelHost({
+      settings: settingsStub({
+        records: [
+          recordOf({ endpointId: 'small', contextWindowLimit: 8_192, maxOutputTokens: 512 }),
+        ],
+        keys: { small: KEY },
+        preferred: 'small',
+      }),
+      transport: {
+        open: () => {
+          transportCalls += 1;
+          throw new Error('预算超限时不得出网');
+        },
+      } as unknown as Transport,
+    });
+
+    const huge = 'x'.repeat(20_000);
+    const error = await host
+      .chat(
+        {
+          traceId: TRACE_ID,
+          modelId: 'small',
+          messages: [{ role: 'user', content: [{ type: 'text', text: huge }] }],
+        },
+        new AbortController().signal,
+      )
+      .catch((value: unknown) => value);
+
+    expect(isAppError(error)).toBe(true);
+    if (!isAppError(error)) return;
+    expect(error.code).toBe('ASTER-MODEL-CONTEXT');
+    expect(error.details?.['windowTokens']).toBe(8_192);
+    expect(error.details?.['inputLimit']).toBe(3_276);
+    expect(typeof error.details?.['estimatedInputTokens']).toBe('number');
+    expect(transportCalls).toBe(0);
+  });
+
   it('生产 profile 拒绝公网端点（ASTER-MODEL-EGRESS-DENIED）且不发起网络请求', async () => {
     let transportCalls = 0;
     const host = createModelHost({

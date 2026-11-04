@@ -19,6 +19,8 @@ export interface EndpointConfig {
   authHeaderName?: string;
   enabled: boolean;
   maxOutputTokens: number;
+  /** 上下文窗口（token）；请求前预算闸的唯一来源，不在调用点硬编码 */
+  contextWindow: number;
 }
 
 export interface GatewayChatRequest {

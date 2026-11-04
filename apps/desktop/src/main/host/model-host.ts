@@ -21,6 +21,7 @@ import {
   type ModelListResult,
   type modelChat,
 } from '@aster/contracts';
+import { createTokenBudget, estimateMessageTokens, estimateTokens } from '@aster/agent-runtime';
 import { createHttpTransport, type ErrorClass, type Transport } from '@aster/model-provider';
 import type { z } from 'zod';
 import type { AgentEventInput } from '../agent/event-hub.js';
@@ -32,7 +33,11 @@ import type {
   GatewayLoggerPort,
   StreamTimers,
 } from '../services/model-gateway/types.js';
-import { adaptTransport, createAdapterFactory } from './model-gateway-bridge.js';
+import {
+  adaptTransport,
+  createAdapterFactory,
+  DEFAULT_CONTEXT_WINDOW_TOKENS,
+} from './model-gateway-bridge.js';
 import { decideRetry } from './model-retry.js';
 import {
   ALLOWED_HOSTS_ENV,
@@ -157,6 +162,7 @@ const BUILTIN_ENDPOINTS: readonly EndpointConfig[] = [
     authStyle: 'bearer',
     enabled: true,
     maxOutputTokens: 8_192,
+    contextWindow: DEFAULT_CONTEXT_WINDOW_TOKENS,
   },
   {
     id: 'deepseek-reasoner',
@@ -168,6 +174,7 @@ const BUILTIN_ENDPOINTS: readonly EndpointConfig[] = [
     authStyle: 'bearer',
     enabled: true,
     maxOutputTokens: 8_192,
+    contextWindow: DEFAULT_CONTEXT_WINDOW_TOKENS,
   },
 ];
 
@@ -184,6 +191,8 @@ function toEndpoint(record: ModelSettingsRecordView): EndpointConfig {
     authStyle: 'bearer',
     enabled: record.enabled,
     maxOutputTokens: record.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+    // 预算值来自设置记录；缺省回落到网关的同一常量，避免多处魔数
+    contextWindow: record.contextWindowLimit ?? DEFAULT_CONTEXT_WINDOW_TOKENS,
   };
 }
 
@@ -231,6 +240,36 @@ function gatewayFailure(
 function requestIdFor(traceId: string): string {
   // 网关日志/用量需要稳定 requestId；用 traceId 派生，避免额外计时器依赖
   return `req_${createHash('sha256').update(traceId).digest('hex').slice(0, 24)}`;
+}
+
+/**
+ * 请求前输入 token 估算：复用 agent-runtime 的同一估算口径。
+ * 只用于 fail-closed 预算判定，不作为计费值；与 provider usage 的差异由上层对账。
+ */
+function estimateRequestTokens(messages: ModelChatRequest['messages']): number {
+  let total = 0;
+  for (const message of messages) {
+    const text = message.content
+      .map((part) => {
+        if (part.type === 'text') return part.text;
+        if (part.type === 'image') return part.artifactRef;
+        return part.path;
+      })
+      .join('\n');
+    total += estimateMessageTokens({
+      seq: 0,
+      role: message.role,
+      content: text,
+      toolCalls: (message.toolCalls ?? []).map((call) => ({
+        callId: call.id,
+        tool: call.name,
+      })),
+    });
+    for (const call of message.toolCalls ?? []) {
+      total += estimateTokens(JSON.stringify(call.arguments) ?? '');
+    }
+  }
+  return total;
 }
 
 function defaultLogger(): GatewayLoggerPort {
@@ -393,6 +432,22 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         throw createAppError('ASTER-SECRET-UNAVAILABLE', request.traceId, {
           channel: 'aster.v1.model.chat',
           modelId: endpoint.id,
+        });
+      }
+
+      // 发请求前的上下文预算闸：超限直接拒绝，绝不静默截断成“看起来成功”。
+      // 窗口值来自端点配置（设置记录的 contextWindowLimit），预算计算复用 createTokenBudget。
+      const budget = createTokenBudget(endpoint.contextWindow);
+      const estimatedInputTokens = estimateRequestTokens(request.messages);
+      if (estimatedInputTokens > budget.inputLimit) {
+        throw createAppError('ASTER-MODEL-CONTEXT', request.traceId, {
+          channel: 'aster.v1.model.chat',
+          modelId: endpoint.id,
+          estimatedInputTokens,
+          inputLimit: budget.inputLimit,
+          windowTokens: budget.windowTokens,
+          outputReserve: budget.outputReserve,
+          maxOutputTokens: endpoint.maxOutputTokens,
         });
       }
 
