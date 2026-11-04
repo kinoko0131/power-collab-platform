@@ -2,7 +2,7 @@
  * 会话级技能选择入口（极简版）。
  *
  * 只做三件事：读取已安装 skills、勾选后经真实 IPC 保存、把当前选择回显到按钮。
- * 保存复用 `session.rename` 的字段级扩展（skillPackageIds），不新增通道；
+ * 保存走独立的 `session.update` 白名单通道（只写 skillPackageIds），
  * 写入落在会话索引，下一次回合由 `buildTurnContext` 读取并注入系统提示。
  *
  * 作者：Sam（@sam）
@@ -36,7 +36,6 @@ export interface SkillPickerBridge {
   listInstalled(): Promise<SkillListResult>;
   save(input: {
     readonly sessionId: string;
-    readonly name: string;
     readonly skillPackageIds: readonly string[];
   }): Promise<SkillSaveResult>;
 }
@@ -61,9 +60,8 @@ function createPreloadBridge(): SkillPickerBridge | null {
       return { ok: true, items };
     },
     async save(input) {
-      const result = await api.session.rename({
+      const result = await api.session.update({
         sessionId: input.sessionId,
-        name: input.name,
         skillPackageIds: [...input.skillPackageIds],
       });
       return result.ok ? { ok: true } : { ok: false, error: result.error };
@@ -90,7 +88,8 @@ export function createSkillPicker(options: SkillPickerOptions = {}): SkillPicker
     text: '技能',
     attrs: { type: 'button', 'aria-expanded': 'false' },
   });
-  const count = el('span', { className: 'pc-skills__count' });
+  const count = el('span', { className: 'pc-skills__badge' });
+  count.hidden = true;
   trigger.append(count);
 
   const popover = el('div', { className: 'pc-skills__pop', attrs: { role: 'dialog' } });
@@ -114,7 +113,6 @@ export function createSkillPicker(options: SkillPickerOptions = {}): SkillPicker
   anchor.append(trigger, popover);
 
   let sessionId: string | null = null;
-  let sessionName = '新会话';
   let selected = new Set<string>();
   let opened = false;
   let busy = false;
@@ -128,7 +126,9 @@ export function createSkillPicker(options: SkillPickerOptions = {}): SkillPicker
   }
 
   function renderCount(): void {
-    count.textContent = selected.size === 0 ? '' : ` · ${selected.size}`;
+    // 只显示极小角标数字，不写文案；为空时完全隐藏
+    count.textContent = selected.size === 0 ? '' : String(selected.size);
+    count.hidden = selected.size === 0;
     trigger.title =
       selected.size === 0 ? '本会话未选择技能' : `本会话已选择 ${selected.size} 个技能`;
   }
@@ -173,6 +173,7 @@ export function createSkillPicker(options: SkillPickerOptions = {}): SkillPicker
       message.textContent = '当前进程未暴露市场通道，无法读取技能。';
       return;
     }
+    // 不缓存列表：每次打开都实拉 market.list，安装/卸载后的选择项立即反映最新状态
     const result = await bridge.listInstalled();
     // 面板已被关闭或切换会话时，丢弃过期结果
     if (token !== openToken || !opened) return;
@@ -205,7 +206,7 @@ export function createSkillPicker(options: SkillPickerOptions = {}): SkillPicker
     save.setAttribute('disabled', 'true');
     message.textContent = '正在保存…';
     void bridge
-      .save({ sessionId, name: sessionName, skillPackageIds: next })
+      .save({ sessionId, skillPackageIds: next })
       .then((result) => {
         if (!result.ok) {
           message.textContent = `保存失败：${result.error.code} ${result.error.message}`;
@@ -232,13 +233,15 @@ export function createSkillPicker(options: SkillPickerOptions = {}): SkillPicker
         return;
       }
       anchor.hidden = false;
+      const fromTask = new Set(task.skillPackageIds ?? []);
       if (sessionId !== task.taskId) {
         sessionId = task.taskId;
-        selected = new Set(task.skillPackageIds ?? []);
+        selected = fromTask;
         close();
+      } else if (!opened) {
+        // 弹层关闭时以任务数据为准；打开期间不覆盖用户尚未保存的勾选
+        selected = fromTask;
       }
-      sessionName =
-        state.sessions.find((session) => session.taskId === task.taskId)?.title ?? task.title;
       renderCount();
     },
   };

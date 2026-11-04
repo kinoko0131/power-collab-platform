@@ -12,7 +12,6 @@ const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 
 function makeBridge(
   saveCalls: Array<{
     sessionId: string;
-    name: string;
     skillPackageIds: readonly string[];
   }>,
 ): SkillPickerBridge {
@@ -43,7 +42,15 @@ describe('会话技能选择入口', () => {
     expect(picker.element.hidden).toBe(false);
     const button = picker.element.querySelector<HTMLButtonElement>('.pc-chat__skillbtn');
     expect(button?.textContent).toContain('技能');
-    expect(button?.textContent).toContain('1');
+    // 角标只显示数字，不附带文案
+    const badge = picker.element.querySelector<HTMLElement>('.pc-skills__badge');
+    expect(badge?.textContent).toBe('1');
+    expect(badge?.hidden).toBe(false);
+    expect(button?.title).toBe('本会话已选择 1 个技能');
+
+    // 空选择时角标完全隐藏
+    picker.update(makeState(makeTask({ skillPackageIds: [] })));
+    expect(badge?.hidden).toBe(true);
   });
 
   it('点击后列出已安装 skill，保存经真实桥写入并回显', async () => {
@@ -85,7 +92,6 @@ describe('会话技能选择入口', () => {
     expect(saveCalls).toEqual([
       {
         sessionId: task.taskId,
-        name: task.title,
         skillPackageIds: ['pc.skill.zh'],
       },
     ]);
