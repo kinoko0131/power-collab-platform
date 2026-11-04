@@ -7,7 +7,15 @@
  *
  * 作者：Sam（@sam）
  */
-import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
+import {
+  app,
+  dialog,
+  powerMonitor,
+  safeStorage,
+  session,
+  shell,
+  type BrowserWindow,
+} from 'electron';
 import {
   createAppError,
   createTraceId,
@@ -18,13 +26,14 @@ import {
   type UpdateCheckRequest,
   type UpdateInstallRequest,
 } from '@aster/contracts';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
 import { createAutomationHost } from './host/automation-host.js';
 import { MarketEventHub } from './host/market-events.js';
+import { buildMarketWiring } from './market/market-wiring.js';
 import { installAuditExportMenu } from './audit/menu.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { TerminalEventHub } from './terminal/terminal-events.js';
@@ -32,7 +41,8 @@ import { TerminalService } from './terminal/terminal-service.js';
 import { createAgentStateStore } from './host/agent-state-store.js';
 import { createPreviewArtifactStore } from './preview-artifacts.js';
 import { createPreviewGuestRegistry } from './preview-guest.js';
-import { createPreviewService } from './preview-service.js';
+import { armPreviewRequestEgressGate, createPreviewService } from './preview-service.js';
+import { PREVIEW_PARTITION, previewEgressPolicyFromEnv } from './preview-policy.js';
 import { ALLOWED_HOSTS_ENV, parseAllowlist, resolveModelProfile } from './host/model-egress.js';
 import { createModelSettingsHost, createUserEndpointStore } from './host/model-settings-host.js';
 import { createSettingsBridge } from './host/settings-bridge.js';
@@ -172,6 +182,13 @@ async function start(): Promise<void> {
   applySessionSecurityPolicy();
   // 预览专用会话必须在任何 <webview> 创建前配置完成（权限拒绝 + 禁下载）
   configurePreviewSession();
+  // 出网闸门必须在首屏之前挂上：shouldAttachPreview 只判协议、will-navigate 锁只覆盖文档导航，
+  // 首次 `src` 加载与页面自取子资源由分区级请求闸门按同一份主机清单拦截（复用 checkPreviewEgress）。
+  armPreviewRequestEgressGate({
+    session: session.fromPartition(PREVIEW_PARTITION),
+    policy: previewEgressPolicyFromEnv(),
+    logger,
+  });
   logger.info('app.start', { pid: process.pid });
 
   // 构建期注入版本（见 scripts/build.mjs），避免无 package.json 的启动路径回落到 Electron 版本
@@ -325,40 +342,36 @@ async function start(): Promise<void> {
   // 预热快照，使同步的 model.list() 启动即可用（失败不阻塞启动，由 settings.get 暴露错误）
   await settingsBridge.prime();
 
-  // M1 市场端口：仅在明确配置网关节点的开发/联调环境接线；
-  // 安装源与信任公钥从 examples/m1-market 读取，生产打包态不注入（后续由市场服务下发）。
-  const gatewayBaseUrl = process.env['ASTER_IDP_GATEWAY_BASE_URL'];
-  // 审计上报必须同时配置后台地址；缺任一项则市场整体不接线，避免出现无中心证据的操作
+  // M1 市场端口：装配判定整体搬到 `market/market-wiring.ts`（安全审查 H-3），原因是
+  // 「打包态 + 夹具文件都在 + 两个 env 都配好」这一组合在原实现里会被放行。
+  // 现在：打包态只认外部密钥环（ASTER_MARKET_KEYRING_PATH 或随包配置目录下的 market-keyring.json，
+  // 由发布流水线注入），仓库夹具公钥在该路径上根本不被读取；缺锚或缺安装源即市场不接线（fail-closed）。
   const adminBaseUrl = process.env['ASTER_ADMIN_BASE_URL'];
   const marketRoot = path.join(repoRootFromDist, 'examples', 'm1-market');
+  // 夹具公钥与夹具安装源：只有 dev/test 信任锚才会用到
   const marketKeyPath = path.join(marketRoot, 'keys', 'm1-test-key.pub');
-  const marketCatalogDir = path.join(marketRoot, 'plugins', 'hello-world');
-  // 文件入参授权根配置：
-  //   - 配置键：ASTER_MARKET_ALLOWED_FILE_ROOTS（多个根用 path.delimiter 分隔，POSIX ':' / Windows ';'）
-  //   - 默认值：用户「文稿」目录（app.getPath('documents')），不再写死 demo 目录
-  const configuredFileRoots = (process.env['ASTER_MARKET_ALLOWED_FILE_ROOTS'] ?? '')
-    .split(path.delimiter)
-    .map((root) => root.trim())
-    .filter((root) => root !== '');
-  const allowedFileRoots =
-    configuredFileRoots.length > 0 ? configuredFileRoots : [app.getPath('documents')];
-  const market =
-    gatewayBaseUrl === undefined ||
-    adminBaseUrl === undefined ||
-    !existsSync(marketKeyPath) ||
-    !existsSync(marketCatalogDir)
-      ? undefined
-      : {
-          gatewayBaseUrl,
-          adminBaseUrl,
-          tokenProvider: () => authRuntime?.sessions.currentSession()?.accessToken ?? null,
-          installRoot: path.join(userData, 'market', 'plugins'),
-          catalogSourceDir: marketCatalogDir,
-          auditFile: path.join(userData, 'market', 'audit', 'market.jsonl'),
-          // 用户可选文件的授权根（配置化，默认文稿目录）
-          allowedFileRoots,
-          trustedKeys: { 'm1-test-key': readFileSync(marketKeyPath, 'utf8') },
-        };
+  const marketFixtureCatalogDir = path.join(marketRoot, 'plugins', 'hello-world');
+  const externalDepsPath = resolveExternalDepsPath();
+  const marketConfigDir =
+    externalDepsPath === null ? path.dirname(configManifestPath) : path.dirname(externalDepsPath);
+  const marketWiring = buildMarketWiring({
+    packaged,
+    env: process.env,
+    configDir: marketConfigDir,
+    fixtureKeyPath: marketKeyPath,
+    fixtureCatalogDir: marketFixtureCatalogDir,
+    installRoot: path.join(userData, 'market', 'plugins'),
+    auditFile: path.join(userData, 'market', 'audit', 'market.jsonl'),
+    // 文件入参授权根的默认值：用户「文稿」目录，不再写死 demo 目录
+    appDocumentsDir: app.getPath('documents'),
+    tokenProvider: () => authRuntime?.sessions.currentSession()?.accessToken ?? null,
+  });
+  // 生效信任锚必须可观测：装配与否都留结构化事件，字段只到文件名与密钥 id 级别
+  for (const entry of marketWiring.logs) {
+    if (entry.level === 'info') logger.info(entry.event, entry.fields);
+    else logger.warn(entry.event, entry.fields);
+  }
+  const market = marketWiring.options;
 
   const host = createHostAdapters({
     recentStorePath: path.join(userData, 'recent-projects.json'),
