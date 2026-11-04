@@ -1,0 +1,10 @@
+## node --help: permission-model dimensions actually available
+  --allow-addons              allow use of addons when any
+  --allow-child-process       allow use of child process when any
+  --allow-fs-read=...         allow permissions to read the
+  --allow-fs-write=...        allow permissions to write in the
+  --allow-wasi                allow wasi when any permissions are set
+  --allow-worker              allow worker threads when any
+  --experimental-permission, --permission
+
+## conclusion: no --allow-net / --deny-net exists in Node 22

@@ -1,0 +1,5 @@
+nominal -> {"label":"nominal","ready":true,"out":[]}
+missing-permission -> {"ready":false,"exitCode":1,"out":"node:internal/process/pre_execution:693\n        throw new ERR_MISSING_OPTION('--permission');\n        ^\n\nTypeError [ERR_MISSING_OPTION]: --permission is required\n    at node:internal/process/pre_execution:693:15\n    at Array.forEach (<anonymous>)\n    at initializePermission (node:internal/process/pr"}
+allow-child-process -> {"ready":false,"exitCode":1,"out":"/Users/samqiu/Downloads/LocalAgent/packages/extension-host/src/sandbox-worker.cjs:684\n  throw new Error('插件沙箱网络边界无法建立，拒绝启动');\n  ^\n\nError: 插件沙箱网络边界无法建立，拒绝启动\n    at Object.<anonymous> (/Users/samqiu/Downloads/LocalAgent/packages/extension-host/src/sandbox-worker.cjs:684:9)\n    at Module._compile (node"}
+allow-worker -> {"ready":false,"exitCode":1,"out":"/Users/samqiu/Downloads/LocalAgent/packages/extension-host/src/sandbox-worker.cjs:684\n  throw new Error('插件沙箱网络边界无法建立，拒绝启动');\n  ^\n\nError: 插件沙箱网络边界无法建立，拒绝启动\n    at Object.<anonymous> (/Users/samqiu/Downloads/LocalAgent/packages/extension-host/src/sandbox-worker.cjs:684:9)\n    at Module._compile (node"}
+LISTENER HITS (should be 0): 0

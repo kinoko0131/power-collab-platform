@@ -1,0 +1,10 @@
+=== tests-lock --verify ===
+tests-lock exit=1
+[tests-lock] locked=359 checked=359 drift=19
+[tests-lock] apps/desktop/src/main/host/agent-market-tools.test.ts -> changed
+[tests-lock] apps/desktop/src/main/host/file-ref-expander.test.ts -> changed
+=== test:security full ===
+ Test Files  5 passed (5)
+      Tests  57 passed (57)
+=== new tests NOT in security list (proof): grep sandbox-egress|preview-egress in package.json ===
+0

@@ -1,0 +1,32 @@
+{
+  "tx": [
+    {
+      "user_code": "58EA-XM6Q",
+      "status": "pending",
+      "device_name": "Aster Desktop",
+      "interval_sec": 5,
+      "created_at": "2026-11-04T18:13:10.661Z",
+      "expires_at": "2026-11-04T18:18:10.661Z",
+      "db_now": "2026-11-04T18:13:10.870Z"
+    }
+  ],
+  "sessions": [],
+  "authorize": {
+    "verifyStatus": 200,
+    "buttonPresent": 1,
+    "finalUrl": "http://127.0.0.1:8892/auth/device/verify?user_code=58EA-****-XM6Q",
+    "hops": [
+      "http://127.0.0.1:8892/auth/device/verify?user_code=58EA-****-XM6Q"
+    ],
+    "network": [
+      "200 http://127.0.0.1:8892/auth/device/verify?user_code=58EA-****-XM6Q"
+    ],
+    "failures": [
+      "net::ERR_ABORTED http://127.0.0.1:8892/auth/device/verify/confirm"
+    ],
+    "bodyText": "确认设备登录 请核对设备上显示的代码是否一致： 58EA-XM6Q 确认后将跳转到钉钉完成身份验证；授权码换令牌全部在服务端完成。 使用钉钉确认 不是我，拒绝登录 该代码 5 分钟内有效，仅可使用一次。"
+  },
+  "tampered": {
+    "status": 400
+  }
+}

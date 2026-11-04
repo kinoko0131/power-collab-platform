@@ -1,0 +1,47 @@
+# gate outputs captured 2026-11-04 (verbatim, stdout+stderr)
+
+## node scripts/gates/secrets.mjs
+[secrets] 扫描文件 756 个，命中 0 处，豁免 0 处
+{
+  "ok": true,
+  "scanned": 756,
+  "hits": [],
+  "allowed": 0
+}
+exit=0
+
+## node scripts/gates/no-skip.mjs
+[no-skip] 扫描文件 873 个，命中 0 处
+{
+  "ok": true,
+  "count": 0,
+  "hits": [],
+  "excluded": {
+    "prefixes": [
+      "node_modules/",
+      "docs/",
+      "reports/",
+      ".git/",
+      "scripts/git-hooks/"
+    ],
+    "markdown": true
+  }
+}
+exit=0
+
+## node scripts/gates/hook-audit.mjs --strict
+[hook-audit] baseline=5b828ac5 exempt=5 legacy=0/5 checked=20 recorded=20 warnings=0 ciExempt=false
+{
+  "ok": true,
+  "mode": "check",
+  "checked": 20,
+  "recorded": 20,
+  "exempt": 5,
+  "baseline": "5b828ac56da54f204fb55789ed6979d420252394",
+  "warnings": [],
+  "strict": true,
+  "ciExempt": false,
+  "legacyEntries": 5,
+  "legacyExempt": []
+}
+exit=0

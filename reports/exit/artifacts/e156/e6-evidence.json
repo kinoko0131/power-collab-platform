@@ -1,0 +1,74 @@
+[
+  {
+    "id": "E6-00 前置：admin-server 真进程 + 真库",
+    "verdict": "PASS",
+    "lines": [
+      "admin-server :8888（gateway :8892 / fake :4420），迁移种子退出码=0:0 1:0 2:0 3:1",
+      "admin seed 退出码=1（ined, internalPosition: undefined, internalQuery: undefined, where: undefined, schema: 'public', table: 'session', column: undefined, dataTy）"
+    ]
+  },
+  {
+    "id": "E6-01 后台真实会话（GET /me 由数据库装配）",
+    "verdict": "PASS",
+    "lines": [
+      "GET /auth/dev/session?as=u-super → 302（302 重定向即发放会话），Cookie=pc_admin_session",
+      "GET /me → {\"userId\":\"u-super\",\"personId\":\"P0001\",\"name\":\"张启明\",\"title\":\"首席信息官\",\"primaryDeptId\":\"dept-hq\",\"primaryDeptName\":\"集团总部\",\"deptIds\":[\"dept-hq\"],\"roles\":[\"ADM-SUPER\"]}",
+      "持有角色=[\"ADM-SUPER\"]"
+    ]
+  },
+  {
+    "id": "E6-02 三页 READ（真实 HTTP + 真实库）",
+    "verdict": "PASS",
+    "lines": [
+      "members: HTTP 200 行数=10 首条={\"userId\":\"u-aud\",\"personId\":\"P0006\",\"name\":\"陈静\",\"primaryDeptId\":\"dept-hq\",\"primaryDeptName\":\"集团总部\",\"deptIds\":[\"dept-hq\"],\"deptNames\":[\"集团总部\"],\"title\":\"审计专员\",\"s",
+      "packages: HTTP 200 行数=1 首条={\"packageId\":\"pkg-ocr\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"图纸 OCR 识别\",\"en-US\":\"Drawing OCR\"},\"summary\":{\"zh-CN\":\"识别电力图纸盖章与文字\",\"en-US\":\"OCR for stamped drawi",
+      "audit: HTTP 200 行数=20 首条={\"eventId\":\"evt_dfb16eb1-2d0f-493e-a65a-d3fd08fcfbd8\",\"at\":\"2026-11-04T18:12:38.277Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\","
+    ]
+  },
+  {
+    "id": "E6-03 人员页 / 市场页是否存在真实写端点",
+    "verdict": "FAIL",
+    "lines": [
+      "members PATCH /admin/members/u-1001 → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"契约中没有该端点：PATCH /admin/members/u-1001\"}",
+      "members POST /admin/members → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"方法不被允许：POST /admin/members\"}",
+      "members POST /admin/members/u-1001/roles → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"契约中没有该端点：POST /admin/members/u-1001/roles\"}",
+      "packages POST /market/packages → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"方法不被允许：POST /market/packages\"}",
+      "packages POST /market/packages/pkg-pdf/disable → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"契约中没有该端点：POST /market/packages/pkg-pdf/disable\"}",
+      "packages PATCH /market/packages/pkg-pdf → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"契约中没有该端点：PATCH /market/packages/pkg-pdf\"}",
+      "结论：人员页与市场页在 admin-server 侧只有 GET 路由（directory-routes.ts:182-184），前端页面也只调用 listMembers/listPackages（MembersPage.tsx:464-465、PackageMarketPage.tsx:350）"
+    ]
+  },
+  {
+    "id": "E6-04 审计页 WRITE（POST /admin/audit/events 真写一行）",
+    "verdict": "PASS",
+    "lines": [
+      "$ curl -X POST http://127.0.0.1:8888/api/v1/admin/audit/events（body={\"action\":\"market.install\",\"packageId\":\"pc.plugin.exit-e6\",\"version\":\"9.9.9\",\"digest\":\"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",）",
+      "HTTP 200 响应={\"ok\":true}",
+      "public.audit_event 行数：写前=262 写后=263（+1）",
+      "库中新行=[{\"row\":{\"at\":\"2026-11-04T18:12:38.277Z\",\"seq\":262,\"hash\":\"65d2749c9aa27d9121412bf0de791df48f8ff0ae03d8e1e4d7dded9b5b31b736\",\"action\":\"market.install\",\"detail\":\"验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"org_id\":\"org-hy\",\"result\":\"allow\",\"actor_id\":\"u-super\",\"event_id\":\"evt_dfb16eb1-2d0f-493e-a65a-d3fd08fcfbd8\",\"trace_id\":\"1f1f82b6-6143-4144",
+      "GET /admin/audit 复读命中本次写入=true"
+    ]
+  },
+  {
+    "id": "E6-05 report/export 权限校验（授权通过 / 未授权拒绝）",
+    "verdict": "FAIL",
+    "lines": [
+      "授权者 u-super（角色 [\"ADM-SUPER\"]）GET /admin/audit/export?role=ADM-SUPER → HTTP 400 content-type=application/json; charset=utf-8 CSV 行数=1",
+      "CSV 头两行={\"code\":\"INVALID_REQUEST\",\"message\":\"导出查询 校验失败：purpose: Required\"}",
+      "未授权者 u-user（角色 [\"ADM-USER\"]）→ HTTP 400 响应={\"code\":\"INVALID_REQUEST\",\"message\":\"导出查询 校验失败：purpose: Required\"}",
+      "审计 deny 行=[{\"row\":{\"at\":\"2026-11-03T08:24:22.503Z\",\"seq\":1,\"hash\":\"364072794efcdb624c8e0b873f86698bac2c06454b9c196350a12f27be155b6f\",\"action\":\"auth.guard\",\"detail\":\"前端路由守卫上报（端点 /api/v1/admin/audit/events）\",\"org_id\":\"org-hy\",\"result\":\"deny\",\"actor_id\":\"u-super\",\"event_id\":\"evt_fdd9d08a-146c-4b86-ab6a-5c27071e5",
+      "代码位点：apps/admin-server/src/http/routes/audit-routes.ts:199-211（audit.read + report.export 双判定）、domain/policy.ts:99（report 矩阵）与 :131（ACTION_MIN_RANK.export=3）"
+    ]
+  },
+  {
+    "id": "E6-06 E6 出口判定：三页各 1 次真实读写",
+    "verdict": "FAIL",
+    "lines": [
+      "人员页：READ=HTTP 200（真库） / WRITE=无端点（directory-routes.ts:182 只注册 GET /admin/members）",
+      "市场页：READ=HTTP 200（真库） / WRITE=无端点（directory-routes.ts:183 只注册 GET /market/packages）",
+      "审计页：READ=HTTP 200 / WRITE=POST /admin/audit/events HTTP 200（真写一行并可读回）",
+      "导出权限：未通过，见 E6-05",
+      "按 spec/51 §4.3 E6「各完成 1 次真实读写」判定：三页中仅审计页具备写路径 → E6 记 FAIL（读侧为真实数据，非 mock）"
+    ]
+  }
+]

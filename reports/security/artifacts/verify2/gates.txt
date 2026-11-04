@@ -1,0 +1,32 @@
+=== pnpm test:security ===
+      Tests  57 passed (57)
+   Start at  01:19:02
+   Duration  408ms (transform 233ms, setup 0ms, collect 546ms, tests 42ms, environment 0ms, prepare 231ms)
+
+=== pnpm test:unit ===
+
+ Test Files  191 passed (191)
+      Tests  1723 passed (1723)
+   Start at  01:17:08
+   Duration  11.31s (transform 4.83s, setup 0ms, collect 20.22s, tests 34.60s, environment 9.08s, prepare 9.11s)
+
+=== no-skip ===
+[no-skip] 扫描文件 873 个，命中 0 处
+{
+  "ok": true,
+  "count": 0,
+=== tests-lock --verify ===
+[tests-lock] locked=359 checked=359 drift=19
+[tests-lock] apps/desktop/src/main/host/agent-market-tools.test.ts -> changed
+[tests-lock] apps/desktop/src/main/host/file-ref-expander.test.ts -> changed
+exit=0
+=== git status ===
+  38 ??
+  71 M
+   2 RM
+=== pnpm audit --prod exit ===
+audit exit=1
+=== gates-manifest ===
+[gates-manifest] 清单 13 条；package.json 与 CI 全覆盖；独立配置 3 个均已纳管
+  "postgresUnbacked": []
+}

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "E5-00 前置：mock 更新源",
+    "verdict": "FAIL",
+    "lines": [
+      "health=200 manifest=404 body={\"error\":\"unknown-path\",\"status\":404,\"profile\":\"stable-normal\"}"
+    ]
+  }
+]
