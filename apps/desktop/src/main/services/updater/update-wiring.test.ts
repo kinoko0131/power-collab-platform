@@ -11,7 +11,15 @@
  *
  * 作者：Sam（@sam）
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -76,16 +84,23 @@ function makeService(
 }
 
 describe('更新通道装配：清单路径', () => {
-  it('electron dist/main/index.js 下 appPath 是 dist/main，仍能找到 apps/desktop/config', () => {
-    const appRoot = join(REPO_ROOT, 'apps/desktop');
+  it('electron dist/main/index.js 下 appPath 是 dist/main，仍能找到 app root 的 config', () => {
+    // 自给自足：在临时目录造 app root，用仓库根清单作夹具内容；
+    // 不依赖 build.mjs 生成的 gitignore 产物（干净 worktree 首跑必须可绿）。
+    const appRoot = mkdtempSync(join(tmpdir(), 'updater-app-root-'));
+    cleanup.push(() => rmSync(appRoot, { recursive: true, force: true }));
+    const manifestPath = join(appRoot, 'config', 'external-deps.manifest.json');
+    mkdirSync(join(appRoot, 'config'), { recursive: true });
+    copyFileSync(join(REPO_ROOT, 'config', 'external-deps.manifest.json'), manifestPath);
+
     const candidates = externalDepsCandidates({
       resourcesPath: '/nonexistent/Resources',
       appPath: join(appRoot, 'dist', 'main'),
       cwd: '/tmp',
     });
     // 逐级上溯命中 app root，不能只查 dist/main/config
-    expect(candidates).toContain(join(appRoot, 'config', 'external-deps.manifest.json'));
-    expect(existsSync(join(appRoot, 'config', 'external-deps.manifest.json'))).toBe(true);
+    expect(candidates).toContain(manifestPath);
+    expect(existsSync(manifestPath)).toBe(true);
   });
 });
 
