@@ -9,6 +9,12 @@
  * 作者：Sam（@sam）
  */
 
+import type {
+  DirectoryPageResult,
+  OpenedTextFileResult,
+  SavedTextFileResult,
+} from '@aster/contracts';
+
 export type PageId =
   | 'workbench'
   | 'chat'
@@ -372,9 +378,53 @@ export interface SendContext {
   readonly projectId?: string | null;
   /** 既有消息，作为模型上下文一并下发 */
   readonly history: readonly ChatMessage[];
+  /**
+   * @文件引用：只传相对路径，正文由主进程展开。
+   * 渲染层不得自行读取/拼接文件内容。
+   */
+  readonly fileRefs?: readonly string[];
+}
+
+/** fs.events 推送批次（主进程已做 schema 校验，渲染层只消费） */
+export interface FsEventsBatch {
+  readonly workspaceId: string;
+  readonly events: readonly {
+    readonly type: 'add' | 'change' | 'unlink' | 'rename';
+    readonly path: string;
+  }[];
+  readonly truncated: boolean;
 }
 
 /** 宿主适配器契约；通道名固定为 aster.v1.*，渲染层不自造 IPC 名 */
+export interface WorkspaceFsGateway {
+  /** 读取目录一页（aster.v1.fs.readDir）；懒加载与忽略规则由主进程裁定 */
+  readonly readDir: (
+    workspaceId: string,
+    path: string,
+    cursor?: string | null,
+  ) => Promise<GatewayResult<DirectoryPageResult>>;
+  /** 读取单个文本文件（aster.v1.fs.readFile），sha256 作为保存基线 */
+  readonly readFile: (
+    workspaceId: string,
+    path: string,
+  ) => Promise<GatewayResult<OpenedTextFileResult>>;
+  /** 保存（aster.v1.fs.save）：带 expectedSha256 时由主进程检测外部改动冲突 */
+  readonly saveFile: (
+    workspaceId: string,
+    path: string,
+    content: string,
+    options?: { readonly expectedSha256?: string; readonly overwrite?: boolean },
+  ) => Promise<GatewayResult<SavedTextFileResult>>;
+  /**
+   * 订阅工作区增量事件（aster.v1.fs.subscribeEvents / fs.events）。
+   * 可选：预览网关没有真实 watcher 时不提供，UI 只退化为手动刷新。
+   */
+  readonly subscribeEvents?: (
+    workspaceId: string,
+    listener: (batch: FsEventsBatch) => void,
+  ) => () => void;
+}
+
 export interface AppGateway {
   readonly available: boolean;
   readonly source: 'host' | 'demo';
@@ -396,6 +446,11 @@ export interface AppGateway {
     trust: 'trusted' | 'restricted',
   ): Promise<GatewayResult<null>>;
   listModels(): Promise<GatewayResult<readonly ModelOption[]>>;
+  /**
+   * 真实文件读写端口（aster.v1.fs.*）。
+   * 可选：预览/测试网关可以整体缺失，UI 据此不渲染文件区，绝不落回假数据。
+   */
+  readonly fs?: WorkspaceFsGateway | undefined;
   subscribe(listener: (event: AgentUiEvent) => void): () => void;
   startTask(goal: string, context: SendContext, now: number): Promise<GatewayResult<TaskStart>>;
   cancelTurn(taskId: string, now: number): Promise<GatewayResult<null>>;

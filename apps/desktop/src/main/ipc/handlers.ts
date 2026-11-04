@@ -33,6 +33,8 @@ import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsSubscribeEvents,
+  fsUnsubscribeEvents,
   fsUnwatch,
   fsWatch,
   modelChat,
@@ -140,6 +142,9 @@ export interface HostServiceAdapters {
     readonly save?: HostCall<z.infer<typeof fsSave.request>>;
     readonly watch?: HostCall<z.infer<typeof fsWatch.request>>;
     readonly unwatch?: HostCall<z.infer<typeof fsUnwatch.request>>;
+    /** fs.events：订阅/解绑工作区增量推送（推送由主进程 webContents.send 落地） */
+    readonly subscribeEvents?: HostCall<z.infer<typeof fsSubscribeEvents.request>>;
+    readonly unsubscribeEvents?: HostCall<z.infer<typeof fsUnsubscribeEvents.request>>;
   };
   readonly settings?: {
     readonly get?: HostCall<z.infer<typeof settingsGet.request>>;
@@ -431,6 +436,8 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [fsSave.name, bind(fsSave, host, (h) => h.fs?.save)],
     [fsWatch.name, bind(fsWatch, host, (h) => h.fs?.watch)],
     [fsUnwatch.name, bind(fsUnwatch, host, (h) => h.fs?.unwatch)],
+    [fsSubscribeEvents.name, bind(fsSubscribeEvents, host, (h) => h.fs?.subscribeEvents)],
+    [fsUnsubscribeEvents.name, bind(fsUnsubscribeEvents, host, (h) => h.fs?.unsubscribeEvents)],
     [settingsGet.name, bind(settingsGet, host, (h) => h.settings?.get)],
     [settingsSet.name, bind(settingsSet, host, (h) => h.settings?.set)],
     [modelChat.name, bind(modelChat, host, (h) => h.model?.chat, 'ASTER-MODEL-UNAVAILABLE')],

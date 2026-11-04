@@ -10,6 +10,8 @@ import { createConversationView } from './conversation-view.js';
 import { createEmptyState } from './empty-state.js';
 import type { PageHandlers } from './handlers.js';
 import { button, el, icon } from './primitives.js';
+import { createWorkspaceFilesPane, type WorkspaceFilesPane } from '../files/workspace-files-pane.js';
+import type { WorkspaceFilesController } from '../files/workspace-files-controller.js';
 
 export interface WorkbenchPageView {
   readonly element: HTMLElement;
@@ -19,7 +21,15 @@ export interface WorkbenchPageView {
   focus(): void;
 }
 
-export function createWorkbenchPage(handlers: PageHandlers): WorkbenchPageView {
+export interface WorkbenchPageOptions {
+  /** 真实文件面板；未提供时不渲染文件区（不出现空块） */
+  readonly files?: WorkspaceFilesController;
+}
+
+export function createWorkbenchPage(
+  handlers: PageHandlers,
+  options: WorkbenchPageOptions = {},
+): WorkbenchPageView {
   const element = el('section', {
     className: 'pc-workbench',
     attrs: { 'aria-label': t('workbench.title') },
@@ -30,7 +40,18 @@ export function createWorkbenchPage(handlers: PageHandlers): WorkbenchPageView {
 
   const work = el('div', { className: 'pc-work' });
   work.append(conversation.element);
-  element.append(hero.element, work);
+  const main = el('div', { className: 'pc-workbench__main' });
+  main.append(hero.element, work);
+  element.append(main);
+
+  // 文件树 + 编辑器：主体在新模块，这里只做挂载与订阅
+  let filesPane: WorkspaceFilesPane | null = null;
+  if (options.files !== undefined) {
+    filesPane = createWorkspaceFilesPane(options.files);
+    element.prepend(filesPane.element);
+    options.files.subscribe((snapshot) => filesPane?.update(snapshot));
+    filesPane.update(options.files.getState());
+  }
 
   return {
     element,

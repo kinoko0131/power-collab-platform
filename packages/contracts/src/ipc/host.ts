@@ -638,6 +638,59 @@ export const modelRemove = defineIpcChannel({
   idempotent: false,
 });
 
+/**
+ * `fs.events` 是主进程 → 渲染层的推送通道（单向），不是 invoke 通道；
+ * 订阅/解绑走 `fs.subscribeEvents` / `fs.unsubscribeEvents`。
+ * 推送批次上限 200 条，超出以 truncated=true 标记，避免大目录抖动打爆 IPC。
+ */
+export const FS_EVENTS_CHANNEL = 'aster.v1.fs.events';
+
+export const FsWatchEventTypeSchema = z.enum(['add', 'change', 'unlink', 'rename']);
+
+export const FsEventsPayloadSchema = z.object({
+  subscriptionId: z.string().min(1).max(128),
+  workspaceId: WorkspaceIdSchema,
+  events: z
+    .array(
+      z.object({
+        type: FsWatchEventTypeSchema,
+        path: RelativePathSchema,
+      }),
+    )
+    .max(200),
+  truncated: z.boolean(),
+});
+
+export type FsEventsPayload = z.infer<typeof FsEventsPayloadSchema>;
+
+export const fsSubscribeEvents = defineIpcChannel({
+  name: 'aster.v1.fs.subscribeEvents',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    workspaceId: WorkspaceIdSchema,
+  }),
+  response: z.object({ subscriptionId: z.string().min(1).max(128) }),
+  errorCodes: [...FS_READ_ERRORS, 'ASTER-FS-INVALID-ARGS'],
+  timeoutMs: 3_000,
+  permission: 'fs.read',
+  idempotent: false,
+});
+
+export const fsUnsubscribeEvents = defineIpcChannel({
+  name: 'aster.v1.fs.unsubscribeEvents',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    subscriptionId: z.string().min(1).max(128),
+  }),
+  response: z.object({ ok: z.literal(true) }),
+  errorCodes: [...IPC_ERRORS, 'ASTER-FS-INVALID-ARGS'],
+  timeoutMs: 3_000,
+  permission: 'fs.read',
+  idempotent: true,
+});
+
 export const fsUnwatch = defineIpcChannel({
   name: 'aster.v1.fs.unwatch',
   version: 1,
@@ -670,6 +723,7 @@ export type DirectoryPageResult = z.infer<typeof fsReadDir.response>;
 export type OpenedTextFileResult = z.infer<typeof fsReadFile.response>;
 export type SavedTextFileResult = z.infer<typeof fsSave.response>;
 export type WatchSubscriptionResult = z.infer<typeof fsWatch.response>;
+export type FsSubscribeEventsResult = z.infer<typeof fsSubscribeEvents.response>;
 export type SettingsSnapshot = z.infer<typeof settingsGet.response>;
 /** 名称沿用 K1 权威定义（类型名保留 Save，通道名已是 settings.set），避免合体时同名类型冲突 */
 export type SettingsSaveResult = z.infer<typeof settingsSet.response>;

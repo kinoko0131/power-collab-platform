@@ -25,14 +25,18 @@ export function createEmptyState(handlers: PageHandlers): EmptyStateView {
   const title = el('h1', { className: 'pc-hero__title', text: t('empty.title') });
   const stack = el('div', { className: 'pc-hero__stack' });
 
-  const composer = createComposer({
-    onDraft: handlers.onDraft,
-    onSend: handlers.onSend,
-    onStop: handlers.onStop,
-    onModel: handlers.onModel,
-    onMenu: handlers.onMenu,
-    onNotice: handlers.onNotice,
-  });
+  const composer = createComposer(
+    {
+      onDraft: handlers.onDraft,
+      onSend: handlers.onSend,
+      onStop: handlers.onStop,
+      onModel: handlers.onModel,
+      onMenu: handlers.onMenu,
+      onNotice: handlers.onNotice,
+    },
+    // @ 引用只接真实工作区查询；未接通时输入框不出现假候选
+    handlers.mentionQuery === undefined ? {} : { mentionQuery: handlers.mentionQuery },
+  );
 
   const quick = quickActions(handlers.onQuick);
 

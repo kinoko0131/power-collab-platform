@@ -31,9 +31,13 @@ import {
   authStartupState,
   createAppError,
   createTraceId,
+  FS_EVENTS_CHANNEL,
+  FsEventsPayloadSchema,
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsSubscribeEvents,
+  fsUnsubscribeEvents,
   fsUnwatch,
   fsWatch,
   isAppError,
@@ -69,6 +73,7 @@ import {
   type AnyIpcChannel,
   type AppHealth,
   type AppVersion,
+  type FsEventsPayload,
   type IpcResult,
   type PreloadApi,
   type StepOutcome,
@@ -515,6 +520,57 @@ export function createPreloadApi(
           fsUnwatch.name,
           fsUnwatch,
           buildRequest(fsUnwatch, input, traceId),
+          traceId,
+        );
+      },
+      /**
+       * fs.events 订阅：先挂本地监听再向主进程注册，避免注册完成前的事件丢失。
+       * 取消时先摘监听再解绑主进程 watcher，确保切换项目后旧项目不再推送。
+       */
+      subscribeEvents(workspaceId: string, listener: (payload: FsEventsPayload) => void): () => void {
+        let disposed = false;
+        const detach = events.subscribe(FS_EVENTS_CHANNEL, (payload: unknown) => {
+          const parsed = FsEventsPayloadSchema.safeParse(payload);
+          // 坏结构不进入渲染进程；跨工作区事件由渲染层按 workspaceId 再过滤
+          if (parsed.success && !disposed) listener(parsed.data);
+        });
+        const subscribeTraceId = createTraceId();
+        const pending = invokeChecked(
+          invoke,
+          fsSubscribeEvents.name,
+          fsSubscribeEvents,
+          buildRequest(fsSubscribeEvents, { workspaceId }, subscribeTraceId),
+          subscribeTraceId,
+        );
+
+        return (): void => {
+          if (disposed) return;
+          disposed = true;
+          detach();
+          void pending.then((result) => {
+            if (!result.ok) return;
+            const traceId = createTraceId();
+            void invokeChecked(
+              invoke,
+              fsUnsubscribeEvents.name,
+              fsUnsubscribeEvents,
+              buildRequest(
+                fsUnsubscribeEvents,
+                { subscriptionId: result.value.subscriptionId },
+                traceId,
+              ),
+              traceId,
+            );
+          });
+        };
+      },
+      async unsubscribeEvents(input: InputOf<typeof fsUnsubscribeEvents>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          fsUnsubscribeEvents.name,
+          fsUnsubscribeEvents,
+          buildRequest(fsUnsubscribeEvents, input, traceId),
           traceId,
         );
       },

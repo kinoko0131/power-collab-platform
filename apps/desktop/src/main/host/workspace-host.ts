@@ -20,6 +20,8 @@ import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsSubscribeEvents,
+  fsUnsubscribeEvents,
   fsUnwatch,
   fsWatch,
   workspaceCreate,
@@ -77,11 +79,19 @@ type FsSaveRequest = z.infer<typeof fsSave.request>;
 type FsWatchRequest = z.infer<typeof fsWatch.request>;
 type FsUnwatchRequest = z.infer<typeof fsUnwatch.request>;
 
-/** 监听事件出口：K2 目前未定义 fs 事件通道，由主进程决定是否接线 */
+/** fs.events 去抖窗口与单批上限（超出部分丢弃并由 truncated 标记） */
+const FS_EVENTS_DEBOUNCE_MS = 250;
+const MAX_FS_EVENTS_PER_BATCH = 200;
+/** 监听层额外忽略：构建产物目录不进事件流（node_modules/.git 由内置规则覆盖） */
+const FS_EVENTS_IGNORES: readonly string[] = ['dist/'];
+
+/** 监听事件出口：`fs.watch` 与 `fs.events` 都走这里，由主进程决定推送到哪个窗口 */
 export interface WatchEventBatch {
   readonly subscriptionId: string;
   readonly workspaceId: string;
   readonly events: readonly WorkspaceWatchEvent[];
+  /** 批次超过 200 条时为 true（只保留前 200 条） */
+  readonly truncated: boolean;
 }
 export type WatchEventSink = (batch: WatchEventBatch) => void;
 
@@ -99,6 +109,10 @@ export interface WorkspaceHostOptions {
   readonly referencedProjectIds?: () => Promise<readonly string[]>;
   readonly now?: () => number;
   readonly onWatchEvent?: WatchEventSink;
+  /** fs.events 推送出口（渲染层订阅后由主进程 webContents.send 转发） */
+  readonly onFsEvent?: WatchEventSink;
+  /** fs.events 去抖窗口，默认 250ms（200~300ms 区间） */
+  readonly fsDebounceMs?: number;
   /** 测试注入假 watcher；生产使用 workspace-fs 默认实现 */
   readonly watchFactory?: WatchFactory;
   readonly onStoreCorrupt?: () => void;
@@ -118,6 +132,9 @@ export interface WorkspaceHost {
     save(request: FsSaveRequest): Promise<unknown>;
     watch(request: FsWatchRequest): Promise<unknown>;
     unwatch(request: FsUnwatchRequest): Promise<unknown>;
+    /** fs.events：订阅工作区增量事件（递归 + 去抖 + 忽略目录） */
+    subscribeEvents(request: { readonly traceId: string; readonly workspaceId: string }): Promise<unknown>;
+    unsubscribeEvents(request: FsUnwatchRequest): Promise<unknown>;
   };
   /**
    * 当前可写工作区（最近打开的一个）。Agent 回合端口据此做 diff/apply/revert，
@@ -521,6 +538,7 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
               subscriptionId,
               workspaceId: request.workspaceId,
               events: filtered,
+              truncated: false,
             });
           },
           ...(options.watchFactory === undefined ? {} : { watchFactory: options.watchFactory }),
@@ -536,6 +554,53 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
         const handle = watchers.get(request.subscriptionId);
         if (handle === undefined) {
           // 契约声明幂等：重复取消不报错
+          return { ok: true } as const;
+        }
+        watchers.delete(request.subscriptionId);
+        await handle.watcher.close();
+        return { ok: true } as const;
+      },
+
+      /**
+       * fs.events 订阅：直接基于 workspace-fs 的递归 watcher。
+       * - 250ms 去抖（保存链路的 tmp+rename 会被合并成一次）；
+       * - 忽略 node_modules/.git/dist，避免依赖目录噪音；
+       * - 单批上限 200 条，超出标记 truncated，防止一次大操作刷爆 IPC。
+       */
+      async subscribeEvents(request) {
+        const descriptor = requireDescriptor(
+          request.workspaceId,
+          request.traceId,
+          fsSubscribeEvents.name,
+        );
+        const root = requireRoot(descriptor, request.traceId, fsSubscribeEvents.name);
+        const subscriptionId = `sub_${createTraceId()}`;
+        const result = await createWorkspaceWatcher({
+          root,
+          delayMs: options.fsDebounceMs ?? FS_EVENTS_DEBOUNCE_MS,
+          customIgnore: FS_EVENTS_IGNORES,
+          onChange: (events) => {
+            const limited = events.slice(0, MAX_FS_EVENTS_PER_BATCH);
+            options.onFsEvent?.({
+              subscriptionId,
+              workspaceId: request.workspaceId,
+              events: limited,
+              truncated: events.length > limited.length,
+            });
+          },
+          ...(options.watchFactory === undefined ? {} : { watchFactory: options.watchFactory }),
+        });
+        const watcher = assertFsOk(result, request.traceId, fsSubscribeEvents.name, {
+          'ASTER-FS-NOT-A-DIRECTORY': 'ASTER-FS-INVALID-ARGS',
+        });
+        watchers.set(subscriptionId, { workspaceId: request.workspaceId, watcher });
+        return { subscriptionId };
+      },
+
+      async unsubscribeEvents(request) {
+        const handle = watchers.get(request.subscriptionId);
+        if (handle === undefined) {
+          // 幂等：重复解绑不报错；切换项目时渲染层先解绑旧订阅
           return { ok: true } as const;
         }
         watchers.delete(request.subscriptionId);

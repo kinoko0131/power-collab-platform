@@ -9,6 +9,7 @@ import { MarketController } from '../market/market-controller.js';
 import { readMarketBridge } from '../market/market-bridge.js';
 import { createMarketView } from '../market/market-view.js';
 import type { WorkbenchState } from '../types.js';
+import type { WorkspaceFilesController } from '../files/workspace-files-controller.js';
 import type { AccountView as AccountData } from '@aster/contracts';
 import { createAccountView } from './account-view.js';
 import type { PageHandlers } from './handlers.js';
@@ -65,6 +66,8 @@ export interface AppShellOptions {
   };
   /** 设置页「检查更新」入口；返回结果文案，不提供时不渲染该卡片 */
   readonly onCheckUpdate?: () => Promise<string | null>;
+  /** 文件树/编辑器控制器；未提供时不渲染文件区 */
+  readonly files?: WorkspaceFilesController;
 }
 
 export interface AppShell {
@@ -145,7 +148,10 @@ export function createAppShell(options: AppShellOptions): AppShell {
 
   const handlers: PageHandlers = {
     onDraft: (value) => controller.setDraft(value),
-    onSend: () => void controller.send(),
+    onSend: (fileRefs) => void controller.send(fileRefs),
+    ...(options.files === undefined
+      ? {}
+      : { mentionQuery: (prefix: string) => options.files!.queryMentions(prefix) }),
     onStop: () => void controller.stop(),
     onModel: (modelId) => controller.setModel(modelId),
     onMenu: (menu) => controller.toggleMenu(menu),
@@ -172,7 +178,10 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onPage: (page) => controller.setPage(page),
   };
 
-  const workbench = createWorkbenchPage(handlers);
+  const workbench = createWorkbenchPage(
+    handlers,
+    options.files === undefined ? {} : { files: options.files },
+  );
   // 插件市场走真实通道；先建控制器，设置页的能力状态要读它的真实快照
   const marketController = new MarketController(readMarketBridge());
   const settingsView = createSettingsView(

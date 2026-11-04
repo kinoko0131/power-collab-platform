@@ -17,6 +17,7 @@ import { updateCheckMessage } from '../updates/update-model.js';
 import { createUpdateOverlay } from '../updates/update-overlay.js';
 import { mountUpdatePreview } from '../updates/update-preview.js';
 import { WorkbenchController } from './controller.js';
+import { createWorkspaceFilesController } from './files/workspace-files-controller.js';
 import { createDemoGateway } from './demo-gateway.js';
 import { createHostGateway } from './gateway.js';
 import { t } from './i18n.js';
@@ -120,11 +121,14 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
 
   // 工作区信任确认独立于外壳：每次打开目录/最近项目弹一次，选择结果只作用于本次会话
   const trustDialog = createTrustDialog();
+  // 文件树/编辑器控制器：真实读写全部走 gateway 的 fs 通道
+  const files = createWorkspaceFilesController(gateway);
   const controller = new WorkbenchController(gateway, {
     autoTick: true,
     // settings.get（app-preferences.json 的 modelId）作为已选端点回填，不用列表首项
     preferredModelId: form.endpointId,
     askTrust: trustDialog.ask,
+    files,
   });
   controller.setPreferences(preferences);
   // 侧栏姓名、账号页与模型页许可判定共用同一个 account.get 结果：成功结果缓存，失败不缓存以便重试
@@ -147,6 +151,7 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
   };
   const shell = createAppShell({
     controller,
+    files,
     settings: {
       form,
       preferences,
