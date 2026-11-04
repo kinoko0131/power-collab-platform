@@ -377,6 +377,8 @@ async function start(): Promise<void> {
     recentStorePath: path.join(userData, 'recent-projects.json'),
     agentStateRoot: path.join(userData, 'agent-state'),
     checkpointRoot: path.join(userData, 'checkpoints'),
+    // 逐 hunk 审阅决策审计（可随审计导出复核；不含文件内容）
+    diffAuditFile: path.join(userData, 'audit', 'diff-review.jsonl'),
     events,
     // 会话/任务存储由组合根先建：预览产物的任务视图投影复用同一实例
     agentStore,
@@ -500,6 +502,7 @@ async function start(): Promise<void> {
     sources: [
       { label: 'market', path: path.join(userData, 'market', 'audit', 'market.jsonl') },
       { label: 'settings', path: path.join(settingsDir, 'settings-audit.jsonl') },
+      { label: 'diff-review', path: path.join(userData, 'audit', 'diff-review.jsonl') },
     ],
     appVersion: app.getVersion(),
     getWindow: () => mainWindow,

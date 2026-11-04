@@ -138,6 +138,8 @@ beforeAll(async () => {
     recentStorePath: join(root, 'recent-projects.json'),
     agentStore: store,
     checkpointRoot: join(root, 'checkpoints'),
+    // 逐 hunk 审阅审计：混合决策后必须能从审计文件回溯被拒绝的 hunkId
+    diffAuditFile: join(root, 'audit', 'diff-review.jsonl'),
     events: hub,
     // 模拟 M2 fs.propose_patch 的真实产出（基线内容替换），不写死 StepOutcome
     proposePatch: (input) => propose(input),
@@ -332,6 +334,132 @@ describe('T2：runStep 停点事件端到端', () => {
       .update(await readFile(join(workspaceDir, 'a.ts'), 'utf8'), 'utf8')
       .digest('hex');
     expect(revertedSha).toBe(originalSha);
+  });
+
+  it('hunk 混合决策：只写接受项，拒绝项不落盘且审计可回溯', async () => {
+    // 两处改动相距 8 行以上，必然切成两个独立 hunk
+    const baseline = `${Array.from({ length: 12 }, (_, index) => `line${String(index + 1)}`).join(
+      '\n',
+    )}\n`;
+    const after = baseline.replace('line2\n', 'LINE2\n').replace('line11\n', 'LINE11\n');
+    await writeFile(join(workspaceDir, 'c.ts'), baseline, 'utf8');
+    propose = async () => ({ content: after });
+
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'c.ts' }]);
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as {
+      kind: string;
+      diff: {
+        diffId: string;
+        checkpointId: string;
+        files: readonly { readonly hunks: readonly { readonly hunkId: string }[] }[];
+      };
+    };
+    expect(outcome.kind).toBe('diff');
+    const hunks = outcome.diff.files[0]?.hunks ?? [];
+    expect(hunks).toHaveLength(2);
+
+    await applyDiff({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      diffId: outcome.diff.diffId,
+      checkpointId: outcome.diff.checkpointId,
+      hunks: [
+        { hunkId: hunks[0]?.hunkId ?? '', decision: 'accepted' },
+        { hunkId: hunks[1]?.hunkId ?? '', decision: 'rejected' },
+      ],
+    });
+    await flush();
+
+    // 逐字节断言：只落第一个 hunk，第二个 hunk 的基线内容原样保留
+    const written = await readFile(join(workspaceDir, 'c.ts'), 'utf8');
+    expect(written).toBe(baseline.replace('line2\n', 'LINE2\n'));
+    expect(written).not.toBe(after);
+
+    // 拒绝项必须能在审计里回溯
+    const audit = await readFile(join(root, 'audit', 'diff-review.jsonl'), 'utf8');
+    expect(audit).toContain(hunks[1]?.hunkId ?? '');
+    const view = (await load({ traceId: TRACE_ID, taskId: created.sessionId })) as {
+      diff: { files: readonly { readonly hunks: readonly { readonly decision: string }[] }[] };
+    };
+    expect(view.diff.files[0]?.hunks.map((hunk) => hunk.decision)).toEqual([
+      'accepted',
+      'rejected',
+    ]);
+  });
+
+  it('拒绝全部 hunk：磁盘零变化且哈希不变', async () => {
+    const baseline = 'alpha\nbeta\n';
+    await writeFile(join(workspaceDir, 'd.ts'), baseline, 'utf8');
+    propose = async () => ({ content: 'ALPHA\nbeta\n' });
+
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'd.ts' }]);
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as {
+      kind: string;
+      diff: {
+        diffId: string;
+        checkpointId: string;
+        files: readonly { readonly hunks: readonly { readonly hunkId: string }[] }[];
+      };
+    };
+    const hunks = outcome.diff.files[0]?.hunks ?? [];
+    expect(hunks).toHaveLength(1);
+
+    await applyDiff({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      diffId: outcome.diff.diffId,
+      checkpointId: outcome.diff.checkpointId,
+      hunks: [{ hunkId: hunks[0]?.hunkId ?? '', decision: 'rejected' }],
+    });
+    await flush();
+
+    const written = await readFile(join(workspaceDir, 'd.ts'), 'utf8');
+    expect(written).toBe(baseline);
+    expect(createHash('sha256').update(written, 'utf8').digest('hex')).toBe(
+      createHash('sha256').update(baseline, 'utf8').digest('hex'),
+    );
+  });
+
+  it('应用前文件被外部改动：ASTER-FS-CHANGED，且不写盘', async () => {
+    const baseline = 'original\n';
+    await writeFile(join(workspaceDir, 'e.ts'), baseline, 'utf8');
+    propose = async () => ({ content: 'proposed\n' });
+
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'e.ts' }]);
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string; diff: { diffId: string; checkpointId: string } };
+    expect(outcome.kind).toBe('diff');
+
+    // 用户确认前外部已改：必须 fail-closed，不覆盖别人的改动
+    const external = 'external edit\n';
+    await writeFile(join(workspaceDir, 'e.ts'), external, 'utf8');
+    let code = '';
+    try {
+      await applyDiff({
+        traceId: TRACE_ID,
+        taskId: created.sessionId,
+        diffId: outcome.diff.diffId,
+        checkpointId: outcome.diff.checkpointId,
+      });
+    } catch (error) {
+      code = (error as { code?: string }).code ?? '';
+    }
+    expect(code).toBe('ASTER-FS-CHANGED');
+    expect(await readFile(join(workspaceDir, 'e.ts'), 'utf8')).toBe(external);
   });
 
   it('回合把已使用技能与注入失败写入任务活动流', async () => {

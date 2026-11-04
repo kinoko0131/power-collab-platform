@@ -36,6 +36,12 @@ function sha256Of(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+/** 假模型的工具参数：测试可按用例替换（单文件/多文件/多 hunk） */
+let proposalArgs: Record<string, unknown> = {
+  path: 'guarded.ts',
+  edits: [{ find: 'answer = 41', replace: 'answer = 42' }],
+};
+
 function sse(data: unknown): string {
   return `data: ${JSON.stringify(data)}\n\n`;
 }
@@ -93,10 +99,7 @@ beforeAll(async () => {
                           type: 'function',
                           function: {
                             name: 'fs.propose_patch',
-                            arguments: JSON.stringify({
-                              path: 'guarded.ts',
-                              edits: [{ find: 'answer = 41', replace: 'answer = 42' }],
-                            }),
+                            arguments: JSON.stringify(proposalArgs),
                           },
                         },
                       ],
@@ -142,9 +145,23 @@ afterAll(async () => {
 });
 
 /** 走真实链路产出一次提案，返回事件与提案登记表；此时磁盘必须还是基线。 */
-async function proposeViaModel(baseline: string, now: () => number) {
+async function proposeViaModel(
+  baseline: string,
+  now: () => number,
+  extra?: {
+    readonly files?: Readonly<Record<string, string>>;
+    readonly toolArgs?: Record<string, unknown>;
+  },
+) {
+  proposalArgs = extra?.toolArgs ?? {
+    path: 'guarded.ts',
+    edits: [{ find: 'answer = 41', replace: 'answer = 42' }],
+  };
   const workspaceDir = await realpath(root);
   await writeFile(path.join(workspaceDir, 'guarded.ts'), baseline, 'utf8');
+  for (const [name, text] of Object.entries(extra?.files ?? {})) {
+    await writeFile(path.join(workspaceDir, name), text, 'utf8');
+  }
 
   const events: AgentPushEvent[] = [];
   const hub = new AgentEventHub({ now });
@@ -230,7 +247,15 @@ describe('模型循环 propose_patch 接进 diff 卡片', () => {
     expect(diffId).toMatch(/^diff_/);
     expect(checkpointId).not.toBe('');
     const files = payload['files'] as
-      | { path: string; status: string; additions: number; deletions: number; unified?: string }[]
+      | {
+          path: string;
+          status: string;
+          additions: number;
+          deletions: number;
+          unified?: string;
+          beforeSha256?: string;
+          hunks?: unknown[];
+        }[]
       | undefined;
     expect(files).toHaveLength(1);
     expect(files?.[0]?.path).toBe('guarded.ts');
@@ -240,8 +265,9 @@ describe('模型循环 propose_patch 接进 diff 卡片', () => {
     expect(files?.[0]?.unified).toContain('+ answer = 42');
     expect(files?.[0]?.additions).toBeGreaterThan(0);
     expect(files?.[0]?.deletions).toBeGreaterThan(0);
-    // before/after 摘要：真实基线哈希与提案哈希
-    expect(payload['beforeSha256']).toBe(sha256Of(baseline));
+    // before/after 摘要：每个文件自带真实基线哈希与提案哈希
+    expect(files?.[0]?.beforeSha256).toBe(sha256Of(baseline));
+    expect(files?.[0]?.hunks).toHaveLength(1);
 
     // 模型提议后未点应用：磁盘始终不变
     expect(await readFile(target, 'utf8')).toBe(baseline);
@@ -285,7 +311,261 @@ describe('模型循环 propose_patch 接进 diff 卡片', () => {
     expect(await readFile(target, 'utf8')).toBe(baseline);
     expect(sha256Of(await readFile(target, 'utf8'))).toBe(sha256Of(baseline));
   });
+
+  it('多文件提案：单 checkpoint 覆盖全部文件，逐文件 sha256 与落盘正确', async () => {
+    const now = () => 1_700_000_000_000;
+    const baseline = 'export const answer = 41;\n';
+    const secondBaseline = 'export const value = 1;\n';
+    const { payload, registry, workspaceDir } = await proposeViaModel(baseline, now, {
+      files: { 'second.ts': secondBaseline },
+      toolArgs: {
+        files: [
+          { path: 'guarded.ts', edits: [{ find: 'answer = 41', replace: 'answer = 42' }] },
+          { path: 'second.ts', edits: [{ find: 'value = 1', replace: 'value = 2' }] },
+        ],
+      },
+    });
+    const diffId = String(payload['diffId'] ?? '');
+    const checkpointId = String(payload['checkpointId'] ?? '');
+    const files = payload['files'] as
+      | {
+          path: string;
+          beforeSha256?: string;
+          afterSha256?: string;
+          hunks?: readonly unknown[];
+        }[]
+      | undefined;
+    expect(files).toHaveLength(2);
+    // 每个文件各自记录基线哈希，不能共用一份
+    expect(files?.map((file) => file.beforeSha256)).toEqual([
+      sha256Of(baseline),
+      sha256Of(secondBaseline),
+    ]);
+    expect(files?.map((file) => file.path)).toEqual(['guarded.ts', 'second.ts']);
+    expect(files?.every((file) => (file.hunks?.length ?? 0) > 0)).toBe(true);
+    // 提议阶段两文件都不落盘
+    expect(await readFile(path.join(workspaceDir, 'guarded.ts'), 'utf8')).toBe(baseline);
+    expect(await readFile(path.join(workspaceDir, 'second.ts'), 'utf8')).toBe(secondBaseline);
+
+    const turns = createAgentTurnHost({
+      store: createAgentStateStore(path.join(root, 'agent-state')),
+      workspace: () => ({
+        root: { rootPath: workspaceDir, realRootPath: workspaceDir },
+        readOnly: false,
+        trustState: 'trusted',
+      }),
+      checkpointRoot: path.join(root, 'checkpoints'),
+      modelDiffs: registry,
+      writePatch: writePatchWith(now),
+      now,
+    });
+    const signal = new AbortController().signal;
+    await turns.applyDiff({ taskId: SESSION_ID, diffId, checkpointId, traceId: TRACE_ID }, signal);
+    const guardedAfter = await readFile(path.join(workspaceDir, 'guarded.ts'), 'utf8');
+    const secondAfter = await readFile(path.join(workspaceDir, 'second.ts'), 'utf8');
+    expect(guardedAfter).toBe('export const answer = 42;\n');
+    expect(secondAfter).toBe('export const value = 2;\n');
+    expect(sha256Of(guardedAfter)).toBe(files?.[0]?.afterSha256);
+    expect(sha256Of(secondAfter)).toBe(files?.[1]?.afterSha256);
+
+    await turns.revertDiff({ taskId: SESSION_ID, diffId, checkpointId, traceId: TRACE_ID }, signal);
+    expect(await readFile(path.join(workspaceDir, 'guarded.ts'), 'utf8')).toBe(baseline);
+    expect(await readFile(path.join(workspaceDir, 'second.ts'), 'utf8')).toBe(secondBaseline);
+  });
+
+  it('模型提案的 hunk 混合决策：拒绝项不落盘，落盘字节只含接受项', async () => {
+    const now = () => 1_700_000_000_000;
+    const baseline = `${Array.from({ length: 12 }, (_, index) => `line${String(index + 1)}`).join(
+      '\n',
+    )}\n`;
+    const { payload, registry, workspaceDir } = await proposeViaModel(baseline, now, {
+      toolArgs: {
+        path: 'guarded.ts',
+        edits: [
+          { find: 'line2\n', replace: 'LINE2\n' },
+          { find: 'line11\n', replace: 'LINE11\n' },
+        ],
+      },
+    });
+    const diffId = String(payload['diffId'] ?? '');
+    const checkpointId = String(payload['checkpointId'] ?? '');
+    const files = payload['files'] as
+      | { hunks?: readonly { hunkId: string }[] }[]
+      | undefined;
+    const hunks = files?.[0]?.hunks ?? [];
+    expect(hunks).toHaveLength(2);
+
+    const turns = createAgentTurnHost({
+      store: createAgentStateStore(path.join(root, 'agent-state')),
+      workspace: () => ({
+        root: { rootPath: workspaceDir, realRootPath: workspaceDir },
+        readOnly: false,
+        trustState: 'trusted',
+      }),
+      checkpointRoot: path.join(root, 'checkpoints'),
+      modelDiffs: registry,
+      writePatch: writePatchWith(now),
+      now,
+    });
+    await turns.applyDiff(
+      {
+        taskId: SESSION_ID,
+        diffId,
+        checkpointId,
+        traceId: TRACE_ID,
+        hunks: [
+          { hunkId: hunks[0]?.hunkId ?? '', decision: 'accepted' },
+          { hunkId: hunks[1]?.hunkId ?? '', decision: 'rejected' },
+        ],
+      },
+      new AbortController().signal,
+    );
+    const written = await readFile(path.join(workspaceDir, 'guarded.ts'), 'utf8');
+    expect(written).toBe(baseline.replace('line2\n', 'LINE2\n'));
+    expect(written).not.toContain('LINE11');
+  });
+
+  it('多文件 hunk 决策不串扰：A 接受第 1 块、B 拒绝第 1 块，逐文件字节正确', async () => {
+    const now = () => 1_700_000_000_000;
+    const aBaseline = numberedLines('a');
+    const bBaseline = numberedLines('b');
+    const { payload, registry, workspaceDir } = await proposeViaModel(aBaseline, now, {
+      files: { 'second.ts': bBaseline },
+      toolArgs: {
+        files: [
+          { path: 'guarded.ts', edits: [editOf('a2', 'A2FIX'), editOf('a11', 'A11FIX')] },
+          { path: 'second.ts', edits: [editOf('b2', 'B2FIX'), editOf('b11', 'B11FIX')] },
+        ],
+      },
+    });
+    const diffId = String(payload['diffId'] ?? '');
+    const checkpointId = String(payload['checkpointId'] ?? '');
+    const files = payload['files'] as
+      | { path: string; hunks?: readonly { hunkId: string }[] }[]
+      | undefined;
+    const aHunks = files?.[0]?.hunks ?? [];
+    const bHunks = files?.[1]?.hunks ?? [];
+    expect(aHunks).toHaveLength(2);
+    expect(bHunks).toHaveLength(2);
+    // 致命缺陷回归：同一 diffId 下四个 hunk 必须全局唯一，否则决策会跨文件串写
+    const allIds = [...aHunks, ...bHunks].map((hunk) => hunk.hunkId);
+    expect(new Set(allIds).size).toBe(4);
+
+    const turns = createHost(registry, workspaceDir, now);
+    await turns.applyDiff(
+      {
+        taskId: SESSION_ID,
+        diffId,
+        checkpointId,
+        traceId: TRACE_ID,
+        hunks: [
+          { hunkId: aHunks[0]?.hunkId ?? '', decision: 'accepted' },
+          { hunkId: aHunks[1]?.hunkId ?? '', decision: 'rejected' },
+          { hunkId: bHunks[0]?.hunkId ?? '', decision: 'rejected' },
+          { hunkId: bHunks[1]?.hunkId ?? '', decision: 'accepted' },
+        ],
+      },
+      new AbortController().signal,
+    );
+
+    const aWritten = await readFile(path.join(workspaceDir, 'guarded.ts'), 'utf8');
+    const bWritten = await readFile(path.join(workspaceDir, 'second.ts'), 'utf8');
+    // A：只接受第 1 块 → 出现 A2FIX，不能出现 A11FIX
+    expect(aWritten).toBe(replaceLine(aBaseline, 'a2', 'A2FIX'));
+    expect(aWritten).toContain('A2FIX');
+    expect(aWritten).not.toContain('A11FIX');
+    // B：拒绝第 1 块、接受第 2 块 → 出现 B11FIX，不能出现 B2FIX
+    expect(bWritten).toBe(replaceLine(bBaseline, 'b11', 'B11FIX'));
+    expect(bWritten).toContain('B11FIX');
+    expect(bWritten).not.toContain('B2FIX');
+  });
+
+  it('跨文件决策互不影响：翻转 A 的决策后 B 的落盘结果不变', async () => {
+    const now = () => 1_700_000_000_000;
+    const aBaseline = numberedLines('a');
+    const bBaseline = numberedLines('b');
+    const { payload, registry, workspaceDir } = await proposeViaModel(aBaseline, now, {
+      files: { 'second.ts': bBaseline },
+      toolArgs: {
+        files: [
+          { path: 'guarded.ts', edits: [editOf('a2', 'A2FIX'), editOf('a11', 'A11FIX')] },
+          { path: 'second.ts', edits: [editOf('b2', 'B2FIX'), editOf('b11', 'B11FIX')] },
+        ],
+      },
+    });
+    const diffId = String(payload['diffId'] ?? '');
+    const checkpointId = String(payload['checkpointId'] ?? '');
+    const files = payload['files'] as
+      | { path: string; hunks?: readonly { hunkId: string }[] }[]
+      | undefined;
+    const aHunks = files?.[0]?.hunks ?? [];
+    const bHunks = files?.[1]?.hunks ?? [];
+
+    const turns = createHost(registry, workspaceDir, now);
+    await turns.applyDiff(
+      {
+        taskId: SESSION_ID,
+        diffId,
+        checkpointId,
+        traceId: TRACE_ID,
+        hunks: [
+          // A 翻转：拒绝第 1 块、接受第 2 块
+          { hunkId: aHunks[0]?.hunkId ?? '', decision: 'rejected' },
+          { hunkId: aHunks[1]?.hunkId ?? '', decision: 'accepted' },
+          // B 与上一用例完全一致：拒绝第 1 块、接受第 2 块
+          { hunkId: bHunks[0]?.hunkId ?? '', decision: 'rejected' },
+          { hunkId: bHunks[1]?.hunkId ?? '', decision: 'accepted' },
+        ],
+      },
+      new AbortController().signal,
+    );
+
+    const aWritten = await readFile(path.join(workspaceDir, 'guarded.ts'), 'utf8');
+    const bWritten = await readFile(path.join(workspaceDir, 'second.ts'), 'utf8');
+    expect(aWritten).toBe(replaceLine(aBaseline, 'a11', 'A11FIX'));
+    expect(aWritten).not.toContain('A2FIX');
+    // A 的决策翻转后，B 仍然只写入第 2 块，字节与上一用例一致
+    expect(bWritten).toBe(replaceLine(bBaseline, 'b11', 'B11FIX'));
+    expect(bWritten).not.toContain('B2FIX');
+  });
 });
+
+/** 12 行编号文本（含结尾换行），用于稳定切出「距离足够远」的两个 hunk */
+function numberedLines(prefix: string): string {
+  return `${Array.from({ length: 12 }, (_, index) => `${prefix}${String(index + 1)}`).join('\n')}\n`;
+}
+
+function editOf(find: string, replace: string): { find: string; replace: string } {
+  return { find: `${find}\n`, replace: `${replace}\n` };
+}
+
+/** 按整行替换，避免子串命中造成误判 */
+function replaceLine(text: string, from: string, to: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line === from ? to : line))
+    .join('\n');
+}
+
+/** 与生产同构的 applyDiff 宿主：真实 checkpoint、真实 writePatch */
+function createHost(
+  registry: ReturnType<typeof createModelDiffRegistry>,
+  workspaceDir: string,
+  now: () => number,
+) {
+  return createAgentTurnHost({
+    store: createAgentStateStore(path.join(root, 'agent-state')),
+    workspace: () => ({
+      root: { rootPath: workspaceDir, realRootPath: workspaceDir },
+      readOnly: false,
+      trustState: 'trusted',
+    }),
+    checkpointRoot: path.join(root, 'checkpoints'),
+    modelDiffs: registry,
+    writePatch: writePatchWith(now),
+    now,
+  });
+}
 
 /** 生产 writePatch 的同构实现：每次 apply 现建任务级 ToolBus（fs.write_file 原子写） */
 function writePatchWith(now: () => number): (input: WritePatchInput) => Promise<void> {

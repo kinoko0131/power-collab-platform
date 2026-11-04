@@ -224,6 +224,9 @@ const MESSAGES = {
   'diff.reverted': '已回退',
   'diff.failed': '操作失败',
   'diff.previewOnly': '预览数据，缺少变更上下文，不可应用',
+  'diff.hunk.accept': '接受',
+  'diff.hunk.reject': '拒绝',
+  'diff.hunk.rejectedCount': '已拒绝 {count} 处，应用时不会写入',
 
   'approval.title': '需要你的确认',
   'approval.waiting': '等待审批 · 超时按拒绝处理',

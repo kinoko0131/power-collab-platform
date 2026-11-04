@@ -832,6 +832,31 @@
   color: var(--pc-text-3);
 }
 
+/* 逐 hunk 审阅：头行与操作按钮同排，拒绝态只做淡化标注，仍可读内容 */
+.pc-diff__hunk {
+  border-top: 1px solid var(--pc-border-soft);
+  padding-top: 4px;
+}
+
+.pc-diff__hunk:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.pc-diff__hunk-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pc-diff__hunk-action {
+  margin-left: 4px;
+}
+
+.pc-diff__hunk--rejected .pc-diff__code {
+  opacity: 0.55;
+}
+
 .pc-diff__error {
   margin: 0;
   color: var(--pc-danger);

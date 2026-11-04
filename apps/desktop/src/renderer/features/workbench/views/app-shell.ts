@@ -169,6 +169,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onRejectPlan: () => void controller.rejectPlan(),
     onApplyDiff: () => controller.applyDiff(),
     onRevertDiff: () => controller.revertDiff(),
+    onHunkDecision: (hunkId, decision) => controller.setHunkDecision(hunkId, decision),
     onAllowOnce: () => void controller.allowOnce(),
     onAllowTask: () => void controller.allowTask(),
     onDeny: () => void controller.deny(),

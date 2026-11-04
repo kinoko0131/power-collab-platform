@@ -164,6 +164,7 @@ export function createConversationView(handlers: PageHandlers): ConversationView
   const diffCard = createDiffCard({
     onApply: handlers.onApplyDiff,
     onRevert: handlers.onRevertDiff,
+    onHunkDecision: handlers.onHunkDecision,
   });
 
   let lastMessageSignature = '';

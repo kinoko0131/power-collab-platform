@@ -2,7 +2,7 @@
  * 页面层回调集合：由 app-shell 组装，视图只依赖接口，便于测试注入。
  * 作者：Sam（@sam）
  */
-import type { GatewayResult, PageId } from '../types.js';
+import type { GatewayResult, HunkDecision, PageId } from '../types.js';
 import type { MentionItem } from '../workspace-files-controller.js';
 
 export interface PageHandlers {
@@ -21,6 +21,10 @@ export interface PageHandlers {
   /** 应用/回滚走真实网关；未接线时不渲染对应按钮 */
   readonly onApplyDiff?: (() => Promise<GatewayResult<null>>) | undefined;
   readonly onRevertDiff?: (() => Promise<GatewayResult<null>>) | undefined;
+  /** 逐 hunk 接受/拒绝：只有真实 hunkId 时才由卡片触发 */
+  readonly onHunkDecision?:
+    | ((hunkId: string, decision: Exclude<HunkDecision, 'pending'>) => void)
+    | undefined;
   readonly onAllowOnce: () => void;
   readonly onAllowTask: () => void;
   readonly onDeny: () => void;

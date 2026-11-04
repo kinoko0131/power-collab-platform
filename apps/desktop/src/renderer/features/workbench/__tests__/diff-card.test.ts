@@ -110,6 +110,76 @@ describe('变更卡片渲染', () => {
     expect(card.element.querySelectorAll('.pc-diff__tabs [role="tab"]')).toHaveLength(2);
   });
 
+  it('hunk 级接受/拒绝：按钮反射真实决策，点击回传 hunkId', () => {
+    const onHunkDecision = vi.fn();
+    const card = createDiffCard({ onApply: ok, onRevert: ok, onHunkDecision });
+    const hunk = {
+      hunkId: 'hunk_diff_1_1',
+      header: '@@ -1,3 +1,3 @@',
+      decision: 'pending' as const,
+      lines: [
+        { kind: 'context' as const, oldLine: 0, newLine: 0, text: 'a' },
+        { kind: 'del' as const, oldLine: 1, newLine: null, text: 'old' },
+        { kind: 'add' as const, oldLine: null, newLine: 1, text: 'new' },
+      ],
+    };
+    card.update(
+      makeTask({
+        diffPreview: [
+          { path: 'src/a.ts', status: 'modified', additions: 1, deletions: 1, hunks: [hunk] },
+        ],
+        diffRef: { diffId: 'diff_1', checkpointId: 'ckpt_1' },
+      }),
+    );
+    const actions = card.element.querySelectorAll<HTMLButtonElement>('.pc-diff__hunk-action');
+    expect(actions).toHaveLength(2);
+    expect(actions[0]?.getAttribute('aria-pressed')).toBe('false');
+    actions[0]?.click();
+    actions[1]?.click();
+    expect(onHunkDecision).toHaveBeenNthCalledWith(1, hunk.hunkId, 'accepted');
+    expect(onHunkDecision).toHaveBeenNthCalledWith(2, hunk.hunkId, 'rejected');
+  });
+
+  it('拒绝态在卡片上可见：拒绝 hunk 会标注并提示不写入', () => {
+    const card = createDiffCard({ onApply: ok, onRevert: ok });
+    const proposal = makeDiff();
+    const first = proposal.files[0];
+    if (first === undefined) throw new Error('fixture 至少包含一个文件');
+    const hunk = first.hunks[0];
+    if (hunk === undefined) throw new Error('fixture 至少包含一个 hunk');
+    card.update(
+      makeTask({
+        diff: {
+          ...proposal,
+          files: [
+            {
+              ...first,
+              hunks: first.hunks.map((item) =>
+                item.hunkId === hunk.hunkId ? { ...item, decision: 'rejected' as const } : item,
+              ),
+            },
+          ],
+        },
+      }),
+    );
+    expect(card.element.querySelector('.pc-diff__hunk--rejected')).not.toBeNull();
+    expect(card.element.querySelector('.pc-diff__note')?.textContent).toContain('已拒绝 1 处');
+  });
+
+  it('多文件预览同样渲染标签条：模型提案不退化单文件', () => {
+    const card = createDiffCard({ onApply: ok, onRevert: ok });
+    card.update(
+      makeTask({
+        diffPreview: [
+          { path: 'src/a.ts', status: 'modified', additions: 1, deletions: 1 },
+          { path: 'src/b.ts', status: 'modified', additions: 1, deletions: 0 },
+        ],
+        diffRef: { diffId: 'diff_1', checkpointId: 'ckpt_1' },
+      }),
+    );
+    expect(card.element.querySelectorAll('.pc-diff__tabs [role="tab"]')).toHaveLength(2);
+  });
+
   it('应用失败停留可见失败态并给出真实错误文案', async () => {
     const onApply = vi.fn(() =>
       Promise.resolve({

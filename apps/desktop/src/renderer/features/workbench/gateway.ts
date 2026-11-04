@@ -23,9 +23,12 @@ import type {
   AgentUiEvent,
   AppGateway,
   ChatMessage,
+  DiffHunk,
+  DiffLine,
   DiffPreviewFile,
   FsEventsBatch,
   GatewayResult,
+  HunkDecisionInput,
   ModelOption,
   ProjectSummary,
   SessionSummary,
@@ -130,6 +133,7 @@ interface AsterV1Bridge {
       readonly taskId: string;
       readonly diffId: string;
       readonly checkpointId: string;
+      readonly hunks?: readonly HunkDecisionInput[];
     }): Promise<unknown>;
     revertDiff?(input: {
       readonly taskId: string;
@@ -289,6 +293,40 @@ interface HostModel {
   readonly provider: string;
 }
 
+/** 校验宿主下发的逐 hunk 数据；形状不合法返回 null（整条预览丢弃，不造伪 hunk） */
+function previewHunks(value: unknown): readonly DiffHunk[] | null | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) return null;
+  const hunks: DiffHunk[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) return null;
+    const record = item as Record<string, unknown>;
+    const hunkId = record['hunkId'];
+    const header = record['header'];
+    const decision = record['decision'];
+    const lines = record['lines'];
+    if (typeof hunkId !== 'string' || hunkId.length === 0 || typeof header !== 'string') return null;
+    if (decision !== 'pending' && decision !== 'accepted' && decision !== 'rejected') return null;
+    if (!Array.isArray(lines)) return null;
+    const parsed: DiffLine[] = [];
+    for (const line of lines) {
+      if (typeof line !== 'object' || line === null) return null;
+      const row = line as Record<string, unknown>;
+      const kind = row['kind'];
+      const oldLine = row['oldLine'];
+      const newLine = row['newLine'];
+      const text = row['text'];
+      if (kind !== 'context' && kind !== 'add' && kind !== 'del') return null;
+      if (oldLine !== null && typeof oldLine !== 'number') return null;
+      if (newLine !== null && typeof newLine !== 'number') return null;
+      if (typeof text !== 'string') return null;
+      parsed.push({ kind, oldLine, newLine, text });
+    }
+    hunks.push({ hunkId, header, lines: parsed, decision });
+  }
+  return hunks;
+}
+
 /** 读取宿主给出的变更文件统计；形状不合法即丢弃，不补造正文字段 */
 function previewFiles(value: unknown): DiffPreviewFile[] | null {
   if (!Array.isArray(value)) return null;
@@ -301,16 +339,19 @@ function previewFiles(value: unknown): DiffPreviewFile[] | null {
     const additions = record['additions'];
     const deletions = record['deletions'];
     const unified = record['unified'];
+    const hunks = previewHunks(record['hunks']);
     if (typeof path !== 'string' || path.length === 0) return null;
     if (status !== 'added' && status !== 'modified' && status !== 'deleted') return null;
     if (typeof additions !== 'number' || typeof deletions !== 'number') return null;
     if (unified !== undefined && typeof unified !== 'string') return null;
+    if (hunks === null) return null;
     files.push({
       path,
       status,
       additions,
       deletions,
       ...(typeof unified === 'string' ? { unified } : {}),
+      ...(hunks === undefined ? {} : { hunks }),
     });
   }
   return files;
@@ -881,12 +922,18 @@ export function createHostGateway(): AppGateway {
         return failFrom<null>(error, '审批提交失败。');
       }
     },
-    async applyDiff(taskId, diffId, checkpointId) {
+    async applyDiff(taskId, diffId, checkpointId, _now, decisions) {
       const apply = api()?.agent?.applyDiff;
       if (apply === undefined) return unreachable<null>();
       try {
         const result = unwrap<{ ok: true }>(
-          await apply({ taskId, diffId, checkpointId }),
+          await apply({
+            taskId,
+            diffId,
+            checkpointId,
+            // 只传用户显式表态的 hunk；未表态项留空由宿主按整体应用处理
+            ...(decisions === undefined || decisions.length === 0 ? {} : { hunks: decisions }),
+          }),
           '应用变更失败，请稍后重试。',
         );
         if (!result.ok) return result;
