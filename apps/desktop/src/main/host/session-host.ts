@@ -44,14 +44,24 @@ export interface SessionCreateResult {
 export interface SessionRenameInput {
   readonly sessionId: string;
   readonly name: string;
-  /** 同一次会话元数据更新中顺带保存技能选择；缺省不改动 */
-  readonly skillPackageIds?: readonly string[];
   readonly traceId: string;
 }
 
 export interface SessionRenameResult {
   readonly sessionId: string;
   readonly name: string;
+}
+
+/** 会话元数据白名单更新：只写技能选择，改名必须走 rename */
+export interface SessionUpdateInput {
+  readonly sessionId: string;
+  readonly skillPackageIds: readonly string[];
+  readonly traceId: string;
+}
+
+export interface SessionUpdateResult {
+  readonly sessionId: string;
+  readonly skillPackageIds: readonly string[];
 }
 
 /** 恢复会话：taskId 是会话内任务的唯一标识，视图结构由契约 TaskViewSchema 固定。 */
@@ -64,6 +74,7 @@ export interface SessionPort {
   list(signal: AbortSignal): Promise<SessionListResult>;
   create(input: SessionCreateInput, signal: AbortSignal): Promise<SessionCreateResult>;
   rename(input: SessionRenameInput, signal: AbortSignal): Promise<SessionRenameResult>;
+  update(input: SessionUpdateInput, signal: AbortSignal): Promise<SessionUpdateResult>;
   load(input: SessionLoadInput, signal: AbortSignal): Promise<TaskView>;
 }
 
@@ -195,22 +206,39 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
       try {
         await options.store.writeSessions(
           sessions.map((record) =>
-            record.id === input.sessionId
-              ? {
-                  ...record,
-                  name: input.name,
-                  updatedAt: at,
-                  ...(input.skillPackageIds === undefined
-                    ? {}
-                    : { skillPackageIds: [...input.skillPackageIds] }),
-                }
-              : record,
+            record.id === input.sessionId ? { ...record, name: input.name, updatedAt: at } : record,
           ),
         );
       } catch (error) {
         throw mapStoreError(error, input.traceId, 'aster.v1.session.rename');
       }
       return { sessionId: input.sessionId, name: input.name };
+    },
+
+    async update(input, signal) {
+      signal.throwIfAborted();
+      const sessions = await loadSessions(input.traceId).catch((error: unknown) => {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.update');
+      });
+      const target = sessions.find((record) => record.id === input.sessionId);
+      if (target === undefined) {
+        throw createAppError('ASTER-SESSION-NOT-FOUND', input.traceId, {
+          channel: 'aster.v1.session.update',
+          sessionId: input.sessionId,
+        });
+      }
+      const at = now();
+      const skillPackageIds = [...input.skillPackageIds];
+      try {
+        await options.store.writeSessions(
+          sessions.map((record) =>
+            record.id === input.sessionId ? { ...record, skillPackageIds, updatedAt: at } : record,
+          ),
+        );
+      } catch (error) {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.update');
+      }
+      return { sessionId: input.sessionId, skillPackageIds };
     },
 
     async load(input, signal) {

@@ -193,15 +193,14 @@ describe('回合内 skill 注入', () => {
     ]);
   });
 
-  it('经 session.rename 保存的选择在下一次回合进入系统提示', async () => {
+  it('经 session.update 保存的选择在下一次回合进入系统提示', async () => {
     await writeSession();
     const sessions = createSessionHost({ store });
-    await sessions.rename(
+    await sessions.update(
       {
         sessionId: SESSION_ID,
-        name: '技能会话',
         skillPackageIds: [SKILL_ID],
-        traceId: 't-rename-skill',
+        traceId: 't-update-skill',
       },
       new AbortController().signal,
     );

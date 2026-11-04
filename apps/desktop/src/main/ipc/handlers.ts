@@ -47,6 +47,7 @@ import {
   sessionList,
   sessionLoad,
   sessionRename,
+  sessionUpdate,
   settingsGet,
   settingsSet,
   skillsLoad,
@@ -306,9 +307,18 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
       {
         sessionId: request.sessionId,
         name: request.name,
-        ...(request.skillPackageIds === undefined
-          ? {}
-          : { skillPackageIds: request.skillPackageIds }),
+        traceId: request.traceId,
+      },
+      context.signal,
+    );
+  };
+
+  const handleSessionUpdate: IpcChannelHandler = async (rawRequest, context) => {
+    const request = sessionUpdate.request.parse(rawRequest);
+    return requireSessions(context.traceId).update(
+      {
+        sessionId: request.sessionId,
+        skillPackageIds: request.skillPackageIds,
         traceId: request.traceId,
       },
       context.signal,
@@ -426,6 +436,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [sessionList.name, handleSessionList],
     [sessionCreate.name, handleSessionCreate],
     [sessionRename.name, handleSessionRename],
+    [sessionUpdate.name, handleSessionUpdate],
     [sessionLoad.name, handleSessionLoad],
     [workspaceOpen.name, bind(workspaceOpen, host, (h) => h.workspace?.open)],
     [workspaceCreate.name, bind(workspaceCreate, host, (h) => h.workspace?.create)],
