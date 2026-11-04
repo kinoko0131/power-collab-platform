@@ -6,6 +6,8 @@
  * 用法：node reports/exit/artifacts/e156/e5-driver.mjs
  * 作者：Sam（@sam）
  */
+// evaluate 回调在真实 Chromium 页面内执行，document/localStorage 由浏览器提供。
+/* eslint-disable no-undef */
 import os from 'node:os';
 import path from 'node:path';
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,7 +22,6 @@ import {
   readRepoDevSecrets,
   record,
   deferred,
-  run,
   sanitize,
   startService,
   summarize,
@@ -130,7 +131,7 @@ async function main() {
   startService('mock-updater', 'node', ['scripts/mock-update-server.mjs', `--profile=${PROFILE}`, `--port=${MOCK_PORT}`], {}, ROOT);
   const mockReady = await waitPort(MOCK_PORT, 20_000);
   const health = await call(MOCK_BASE, 'GET', '/__mock/health');
-  const served = await call(MOCK_BASE, 'GET', '/updates/darwin/arm64/stable/manifest.json');
+  const served = await call(MOCK_BASE, 'GET', '/stable/manifest.json');
   const servedVersion = String(served.json?.version ?? '');
   RAW.mock = { health: health.json, manifest: served.json };
   if (!mockReady || served.status !== 200 || servedVersion === '') {
@@ -289,6 +290,7 @@ async function main() {
   const manifestPath = path.join(ROOT, 'config/external-deps.manifest.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const entry = manifest.deps.find((dep) => dep.depId === 'updater');
+  const repoBaseUrl = entry.baseUrl;
   entry.baseUrl = `http://127.0.0.1:${deadPort}`;
   const unreachableCopy = path.join(WORK, 'external-deps.unreachable.json');
   writeFileSync(unreachableCopy, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
@@ -336,7 +338,7 @@ async function main() {
     }
   }
   deferred('E5-07 Ed25519 信任链（G-REAL）', [
-    `清单 updater 条目：modes=${JSON.stringify(entry.modes)}，baseUrl=${entry.baseUrl}（本轮注入的不可达副本已改，仓库值仍为 http://127.0.0.1:${MOCK_PORT}）`,
+    `清单 updater 条目（仓库原值）：modes=${JSON.stringify(entry.modes)}，baseUrl=${repoBaseUrl}，本轮注入的不可达副本=${deadPort}（仓库 config 未改）`,
     `publish=${JSON.stringify(entry.publish)}，keyring 引用=${entry.keyring} → 解析路径 ${keyringRepo} 是否存在=${keyringExists}`,
     keyringContent === null ? '仓库内无生产公钥文件：生产公钥「由发布流水线注入」，当前不参与构建' : `keyring 内容键=${JSON.stringify(Object.keys(keyringContent ?? {})).slice(0, 120)}`,
     'DEFERRED 内容：更新源仍是 localhost dev/mock 源，Ed25519 校验未接内网 generic 生产源（spec/51 C-6 同口径）；mock 源用的是测试私钥（scripts/mock-update-server.mjs KEY_ID），不得进生产信任链',

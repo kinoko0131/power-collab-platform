@@ -12,6 +12,8 @@
  * 用法：node reports/exit/artifacts/e156/e1b-driver.mjs
  * 作者：Sam（@sam）
  */
+// evaluate 回调在真实 Chromium 页面内执行，document/localStorage 由浏览器提供。
+/* eslint-disable no-undef */
 import os from 'node:os';
 import path from 'node:path';
 import { rmSync, writeFileSync } from 'node:fs';
@@ -223,15 +225,19 @@ async function main() {
     const callbackHop = authorizeHop.location
       ? await call(authorizeHop.location, 'GET', '')
       : { status: 0, text: '(无 Location)' };
-    fallback = { verifyPage: verifyPage.status, confirm: confirm.status, confirmLocation: confirm.location, authorize: authorizeHop.status, authorizeLocation: authorizeHop.location, callback: callbackHop.status, callbackText: callbackHop.text.replace(/\s+/gu, ' ').trim().slice(0, 80) };
+    const txAfterFallback = await q("SELECT status FROM idp.device_transactions WHERE user_code=$1", [codeParam]);
+    fallback = { verifyPage: verifyPage.status, confirm: confirm.status, confirmLocation: confirm.location, authorize: authorizeHop.status, authorizeLocation: authorizeHop.location, callback: callbackHop.status, txStatus: txAfterFallback[0]?.status ?? '(无行)', callbackTitle: String(callbackHop.text).replace(/<[^>]*>/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 80) };
     RAW.httpFallback = fallback;
     record(
       'E1-03b 对照：同一次授权以 HTTP 重定向腿完成（隔离卡点）',
-      fallback.callback === 200 && /登录已确认/u.test(fallback.callbackText) ? 'PASS' : 'FAIL',
+      fallback.callback === 200 && ['authorized', 'used'].includes(String(fallback.txStatus)) ? 'PASS' : 'FAIL',
       [
         `GET 核对页=${fallback.verifyPage} → POST /auth/device/verify/confirm=${fallback.confirm} Location=${sanitize(fallback.confirmLocation ?? '').slice(0, 120)}`,
         `GET 授权腿=${fallback.authorize} Location=${sanitize(fallback.authorizeLocation ?? '').slice(0, 120)}`,
-        `GET 回调腿=${fallback.callback} 页面文案=${fallback.callbackText}`,
+        `GET 回调腿=${fallback.callback} 页面文案=${fallback.callbackTitle}`,
+        `对照后交易状态 idp.device_transactions.status=${fallback.txStatus}（authorized/used 即授权已落库）`,
+        `拦截原因（真实浏览器控制台）=${JSON.stringify(authResult.messages).slice(0, 260)}`,
+        `浏览器网络腿里唯一请求=${JSON.stringify(authResult.network).slice(0, 200)}，net::ERR_ABORTED=${JSON.stringify(authResult.failures).slice(0, 160)}`,
         '对照结论：授权逻辑本身可跑通；浏览器腿被页面 CSP form-action 拦停在跨源 302（http.ts:64）',
       ],
     );
@@ -310,15 +316,16 @@ async function main() {
   );
 
   // ---------- 7. 负例 A：伪造 state 的回调必须被拒 ----------
+  const sessionsBeforeTamper = await q('SELECT count(*)::int AS n FROM idp.sessions');
   const tampered = await call(BASE.gateway, 'GET', '/auth/dingtalk/callback?code=FAKE-CODE-EXIT-E1B&state=TAMPERED-STATE-EXIT-E1B');
-  const sessionsAfterTamper = await q('SELECT count(*)::int AS n FROM idp.sessions WHERE created_at >= $1', [new Date(Date.now() - 15_000)]);
+  const sessionsAfterTamper = await q('SELECT count(*)::int AS n FROM idp.sessions');
   record(
     'E1-07 负例：伪造 state 的回调被拒且不建会话',
-    tampered.status >= 400 && sessionsAfterTamper[0].n === 0 ? 'PASS' : 'FAIL',
+    tampered.status >= 400 && sessionsAfterTamper[0].n === sessionsBeforeTamper[0].n ? 'PASS' : 'FAIL',
     [
       `GET /auth/dingtalk/callback?code=***&state=TAMPERED… → HTTP ${tampered.status} 响应头 Location=${tampered.location ?? '(无)'}`,
       `回调页/错误体=${sanitize(tampered.text).replace(/\s+/gu, ' ').slice(0, 160)}`,
-      `近 15s 内新增会话行数=${sessionsAfterTamper[0].n}（必须为 0）`,
+      `伪造 state 前后 idp.sessions 行数：${sessionsBeforeTamper[0].n} → ${sessionsAfterTamper[0].n}（新增 ${sessionsAfterTamper[0].n - sessionsBeforeTamper[0].n} 行，必须为 0）`,
     ],
   );
 
@@ -351,6 +358,11 @@ async function main() {
       return true;
     });
   }
+  await app.page.evaluate(async () => {
+    const api = Reflect.get(globalThis, 'aster')?.v1;
+    await api.auth.logout();
+  });
+  await page.waitForTimeout(1_200);
   const denyClickAt = Date.now();
   await page.click('.pc-auth__primary');
   let denyUri = '';
@@ -380,7 +392,8 @@ async function main() {
     [
       `URI 与本轮新交易行同源=${denySame}`,
       `点「不是我，拒绝登录」→ 页文案=${denyResult?.bodyText.slice(0, 60) ?? '(未执行)'}`,
-      `idp.device_transactions.status=${denyTx[0]?.status}，桌面 auth.me()=${denyMe.authenticated} 仍停在登录门=${denyGate.gatePresent}`,
+      `idp.device_transactions.status=${denyTx[0]?.status}，桌面 auth.me()=${denyMe.authenticated} 仍停在登录门=${denyGate.gatePresent}（本分支前已先 logout，排除上一轮真实会话的串扰）`,
+      `拒绝腿控制台/网络：${JSON.stringify(denyResult.messages ?? []).slice(0, 200)} | ${JSON.stringify(denyResult.failures ?? []).slice(0, 160)}`,
     ],
   );
 
