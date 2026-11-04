@@ -65,21 +65,9 @@ vi.mock('electron', () => ({
   },
 }));
 
-const RECORD = {
-  endpointId: 'ep-1',
-  label: '默认端点',
-  provider: 'deepseek' as const,
-  baseUrl: 'https://api.deepseek.com',
-  model: 'deepseek-chat',
-  contextWindowLimit: 64000,
-  maxOutputTokens: 4096,
-  enabled: true,
-  secretStorageMode: 'system-keychain' as const,
-  updatedAt: 1_000,
-};
-
-/** settings.get/set 的偏好返回值（K1 超集形状，三个键齐全） */
+/** settings.get/set 的用户侧配置返回值：只有端点选择与密钥引用，不含运维字段 */
 const PREFERENCES = { modelId: null, permissionTier: 'standard', theme: 'light' } as const;
+const SELECTION = { endpointId: 'ep-1', keyRef: 'safeStorage://key/ep-1' } as const;
 
 /** 每个通道的最小合法请求与适配器返回值，值必须能通过通道 response schema */
 const CASES: readonly {
@@ -176,26 +164,19 @@ const CASES: readonly {
   {
     channel: settingsGet,
     request: { traceId: TRACE_ID },
-    value: { preferences: PREFERENCES, records: [RECORD] },
+    value: { preferences: PREFERENCES, ...SELECTION },
   },
   {
     channel: settingsSet,
     request: {
       traceId: TRACE_ID,
-      input: {
-        endpointId: 'ep-1',
-        label: '默认端点',
-        provider: 'deepseek',
-        baseUrl: 'https://api.deepseek.com',
-        model: 'deepseek-chat',
-        contextWindowLimit: 64000,
-        enabled: true,
-      },
+      // 用户侧写面：只有端点选择，运维字段由契约直接拒绝
+      input: { endpointId: 'ep-1' },
     },
     value: {
       preferences: PREFERENCES,
-      record: RECORD,
-      changedFields: ['label'],
+      ...SELECTION,
+      changedFields: ['endpointId'],
       auditId: 'audit-1',
     },
   },
@@ -225,6 +206,8 @@ const CASES: readonly {
           displayName: 'DeepSeek Chat',
           provider: 'deepseek',
           isDefault: true,
+          model: 'deepseek-chat',
+          contextWindowLimit: 64000,
         },
       ],
     },

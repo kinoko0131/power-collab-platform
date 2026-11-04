@@ -101,12 +101,14 @@ describe('model.list：设置记录派生 + 内置 DeepSeek', () => {
         displayName: 'DeepSeek Chat',
         provider: 'deepseek',
         isDefault: true,
+        model: 'deepseek-chat',
       },
       {
         id: 'deepseek-reasoner',
         displayName: 'DeepSeek Reasoner',
         provider: 'deepseek',
         isDefault: false,
+        model: 'deepseek-reasoner',
       },
     ]);
   });

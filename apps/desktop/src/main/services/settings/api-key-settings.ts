@@ -1,10 +1,10 @@
 /**
- * 设置服务：端点记录 + 应用偏好；记录落盘不含明文，apiKey 只进 safeStorage。
+ * 设置服务：授权端点清单（只读）+ 用户侧设置（选择 / keyRef / 偏好）。
  *
- * 契约对齐 packages/contracts/src/ipc/host.ts 的 settings.get/set（K1 超集形状）：
- * - get 返回 `preferences` 与 `records`，其中只有 keyRef（safeStorage://...），永远没有 apiKey；
- * - set 的 `input.apiKey` 只用于写入密钥库，不落设置文件、不落审计；
- * - set 同时支持偏好分支（`input.preferences`）与端点分支（扁平端点字段），两者至少提供一类。
+ * 职责拆分：
+ * - `model-endpoints.json`：部署预置的授权端点清单，运行期只读，用户侧写入一律拒绝；
+ * - `app-preferences.json`：用户侧设置，只落 endpointId + keyRef + 偏好；
+ * - apiKey 只进 safeStorage，不落任何设置文件、不落审计。
  *
  * 作者：Sam（@sam）
  */
@@ -22,6 +22,7 @@ import type {
 
 import type { SecretResult, SecretStore } from './secret-types.js';
 
+/** 授权端点清单的记录结构（由部署预置，桌面端不改写） */
 export interface SettingsRecord {
   readonly endpointId: string;
   readonly label: string;
@@ -36,15 +37,21 @@ export interface SettingsRecord {
   readonly updatedAt: number;
 }
 
+/** 用户侧记录的端点选择与密钥引用（不含任何运维参数） */
+export interface UserEndpointLink {
+  readonly endpointId: string;
+  readonly keyRef?: string;
+}
+
 interface SettingsFile {
   readonly version: 1;
   readonly records: readonly SettingsRecord[];
 }
 
-/** 应用偏好单独落盘，避免混入 model-endpoints.json 破坏既有版本结构 */
 interface PreferencesFile {
   readonly version: 1;
   readonly preferences: AppPreferences;
+  readonly endpoints: readonly UserEndpointLink[];
 }
 
 /** 未写入偏好时的默认值：未选模型、标准档、跟随系统主题 */
@@ -57,19 +64,26 @@ const DEFAULT_PREFERENCES: AppPreferences = {
 /** 偏好写入在审计中的固定主体标识（偏好没有 endpointId） */
 const PREFERENCES_AUDIT_SUBJECT = 'app.preferences';
 
+/** 用户侧允许写入的字段：运维参数不在其中 */
+const USER_WRITABLE_FIELDS: readonly string[] = ['preferences', 'endpointId', 'apiKey'];
+
 export interface SettingsServiceOptions {
   readonly dir: string;
   readonly secrets: SecretStore;
   readonly clock: { now(): number };
   readonly secretStorageMode: 'system-keychain' | 'encrypted-file';
+  /** 生产构建拒绝 apiKey 写入；由组合根按构建 profile 注入 */
+  readonly allowApiKey: boolean;
 }
 
-/** K3 设置服务（密钥只进 safeStorage）：端点记录 + 应用偏好，与 M3 的 AppSettings 明确区分 */
+/** K3 设置服务（密钥只进 safeStorage）：授权端点清单 + 用户侧设置 */
 export interface ApiKeySettings {
   snapshot(): Promise<SettingsSnapshot>;
   set(input: SettingsSetInput): Promise<SettingsSaveResult>;
   /** 仅供主进程模型网关取用；禁止把返回值放入任何 IPC 响应 */
   readApiKey(endpointId: string): Promise<SecretResult<string | null>>;
+  /** 授权端点清单（只读）；模型列表与 chat 解析的唯一来源 */
+  authorizedEndpoints(): Promise<readonly SettingsRecord[]>;
 }
 
 export class SettingsStoreError extends Error {
@@ -79,10 +93,10 @@ export class SettingsStoreError extends Error {
   }
 }
 
-/** 契约 refine 之外的兜底：绕过 schema 直接调用时也必须拒绝残缺端点字段 */
+/** 契约校验之外的兜底：绕过 schema 直接调用时也必须拒绝运维字段 */
 export class SettingsInvalidError extends Error {
-  constructor() {
-    super('设置写入缺少 preferences 或完整的端点字段');
+  constructor(reason = '设置只允许 preferences/endpointId/apiKey') {
+    super(reason);
     this.name = 'SettingsInvalidError';
   }
 }
@@ -112,18 +126,92 @@ function parseSettingsFile(text: string): SettingsFile {
   return { version: 1, records: records as SettingsRecord[] };
 }
 
+function parseEndpointLinks(value: unknown): readonly UserEndpointLink[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is UserEndpointLink =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as UserEndpointLink).endpointId === 'string',
+  );
+}
+
 async function writeAtomic(file: string, content: string): Promise<void> {
   const temp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
   await writeFile(temp, content, { mode: 0o600 });
   await rename(temp, file);
 }
 
+function settingsFilePath(dir: string): string {
+  return path.join(dir, 'model-endpoints.json');
+}
+
+function preferencesFilePath(dir: string): string {
+  return path.join(dir, 'app-preferences.json');
+}
+
+/**
+ * 一次性迁移：旧 `model-endpoints.json` 把端点与 keyRef 混在一起。
+ * 迁移只把“选择 + keyRef”搬进 app-preferences.json；端点字段留在授权清单，不复制进用户设置。
+ * 迁移完成后 `endpoints` 键存在，后续启动不再走这条分支（不保留跨版本兼容层）。
+ * 作者：Sam（@sam）
+ */
+export async function migrateLegacySettings(options: {
+  readonly dir: string;
+  readonly log?: (line: string) => void;
+}): Promise<{ readonly migrated: boolean; readonly movedKeyRefs: number }> {
+  let legacy: SettingsFile;
+  try {
+    legacy = parseSettingsFile(await readFile(settingsFilePath(options.dir), 'utf8'));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { migrated: false, movedKeyRefs: 0 };
+    }
+    throw new SettingsStoreError();
+  }
+
+  let rawPreferences: Record<string, unknown> | null = null;
+  try {
+    const parsed = JSON.parse(await readFile(preferencesFilePath(options.dir), 'utf8')) as unknown;
+    if (typeof parsed === 'object' && parsed !== null) {
+      rawPreferences = parsed as Record<string, unknown>;
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new SettingsStoreError();
+  }
+  // 已有 endpoints 键 => 迁移已完成，直接跳过
+  if (rawPreferences !== null && Array.isArray(rawPreferences['endpoints'])) {
+    return { migrated: false, movedKeyRefs: 0 };
+  }
+
+  const parsedPreferences = AppPreferencesSchema.safeParse(rawPreferences?.['preferences']);
+  let preferences: AppPreferences = parsedPreferences.success
+    ? parsedPreferences.data
+    : DEFAULT_PREFERENCES;
+
+  const links: UserEndpointLink[] = legacy.records
+    .filter((record) => record.keyRef !== undefined)
+    .map((record) => ({ endpointId: record.endpointId, keyRef: record.keyRef as string }));
+  if (preferences.modelId === null && links.length > 0) {
+    preferences = { ...preferences, modelId: links[0]?.endpointId ?? null };
+  }
+
+  await mkdir(options.dir, { recursive: true, mode: 0o700 });
+  const payload: PreferencesFile = { version: 1, preferences, endpoints: links };
+  await writeAtomic(preferencesFilePath(options.dir), JSON.stringify(payload));
+  options.log?.(
+    `[settings] 旧混合结构已迁移：端点 ${legacy.records.length} 条保留为授权清单；` +
+      `迁移 keyRef ${links.length} 条；当前选择 ${preferences.modelId ?? 'none'}`,
+  );
+  return { migrated: true, movedKeyRefs: links.length };
+}
+
 export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySettings {
-  const file = path.join(options.dir, 'model-endpoints.json');
-  const preferencesFile = path.join(options.dir, 'app-preferences.json');
+  const file = settingsFilePath(options.dir);
+  const preferencesFile = preferencesFilePath(options.dir);
   const auditFile = path.join(options.dir, 'settings-audit.jsonl');
 
-  async function load(): Promise<readonly SettingsRecord[]> {
+  async function loadAuthorized(): Promise<readonly SettingsRecord[]> {
     try {
       return parseSettingsFile(await readFile(file, 'utf8')).records;
     } catch (error) {
@@ -132,29 +220,32 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
     }
   }
 
-  async function loadPreferences(): Promise<AppPreferences> {
+  async function loadPreferencesFile(): Promise<PreferencesFile> {
     try {
       const parsed = JSON.parse(await readFile(preferencesFile, 'utf8')) as unknown;
       const record = parsed as Record<string, unknown>;
       const preferences = AppPreferencesSchema.safeParse(record['preferences']);
       if (record['version'] !== 1 || !preferences.success) throw new Error('preferences');
-      return preferences.data;
+      return {
+        version: 1,
+        preferences: preferences.data,
+        endpoints: parseEndpointLinks(record['endpoints']),
+      };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return DEFAULT_PREFERENCES;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return { version: 1, preferences: DEFAULT_PREFERENCES, endpoints: [] };
+      }
       throw new SettingsStoreError();
     }
   }
 
-  async function persistPreferences(preferences: AppPreferences): Promise<void> {
+  async function persistPreferences(
+    preferences: AppPreferences,
+    endpoints: readonly UserEndpointLink[],
+  ): Promise<void> {
     await mkdir(options.dir, { recursive: true, mode: 0o700 });
-    const payload: PreferencesFile = { version: 1, preferences };
+    const payload: PreferencesFile = { version: 1, preferences, endpoints };
     await writeAtomic(preferencesFile, JSON.stringify(payload));
-  }
-
-  async function persist(records: readonly SettingsRecord[]): Promise<void> {
-    await mkdir(options.dir, { recursive: true, mode: 0o700 });
-    const payload: SettingsFile = { version: 1, records };
-    await writeAtomic(file, JSON.stringify(payload));
   }
 
   async function audit(entry: {
@@ -181,115 +272,113 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
 
   return {
     async snapshot(): Promise<SettingsSnapshot> {
-      return { preferences: await loadPreferences(), records: [...(await load())] };
+      // 授权清单损坏要能被 settings.get 暴露为 ASTER-SETTINGS-STORE
+      await loadAuthorized();
+      const current = await loadPreferencesFile();
+      const keyRef = current.endpoints.find(
+        (link) => link.endpointId === current.preferences.modelId,
+      )?.keyRef;
+      return {
+        preferences: current.preferences,
+        endpointId: current.preferences.modelId,
+        ...(keyRef === undefined ? {} : { keyRef }),
+      };
     },
 
     async set(input: SettingsSetInput): Promise<SettingsSaveResult> {
-      // 偏好分支：补丁式合并，只把真正变化的字段记进 changedFields
-      let preferences: AppPreferences | undefined;
-      const changedFields: string[] = [];
-      if (input.preferences !== undefined) {
-        const previous = await loadPreferences();
-        const patch = input.preferences;
-        // modelId 允许显式 null（表示未选择），不能用 ?? 合并
-        const next: AppPreferences = {
-          modelId: patch.modelId === undefined ? previous.modelId : patch.modelId,
-          permissionTier: patch.permissionTier ?? previous.permissionTier,
-          theme: patch.theme ?? previous.theme,
-        };
-        preferences = next;
-        changedFields.push(
-          ...Object.keys(input.preferences).filter(
-            (key) => previous[key as keyof AppPreferences] !== next[key as keyof AppPreferences],
-          ),
-        );
-        await persistPreferences(next);
+      // 存储层是最后一道：即使绕过契约，也只接受用户侧字段
+      for (const key of Object.keys(input as Record<string, unknown>)) {
+        if (!USER_WRITABLE_FIELDS.includes(key)) {
+          throw new SettingsInvalidError(`拒绝写入运维字段：${key}`);
+        }
+      }
+      if (input.preferences === undefined && input.endpointId === undefined) {
+        throw new SettingsInvalidError();
+      }
+      if (input.apiKey !== undefined) {
+        if (!options.allowApiKey) throw new SettingsInvalidError('生产构建不允许写入密钥');
+        if (input.endpointId === undefined)
+          throw new SettingsInvalidError('写入密钥必须指定 endpointId');
       }
 
-      // 端点分支：契约 refine 已保证同组字段齐全，这里再判一次，防止绕过 schema 的调用方写残缺记录
-      let record: SettingsRecord | null = null;
-      let secretAction: 'write' | 'keep' | 'none' = 'none';
-      const {
-        endpointId,
-        label,
-        provider,
-        baseUrl,
-        model,
-        apiKey,
-        contextWindowLimit,
-        maxOutputTokens,
-        enabled,
-      } = input;
-      if (endpointId !== undefined) {
-        if (
-          label === undefined ||
-          provider === undefined ||
-          baseUrl === undefined ||
-          model === undefined ||
-          contextWindowLimit === undefined ||
-          enabled === undefined
-        ) {
-          throw new SettingsInvalidError();
-        }
-        const existing = (await load()).find((item) => item.endpointId === endpointId);
-        const secretId = secretIdFor(endpointId);
-        let keyRef = existing?.keyRef;
+      // 授权端点清单只读：选择必须命中清单，否则拒绝
+      const authorized = await loadAuthorized();
+      const isAuthorized = (endpointId: string): boolean =>
+        authorized.some((record) => record.endpointId === endpointId && record.enabled);
+      if (input.endpointId !== undefined && !isAuthorized(input.endpointId)) {
+        throw new SettingsInvalidError(`端点未授权：${input.endpointId}`);
+      }
+      if (input.preferences?.modelId != null && !isAuthorized(input.preferences.modelId)) {
+        throw new SettingsInvalidError(`端点未授权：${input.preferences.modelId}`);
+      }
 
-        if (apiKey !== undefined) {
-          const written = await options.secrets.put(secretId, apiKey);
-          if (!written.ok) {
-            throw new SecretOperationError(written.code, secretId);
-          }
+      const current = await loadPreferencesFile();
+      let preferences = current.preferences;
+      const changedFields: string[] = [];
+      if (input.preferences !== undefined) {
+        const patch = input.preferences;
+        const next: AppPreferences = {
+          modelId: patch.modelId === undefined ? preferences.modelId : patch.modelId,
+          permissionTier: patch.permissionTier ?? preferences.permissionTier,
+          theme: patch.theme ?? preferences.theme,
+        };
+        changedFields.push(
+          ...Object.keys(patch).filter(
+            (key) => preferences[key as keyof AppPreferences] !== next[key as keyof AppPreferences],
+          ),
+        );
+        preferences = next;
+      }
+
+      let links = [...current.endpoints];
+      let secretAction: 'write' | 'keep' | 'none' = 'none';
+      if (input.endpointId !== undefined) {
+        const existing = links.find((link) => link.endpointId === input.endpointId);
+        let keyRef = existing?.keyRef;
+        if (input.apiKey !== undefined) {
+          const secretId = secretIdFor(input.endpointId);
+          const written = await options.secrets.put(secretId, input.apiKey);
+          if (!written.ok) throw new SecretOperationError(written.code, secretId);
           keyRef = written.value.keyRef;
           secretAction = 'write';
+          changedFields.push('keyRef');
         } else if (existing !== undefined) {
           secretAction = 'keep';
         }
-
-        record = {
-          endpointId,
-          label,
-          provider,
-          baseUrl,
-          model,
-          contextWindowLimit,
-          maxOutputTokens: maxOutputTokens ?? Math.min(4096, contextWindowLimit),
-          enabled,
-          secretStorageMode: options.secretStorageMode,
-          updatedAt: options.clock.now(),
-          ...(keyRef === undefined ? {} : { keyRef }),
-        };
-        changedFields.push(
-          ...Object.entries(record)
-            .filter(
-              ([key, value]) =>
-                existing === undefined || existing[key as keyof SettingsRecord] !== value,
-            )
-            .map(([key]) => key),
-        );
-        await persist([...(await load()).filter((item) => item.endpointId !== endpointId), record]);
+        if (preferences.modelId !== input.endpointId) {
+          preferences = { ...preferences, modelId: input.endpointId };
+          changedFields.push('modelId');
+        }
+        links = [
+          ...links.filter((link) => link.endpointId !== input.endpointId),
+          { endpointId: input.endpointId, ...(keyRef === undefined ? {} : { keyRef }) },
+        ];
       }
 
-      if (preferences === undefined && record === null) {
-        throw new SettingsInvalidError();
-      }
+      await persistPreferences(preferences, links);
+      const selectedKeyRef = links.find((link) => link.endpointId === preferences.modelId)?.keyRef;
 
       // 偏好写入没有端点主体，审计固定记为 app.preferences；审计仍只记录字段名与动作
       const auditId = await audit({
-        endpointId: endpointId ?? PREFERENCES_AUDIT_SUBJECT,
-        changedFields,
+        endpointId: input.endpointId ?? PREFERENCES_AUDIT_SUBJECT,
+        changedFields: [...new Set(changedFields)],
         secretAction,
       });
       return {
-        preferences: preferences ?? (await loadPreferences()),
-        record,
-        changedFields,
+        preferences,
+        endpointId: preferences.modelId,
+        ...(selectedKeyRef === undefined ? {} : { keyRef: selectedKeyRef }),
+        changedFields: [...new Set(changedFields)],
         auditId,
       };
     },
 
     async readApiKey(endpointId: string): Promise<SecretResult<string | null>> {
       return options.secrets.get(secretIdFor(endpointId));
+    },
+
+    async authorizedEndpoints(): Promise<readonly SettingsRecord[]> {
+      return loadAuthorized();
     },
   };
 }

@@ -334,21 +334,7 @@ describe('M1/M3 通道映射', () => {
     ['aster.v1.fs.unwatch', (api) => api.fs.unwatch({ subscriptionId: 'sub-1' })],
     ['aster.v1.workspace.pickFolder', (api) => api.workspace.pickFolder()],
     ['aster.v1.settings.get', (api) => api.settings.get()],
-    [
-      'aster.v1.settings.set',
-      (api) =>
-        api.settings.set({
-          input: {
-            endpointId: 'ep-1',
-            label: '默认端点',
-            provider: 'deepseek',
-            baseUrl: 'https://api.deepseek.com',
-            model: 'deepseek-chat',
-            contextWindowLimit: 64000,
-            enabled: true,
-          },
-        }),
-    ],
+    ['aster.v1.settings.set', (api) => api.settings.set({ input: { endpointId: 'ep-1' } })],
     ['aster.v1.model.chat', (api) => api.model.chat(CHAT_REQUEST)],
     ['aster.v1.model.list', (api) => api.model.list()],
     ['aster.v1.project.list', (api) => api.project.list()],

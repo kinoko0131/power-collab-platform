@@ -159,18 +159,7 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
     case settingsGet.name:
       return { traceId: VALID_TRACE_ID };
     case settingsSet.name:
-      return {
-        traceId: VALID_TRACE_ID,
-        input: {
-          endpointId: 'ep-1',
-          label: '默认端点',
-          provider: 'deepseek',
-          baseUrl: 'https://api.deepseek.com',
-          model: 'deepseek-chat',
-          contextWindowLimit: 64000,
-          enabled: true,
-        },
-      };
+      return { traceId: VALID_TRACE_ID, input: { endpointId: 'ep-1' } };
     case modelChat.name:
       return {
         traceId: VALID_TRACE_ID,
@@ -543,7 +532,7 @@ describe('K1 渲染面事件（M→R 推送）', () => {
     expect(AgentPushEventSchema.safeParse({ ...base, seq: 0 }).success).toBe(false);
   });
 
-  it('settings.set 接受偏好补丁，并拒绝既无偏好又无完整端点的空写入', () => {
+  it('settings.set 只接受偏好与端点选择，拒绝运维字段与空写入', () => {
     const base = { traceId: VALID_TRACE_ID };
     expect(
       settingsSet.request.safeParse({ ...base, input: { preferences: { theme: 'dark' } } }).success,
@@ -560,6 +549,25 @@ describe('K1 渲染面事件（M→R 推送）', () => {
       }).success,
     ).toBe(true);
     expect(settingsSet.request.safeParse({ ...base, input: {} }).success).toBe(false);
+    // 运维参数属于部署/服务端，用户侧一律拒绝
+    for (const key of ['baseUrl', 'provider', 'model', 'contextWindowLimit']) {
+      expect(
+        settingsSet.request.safeParse({
+          ...base,
+          input: { endpointId: 'ep-1', [key]: key === 'baseUrl' ? 'https://x.test' : 1 },
+        }).success,
+      ).toBe(false);
+    }
+    // 密钥必须绑定端点；偏好里的未知字段同样拒绝
+    expect(settingsSet.request.safeParse({ ...base, input: { apiKey: 'sk-test' } }).success).toBe(
+      false,
+    );
+    expect(
+      settingsSet.request.safeParse({
+        ...base,
+        input: { preferences: { theme: 'dark', baseUrl: 'https://x.test' } },
+      }).success,
+    ).toBe(false);
   });
 });
 

@@ -8,14 +8,14 @@ import { t } from '../i18n.js';
 import type { GatewayResult } from '../types.js';
 import { button, el, icon } from './primitives.js';
 
-/** 已授权端点：来自设置记录（部署下发），桌面端只读展示与选择 */
+/** 已授权端点：来自部署预置清单，桌面端只读展示与选择（地址不下发） */
 export interface SettingsEndpoint {
   readonly endpointId: string;
   readonly label: string;
   readonly provider: 'deepseek' | 'openai-compatible';
-  readonly baseUrl: string;
   readonly model: string;
-  readonly contextWindowLimit: number;
+  /** 能力值：未声明时为 null，界面显示“未探测” */
+  readonly contextWindowLimit: number | null;
   readonly keyRef: string | null;
 }
 
@@ -23,14 +23,11 @@ export interface SettingsForm {
   endpointId: string;
   label: string;
   provider: 'deepseek' | 'openai-compatible';
-  baseUrl: string;
   model: string;
   apiKey: string;
-  contextWindowLimit: number;
-  maxOutputTokens: number;
-  enabled: boolean;
+  contextWindowLimit: number | null;
   keyRef: string | null;
-  /** 服务端/部署下发的端点清单；空数组表示尚未授权 */
+  /** 部署下发的授权端点清单；空数组表示尚未授权 */
   endpoints: readonly SettingsEndpoint[];
 }
 
@@ -82,19 +79,16 @@ export interface SettingsView {
 }
 
 /**
- * 默认表单必须与主进程内置预设一致（endpointId/baseUrl/model），
- * 避免 UI 出现空白 baseUrl，也避免同一端点长出两条记录。
+ * 默认表单必须与主进程内置授权端点一致（endpointId/model），
+ * 避免 UI 出现空白模型名。
  */
 export const DEFAULT_SETTINGS_FORM: SettingsForm = {
   endpointId: 'deepseek',
   label: 'DeepSeek Chat',
   provider: 'deepseek',
-  baseUrl: 'https://api.deepseek.com',
   model: 'deepseek-chat',
   apiKey: '',
-  contextWindowLimit: 65_536,
-  maxOutputTokens: 8_192,
-  enabled: true,
+  contextWindowLimit: null,
   keyRef: null,
   endpoints: [],
 };
@@ -156,11 +150,16 @@ export function createSettingsView(
   }
 
   const summary = el('div', { className: 'pc-fieldgrid' });
-  const baseUrl = readonlyRow(t('settings.baseurl'), state.form.baseUrl);
   const modelName = readonlyRow(t('settings.modelname'), state.form.model);
-  const ctx = readonlyRow(t('settings.ctx'), String(state.form.contextWindowLimit));
+  const ctx = readonlyRow(
+    t('settings.ctx'),
+    state.form.contextWindowLimit === null
+      ? t('settings.ctx.unknown')
+      : String(state.form.contextWindowLimit),
+  );
   const keyRef = el('p', { className: 'pc-settings__keyref' });
-  summary.append(baseUrl.wrap, modelName.wrap, ctx.wrap);
+  // 地址属于运维参数，界面不再展示
+  summary.append(modelName.wrap, ctx.wrap);
 
   // 连通状态来自真实探测：初始未检测，不做任何假装
   const probeStatus = el('p', { className: 'pc-settings__local', text: t('settings.probe.idle') });
@@ -273,14 +272,15 @@ export function createSettingsView(
       endpointId: endpoint.endpointId,
       label: endpoint.label,
       provider: endpoint.provider,
-      baseUrl: endpoint.baseUrl,
       model: endpoint.model,
       contextWindowLimit: endpoint.contextWindowLimit,
       keyRef: endpoint.keyRef,
     };
-    baseUrl.value.textContent = endpoint.baseUrl;
     modelName.value.textContent = endpoint.model;
-    ctx.value.textContent = String(endpoint.contextWindowLimit);
+    ctx.value.textContent =
+      endpoint.contextWindowLimit === null
+        ? t('settings.ctx.unknown')
+        : String(endpoint.contextWindowLimit);
     renderKeyRef();
     probeStatus.textContent = t('settings.probe.idle');
   }

@@ -181,47 +181,61 @@ describe('SettingsService', () => {
     state = { available: true, locked: false };
   });
 
-  function service(): ReturnType<typeof createApiKeySettings> {
+  function service(allowApiKey = true): ReturnType<typeof createApiKeySettings> {
     const secrets = createSecretStore({ dir, backend: createTestBackend(state), clock });
     return createApiKeySettings({
       dir,
       secrets,
       clock,
       secretStorageMode: 'system-keychain',
+      allowApiKey,
     });
   }
 
-  it('settings.set 端点分支（含 apiKey）真实往返：契约解析 → 写入 → settings.get 读回，明文不出现', async () => {
+  /** 部署预置的授权端点清单（用户侧不可写） */
+  async function seedAuthorized(
+    overrides: ReadonlyArray<{ endpointId: string; model?: string }> = [{ endpointId: 'ep-1' }],
+  ): Promise<void> {
+    const records = overrides.map((item) => ({
+      endpointId: item.endpointId,
+      label: `端点 ${item.endpointId}`,
+      provider: 'deepseek' as const,
+      baseUrl: 'https://api.deepseek.com/v1',
+      model: item.model ?? 'deepseek-chat',
+      contextWindowLimit: 64_000,
+      maxOutputTokens: 8_192,
+      enabled: true,
+      secretStorageMode: 'system-keychain' as const,
+      updatedAt: clock.now(),
+    }));
+    await writeFile(
+      path.join(dir, 'model-endpoints.json'),
+      JSON.stringify({ version: 1, records }),
+    );
+  }
+
+  it('settings.set 端点选择（含 apiKey）真实往返：契约解析 → 写入 → settings.get 读回，明文不出现', async () => {
+    await seedAuthorized([{ endpointId: 'ep-roundtrip' }]);
     const target = service();
     const adapter = createSettingsHostAdapter(target);
     const signal = new AbortController().signal;
-    // 请求先过权威契约 schema，确保调用形状与 K1 超集一致
+    // 请求先过权威契约 schema，确保只携带用户侧字段
     const request = settingsSet.request.parse({
       traceId: '01JABCDEFGHJKMNPQRSTVWXYZ0',
-      input: {
-        endpointId: 'ep-roundtrip',
-        label: '往返端点',
-        provider: 'deepseek',
-        baseUrl: 'https://api.deepseek.com/v1',
-        model: 'deepseek-chat',
-        apiKey: 'plain-roundtrip-secret',
-        contextWindowLimit: 64_000,
-        enabled: true,
-      },
+      input: { endpointId: 'ep-roundtrip', apiKey: 'plain-roundtrip-secret' },
     });
 
     const written = await adapter.set(request, signal);
     const snapshot = await adapter.get({ traceId: 'trace-get' }, signal);
     const response = settingsGet.response.parse(snapshot);
 
-    expect(response.records).toHaveLength(1);
-    expect(response.records[0]).toMatchObject({ endpointId: 'ep-roundtrip', label: '往返端点' });
-    expect(response.records[0]?.keyRef).toContain('safeStorage://');
+    expect(response.endpointId).toBe('ep-roundtrip');
+    expect(response.keyRef).toContain('safeStorage://');
     // 写响应、读响应（渲染层唯一可见面）都不含明文
     expect(JSON.stringify(written)).not.toContain('plain-roundtrip-secret');
     expect(JSON.stringify(response)).not.toContain('plain-roundtrip-secret');
-    // 设置文件与审计同样不含明文
-    const settingsText = await readFile(path.join(dir, 'model-endpoints.json'), 'utf8');
+    // 用户设置文件与审计同样不含明文；授权清单只读，测试预置内容不变
+    const settingsText = await readFile(path.join(dir, 'app-preferences.json'), 'utf8');
     const auditText = await readFile(path.join(dir, 'settings-audit.jsonl'), 'utf8');
     expect(settingsText).not.toContain('plain-roundtrip-secret');
     expect(auditText).not.toContain('plain-roundtrip-secret');
@@ -233,6 +247,7 @@ describe('SettingsService', () => {
   });
 
   it('settings.set 偏好分支：modelId/permissionTier/theme 写入后 settings.get 读回一致', async () => {
+    await seedAuthorized([{ endpointId: 'ep-roundtrip' }]);
     const target = service();
     const adapter = createSettingsHostAdapter(target);
     const signal = new AbortController().signal;
@@ -253,8 +268,9 @@ describe('SettingsService', () => {
     });
     const written = await adapter.set(request, signal);
 
-    // 只写偏好时没有端点记录，必须返回 null
-    expect(written.record).toBeNull();
+    // 只写偏好时端点选择跟随 preferences.modelId
+    expect(written.endpointId).toBe('ep-roundtrip');
+    expect(written.keyRef).toBeUndefined();
     expect(written.changedFields).toEqual(['modelId', 'permissionTier', 'theme']);
     expect(written.preferences).toEqual({
       modelId: 'ep-roundtrip',
@@ -273,22 +289,17 @@ describe('SettingsService', () => {
   });
 
   it('保存 apiKey 后快照/设置文件/审计均无明文，主进程可读回', async () => {
+    await seedAuthorized([{ endpointId: 'deepseek-main' }]);
     const target = service();
     const saved = await target.set({
       endpointId: 'deepseek-main',
-      label: '主力模型',
-      provider: 'deepseek',
-      baseUrl: 'https://api.deepseek.com/v1',
-      model: 'deepseek-chat',
       apiKey: 'plain-secret-value-two',
-      contextWindowLimit: 64_000,
-      enabled: true,
     });
-    expect(saved.record?.keyRef).toContain('safeStorage://');
-    expect(saved.changedFields).toContain('endpointId');
+    expect(saved.keyRef).toContain('safeStorage://');
+    expect(saved.changedFields).toContain('modelId');
     const snapshot = await target.snapshot();
     expect(JSON.stringify(snapshot)).not.toContain('plain-secret-value-two');
-    const settingsText = await readFile(path.join(dir, 'model-endpoints.json'), 'utf8');
+    const settingsText = await readFile(path.join(dir, 'app-preferences.json'), 'utf8');
     const auditText = await readFile(path.join(dir, 'settings-audit.jsonl'), 'utf8');
     expect(settingsText).not.toContain('plain-secret-value-two');
     expect(auditText).not.toContain('plain-secret-value-two');
@@ -298,58 +309,30 @@ describe('SettingsService', () => {
     });
   });
 
-  it('不带 apiKey 的保存保留 keyRef，带 apiKey 时轮换', async () => {
+  it('不带 apiKey 的选择保留 keyRef，带 apiKey 时轮换', async () => {
+    await seedAuthorized([{ endpointId: 'ep-1' }]);
     const target = service();
-    const base = {
-      endpointId: 'ep-1',
-      label: 'A',
-      provider: 'openai-compatible' as const,
-      baseUrl: 'https://example.com/v1',
-      model: 'm1',
-      contextWindowLimit: 8192,
-      enabled: true,
-    };
-    await target.set({ ...base, apiKey: 'key-one-value' });
-    const kept = await target.set({ ...base, label: 'B' });
-    expect(kept.record?.keyRef).toBeDefined();
+    await target.set({ endpointId: 'ep-1', apiKey: 'key-one-value' });
+    const kept = await target.set({ endpointId: 'ep-1' });
+    expect(kept.keyRef).toBeDefined();
     expect(await target.readApiKey('ep-1')).toEqual({ ok: true, value: 'key-one-value' });
-    const rotated = await target.set({ ...base, apiKey: 'key-two-value' });
-    expect(rotated.record?.keyRef).toBeDefined();
+    const rotated = await target.set({ endpointId: 'ep-1', apiKey: 'key-two-value' });
+    expect(rotated.keyRef).toBeDefined();
     expect(await target.readApiKey('ep-1')).toEqual({ ok: true, value: 'key-two-value' });
   });
 
   it('Keychain 不可用/锁定：save 抛 SecretOperationError，host 适配器转 AppError', async () => {
+    await seedAuthorized([{ endpointId: 'ep-1' }, { endpointId: 'ep-2' }]);
     state.available = false;
     const target = service();
-    await expect(
-      target.set({
-        endpointId: 'ep-2',
-        label: 'A',
-        provider: 'deepseek',
-        baseUrl: 'https://api.deepseek.com/v1',
-        model: 'm',
-        apiKey: 'key-value',
-        contextWindowLimit: 8192,
-        enabled: true,
-      }),
-    ).rejects.toBeInstanceOf(SecretOperationError);
+    await expect(target.set({ endpointId: 'ep-2', apiKey: 'key-value' })).rejects.toBeInstanceOf(
+      SecretOperationError,
+    );
 
     const adapter = createSettingsHostAdapter(target);
     await expect(
       adapter.set(
-        {
-          traceId: 'trace-secret',
-          input: {
-            endpointId: 'ep-2',
-            label: 'A',
-            provider: 'deepseek',
-            baseUrl: 'https://api.deepseek.com/v1',
-            model: 'm',
-            apiKey: 'key-value',
-            contextWindowLimit: 8192,
-            enabled: true,
-          },
-        },
+        { traceId: 'trace-secret', input: { endpointId: 'ep-2', apiKey: 'key-value' } },
         new AbortController().signal,
       ),
     ).rejects.toMatchObject({ code: 'ASTER-SECRET-UNAVAILABLE', traceId: 'trace-secret' });
@@ -358,15 +341,9 @@ describe('SettingsService', () => {
     state.locked = false;
     const placeholder = await target.set({
       endpointId: 'ep-1',
-      label: 'A',
-      provider: 'openai-compatible',
-      baseUrl: 'https://example.com/v1',
-      model: 'm',
       apiKey: 'locked-probe-value',
-      contextWindowLimit: 8192,
-      enabled: true,
     });
-    expect(placeholder.record?.keyRef).toBeDefined();
+    expect(placeholder.keyRef).toBeDefined();
     state.locked = true;
     const locked = await target.readApiKey('ep-1');
     expect(locked.ok ? 'ok' : locked.code).toBe('ASTER-SECRET-DECRYPT');

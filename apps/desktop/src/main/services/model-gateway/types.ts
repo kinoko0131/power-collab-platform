@@ -15,6 +15,8 @@ export interface EndpointConfig {
   baseUrl: string;
   model: string;
   keyRef?: string;
+  /** 授权端点声明的上下文窗口（只读能力值，未探测时缺省） */
+  contextWindowLimit?: number;
   authStyle: 'bearer' | 'header' | 'none';
   authHeaderName?: string;
   enabled: boolean;

@@ -244,13 +244,13 @@ const MESSAGES = {
   'settings.model': '模型接入',
   'settings.provider': '服务商',
   'settings.endpoint': '端点 ID',
-  'settings.baseurl': 'Base URL',
   'settings.modelname': '模型名',
   'settings.apikey': 'API Key',
   // 受保护语义：占位符必须说清"留空则不修改"
   'settings.apikey.placeholder': '粘贴新密钥（留空则不修改）',
   'settings.apikey.hint': '仅开发构建可填写；密钥写入本机密钥存储，不回显。',
   'settings.ctx': '上下文窗口上限',
+  'settings.ctx.unknown': '未探测',
   'settings.enabled': '启用该模型',
   'settings.save': '保存模型设置',
   // 地址的唯一事实：由部署下发的已授权端点决定，桌面端只读

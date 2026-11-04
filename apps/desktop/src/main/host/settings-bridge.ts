@@ -14,7 +14,7 @@
  */
 import type { SettingsPort } from '../host/settings-host.js';
 import type { ModelSettingsPort } from '../host/model-host.js';
-import type { ApiKeySettings } from '../services/settings/api-key-settings.js';
+import type { ApiKeySettings, SettingsRecord } from '../services/settings/api-key-settings.js';
 import { createSettingsHostAdapter } from '../services/settings/api-key-settings.js';
 
 /** 内置端点的 Key 归属：同一把 Key 服务两个模型 */
@@ -31,11 +31,11 @@ export interface SettingsBridge {
 
 export function createSettingsBridge(service: ApiKeySettings): SettingsBridge {
   const adapter = createSettingsHostAdapter(service);
-  let cached: Awaited<ReturnType<ApiKeySettings['snapshot']>>['records'] = [];
+  // 缓存的是“授权端点清单”，不是用户设置记录：模型侧只读这份
+  let cached: readonly SettingsRecord[] = [];
 
   async function refresh(): Promise<void> {
-    const snapshot = await service.snapshot();
-    cached = snapshot.records;
+    cached = await service.authorizedEndpoints();
   }
 
   return {

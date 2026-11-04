@@ -301,19 +301,10 @@ export const workspaceSetTrust = defineIpcChannel({
   idempotent: true,
 });
 
-const ModelSettingsRecordSchema = z.object({
-  endpointId: z.string().min(1).max(64),
-  label: z.string().min(1).max(64),
-  provider: z.enum(['deepseek', 'openai-compatible']),
-  baseUrl: z.string().url().max(2048),
-  model: z.string().min(1).max(128),
-  /** 只出现钥匙串条目 ID，永不出现明文密钥 */
+/** 用户侧设置只暴露选择与密钥引用，运维字段（baseUrl/provider/model/上下文）不在响应中 */
+const UserSettingsSelectionSchema = z.object({
+  endpointId: z.string().min(1).max(64).nullable(),
   keyRef: z.string().min(1).max(256).optional(),
-  contextWindowLimit: z.number().int().positive(),
-  maxOutputTokens: z.number().int().positive(),
-  enabled: z.boolean(),
-  secretStorageMode: z.enum(['system-keychain', 'encrypted-file']),
-  updatedAt: z.number().int().min(0),
 });
 
 /**
@@ -334,6 +325,8 @@ export const AppPreferencesSchema = z.object({
   theme: AppThemeSchema,
 });
 export const AppPreferencesPatchSchema = AppPreferencesSchema.partial();
+/** 偏好补丁：严格模式，未知字段直接拒绝，防止用户侧夹带运维参数 */
+const StrictPreferencesPatchSchema = AppPreferencesSchema.partial().strict();
 export type AppPreferences = z.infer<typeof AppPreferencesSchema>;
 
 const SETTINGS_ERRORS = [
@@ -351,7 +344,7 @@ export const settingsGet = defineIpcChannel({
   request: z.object({ traceId: TraceIdSchema }),
   response: z.object({
     preferences: AppPreferencesSchema,
-    records: z.array(ModelSettingsRecordSchema),
+    ...UserSettingsSelectionSchema.shape,
   }),
   errorCodes: [...SETTINGS_ERRORS, ...SECRET_ERRORS],
   timeoutMs: 10_000,
@@ -365,40 +358,29 @@ export const settingsSet = defineIpcChannel({
   request: z.object({
     traceId: TraceIdSchema,
     /**
-     * 支持两类写入：应用偏好（模型选择/权限档位/主题）与模型端点配置。
-     * 端点字段保持扁平，避免 K2 现有调用形状改动；两者至少提供一类。
+     * 用户侧只允许三类写入：偏好、端点选择、密钥。
+     * 严格模式：baseUrl/provider/model/contextWindowLimit 等运维字段一律拒绝。
      */
     input: z
       .object({
-        preferences: AppPreferencesPatchSchema.optional(),
+        preferences: StrictPreferencesPatchSchema.optional(),
         endpointId: z.string().min(1).max(64).optional(),
-        label: z.string().min(1).max(64).optional(),
-        provider: z.enum(['deepseek', 'openai-compatible']).optional(),
-        baseUrl: z.string().url().max(2048).optional(),
-        model: z.string().min(1).max(128).optional(),
-        /** 仅写入时使用，主进程直接进钥匙串，不落库、不入审计 */
+        /** 仅开发构建可写，主进程直接进钥匙串，不落库、不入审计 */
         apiKey: z.string().min(1).max(4096).optional(),
-        contextWindowLimit: z.number().int().positive().optional(),
-        maxOutputTokens: z.number().int().positive().optional(),
-        enabled: z.boolean().optional(),
       })
+      .strict()
       .refine(
-        (value) =>
-          value.preferences !== undefined ||
-          (value.endpointId !== undefined &&
-            value.label !== undefined &&
-            value.provider !== undefined &&
-            value.baseUrl !== undefined &&
-            value.model !== undefined &&
-            value.contextWindowLimit !== undefined &&
-            value.enabled !== undefined),
-        '必须提供 preferences 或完整的模型端点字段',
+        (value) => value.preferences !== undefined || value.endpointId !== undefined,
+        '必须提供 preferences 或 endpointId',
+      )
+      .refine(
+        (value) => value.apiKey === undefined || value.endpointId !== undefined,
+        '写入密钥必须指定 endpointId',
       ),
   }),
   response: z.object({
     preferences: AppPreferencesSchema,
-    /** 只写偏好时没有端点记录，返回 null 而不是伪记录 */
-    record: ModelSettingsRecordSchema.nullable(),
+    ...UserSettingsSelectionSchema.shape,
     changedFields: z.array(z.string().min(1).max(128)),
     auditId: z.string().min(1).max(128),
   }),
@@ -503,6 +485,9 @@ export const modelList = defineIpcChannel({
         displayName: z.string().min(1).max(128),
         provider: z.enum(['deepseek', 'openai-compatible']),
         isDefault: z.boolean(),
+        /** 只读能力值：模型与上下文窗口，来自授权端点清单 */
+        model: z.string().min(1).max(128),
+        contextWindowLimit: z.number().int().positive().optional(),
       }),
     ),
   }),
