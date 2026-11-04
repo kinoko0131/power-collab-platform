@@ -58,8 +58,8 @@ const MESSAGES = {
   'common.off': '关闭',
   'common.on': '开启',
 
-  'status.connection.ok': '已连接宿主',
-  'status.connection.offline': '宿主未接通',
+  'status.connection.ok': '已连接',
+  'status.connection.offline': '未连接',
   'status.demo': '预览数据',
   'status.demo.note': '当前为预览场景，数据来自本地演示适配器',
 
@@ -122,7 +122,8 @@ const MESSAGES = {
   'composer.permission.readonly': '只读',
   'composer.permission.readonly.desc': '只读取，不写文件、不执行命令。',
   'composer.model': '模型',
-  'composer.model.empty': '模型列表通道未接通，使用设置中的模型',
+  'composer.model.empty': '模型列表未连接',
+  'composer.modelAndPermission': '模型与权限',
   'composer.workspace': '工作区',
   'composer.workspace.choose': '选择工作区',
   'composer.attachments': '本回合引用',
@@ -257,7 +258,7 @@ const MESSAGES = {
   'settings.saving': '正在保存…',
   'settings.saved': '已保存',
   'settings.keyref': '密钥引用 {ref}',
-  'settings.capabilities': '插件与 Skills',
+  'settings.capabilities': '能力',
   'settings.plugin': '插件',
   'settings.skills': 'Skills',
   'settings.appearance': '外观与动效',
@@ -316,7 +317,7 @@ const MESSAGES = {
   'error.code': '错误码 {code}',
   'error.recover': '再试一次',
   'error.offline.title': '该功能尚未接通',
-  'error.offline.body': '宿主通道未装配。界面保留了完整交互与错误态，接入后立即可用。',
+  'error.offline.body': '未连接',
 
   'unavailable.channel': '通道 {channel} 尚未装配',
   'unavailable.retry': '重新尝试',

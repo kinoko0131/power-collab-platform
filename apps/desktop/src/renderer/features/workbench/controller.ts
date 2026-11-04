@@ -222,11 +222,13 @@ export class WorkbenchController {
         modelId: this.state.composer.modelId,
         workspacePath: this.state.composer.workspacePath,
         attachments: this.state.composer.attachments,
+        sessionId: this.state.activeTaskId,
+        history: activeTask(this.state)?.messages ?? [],
       },
       this.now(),
     );
-    this.commit({ type: 'busy', value: false });
     if (!result.ok) {
+      this.commit({ type: 'busy', value: false });
       this.commit({ type: 'error', error: result.error });
       return;
     }
@@ -251,23 +253,14 @@ export class WorkbenchController {
     await this.halt(task);
   }
 
-  /** 中止已建任务并落到 cancelled，供 stop 与“在途发送后立即取消”共用 */
+  /** 中止已建任务：只发取消请求，cancelled 终态由宿主 turn.done 推送 */
   private async halt(task: TaskView): Promise<void> {
     this.commit({ type: 'cancel.requested', value: true });
     const result = await this.gateway.cancelTurn(task.taskId, this.now());
     if (!result.ok) {
       this.commit({ type: 'error', error: result.error });
       this.commit({ type: 'cancel.requested', value: false });
-      return;
     }
-    this.commit({
-      type: 'task.settled',
-      status: 'cancelled',
-      summary: '本轮已中止，未完成的步骤不会继续执行。',
-      at: this.now(),
-    });
-    this.commit({ type: 'busy', value: false });
-    this.commit({ type: 'cancel.requested', value: false });
   }
 
   async approvePlan(): Promise<void> {
@@ -502,7 +495,11 @@ export class WorkbenchController {
         });
         break;
       case 'retry.clear':
+        // 宿主 turn.done / 失败到达：重试行、流式状态与 busy 一起收口
         this.commit({ type: 'retry.clear', taskId: event.taskId });
+        this.commit({ type: 'agent.text.end', taskId: event.taskId });
+        this.commit({ type: 'busy', value: false });
+        this.commit({ type: 'cancel.requested', value: false });
         break;
       case 'plan':
         if (this.state.activeTaskId === event.taskId) {
@@ -522,6 +519,28 @@ export class WorkbenchController {
           summary: event.summary,
           at,
         });
+        break;
+      case 'turn.start':
+        this.commit({ type: 'busy', value: true });
+        break;
+      case 'turn.cancelled':
+        this.commit({ type: 'agent.text.end', taskId: event.taskId });
+        this.commit({ type: 'retry.clear', taskId: event.taskId });
+        this.commit({
+          type: 'task.settled',
+          status: 'cancelled',
+          summary: '已停止',
+          at,
+        });
+        this.commit({ type: 'busy', value: false });
+        this.commit({ type: 'cancel.requested', value: false });
+        break;
+      case 'turn.error':
+        this.commit({ type: 'agent.text.end', taskId: event.taskId });
+        this.commit({ type: 'retry.clear', taskId: event.taskId });
+        this.commit({ type: 'error', error: event.error });
+        this.commit({ type: 'busy', value: false });
+        this.commit({ type: 'cancel.requested', value: false });
         break;
       default:
         break;

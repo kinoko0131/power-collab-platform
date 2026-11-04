@@ -2,7 +2,7 @@
  * 渲染层启动：登录门禁 → 偏好 → 设置 → 网关 → 控制器 → 外壳。
  * 默认先渲染「恢复中」再判定登录态，避免未恢复完就闪登录页；
  * 只有显式 `?demo=1` 才跳过门禁并使用本地预览适配器（界面有「预览数据」标识）；
- * 生产态一律走 createUnavailableGateway()，待 K1 通道合入后再接真实宿主。
+ * 生产态一律走 createHostGateway()，真实对话经 agent.send/model.chat 与推送事件完成。
  * `?screen=auth&state=...` 固定展示五态夹具；`?screen=loading` 固定恢复态，便于截图核对。
  * 作者：Sam（@sam）
  */
@@ -17,7 +17,7 @@ import { createUpdateOverlay } from '../updates/update-overlay.js';
 import { mountUpdatePreview } from '../updates/update-preview.js';
 import { WorkbenchController } from './controller.js';
 import { createDemoGateway } from './demo-gateway.js';
-import { createUnavailableGateway } from './gateway.js';
+import { createHostGateway } from './gateway.js';
 import { t } from './i18n.js';
 import { activeTask, toWorkState } from './machine.js';
 import { loadSettings, saveSettings } from './settings-client.js';
@@ -102,9 +102,8 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
   const initialSettingsError = settingsResult.ok ? null : settingsResult.error.message;
 
   const demo = isDemo();
-  // 生产态只接真实通道的「未装配」兜底：四个永久桩未接线前，不允许任何演示数据冒充可用。
-  // K1 合入（window.aster.v1 就绪）后，此处再切换为 createHostGateway()。
-  const gateway = demo ? createDemoGateway() : createUnavailableGateway();
+  // 生产态接真实 preload 通道；桥缺失时各调用如实返回“本地服务未连接”
+  const gateway = demo ? createDemoGateway() : createHostGateway();
 
   // 更新能力独立于工作区网关：只接 preload 的 update 通道，缺失时静默
   const updates = createUpdateOverlay({ bridge: readUpdateBridge() });

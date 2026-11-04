@@ -1,0 +1,216 @@
+// @vitest-environment jsdom
+/// <reference lib="dom" />
+/**
+ * 生产网关回归：真实 preload 通道被使用、停止由回合事件收口、面向用户错误不泄露内部符号。
+ * 作者：Sam（@sam）
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentPushEvent } from '@aster/contracts';
+import * as gatewayModule from '../gateway.js';
+import { createHostGateway } from '../gateway.js';
+import { WorkbenchController } from '../controller.js';
+import { activeTask } from '../machine.js';
+import { NOW } from './fixtures.js';
+
+interface StubOptions {
+  readonly sendImpl?: () => Promise<unknown>;
+  readonly chatImpl?: () => Promise<unknown>;
+  readonly cancelImpl?: () => Promise<unknown>;
+  readonly projects?: readonly unknown[];
+}
+
+function installBridge(options: StubOptions = {}): {
+  send: ReturnType<typeof vi.fn>;
+  cancel: ReturnType<typeof vi.fn>;
+  chat: ReturnType<typeof vi.fn>;
+  push: (event: AgentPushEvent) => void;
+} {
+  const send = vi.fn(
+    options.sendImpl ?? (() => Promise.resolve({ ok: true, value: { turnId: 'turn-1' } })),
+  );
+  const cancel = vi.fn(
+    options.cancelImpl ?? (() => Promise.resolve({ ok: true, value: { cancelled: true } })),
+  );
+  const chat = vi.fn(options.chatImpl ?? (() => Promise.resolve({ ok: true, value: {} })));
+  let subscriber: ((event: AgentPushEvent) => void) | null = null;
+
+  const v1 = {
+    project: {
+      list: () => Promise.resolve({ ok: true, value: { projects: options.projects ?? [] } }),
+    },
+    session: {
+      list: () => Promise.resolve({ ok: true, value: { sessions: [] } }),
+      create: () => Promise.resolve({ ok: true, value: { sessionId: 'sess-1' } }),
+      load: () => Promise.resolve({ ok: false, error: { code: 'ASTER-INTERNAL', message: 'x' } }),
+    },
+    model: {
+      list: () =>
+        Promise.resolve({
+          ok: true,
+          value: {
+            models: [{ id: 'deepseek-chat', displayName: 'DeepSeek Chat', provider: 'deepseek' }],
+          },
+        }),
+      chat,
+    },
+    agent: {
+      send,
+      cancel,
+      subscribeEvents: (handler: (event: AgentPushEvent) => void) => {
+        subscriber = handler;
+        return () => {
+          subscriber = null;
+        };
+      },
+    },
+  };
+
+  Object.defineProperty(window, 'aster', { value: { v1 }, configurable: true });
+  return {
+    send,
+    cancel,
+    chat,
+    push: (event) => subscriber?.(event),
+  };
+}
+
+function context(overrides: Partial<Parameters<typeof createGatewayContext>[0]> = {}) {
+  return createGatewayContext(overrides);
+}
+
+function createGatewayContext(overrides: { sessionId?: string | null; modelId?: string }) {
+  return {
+    permission: 'standard' as const,
+    modelId: overrides.modelId ?? 'deepseek-chat',
+    workspacePath: null,
+    attachments: [],
+    sessionId: overrides.sessionId ?? null,
+    history: [],
+  };
+}
+
+beforeEach(() => {
+  Reflect.deleteProperty(window, 'aster');
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(window, 'aster');
+});
+
+describe('生产态真实网关', () => {
+  it('走 agent.send + model.chat，且代码中不再存在 createUnavailableGateway', async () => {
+    const bridge = installBridge();
+    expect('createUnavailableGateway' in gatewayModule).toBe(false);
+
+    const gateway = createHostGateway();
+    expect(gateway.available).toBe(true);
+    const events: unknown[] = [];
+    const off = gateway.subscribe((event) => events.push(event));
+
+    const result = await gateway.startTask('你好', context(), NOW);
+    expect(result.ok).toBe(true);
+    expect(bridge.send).toHaveBeenCalledWith({ sessionId: 'sess-1', content: '你好' });
+
+    // 模型流由真实的 model.chat 触发，而不是预览数据
+    await vi.waitFor(() => {
+      expect(bridge.chat).toHaveBeenCalledWith({
+        sessionId: 'sess-1',
+        turnId: 'turn-1',
+        modelId: 'deepseek-chat',
+        messages: [{ role: 'user', content: [{ type: 'text', text: '你好' }] }],
+      });
+    });
+    expect(events).toContainEqual({ type: 'turn.start', taskId: 'sess-1' });
+
+    bridge.push({
+      traceId: 'trace-1',
+      eventId: 'event-1',
+      seq: 1,
+      ts: NOW,
+      type: 'text.delta',
+      sessionId: 'sess-1',
+      turnId: 'turn-1',
+      payload: { text: '在' },
+    });
+    expect(events).toContainEqual({ type: 'text', taskId: 'sess-1', delta: '在' });
+
+    off();
+  });
+
+  it('停止按钮出现在流式中，点击后终态为 cancelled 且消息流出现“已停止”', async () => {
+    const bridge = installBridge({ chatImpl: () => new Promise(() => {}) });
+    const controller = new WorkbenchController(createHostGateway(), { now: () => NOW });
+    await controller.boot();
+
+    controller.setDraft('跑一次类型检查');
+    await controller.send();
+    const state = controller.getState();
+    expect(state.busy).toBe(true);
+    expect(activeTask(state)?.taskId).toBe('sess-1');
+
+    await controller.stop();
+    expect(bridge.cancel).toHaveBeenCalledWith({ sessionId: 'sess-1', turnId: 'turn-1' });
+    // 宿主推送取消终态：渲染层据此收口，不本地伪造
+    bridge.push({
+      traceId: 'trace-1',
+      eventId: 'event-2',
+      seq: 2,
+      ts: NOW,
+      type: 'turn.done',
+      sessionId: 'sess-1',
+      turnId: 'turn-1',
+      payload: { finishReason: 'cancelled' },
+    });
+
+    const cancelled = activeTask(controller.getState());
+    expect(cancelled?.runtimeStatus).toBe('cancelled');
+    expect(cancelled?.cancelledAt).toBe(NOW);
+    expect(cancelled?.messages.at(-1)).toMatchObject({ role: 'system', text: '已停止' });
+    expect(controller.getState().busy).toBe(false);
+    controller.destroy();
+  });
+
+  it('Toast 只出现“本地服务未连接”，不含 aster.v1./preload', async () => {
+    // 无桥：真实未连接
+    const gateway = createHostGateway();
+    expect(gateway.available).toBe(false);
+    const result = await gateway.startTask('你好', context(), NOW);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.message).toBe('本地服务未连接');
+
+    const controller = new WorkbenchController(gateway, { now: () => NOW });
+    await controller.boot();
+    const toast = controller.getState().toast ?? '';
+    expect(toast).toBe('本地服务未连接');
+    expect(toast).not.toMatch(/aster\.v1\.|preload/i);
+    controller.destroy();
+  });
+
+  it('宿主错误文案含内部符号时被替换为中性提示', () => {
+    const bridge = installBridge();
+    const gateway = createHostGateway();
+    const events: unknown[] = [];
+    const off = gateway.subscribe((event) => events.push(event));
+    // 模拟主进程把内部通道名塞进 error.message
+    bridge.push({
+      traceId: 'trace-1',
+      eventId: 'event-3',
+      seq: 3,
+      ts: NOW,
+      type: 'error',
+      sessionId: 'sess-1',
+      turnId: 'turn-1',
+      payload: { code: 'ASTER-INTERNAL', message: 'preload/aster.v1.agent.send 调用失败' },
+    });
+    expect(events).toContainEqual({
+      type: 'turn.error',
+      taskId: 'sess-1',
+      error: {
+        code: 'ASTER-INTERNAL',
+        message: '本地服务未连接',
+        recoverAction: 'retry',
+      },
+    });
+    off();
+  });
+});

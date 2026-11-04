@@ -383,12 +383,15 @@ export class FakeGateway implements AppGateway {
       },
       at,
     );
+    this.emit({ type: 'turn.start', taskId: this.task.taskId });
     return ok({ task: this.task });
   }
 
   async cancelTurn(): Promise<GatewayResult<null>> {
     this.cancelled = true;
     this.task = { ...this.task, runtimeStatus: 'cancelled' };
+    // 与真实宿主一致：取消终态由推送事件承载，渲染层不在本地伪造
+    this.emit({ type: 'turn.cancelled', taskId: this.task.taskId });
     return ok(null);
   }
 

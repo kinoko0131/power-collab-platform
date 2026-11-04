@@ -215,6 +215,50 @@
   text-overflow: ellipsis;
 }
 
+.pc-picker__label--muted,
+.pc-picker__separator {
+  color: var(--pc-text-3);
+}
+
+/* 模型与权限共用一张面板：外壳负责定位与阴影，内部分组只保留内容 */
+.pc-picker__sheet {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 248px;
+  padding: 4px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  background: #fff;
+  box-shadow: var(--pc-shadow-2);
+}
+
+.pc-picker__sheet[hidden] {
+  display: none;
+}
+
+.pc-picker__sheet .pc-popover {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pc-popover__caption {
+  display: block;
+  padding: 6px 9px 2px;
+  color: var(--pc-text-3);
+  font-size: 11px;
+}
+
 .pc-popover {
   position: absolute;
   left: 0;
