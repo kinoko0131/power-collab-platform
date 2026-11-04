@@ -44,7 +44,8 @@
     "g1": "vitest run --config vitest.config.ts",
     "g1:gateway": "pnpm --filter @powercollab/identity-gateway test",
     "gate:gates-manifest": "node scripts/gates/gates-manifest.mjs",
-    "gate:repo-hygiene": "node scripts/gates/repo-hygiene.mjs"
+    "gate:repo-hygiene": "node scripts/gates/repo-hygiene.mjs",
+    "gate:renderer-assets": "node scripts/gates/renderer-assets.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",

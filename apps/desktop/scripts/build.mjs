@@ -1,8 +1,9 @@
 /**
  * 桌面壳构建脚本（esbuild）。
  *
- * 四个入口：main / preload / agent worker 以 Node + CJS 打包（electron 外置），
- * renderer 以浏览器 IIFE 打包；静态 HTML/CSS 直接复制到 dist/renderer。
+ * 五个入口：main / preload / agent worker 以 Node + CJS 打包（electron 外置），
+ * renderer JS 以浏览器 IIFE 打包；styles.css 作为独立 CSS 入口参与 esbuild bundle，
+ * 由 esbuild 内联全部 @import（含跨包 ui-kit token），其余静态 HTML 直接复制到 dist/renderer。
  * 所有路径均基于脚本自身位置解析，不依赖调用时的 cwd。
  *
  * 作者：Sam（@sam）
@@ -42,6 +43,13 @@ const rendererBuildOptions = {
   },
 };
 
+// CSS 入口必须走 bundle：esbuild 会把 @import（含跨包 ui-kit token）内联成单文件，
+// 避免 dist/asar 脱离仓库树后相对 @import 全部失效
+const cssBuildOptions = {
+  bundle: true,
+  target: 'es2022',
+};
+
 const entries = [
   { entry: 'src/main/index.ts', outfile: 'dist/main/index.js', options: nodeBuildOptions },
   { entry: 'src/preload/index.ts', outfile: 'dist/preload/index.js', options: nodeBuildOptions },
@@ -55,12 +63,14 @@ const entries = [
     outfile: 'dist/renderer/renderer.js',
     options: rendererBuildOptions,
   },
+  {
+    entry: 'src/renderer/styles.css',
+    outfile: 'dist/renderer/styles.css',
+    options: cssBuildOptions,
+  },
 ];
 
-const staticAssets = [
-  { source: 'src/renderer/index.html', target: 'dist/renderer/index.html' },
-  { source: 'src/renderer/styles.css', target: 'dist/renderer/styles.css' },
-];
+const staticAssets = [{ source: 'src/renderer/index.html', target: 'dist/renderer/index.html' }];
 
 /**
  * 插件沙箱 worker 必须是独立文件：它要作为子进程入口 fork，
