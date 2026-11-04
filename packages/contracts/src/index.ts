@@ -17,6 +17,7 @@ export * from './ipc/host.js';
 export * from './ipc/product.js';
 export * from './ipc/task-view.js';
 export * from './ipc/terminal.js';
+export * from './ipc/preview.js';
 export * from './ipc/market.js';
 export * from './ipc/skills.js';
 export * from './ipc/update.js';

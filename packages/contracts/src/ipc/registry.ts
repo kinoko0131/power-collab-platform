@@ -30,6 +30,12 @@ import {
   sessionRename,
   sessionUpdate,
 } from './product.js';
+import {
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
+} from './preview.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
   fsReadDir,
@@ -122,6 +128,10 @@ export const IPC_CHANNELS = [
   automationApply,
   automationRun,
   automationRuns,
+  previewNavigate,
+  previewScreenshot,
+  previewConsole,
+  previewOpenArtifact,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

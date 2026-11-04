@@ -210,7 +210,8 @@ describe('webPreferences 安全开关', () => {
     expect(prefs['sandbox']).toBe(true);
     expect(prefs['webSecurity']).toBe(true);
     expect(prefs['allowRunningInsecureContent']).toBe(false);
-    expect(prefs['webviewTag']).toBe(false);
+    // P7：webviewTag 仅用于内置预览，guest 的安全参数由 will-attach-webview 强制
+    expect(prefs['webviewTag']).toBe(true);
     expect(prefs['plugins']).toBe(false);
     expect(prefs['preload']).toBe(PRELOAD_PATH);
     expect(prefs['devTools']).toBe(true);
@@ -244,15 +245,67 @@ describe('弹窗与导航拦截', () => {
     expect(emitNavigation(window, url)).toBe(true);
   });
 
-  it('will-attach-webview 无论来源都必须 preventDefault', () => {
+  it.each([
+    { label: 'https', src: 'https://example.com/' },
+    { label: 'http + 端口', src: 'http://127.0.0.1:8899/index.html' },
+  ])('will-attach-webview：$label 允许附加，但 webPreferences 被宿主收紧', ({ src }) => {
     const { window } = createWindowUnderTest();
     const state = { prevented: false };
-    window.webContents.emit('will-attach-webview', {
-      preventDefault: (): void => {
-        state.prevented = true;
-      },
-    });
+    const prefs: Record<string, unknown> = {
+      preload: '/tmp/evil-preload.js',
+      nodeIntegration: true,
+      contextIsolation: false,
+      sandbox: false,
+      webSecurity: false,
+    };
+    window.webContents.emit(
+      'will-attach-webview',
+      { preventDefault: (): void => void (state.prevented = true) },
+      prefs,
+      { src },
+    );
+
+    expect(state.prevented).toBe(false);
+    expect(prefs['preload']).toBeUndefined();
+    expect(prefs['nodeIntegration']).toBe(false);
+    expect(prefs['contextIsolation']).toBe(true);
+    expect(prefs['sandbox']).toBe(true);
+    expect(prefs['webSecurity']).toBe(true);
+    expect(prefs['partition']).toBe('aster-preview');
+  });
+
+  it.each([
+    { label: 'file://', src: 'file:///etc/passwd' },
+    { label: '本地绝对路径', src: '/etc/passwd' },
+    { label: 'about:blank', src: 'about:blank' },
+    { label: 'data:', src: 'data:text/html,<h1>x</h1>' },
+    { label: '空 src', src: '' },
+  ])('will-attach-webview：$label → preventDefault', ({ src }) => {
+    const { window } = createWindowUnderTest();
+    const state = { prevented: false };
+    window.webContents.emit(
+      'will-attach-webview',
+      { preventDefault: (): void => void (state.prevented = true) },
+      {},
+      { src },
+    );
     expect(state.prevented).toBe(true);
+  });
+
+  it('did-attach-webview 给 guest 挂上禁弹窗与导航白名单', () => {
+    const { window } = createWindowUnderTest();
+    let denyCount = 0;
+    const blocked: string[] = [];
+    const guest = {
+      setWindowOpenHandler: (): void => void (denyCount += 1),
+      on: (event: string, listener: (e: { preventDefault(): void }, url: string) => void): void => {
+        if (event !== 'will-navigate') return;
+        listener({ preventDefault: (): void => void blocked.push('hit') }, 'file:///etc/passwd');
+      },
+    };
+    window.webContents.emit('did-attach-webview', {}, guest);
+    expect(denyCount).toBe(1);
+    expect(blocked).toHaveLength(1);
   });
 });
 

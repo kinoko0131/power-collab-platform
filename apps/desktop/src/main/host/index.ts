@@ -50,7 +50,11 @@ import {
   type SkillUsageSummary,
   type WritePatchInput,
 } from './agent-turn-host.js';
-import { buildSkillInjection, type SkillPromptLoader } from '@aster/agent-runtime';
+import {
+  buildSkillInjection,
+  type PreviewToolPort,
+  type SkillPromptLoader,
+} from '@aster/agent-runtime';
 import type { PlanProposalPort } from './plan-proposal.js';
 import { buildTurnContext, DEFAULT_WINDOW_TOKENS } from './context-pipeline.js';
 import { expandFileRefs } from './file-ref-expander.js';
@@ -111,6 +115,13 @@ export interface HostAdapterOptions {
     readonly enabled?: boolean;
     readonly packageIds?: readonly string[];
   };
+  /**
+   * P7 二期预览端口：由组合根注入（依赖 guest 登记表与产物目录），
+   * 同时用于 IPC 四条预览通道与 agent 浏览器工具。
+   */
+  readonly preview?: HostServiceAdapters['preview'];
+  /** 浏览器工具使用的同一份预览端口（与 IPC 共用实现） */
+  readonly previewToolPort?: PreviewToolPort;
 }
 
 export interface MarketAdapterOptions {
@@ -137,6 +148,8 @@ export interface HostAdapters extends Omit<HostServiceAdapters, 'model'> {
     readonly readOnly: boolean;
     readonly trustState: 'trusted' | 'restricted';
   } | null;
+  /** 会话/任务状态存储：组合根写入预览产物投影时复用同一实例 */
+  readonly agentStore: AgentStateStore;
   dispose(): Promise<void>;
 }
 
@@ -338,6 +351,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       taskId: input.taskId,
       sessionId: input.sessionId,
       now,
+      ...(options.previewToolPort === undefined ? {} : { preview: options.previewToolPort }),
     });
     const result = await runtime.writeFile({
       path: input.path,
@@ -593,6 +607,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     turns,
     /** P1 终端：按 projectId 解析已打开工作区的根与信任度，渲染层不能指定路径 */
     workspaceForProject: workspaceHost.workspaceForProject,
+    agentStore,
+    ...(options.preview === undefined ? {} : { preview: options.preview }),
     async dispose() {
       // 同时回收工作区 watcher 与插件沙箱 worker 池，避免宿主进程退不掉
       await Promise.all([workspaceHost.dispose(), marketExtensionHost?.dispose()]);

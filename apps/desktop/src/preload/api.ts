@@ -53,6 +53,10 @@ import {
   modelRemove,
   modelSave,
   parseIpcResult,
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
   projectList,
   sessionCreate,
   sessionList,
@@ -841,6 +845,49 @@ export function createPreloadApi(
       async load(input: Omit<InputOf<typeof skillsLoad>, 'traceId'>) {
         const traceId = createTraceId();
         return invokeChecked(invoke, skillsLoad.name, skillsLoad, { ...input, traceId }, traceId);
+      },
+    }),
+    // P7 二期：预览通道；traceId 由 preload 生成，渲染层无法伪造
+    preview: Object.freeze({
+      async navigate(input: InputOf<typeof previewNavigate>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          previewNavigate.name,
+          previewNavigate,
+          buildRequest(previewNavigate, input, traceId),
+          traceId,
+        );
+      },
+      async screenshot(input: InputOf<typeof previewScreenshot>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          previewScreenshot.name,
+          previewScreenshot,
+          buildRequest(previewScreenshot, input, traceId),
+          traceId,
+        );
+      },
+      async console(input: InputOf<typeof previewConsole>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          previewConsole.name,
+          previewConsole,
+          buildRequest(previewConsole, input, traceId),
+          traceId,
+        );
+      },
+      async openArtifact(input: InputOf<typeof previewOpenArtifact>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          previewOpenArtifact.name,
+          previewOpenArtifact,
+          buildRequest(previewOpenArtifact, input, traceId),
+          traceId,
+        );
       },
     }),
   });

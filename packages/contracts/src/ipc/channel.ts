@@ -49,6 +49,9 @@ export const IPC_PERMISSIONS = [
   // 自动化：定义读写与运行分离；运行会消耗模型，归入写权限
   'automation.read',
   'automation.write',
+  // P7 二期内置预览：截图/控制台只读，导航与打开产物属于写动作
+  'preview.read',
+  'preview.write',
 ] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 

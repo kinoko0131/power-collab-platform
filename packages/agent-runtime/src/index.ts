@@ -35,6 +35,7 @@ export * from './fs/paths.js';
 export * from './checkpoint/types.js';
 export * from './checkpoint/store.js';
 export * from './tools/context.js';
+export * from './tools/browser.js';
 export * from './tools/todo-store.js';
 export * from './tools/command-runner.js';
 export * from './tools/patch-engine.js';

@@ -233,6 +233,17 @@ const UPDATE_ERROR_CODES = [
 ] as const;
 
 /**
+ * 内置浏览器预览（P7 二期，spec/56）。
+ * 预览是宿主内嵌的不可信上下文：没有面板、地址越界、截图失败必须给出可区分的码，
+ * 不允许退化成 IPC-UNIMPLEMENTED 或静默成功。
+ */
+const PREVIEW_ERROR_CODES = [
+  'ASTER-PREVIEW-NO-PANEL',
+  'ASTER-PREVIEW-URL-REJECTED',
+  'ASTER-PREVIEW-CAPTURE-FAILED',
+] as const;
+
+/**
  * 市场域：沿用 spec/47 §6.4 的码表，不自创码名。
  * 已实现 install/invoke/文件快照链路，以及 v0.13 新增的 skill 加载与不可执行两条；
  * 其余（网络代理、进程池、降级、吊销、结果体量等）留待后续里程碑。
@@ -282,6 +293,7 @@ export const ERROR_CODES = [
   ...UPDATE_ERROR_CODES,
   ...MARKET_ERROR_CODES,
   ...AUTOMATION_ERROR_CODES,
+  ...PREVIEW_ERROR_CODES,
 ] as const;
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -680,6 +692,25 @@ const AUTOMATION_ERROR_META = [
   ],
 ] as const satisfies readonly ErrorMetaRow[];
 
+/** P7 二期：预览面板缺失 = 会话没有打开预览，不是“未实现” */
+const PREVIEW_ERROR_META = [
+  [
+    'ASTER-PREVIEW-NO-PANEL',
+    '当前会话没有打开预览面板',
+    false,
+    ['manual_takeover'],
+    false,
+  ],
+  [
+    'ASTER-PREVIEW-URL-REJECTED',
+    '预览地址不被允许（仅支持 http/https）',
+    false,
+    ['manual_takeover'],
+    false,
+  ],
+  ['ASTER-PREVIEW-CAPTURE-FAILED', '预览页面截图失败', true, ['retry'], true],
+] as const satisfies readonly ErrorMetaRow[];
+
 /** 与 `ERROR_CODES` 的分组顺序一一对应，便于逐域核对 */
 const ERROR_META = [
   ...CORE_ERROR_META,
@@ -700,6 +731,7 @@ const ERROR_META = [
   ...UPDATE_ERROR_META,
   ...MARKET_ERROR_META,
   ...AUTOMATION_ERROR_META,
+  ...PREVIEW_ERROR_META,
 ] as const;
 
 /**

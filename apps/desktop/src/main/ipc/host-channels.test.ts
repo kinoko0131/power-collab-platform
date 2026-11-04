@@ -430,6 +430,7 @@ describe('会话恢复与步骤推进通道（M5）', () => {
     terminal: null,
     summary: null,
     pendingApproval: null,
+    artifacts: [],
   };
   const STEP_DONE: StepOutcome = { kind: 'done', summary: '步骤完成' };
 

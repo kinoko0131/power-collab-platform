@@ -48,6 +48,10 @@ import {
   marketInstall,
   marketInvoke,
   marketList,
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
   projectList,
   sessionCreate,
   sessionList,
@@ -196,6 +200,16 @@ export interface HostServiceAdapters {
     readonly apply?: HostCall<z.infer<typeof automationApply.request>>;
     readonly run?: HostCall<z.infer<typeof automationRun.request>>;
     readonly runs?: HostCall<z.infer<typeof automationRuns.request>>;
+  };
+  /**
+   * P7 二期内置预览：三条 Agent 面通道 + 一条打开产物通道。
+   * 未注入时按 UNIMPLEMENTED 失败；面板缺失由实现层抛 ASTER-PREVIEW-NO-PANEL。
+   */
+  readonly preview?: {
+    readonly navigate?: HostCall<z.infer<typeof previewNavigate.request>>;
+    readonly screenshot?: HostCall<z.infer<typeof previewScreenshot.request>>;
+    readonly console?: HostCall<z.infer<typeof previewConsole.request>>;
+    readonly openArtifact?: HostCall<z.infer<typeof previewOpenArtifact.request>>;
   };
 }
 
@@ -531,5 +545,9 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [automationApply.name, bind(automationApply, host, (h) => h.automation?.apply)],
     [automationRun.name, bind(automationRun, host, (h) => h.automation?.run)],
     [automationRuns.name, bind(automationRuns, host, (h) => h.automation?.runs)],
+    [previewNavigate.name, bind(previewNavigate, host, (h) => h.preview?.navigate)],
+    [previewScreenshot.name, bind(previewScreenshot, host, (h) => h.preview?.screenshot)],
+    [previewConsole.name, bind(previewConsole, host, (h) => h.preview?.console)],
+    [previewOpenArtifact.name, bind(previewOpenArtifact, host, (h) => h.preview?.openArtifact)],
   ]);
 }

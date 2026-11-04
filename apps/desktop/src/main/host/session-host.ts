@@ -121,6 +121,7 @@ function createInitialTaskView(taskId: string, title: string, at: number): TaskV
     terminal: null,
     summary: null,
     pendingApproval: null,
+    artifacts: [],
   };
 }
 

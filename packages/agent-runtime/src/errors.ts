@@ -48,6 +48,10 @@ export const RUNTIME_ERROR_CODES = [
   'ASTER-TIMEOUT',
   'ASTER-MODEL-CONTEXT',
   'ASTER-MODEL-TOKEN-DRIFT',
+  // P7 二期：预览端口失败必须保留原始码，不能被收敛成 ASTER-INTERNAL
+  'ASTER-PREVIEW-NO-PANEL',
+  'ASTER-PREVIEW-URL-REJECTED',
+  'ASTER-PREVIEW-CAPTURE-FAILED',
   'ASTER-INTERNAL',
 ] as const satisfies readonly ErrorCode[];
 

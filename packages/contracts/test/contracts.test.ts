@@ -46,6 +46,10 @@ import {
   modelList,
   modelRemove,
   modelSave,
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
   projectList,
   sessionCreate,
   sessionList,
@@ -214,6 +218,17 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       return { traceId: VALID_TRACE_ID };
     case settingsSet.name:
       return { traceId: VALID_TRACE_ID, input: { endpointId: 'ep-1' } };
+    case previewNavigate.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', url: 'http://127.0.0.1:8899/' };
+    case previewScreenshot.name:
+    case previewConsole.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1' };
+    case previewOpenArtifact.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        sessionId: 's-1',
+        artifactId: 'preview-1700000000000-abc123.png',
+      };
     case modelChat.name:
       return {
         traceId: VALID_TRACE_ID,
@@ -237,7 +252,7 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 58 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+  it('登记 62 条通道，名称、版本、超时、权限与错误码全部合法', () => {
     // 16（main）+ 3（K3 auth）+ 16（K1 产品面/宿主面，含 session.update）
     // + 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
     // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）
@@ -245,8 +260,9 @@ describe('IPC 通道登记', () => {
     // + 2（settings-model model.save/model.remove，与 settings.set 分离）
     // + 2（P5 fs.events: fs.subscribeEvents/fs.unsubscribeEvents）
     // + 4（P1 终端: terminal.run/cancel/subscribe/unsubscribe）
-    // + 4（自动化 v1: automation.list/apply/run/runs）= 58
-    expect(IPC_CHANNELS).toHaveLength(58);
+    // + 4（自动化 v1: automation.list/apply/run/runs）
+    // + 4（P7 二期 preview.navigate/screenshot/console/openArtifact）= 62
+    expect(IPC_CHANNELS).toHaveLength(62);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -408,16 +424,18 @@ describe('统一结果信封', () => {
 });
 
 describe('错误码注册表', () => {
-  it('基线 140 个码，其中市场域 11 个（spec/47 §6.4 已实现子集）', () => {
+  it('基线 143 个码，其中市场域 11 个、预览域 3 个（spec/47 §6.4 / spec/56 已实现子集）', () => {
     // 120（HEAD 基线：ASTER 103 + AUTH 13 + ORG 4）+ 11 个 ASTER-MKT-*
     // （M1 的 9 个 + v0.13 的 SKILL-LOAD-FAILED / SKILL-NOT-EXECUTABLE）
     // + 1 个 ASTER-ACCOUNT-UNCONFIGURED + 1 个 ASTER-ACCOUNT-UPSTREAM-UNAVAILABLE
-    // + 4 个自定义模型码（CUSTOM-DISABLED / ENDPOINT-NOT-USER / HOST-NOT-ALLOWED / CUSTOM-LIMIT）= 137
-    // + 3 个自动化码（NOT-FOUND / BUSY / DENIED）= 140
-    expect(ERROR_CODES).toHaveLength(140);
+    // + 4 个自定义模型码（CUSTOM-DISABLED / ENDPOINT-NOT-USER / HOST-NOT-ALLOWED / CUSTOM-LIMIT）
+    // + 3 个自动化码（NOT-FOUND / BUSY / DENIED）
+    // + 3 个 P7 二期预览码（NO-PANEL / URL-REJECTED / CAPTURE-FAILED）= 143
+    expect(ERROR_CODES).toHaveLength(143);
     expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-MKT-'))).toHaveLength(11);
+    expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-PREVIEW-'))).toHaveLength(3);
     // 元数据与码必须一一对应，零缺口
-    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(140);
+    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(143);
   });
 
   it('每个错误码都有中文文案、恢复动作与布尔可重试标记', () => {

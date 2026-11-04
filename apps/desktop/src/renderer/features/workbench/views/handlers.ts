@@ -25,6 +25,8 @@ export interface PageHandlers {
   readonly onAllowTask: () => void;
   readonly onDeny: () => void;
   readonly onRevokePreauth: () => void;
+  /** 任务视图产物点开：传 artifactId，路径归属校验在主进程 */
+  readonly onOpenArtifact?: ((artifactId: string) => Promise<GatewayResult<null>>) | undefined;
   readonly onRetry: () => void;
   /** 错误卡片上的可行动出口：目录移动/改名后重新绑定、未信任时允许写入 */
   readonly onRebindProject?: (() => void) | undefined;

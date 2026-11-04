@@ -627,6 +627,17 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
         };
       },
     },
+    async openPreviewArtifact() {
+      // 演示模式没有真实产物目录，明确失败而不是伪造“已打开”
+      return {
+        ok: false,
+        error: {
+          code: 'ASTER-IPC-UNIMPLEMENTED',
+          message: '演示模式不支持打开产物。',
+          recoverAction: 'manual_takeover',
+        },
+      };
+    },
     async loadTask(taskId) {
       const task = tasks.get(taskId);
       if (task === undefined) {

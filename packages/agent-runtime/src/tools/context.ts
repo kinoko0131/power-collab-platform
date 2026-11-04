@@ -4,6 +4,7 @@
  *
  * 作者：Sam（@sam）
  */
+import type { PreviewArtifact } from '@aster/contracts';
 import type { CheckpointPort } from '../checkpoint/types.js';
 
 export type TodoStatus = 'pending' | 'in_progress' | 'completed';
@@ -60,6 +61,36 @@ export interface AskResponse {
 
 export type AskPort = (request: AskRequest) => Promise<AskResponse>;
 
+/**
+ * 内置预览端口（P7 二期）：由主进程注入，与 IPC preview.* 共用同一实现。
+ * 未装配时浏览器工具必须显式失败，不允许“静默成功”。
+ */
+export interface PreviewToolPort {
+  navigate(input: {
+    readonly traceId: string;
+    readonly sessionId: string;
+    readonly url: string;
+  }): Promise<{ readonly url: string }>;
+  screenshot(input: {
+    readonly traceId: string;
+    readonly sessionId: string;
+  }): Promise<PreviewArtifact>;
+  readConsole(input: {
+    readonly traceId: string;
+    readonly sessionId: string;
+    readonly limit?: number;
+  }): Promise<{
+    readonly entries: readonly {
+      readonly seq: number;
+      readonly level: string;
+      readonly text: string;
+      readonly at: number;
+    }[];
+    readonly truncated: boolean;
+    readonly dropped: number;
+  }>;
+}
+
 export interface ToolContext {
   readonly taskId: string;
   readonly stepId: string;
@@ -68,5 +99,7 @@ export interface ToolContext {
   readonly commands: CommandRunner;
   readonly todos: TodoStore;
   readonly askUser: AskPort | undefined;
+  /** 预览端口：缺失时 browser.* 工具不注册 / 显式失败 */
+  readonly preview?: PreviewToolPort;
   readonly now: () => number;
 }

@@ -475,6 +475,10 @@ export class FakeGateway implements AppGateway {
 
   readonly terminalCommands: string[] = [];
 
+  async openPreviewArtifact(): Promise<GatewayResult<null>> {
+    return ok(null);
+  }
+
   get preauthWindow(): number {
     return PREAUTH_WINDOW_MS;
   }

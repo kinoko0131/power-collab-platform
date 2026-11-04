@@ -171,6 +171,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onAllowTask: () => void controller.allowTask(),
     onDeny: () => void controller.deny(),
     onRevokePreauth: () => controller.revokePreauth(),
+    onOpenArtifact: (artifactId) => controller.openPreviewArtifact(artifactId),
     onRetry: () => {
       controller.dismissFeedback();
       void controller.refreshProjects();

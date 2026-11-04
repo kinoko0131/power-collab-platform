@@ -27,6 +27,10 @@ import { createAutomationHost } from './host/automation-host.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { TerminalEventHub } from './terminal/terminal-events.js';
 import { TerminalService } from './terminal/terminal-service.js';
+import { createAgentStateStore } from './host/agent-state-store.js';
+import { createPreviewArtifactStore } from './preview-artifacts.js';
+import { createPreviewGuestRegistry } from './preview-guest.js';
+import { createPreviewService } from './preview-service.js';
 import { ALLOWED_HOSTS_ENV, parseAllowlist, resolveModelProfile } from './host/model-egress.js';
 import { createModelSettingsHost, createUserEndpointStore } from './host/model-settings-host.js';
 import { createSettingsBridge } from './host/settings-bridge.js';
@@ -40,7 +44,11 @@ import { registerIpcRouter } from './ipc/router.js';
 import { isPackagedRun } from './services/runtime-mode.js';
 import { createRevokeRetryHook } from './services/auth/index.js';
 import type { RevokeRetryHook } from './services/auth/index.js';
-import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
+import {
+  applySessionSecurityPolicy,
+  configurePreviewSession,
+  createAllowedUrlPrefixes,
+} from './security.js';
 import {
   createApiKeySettings,
   migrateLegacySettings,
@@ -157,6 +165,8 @@ function focusExistingWindow(): void {
 async function start(): Promise<void> {
   await app.whenReady();
   applySessionSecurityPolicy();
+  // 预览专用会话必须在任何 <webview> 创建前配置完成（权限拒绝 + 禁下载）
+  configurePreviewSession();
   logger.info('app.start', { pid: process.pid });
 
   // 构建期注入版本（见 scripts/build.mjs），避免无 package.json 的启动路径回落到 Electron 版本
@@ -233,6 +243,33 @@ async function start(): Promise<void> {
   // 宿主装配：workspace/fs 走真实库；model 走 M3 网关并把 text.delta 投影到事件中心。
   // 会话/回合端口在这里实例化并注入，运行期不再返回 SESSION/AGENT-UNAVAILABLE。
   const userData = app.getPath('userData');
+
+  // P7 二期：预览 guest 登记表 + 截图产物目录。截图必须真落盘，
+  // 产物根放在 userData 下，与 agent-state 并存；任务视图只存 artifactId。
+  const previewGuests = createPreviewGuestRegistry();
+  const previewArtifacts = createPreviewArtifactStore({
+    root: path.join(userData, 'artifacts'),
+  });
+  const agentStore = createAgentStateStore(path.join(userData, 'agent-state'));
+  const previewService = createPreviewService({
+    guests: previewGuests,
+    artifacts: previewArtifacts,
+    tasks: agentStore,
+    openPath: async (target) => shell.openPath(target),
+    logger,
+  });
+  // IPC 适配器：请求已过通道 schema，这里只转发到同一份服务实现
+  const previewHost: NonNullable<HostAdapters['preview']> = {
+    navigate: (request) => previewService.navigate(request),
+    screenshot: (request) => previewService.screenshot(request),
+    console: (request) =>
+      previewService.readConsole(
+        request.limit === undefined
+          ? { traceId: request.traceId, sessionId: request.sessionId }
+          : { traceId: request.traceId, sessionId: request.sessionId, limit: request.limit },
+      ),
+    openArtifact: (request) => previewService.openArtifact(request),
+  };
 
   // K3 设置宿主接线：端点记录 + 应用偏好落盘，apiKey 只进 safeStorage（绝不写明文）
   const settingsDir = path.join(userData, 'settings');
@@ -314,6 +351,11 @@ async function start(): Promise<void> {
     agentStateRoot: path.join(userData, 'agent-state'),
     checkpointRoot: path.join(userData, 'checkpoints'),
     events,
+    // 会话/任务存储由组合根先建：预览产物的任务视图投影复用同一实例
+    agentStore,
+    // P7 二期：guest 登记表 + 产物落盘 + 任务视图投影，IPC 与 agent 工具共用
+    preview: previewHost,
+    previewToolPort: previewService,
     // K3 端口：settings.get/set 走真实加密存储；模型侧解密取 Key（缺 Key → ASTER-SECRET-UNAVAILABLE）
     settings: settingsBridge.settings,
     model: {
@@ -421,6 +463,7 @@ async function start(): Promise<void> {
     // 仅测试环境开放 DevTools；prod 与 dev 一律关闭
     devToolsEnabled: process.env['ASTER_ENV'] === 'test',
     allowedUrlPrefixes,
+    previewGuests,
   });
   mainWindow = window;
   window.on('closed', () => {

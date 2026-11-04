@@ -222,6 +222,8 @@ const NAMESPACES = [
   'skills',
   // P1 终端：run / cancel / subscribe / unsubscribe，输出只能经绑定事件推送
   'terminal',
+  // P7 二期：预览导航/截图/控制台/打开产物
+  'preview',
   'update',
   'workspace',
 ] as const;

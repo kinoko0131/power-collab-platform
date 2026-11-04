@@ -9,6 +9,7 @@
 import { session } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { PREVIEW_PARTITION } from './preview-policy.js';
 
 /**
  * 计算允许的本地页面 URL 前缀。
@@ -30,4 +31,20 @@ export function applySessionSecurityPolicy(): void {
     callback(false);
   });
   defaultSession.setPermissionCheckHandler(() => false);
+}
+
+/**
+ * 预览专用会话（内存态，随进程退出清空）：即便 guest 页面请求摄像头、定位、
+ * 剪贴板等能力也一律拒绝，并禁止下载落盘。
+ */
+export function configurePreviewSession(): void {
+  const previewSession = session.fromPartition(PREVIEW_PARTITION);
+  previewSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false);
+  });
+  previewSession.setPermissionCheckHandler(() => false);
+  previewSession.on('will-download', (event) => {
+    // 预览只读浏览：任何下载请求都取消，不弹保存框
+    event.preventDefault();
+  });
 }
