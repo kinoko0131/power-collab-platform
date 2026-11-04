@@ -133,6 +133,8 @@ export interface ModelCancelResult {
 export interface ModelHost {
   chat(request: ModelChatRequest, signal: AbortSignal): Promise<ModelChatResult>;
   list(): Promise<ModelListResult>;
+  /** 当前默认端点的上下文窗口；供主进程回合上下文预算使用（可选，测试替身可不实现） */
+  contextWindow?(): Promise<number>;
   /** 用户中断：按 sessionId+turnId 终止在飞流，并等待其退出后再返回已收文本 */
   cancel(sessionId: string, turnId: string): Promise<ModelCancelResult>;
   /**
@@ -273,6 +275,24 @@ function estimateRequestTokens(messages: ModelChatRequest['messages']): number {
     }
   }
   return total;
+}
+
+/**
+ * 超预算压缩（spec/54 §10）：
+ * 保留系统消息与最近对话，从最早处成对丢弃；结果仍超输入上限返回 null（走硬失败）。
+ * 渲染层手拼 messages 与主进程自建上下文共用这一处降级。
+ */
+function compactRequestMessages(
+  messages: ModelChatRequest['messages'],
+  inputLimit: number,
+): ModelChatRequest['messages'] | null {
+  const system = messages.filter((message) => message.role === 'system');
+  let kept = messages.filter((message) => message.role !== 'system');
+  while (kept.length > 1 && estimateRequestTokens([...system, ...kept]) > inputLimit) {
+    kept = kept.slice(2);
+  }
+  const candidate = [...system, ...kept];
+  return estimateRequestTokens(candidate) <= inputLimit ? candidate : null;
 }
 
 function defaultLogger(): GatewayLoggerPort {
@@ -513,6 +533,13 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
       };
     },
 
+    /** 默认端点窗口；无端点时按 32k 估算，chat 仍会用端点预算闸兜底 */
+    async contextWindow(): Promise<number> {
+      const { endpoints, defaultId } = await catalog();
+      const endpoint = endpoints.find((item) => item.id === defaultId) ?? endpoints[0];
+      return endpoint?.contextWindow ?? 32_000;
+    },
+
     async chat(request: ModelChatRequest, signal: AbortSignal): Promise<ModelChatResult> {
       const { endpoint, endpoints } = await resolveEndpoint(request);
       const key =
@@ -525,20 +552,28 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         });
       }
 
-      // 发请求前的上下文预算闸：超限直接拒绝，绝不静默截断成“看起来成功”。
+      // 发请求前的上下文预算闸：超限先压缩（保留系统消息与最近对话），
+      // 压缩后仍超硬上限才拒绝，绝不静默截断成“看起来成功”。
       // 窗口值来自端点配置（设置记录的 contextWindowLimit），预算计算复用 createTokenBudget。
       const budget = createTokenBudget(endpoint.contextWindow);
       const estimatedInputTokens = estimateRequestTokens(request.messages);
+      let outboundMessages = request.messages;
       if (estimatedInputTokens > budget.inputLimit) {
-        throw createAppError('ASTER-MODEL-CONTEXT', request.traceId, {
-          channel: 'aster.v1.model.chat',
-          modelId: endpoint.id,
-          estimatedInputTokens,
-          inputLimit: budget.inputLimit,
-          windowTokens: budget.windowTokens,
-          outputReserve: budget.outputReserve,
-          maxOutputTokens: endpoint.maxOutputTokens,
-        });
+        // 先压缩再发；压缩后仍超硬上限才拒绝（保留失败路径，本 spec/54 §10）
+        const compacted = compactRequestMessages(request.messages, budget.inputLimit);
+        if (compacted === null) {
+          throw createAppError('ASTER-MODEL-CONTEXT', request.traceId, {
+            channel: 'aster.v1.model.chat',
+            modelId: endpoint.id,
+            estimatedInputTokens,
+            inputLimit: budget.inputLimit,
+            windowTokens: budget.windowTokens,
+            outputReserve: budget.outputReserve,
+            maxOutputTokens: endpoint.maxOutputTokens,
+            reason: 'hard_limit_exceeded',
+          });
+        }
+        outboundMessages = compacted;
       }
 
       const endpointMap = new Map(endpoints.map((item) => [item.id, item] as const));
@@ -550,7 +585,7 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         requestId: requestIdFor(request.traceId),
         endpointId: endpoint.id,
         model: endpoint.model,
-        messages: request.messages,
+        messages: outboundMessages,
         maxOutputTokens: endpoint.maxOutputTokens,
         metadata: {
           traceId: request.traceId,

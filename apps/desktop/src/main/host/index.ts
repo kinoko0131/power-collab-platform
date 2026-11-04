@@ -13,13 +13,28 @@
  *
  * 作者：Sam（@sam）
  */
-import { createTraceId } from '@aster/contracts';
+import { createTraceId, type ErrorCode } from '@aster/contracts';
+import {
+  AgentRuntimeError,
+  CheckpointStore,
+  RUNTIME_ERROR_CODES,
+  type RuntimeErrorCode,
+} from '@aster/agent-runtime';
 import { refreshRecentProjectAvailability, type WatchFactory } from '@aster/workspace-fs';
 import { stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+
+/** 工具结果可能带契约层错误码，收敛到运行时集合，未登记统一 INTERNAL */
+function toRuntimeCode(code: ErrorCode | undefined): RuntimeErrorCode {
+  if (code !== undefined && (RUNTIME_ERROR_CODES as readonly string[]).includes(code)) {
+    return code as RuntimeErrorCode;
+  }
+  return 'ASTER-INTERNAL';
+}
 import type { HostServiceAdapters } from '../ipc/handlers.js';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { createAgentStateStore, type AgentStateStore } from './agent-state-store.js';
+import { createTaskToolRuntime } from './agent-tools.js';
 import { createMarketHost, type MarketHost } from './market-host.js';
 import { createMarketAuditSink } from './market-audit.js';
 import { ExtensionHost } from '@aster/extension-host';
@@ -27,7 +42,10 @@ import {
   createAgentTurnHost,
   type AgentTurnPort,
   type ProposePatchPort,
+  type WritePatchInput,
 } from './agent-turn-host.js';
+import type { PlanProposalPort } from './plan-proposal.js';
+import { buildTurnContext, DEFAULT_WINDOW_TOKENS } from './context-pipeline.js';
 import { createModelHost, type ModelHost, type ModelHostOptions } from './model-host.js';
 import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
 import { createSessionHost, type SessionPort } from './session-host.js';
@@ -55,6 +73,8 @@ export interface HostAdapterOptions {
   readonly events?: AgentEventHub;
   /** M2 提案生产者接入缝 */
   readonly proposePatch?: ProposePatchPort;
+  /** 计划生产者接入缝；缺省用确定性计划器（spec/54 §6.1） */
+  readonly planProposal?: PlanProposalPort;
   /** 测试可注入状态存储；生产使用真实 JSON 存储 */
   readonly agentStore?: AgentStateStore;
   /** M1 市场端口的装配参数；未配置时市场三条通道保持 UNIMPLEMENTED */
@@ -91,27 +111,54 @@ export interface HostAdapters extends Omit<HostServiceAdapters, 'model'> {
  *   不再退化成“永远 AGENT-UNAVAILABLE”。
  * 集成方可用 `options.proposePatch` 覆盖为 M2 的产出。
  */
-function createModelProposePatch(modelHost: ModelHost): ProposePatchPort {
+export function createModelProposePatch(
+  modelHost: ModelHost,
+  store: AgentStateStore,
+): ProposePatchPort {
   return async (input) => {
+    // 主进程自建上下文：系统提示 + 会话历史 + 本轮目标；超预算由流水线先压缩
+    const base =
+      input.sessionId === undefined
+        ? [
+            {
+              role: 'system' as const,
+              content: [
+                {
+                  type: 'text' as const,
+                  text: '你是代码编辑助手。只返回修改后的完整文件内容，不要解释，不要 Markdown 代码块。',
+                },
+              ],
+            },
+            {
+              role: 'user' as const,
+              content: [
+                {
+                  type: 'text' as const,
+                  text: `任务 ${input.taskId}，步骤 ${input.stepId}，目标文件 ${input.target}。`,
+                },
+              ],
+            },
+          ]
+        : (
+            await buildTurnContext({
+              store,
+              sessionId: input.sessionId,
+              instruction: input.instruction ?? '',
+              windowTokens: (await modelHost.contextWindow?.()) ?? DEFAULT_WINDOW_TOKENS,
+              target: input.target,
+            })
+          ).messages;
     const result = await modelHost.chat(
       {
         traceId: createTraceId(),
         messages: [
-          {
-            role: 'system',
-            content: [
-              {
-                type: 'text',
-                text: '你是代码编辑助手。只返回修改后的完整文件内容，不要解释，不要 Markdown 代码块。',
-              },
-            ],
-          },
+          ...base,
           {
             role: 'user',
             content: [
               {
                 type: 'text',
-                text: `任务 ${input.taskId}，步骤 ${input.stepId}，目标文件 ${input.target}。\n当前内容：\n${input.baseline}`,
+                text: `目标文件 ${input.target} 的当前内容：\n${input.baseline}`,
               },
             ],
           },
@@ -146,17 +193,70 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     options.agentStore ??
     createAgentStateStore(options.agentStateRoot ?? join(baseDir, 'agent-state'));
   const now = options.now ?? Date.now;
-  const sessions = createSessionHost({ store: agentStore, now });
+  // 会话归属：未显式传 projectId 时取活动工作区的稳定 ID（spec/54 §8）
+  const sessions = createSessionHost({
+    store: agentStore,
+    now,
+    defaultProjectId: () => workspaceHost.activeProjectId(),
+  });
+  const checkpointRoot = options.checkpointRoot ?? join(baseDir, 'checkpoints');
+  /**
+   * diff 落盘端口：每次 apply 构造任务级 ToolBus（生命周期 = 一次 apply 批次）。
+   * 写盘统一走 fs.write_file：checkpoint 覆盖校验 + 一次性审批令牌 + 原子替换。
+   */
+  const writePatch = async (input: WritePatchInput): Promise<void> => {
+    const checkpoints = new CheckpointStore({
+      workspaceRoot: input.workspace.root.realRootPath,
+      checkpointRoot: input.checkpointRoot,
+      now,
+    });
+    const runtime = createTaskToolRuntime({
+      workspace: input.workspace.root,
+      checkpoints,
+      taskId: input.taskId,
+      sessionId: input.sessionId,
+      now,
+    });
+    const result = await runtime.writeFile({
+      path: input.path,
+      content: input.content,
+      baselineSha256: input.baselineSha256,
+      checkpointId: input.checkpointId,
+      plan: input.plan,
+      stepId: input.stepId,
+      traceId: input.traceId,
+      signal: input.signal,
+    });
+    if (result.status !== 'ok') {
+      throw new AgentRuntimeError(toRuntimeCode(result.error?.code), {
+        path: input.path,
+        callId: result.callId,
+        reason: 'write_file_failed',
+      });
+    }
+  };
+  // 会话级根：projectId → 本进程已打开 descriptor；缺失/未打开返回 null 由回合端口回落活动根
+  const workspaceForSession = async (
+    sessionId: string,
+  ): Promise<ReturnType<typeof workspaceHost.activeWorkspace>> => {
+    const sessions = await agentStore.readSessions();
+    const projectId = sessions.find((item) => item.id === sessionId)?.projectId ?? null;
+    if (projectId === null) return null;
+    return workspaceHost.workspaceForProject(projectId);
+  };
   const turns = createAgentTurnHost({
     store: agentStore,
     workspace: () => workspaceHost.activeWorkspace(),
-    checkpointRoot: options.checkpointRoot ?? join(baseDir, 'checkpoints'),
+    workspaceForSession,
+    checkpointRoot,
     now,
     ...(options.events === undefined ? {} : { events: options.events }),
     // 用户中断必须先停流再落库：把 model-host 的在飞流登记接到回合取消端口
     cancelStream: async ({ sessionId, turnId }) => modelHost.cancel(sessionId, turnId),
     // 装配根默认接线 model-gateway；测试/集成方可用 options.proposePatch 覆盖
-    proposePatch: options.proposePatch ?? createModelProposePatch(modelHost),
+    proposePatch: options.proposePatch ?? createModelProposePatch(modelHost, agentStore),
+    ...(options.planProposal === undefined ? {} : { planProposal: options.planProposal }),
+    writePatch,
   });
   // 延迟绑定：model-host 构造时回合端口还不存在，这里补上断流落库通路
   turnsRef.current = turns;

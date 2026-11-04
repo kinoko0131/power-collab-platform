@@ -29,6 +29,8 @@ export interface SessionListResult {
 
 export interface SessionCreateInput {
   readonly name?: string;
+  /** 项目归属：缺省取活动工作区的 projectId（spec/54 §8） */
+  readonly projectId?: string;
   readonly traceId: string;
 }
 
@@ -65,6 +67,8 @@ export interface SessionHostOptions {
   readonly store: AgentStateStore;
   readonly now?: () => number;
   readonly createId?: () => string;
+  /** 新建会话未显式传 projectId 时的默认值（活动工作区）；无工作区返回 null */
+  readonly defaultProjectId?: () => string | null;
 }
 
 /** 新的空任务视图：未产生计划，也无任何消息与审批 */
@@ -127,6 +131,7 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
             name: record.name,
             createdAt: record.createdAt,
             updatedAt: record.updatedAt,
+            projectId: record.projectId ?? null,
           })),
       };
     },
@@ -138,6 +143,11 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
       const taskId = sessionId;
       const turnId = `turn_${createId()}`;
       const name = input.name ?? '新会话';
+      // 缺省不允许空串：显式传值优先，其次活动工作区，最后落 null（spec/54 §8）
+      const projectId =
+        input.projectId !== undefined && input.projectId !== ''
+          ? input.projectId
+          : (options.defaultProjectId?.() ?? null);
       try {
         const sessions = await options.store.readSessions();
         await options.store.writeTask({
@@ -147,7 +157,7 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
         });
         await options.store.writeSessions([
           ...sessions,
-          { id: sessionId, name, createdAt: at, updatedAt: at, taskId },
+          { id: sessionId, name, createdAt: at, updatedAt: at, taskId, projectId },
         ]);
       } catch (error) {
         throw mapStoreError(error, input.traceId, 'aster.v1.session.create');

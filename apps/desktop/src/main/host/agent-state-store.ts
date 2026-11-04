@@ -34,6 +34,8 @@ export interface SessionRecord {
   readonly createdAt: number;
   readonly updatedAt: number;
   readonly taskId: string;
+  /** 项目归属（工作区路径哈希）；无活动工作区时显式为 null，不写空串 */
+  readonly projectId?: string | null;
 }
 
 export interface AgentStateStore {

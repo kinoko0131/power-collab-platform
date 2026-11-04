@@ -148,6 +148,7 @@ interface HostSession {
   readonly id: string;
   readonly name: string;
   readonly updatedAt: number;
+  readonly projectId?: string | null;
 }
 
 interface HostModel {
@@ -319,7 +320,8 @@ export function createHostGateway(): AppGateway {
           ok: true,
           value: result.value.sessions.map((session) => ({
             taskId: session.id,
-            projectId,
+            // 会话归属以主进程回传为准，缺失时才按当前选中项目回落
+            projectId: session.projectId ?? projectId,
             title: session.name,
             // 会话列表不携带运行时状态：以“草稿”投影，真实状态由打开后的 TaskView 决定
             state: 'W-DRAFT',

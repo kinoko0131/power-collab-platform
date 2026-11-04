@@ -290,6 +290,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     return requireSessions(context.traceId).create(
       {
         ...(request.name === undefined ? {} : { name: request.name }),
+        ...(request.projectId === undefined ? {} : { projectId: request.projectId }),
         traceId: request.traceId,
       },
       context.signal,
