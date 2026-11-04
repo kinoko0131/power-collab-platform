@@ -12,7 +12,6 @@ import {
   DEFAULT_PREFERENCES,
   DEFAULT_SETTINGS_FORM,
   createSettingsView,
-  type SettingsForm,
 } from '../views/settings-view.js';
 import { createAccountView } from '../views/account-view.js';
 import { createPalette } from '../views/palette.js';
@@ -47,58 +46,45 @@ function pageHandlers() {
 describe('SettingsView', () => {
   beforeEach(() => document.body.replaceChildren());
 
+  const baseAccount = {
+    userId: 'u-1234567890',
+    name: '张三',
+    title: '工程师',
+    orgId: 'org-1',
+    orgName: '示例组织',
+    deptId: 'dept-1',
+    deptName: '研发部',
+    deptPath: '示例组织 / 研发部',
+    roles: ['member'],
+    licenses: [],
+    orgStatus: 'active' as const,
+    loginAt: null,
+  };
+
   const baseHandlers = {
+    onBack: vi.fn(),
     onPreferences: vi.fn(),
-    onProbe: vi.fn(async () => ({ ok: true as const, message: '已连通' })),
     capabilities: () => ({ available: true, pluginsInstalled: 2, skillsInstalled: 1 }),
     onOpenMarket: vi.fn(),
     onRequestAccess: vi.fn(),
+    account: {
+      load: async () => ({ ok: true as const, value: baseAccount }),
+      onLogout: async () => ({ ok: true as const, value: { ok: true as const } }),
+      onLoggedOut: vi.fn(),
+    },
+    model: {
+      catalog: async () => ({ ok: true as const, value: [] }),
+      licenses: async () => ({ ok: true as const, value: baseAccount }),
+      save: async () => ({ ok: true as const, value: {} as never }),
+      remove: async () => ({ ok: true as const, value: {} as never }),
+      probe: async () => ({ ok: true as const, message: '已连通' }),
+      select: async () => ({ ok: true as const, value: { keyRef: null } }),
+    },
+    version: async () => ({ ok: true as const, value: { version: '1.0.0' } }),
   };
 
-  it('仅开发构建渲染 apiKey 输入，保存后回显 keyRef 并清空', async () => {
-    const onSave = vi.fn(async (form: SettingsForm) => {
-      expect(form.apiKey).toBe('sk-test');
-      return { ok: true as const, value: { keyRef: 'key-k2-001' } };
-    });
-    const view = createSettingsView(
-      { ...baseHandlers, onSave, devBuild: true },
-      DEFAULT_SETTINGS_FORM,
-      DEFAULT_PREFERENCES,
-    );
-    document.body.append(view.element);
-
-    const apiKey = view.element.querySelector<HTMLInputElement>('#pc-apiKey');
-    expect(apiKey).not.toBeNull();
-    if (apiKey !== null) apiKey.value = 'sk-test';
-    view.element.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(view.element.querySelector('.pc-settings__status')?.textContent).toBe(
-      t('settings.saved'),
-    );
-    expect(apiKey?.value).toBe('');
-    expect(view.element.querySelector('.pc-settings__keyref')?.textContent).toBe('密钥已配置');
-    expect(view.element.textContent).not.toContain('safeStorage://');
-  });
-
-  it('生产构建不出现 apiKey 输入', () => {
-    const view = createSettingsView(
-      { ...baseHandlers, onSave: vi.fn() },
-      DEFAULT_SETTINGS_FORM,
-      DEFAULT_PREFERENCES,
-    );
-    document.body.append(view.element);
-    expect(view.element.querySelector('#pc-apiKey')).toBeNull();
-  });
-
   it('插件与 Skills 只展示安装状态，假开关已移除', () => {
-    const view = createSettingsView(
-      { ...baseHandlers, onSave: vi.fn() },
-      DEFAULT_SETTINGS_FORM,
-      DEFAULT_PREFERENCES,
-    );
+    const view = createSettingsView(baseHandlers, DEFAULT_SETTINGS_FORM, DEFAULT_PREFERENCES);
     document.body.append(view.element);
 
     expect(view.element.querySelector('#pc-plugins')).toBeNull();
@@ -113,7 +99,7 @@ describe('SettingsView', () => {
   it('动效偏好仍立即回传', () => {
     const onPreferences = vi.fn();
     const view = createSettingsView(
-      { ...baseHandlers, onSave: vi.fn(), onPreferences },
+      { ...baseHandlers, onPreferences },
       DEFAULT_SETTINGS_FORM,
       DEFAULT_PREFERENCES,
     );

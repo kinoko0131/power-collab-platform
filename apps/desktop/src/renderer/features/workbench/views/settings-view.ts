@@ -1,12 +1,19 @@
 /**
- * PG-SETTINGS：模型端点（只读展示已授权项）、插件与 Skills 状态、主题与动效。
- * 用户只「使用」已授权端点；配置由服务端/部署下发，桌面端不提供自由填写。
+ * PG-SETTINGS：独立全页设置，四页导航（账号 / 通用 / 模型 / 关于与更新）。
+ *
+ * 页面结构固定：左上「← 返回应用」+ 页内搜索（只过滤当前页可见行），
+ * 左侧导航切换四页；每页的数据都来自真实通道，没有占位页与置灰整页。
  *
  * 作者：Sam（@sam）
  */
+import type { AccountView, ModelRemoveResult, ModelSaveResult } from '@aster/contracts';
 import { t } from '../i18n.js';
 import type { GatewayResult } from '../types.js';
+import type { CustomModelPayload, ModelCatalogItem } from '../settings-client.js';
+import type { AccountViewHandlers } from './account-view.js';
+import { createAccountView } from './account-view.js';
 import { button, el, icon } from './primitives.js';
+import { createModelPage, type ProbeResult } from './settings-model-page.js';
 
 /** 已授权端点：来自部署预置清单，桌面端只读展示与选择（地址不下发） */
 export interface SettingsEndpoint {
@@ -38,11 +45,6 @@ export interface CapabilityStatus {
   readonly skillsInstalled: number;
 }
 
-export interface ProbeResult {
-  readonly ok: boolean;
-  readonly message: string;
-}
-
 export interface UiPreferences {
   readonly plugins: boolean;
   readonly skills: boolean;
@@ -54,20 +56,29 @@ export interface SettingsSaveValue {
   readonly keyRef: string | null;
 }
 
+/** 模型页端口：四个动作都有真实通道，无许可时界面只保留申请入口 */
+export interface SettingsModelHandlers {
+  readonly catalog: () => Promise<GatewayResult<readonly ModelCatalogItem[]>>;
+  readonly licenses: () => Promise<GatewayResult<AccountView>>;
+  readonly save: (payload: CustomModelPayload) => Promise<GatewayResult<ModelSaveResult>>;
+  readonly remove: (endpointId: string) => Promise<GatewayResult<ModelRemoveResult>>;
+  readonly probe: (endpointId: string) => Promise<ProbeResult>;
+  readonly select: (endpointId: string) => Promise<GatewayResult<SettingsSaveValue>>;
+}
+
 export interface SettingsViewHandlers {
-  readonly onSave: (form: SettingsForm) => Promise<GatewayResult<SettingsSaveValue>>;
+  readonly onBack: () => void;
   readonly onPreferences: (preferences: UiPreferences) => void;
-  /** 真实连通性探测：会向所选端点发起一次最小模型请求 */
-  readonly onProbe: (endpointId: string) => Promise<ProbeResult>;
   /** 能力状态只读快照；市场通道不可用时 available=false */
   readonly capabilities: () => CapabilityStatus;
-  /** 「去市场」入口 */
   readonly onOpenMarket: () => void;
   /** 「申请接入」入口：不在桌面端写入，只提示联系管理员 */
   readonly onRequestAccess: () => void;
-  /** 仅开发构建允许填写 apiKey；生产构建不渲染该输入 */
-  readonly devBuild?: boolean;
-  /** 「检查更新」入口：返回要展示的结果文案（空串表示有更新、交给浮层）；能力缺失时不渲染该卡片 */
+  readonly account: AccountViewHandlers;
+  readonly model: SettingsModelHandlers;
+  /** 关于页：宿主版本号（app.getVersion） */
+  readonly version: () => Promise<GatewayResult<{ readonly version: string }>>;
+  /** 「检查更新」入口：返回要展示的结果文案（空串表示有更新、交给浮层） */
   readonly onCheckUpdate?: () => Promise<string | null>;
 }
 
@@ -77,6 +88,10 @@ export interface SettingsView {
   /** 市场状态变化后重取能力快照，避免展示过期的安装数 */
   refreshCapabilities(): void;
 }
+
+type SettingsPageId = 'account' | 'general' | 'model' | 'about';
+
+const PAGES: readonly SettingsPageId[] = ['account', 'general', 'model', 'about'];
 
 /**
  * 默认表单必须与主进程内置授权端点一致（endpointId/model），
@@ -102,120 +117,60 @@ export const DEFAULT_PREFERENCES: UiPreferences = {
 
 export function createSettingsView(
   handlers: SettingsViewHandlers,
-  initialForm: SettingsForm,
+  _initialForm: SettingsForm,
   initialPreferences: UiPreferences,
 ): SettingsView {
   const element = el('section', {
-    className: 'pc-settings',
+    className: 'pc-settings pc-settings--full',
     attrs: { 'aria-label': t('settings.title') },
   });
-  const header = el('header', { className: 'pc-pagehead' });
-  const titles = el('div', {});
-  // S-01：页头只留标题，分区说明由各分区标题承担
-  titles.append(el('h1', { className: 'pc-pagehead__title', text: t('settings.title') }));
-  header.append(titles);
 
-  const form = el('form', {
-    className: 'pc-settings__form',
-    attrs: { id: 'pc-settings-form', novalidate: 'true' },
+  // 顶部：返回应用 + 页内搜索
+  const top = el('header', { className: 'pc-settings__top' });
+  const back = button(t('settings.back'), { variant: 'secondary', size: 'sm' });
+  back.id = 'pc-settings-back';
+  back.addEventListener('click', () => handlers.onBack());
+  const searchInput = el('input', {
+    className: 'pc-field__input pc-settings__search',
+    attrs: {
+      type: 'search',
+      placeholder: t('settings.search'),
+      'aria-label': t('settings.search'),
+      spellcheck: 'false',
+    },
   });
-  const status = el('div', { className: 'pc-settings__status', attrs: { role: 'status' } });
-  const modelCard = card(t('settings.model'), '');
+  const status = el('p', { className: 'pc-settings__status', attrs: { role: 'status' } });
+  top.append(back, searchInput, status);
 
-  const state = { form: { ...initialForm }, preferences: { ...initialPreferences }, saving: false };
-
-  // 已授权端点：只读列表 + 单选；用户不能在桌面端新建或改端点地址
-  const endpointList = el('div', {
-    className: 'pc-field pc-endpointlist',
-    attrs: { role: 'radiogroup', 'aria-label': t('settings.endpoints') },
+  // 左侧导航：四页，全部有真实数据源
+  const nav = el('nav', {
+    className: 'pc-settings__nav',
+    attrs: { 'aria-label': t('settings.nav') },
   });
-  const endpointEmpty = el('p', {
-    className: 'pc-settings__local',
-    text: t('settings.endpoints.empty'),
-  });
-  endpointEmpty.hidden = state.form.endpoints.length > 0;
-  endpointList.hidden = state.form.endpoints.length === 0;
-  for (const endpoint of state.form.endpoints) {
-    const id = `pc-endpoint-${endpoint.endpointId}`;
-    const row = el('label', { className: 'pc-radio', attrs: { for: id } });
-    const input = el('input', {
-      attrs: { id, type: 'radio', name: 'endpoint', value: endpoint.endpointId },
-    });
-    input.checked = endpoint.endpointId === state.form.endpointId;
-    input.addEventListener('change', () => {
-      selectEndpoint(endpoint);
-    });
-    row.append(input, el('span', { text: `${endpoint.label} · ${endpoint.model}` }));
-    endpointList.appendChild(row);
+  const navButtons = new Map<SettingsPageId, HTMLButtonElement>();
+  for (const page of PAGES) {
+    const item = button(t(`settings.nav.${page}`), { variant: 'secondary' });
+    item.dataset['page'] = page;
+    item.addEventListener('click', () => activate(page));
+    navButtons.set(page, item);
+    nav.append(item);
   }
 
-  const summary = el('div', { className: 'pc-fieldgrid' });
-  const modelName = readonlyRow(t('settings.modelname'), state.form.model);
-  const ctx = readonlyRow(
-    t('settings.ctx'),
-    state.form.contextWindowLimit === null
-      ? t('settings.ctx.unknown')
-      : String(state.form.contextWindowLimit),
-  );
-  const keyRef = el('p', { className: 'pc-settings__keyref' });
-  // 地址属于运维参数，界面不再展示
-  summary.append(modelName.wrap, ctx.wrap);
+  const panels = el('div', { className: 'pc-settings__panels' });
+  const panelMap = new Map<SettingsPageId, HTMLElement>();
 
-  // 连通状态来自真实探测：初始未检测，不做任何假装
-  const probeStatus = el('p', { className: 'pc-settings__local', text: t('settings.probe.idle') });
-  const probe = button(t('settings.probe'), { variant: 'secondary' });
-  probe.addEventListener('click', () => {
-    void runProbe();
-  });
-  const requestAccess = button(t('settings.requestAccess'), { variant: 'secondary' });
-  requestAccess.addEventListener('click', () => handlers.onRequestAccess());
+  // 账号页：只读资料 + 许可 + 唯一动作「退出登录」
+  const accountPanel = el('div', { className: 'pc-settings__panel' });
+  accountPanel.dataset['page'] = 'account';
+  const accountView = createAccountView(handlers.account);
+  accountPanel.append(accountView.element);
+  panelMap.set('account', accountPanel);
 
-  // apiKey 只在开发构建出现，并明确标注；生产构建不渲染该输入
-  let apiKeyField: Field | null = null;
-  if (handlers.devBuild === true) {
-    apiKeyField = textField(
-      'apiKey',
-      t('settings.apikey'),
-      '',
-      t('settings.apikey.placeholder'),
-      'password',
-    );
-    const hint = el('small', { className: 'pc-settings-hint', text: t('settings.apikey.hint') });
-    apiKeyField.wrap.appendChild(hint);
-  }
-
-  modelCard.body.append(
-    endpointList,
-    endpointEmpty,
-    summary,
-    keyRef,
-    probe,
-    probeStatus,
-    requestAccess,
-  );
-  if (apiKeyField !== null) modelCard.body.appendChild(apiKeyField.wrap);
-  const modelSubmit = button(t('settings.save'), { variant: 'primary' });
-  modelSubmit.addEventListener('click', () => {
-    form.requestSubmit();
-  });
-  modelCard.element.appendChild(modelSubmit);
-
-  // 能力状态：只读观察真实市场数据，不再提供任何「看起来能开关」的控件
-  const capabilityCard = card(t('settings.capabilities'), '');
-  const pluginStatus = el('p', {
-    className: 'pc-settings__local',
-    attrs: { id: 'pc-plugin-status' },
-  });
-  const skillsStatus = el('p', {
-    className: 'pc-settings__local',
-    attrs: { id: 'pc-skills-status' },
-  });
-  const openMarket = button(t('settings.goMarket'), { variant: 'secondary' });
-  openMarket.id = 'pc-open-market';
-  openMarket.addEventListener('click', () => handlers.onOpenMarket());
-  capabilityCard.body.append(pluginStatus, skillsStatus, openMarket);
-
+  // 通用页：外观偏好（本机）与市场安装状态（真实通道）
+  const generalPanel = el('div', { className: 'pc-settings__panel' });
+  generalPanel.dataset['page'] = 'general';
   const appearanceCard = card(t('settings.appearance'), '');
+  const state = { preferences: { ...initialPreferences } };
   const theme = radioRow(
     'theme',
     t('settings.theme'),
@@ -235,96 +190,100 @@ export function createSettingsView(
     state.preferences.motion,
   );
   appearanceCard.body.append(theme.wrap, motion.wrap);
-  // S-07：偏好只保存在本机是隐性事实，改由底部 toast 提示，不再常驻一行说明
+  const capabilityCard = card(t('settings.capabilities'), '');
+  const pluginStatus = el('p', {
+    className: 'pc-settings__local',
+    attrs: { id: 'pc-plugin-status' },
+  });
+  const skillsStatus = el('p', {
+    className: 'pc-settings__local',
+    attrs: { id: 'pc-skills-status' },
+  });
+  const openMarket = button(t('settings.goMarket'), { variant: 'secondary' });
+  openMarket.id = 'pc-open-market';
+  openMarket.addEventListener('click', () => handlers.onOpenMarket());
+  capabilityCard.body.append(pluginStatus, skillsStatus, openMarket);
+  generalPanel.append(appearanceCard.element, capabilityCard.element);
+  panelMap.set('general', generalPanel);
 
-  /** 更新入口始终在设置页可用；检查结果来自宿主真实状态，不保留「假 loading」 */
+  // 模型页：预置只读清单 + 自定义模型（全部动作接真实通道）
+  const modelPanel = el('div', { className: 'pc-settings__panel' });
+  modelPanel.dataset['page'] = 'model';
+  const modelPage = createModelPage({
+    ...handlers.model,
+    onRequestAccess: handlers.onRequestAccess,
+  });
+  modelPanel.append(modelPage.element);
+  panelMap.set('model', modelPanel);
+
+  // 关于与更新：版本号来自 app.getVersion，更新状态复用现有浮层的同一通道
+  const aboutPanel = el('div', { className: 'pc-settings__panel' });
+  aboutPanel.dataset['page'] = 'about';
+  const versionCard = card(t('settings.about.title'), '');
+  versionCard.element.dataset['searchable'] = '1';
+  const versionText = el('p', {
+    className: 'pc-settings__local',
+    text: t('settings.about.loading'),
+  });
+  versionCard.body.append(versionText);
   const updateCard = card(t('update.settings.title'));
   const updateStatus = el('p', { className: 'pc-settings__local' });
   const checkUpdate = button(t('update.settings.check'), { variant: 'secondary' });
+  let versionLoaded = false;
   let clearTimer: number | null = null;
   const renderCheckResult = (text: string | null): void => {
     updateStatus.textContent = text ?? '';
     if (clearTimer !== null) window.clearTimeout(clearTimer);
-    // 结果短时展示；有更新时文案为空，由「更新就绪」浮层承担提示
     clearTimer = window.setTimeout(() => {
       updateStatus.textContent = '';
-      updateStatus.classList.remove('pc-settings__local--saved');
     }, 10_000);
   };
   checkUpdate.addEventListener('click', () => {
     const handler = handlers.onCheckUpdate;
     if (handler === undefined) return;
+    checkUpdate.disabled = true;
     updateStatus.textContent = t('update.settings.checking');
-    updateStatus.classList.add('pc-settings__local--saved');
     void handler()
       .then(renderCheckResult)
       .catch(() =>
         renderCheckResult(t('update.settings.failed', { message: t('update.settings.retry') })),
-      );
+      )
+      .finally(() => {
+        checkUpdate.disabled = false;
+      });
   });
   updateCard.body.append(checkUpdate, updateStatus);
+  aboutPanel.append(versionCard.element, updateCard.element);
+  panelMap.set('about', aboutPanel);
 
-  form.append(modelCard.element, capabilityCard.element, appearanceCard.element);
-  if (handlers.onCheckUpdate !== undefined) form.appendChild(updateCard.element);
-  form.appendChild(status);
-  element.append(header, form);
-  keyRef.hidden = state.form.keyRef === null;
-  renderKeyRef();
-  refreshCapabilities();
+  panels.append(accountPanel, generalPanel, modelPanel, aboutPanel);
+  element.append(top, nav, panels);
 
-  function selectedEndpoint(): SettingsEndpoint | null {
-    return state.form.endpoints.find((item) => item.endpointId === state.form.endpointId) ?? null;
-  }
+  let activePage: SettingsPageId = 'account';
 
-  /** 选择端点只更新本地表单镜像，保存时才写回设置记录 */
-  function selectEndpoint(endpoint: SettingsEndpoint): void {
-    state.form = {
-      ...state.form,
-      endpointId: endpoint.endpointId,
-      label: endpoint.label,
-      provider: endpoint.provider,
-      model: endpoint.model,
-      contextWindowLimit: endpoint.contextWindowLimit,
-      keyRef: endpoint.keyRef,
-    };
-    modelName.value.textContent = endpoint.model;
-    ctx.value.textContent =
-      endpoint.contextWindowLimit === null
-        ? t('settings.ctx.unknown')
-        : String(endpoint.contextWindowLimit);
-    renderKeyRef();
-    probeStatus.textContent = t('settings.probe.idle');
-  }
-
-  function renderKeyRef(): void {
-    // keyRef 里的存储协议标识（如 safeStorage://）属于实现细节，不下发到用户面
-    keyRef.textContent = state.form.keyRef === null ? '' : t('settings.keyref');
-    keyRef.hidden = state.form.keyRef === null;
-  }
-
-  async function runProbe(): Promise<void> {
-    const endpoint = selectedEndpoint();
-    if (endpoint === null) {
-      probeStatus.textContent = t('settings.probe.noEndpoint');
-      return;
+  function activate(page: SettingsPageId): void {
+    activePage = page;
+    for (const [id, panel] of panelMap) panel.hidden = id !== page;
+    for (const [id, item] of navButtons) {
+      if (id === page) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
     }
-    probe.disabled = true;
-    probeStatus.textContent = t('settings.probe.running');
-    try {
-      const result = await handlers.onProbe(endpoint.endpointId);
-      probeStatus.textContent = result.ok
-        ? t('settings.probe.ok')
-        : t('settings.probe.fail', { message: result.message });
-    } catch (error) {
-      probeStatus.textContent = t('settings.probe.fail', {
-        message: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      probe.disabled = false;
-    }
+    if (page === 'model') modelPage.activate();
+    if (page === 'account') accountView.update({});
+    if (page === 'about') void loadVersion();
+    searchInput.value = '';
+    modelPage.search('');
   }
 
-  /** 能力状态来自真实市场通道；不可用时照实说明，不显示假状态 */
+  async function loadVersion(): Promise<void> {
+    if (versionLoaded) return;
+    versionLoaded = true;
+    const result = await handlers.version();
+    versionText.textContent = result.ok
+      ? t('settings.about.version', { version: result.value.version })
+      : t('settings.about.versionFailed', { message: result.error.message });
+  }
+
   function refreshCapabilities(): void {
     const caps = handlers.capabilities();
     if (!caps.available) {
@@ -334,14 +293,6 @@ export function createSettingsView(
     }
     pluginStatus.textContent = t('settings.plugins.status', { count: caps.pluginsInstalled });
     skillsStatus.textContent = t('settings.skills.status', { count: caps.skillsInstalled });
-  }
-
-  function readForm(): SettingsForm {
-    return {
-      ...state.form,
-      apiKey: apiKeyField?.input.value ?? '',
-      endpoints: state.form.endpoints,
-    };
   }
 
   function syncPreferences(): void {
@@ -357,41 +308,38 @@ export function createSettingsView(
   theme.inputs.forEach((input) => input.addEventListener('change', syncPreferences));
   motion.input.addEventListener('change', syncPreferences);
 
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (state.saving) return;
-    state.saving = true;
-    modelSubmit.disabled = true;
-    status.textContent = t('settings.saving');
-    const current = readForm();
-    void handlers.onSave(current).then((result) => {
-      state.saving = false;
-      modelSubmit.disabled = false;
-      if (!result.ok) {
-        status.textContent = `${t('error.title')} · ${result.error.message}（${result.error.code}）`;
-        status.className = 'pc-settings__status pc-settings__status--error';
-        return;
-      }
-      state.form = { ...current, apiKey: '', keyRef: result.value.keyRef };
-      if (apiKeyField !== null) apiKeyField.input.value = '';
-      renderKeyRef();
-      status.textContent = t('settings.saved');
-      status.className = 'pc-settings__status pc-settings__status--ok';
-    });
+  // 搜索只做页内过滤：不跨页跳转，也不触发任何数据请求
+  searchInput.addEventListener('input', () => {
+    const query = searchInput.value;
+    if (activePage === 'model') {
+      modelPage.search(query);
+      return;
+    }
+    const panel = panelMap.get(activePage);
+    if (panel === undefined) return;
+    const needle = query.trim().toLowerCase();
+    for (const node of Array.from(panel.querySelectorAll<HTMLElement>('[data-searchable]'))) {
+      node.hidden =
+        needle !== '' &&
+        node.textContent !== null &&
+        !node.textContent.toLowerCase().includes(needle);
+    }
   });
+
+  activate('account');
+  refreshCapabilities();
 
   return {
     element,
-    update(state2): void {
-      if (state2.error !== null) {
-        status.textContent = state2.error;
+    update(next): void {
+      if (next.error !== null) {
+        status.textContent = next.error;
         status.className = 'pc-settings__status pc-settings__status--error';
-      }
-      if (state2.toast !== null) {
-        status.textContent = state2.toast;
+      } else if (next.toast !== null) {
+        status.textContent = next.toast;
         status.className = 'pc-settings__status pc-settings__status--ok';
       }
-      // 进入设置页时刷新只读能力状态
+      if (activePage === 'account') accountView.update({ error: next.error, toast: next.toast });
       refreshCapabilities();
     },
     refreshCapabilities,
@@ -400,6 +348,7 @@ export function createSettingsView(
 
 function card(title: string, note = ''): { element: HTMLElement; body: HTMLElement } {
   const element = el('section', { className: 'pc-card' });
+  element.dataset['searchable'] = '1';
   const head = el('div', { className: 'pc-card__head' });
   head.append(icon('settings'), el('h2', { text: title }));
   const body = el('div', { className: 'pc-card__body' });
@@ -407,41 +356,6 @@ function card(title: string, note = ''): { element: HTMLElement; body: HTMLEleme
   if (note !== '') element.appendChild(el('p', { className: 'pc-card__note', text: note }));
   element.appendChild(body);
   return { element, body };
-}
-
-interface Field {
-  readonly wrap: HTMLElement;
-  readonly input: HTMLInputElement;
-}
-
-function textField(
-  id: string,
-  labelText: string,
-  value: string,
-  placeholder: string,
-  type = 'text',
-): Field {
-  const wrap = el('div', { className: 'pc-field' });
-  const label = el('label', {
-    className: 'pc-field__label',
-    text: labelText,
-    attrs: { for: `pc-${id}` },
-  });
-  const input = el('input', {
-    className: 'pc-field__input',
-    attrs: { id: `pc-${id}`, type, placeholder, value, spellcheck: 'false', autocomplete: 'off' },
-  });
-  wrap.append(label, input);
-  return { wrap, input };
-}
-
-/** 只读字段：用文本而非禁用的输入框，避免被误认为可编辑 */
-function readonlyRow(labelText: string, value: string): { wrap: HTMLElement; value: HTMLElement } {
-  const wrap = el('div', { className: 'pc-field' });
-  const label = el('span', { className: 'pc-field__label', text: labelText });
-  const text = el('p', { className: 'pc-settings__local', text: value });
-  wrap.append(label, text);
-  return { wrap, value: text };
 }
 
 function select(
@@ -486,3 +400,5 @@ function radioRow(
   }
   return { wrap, inputs };
 }
+
+export type { ProbeResult };

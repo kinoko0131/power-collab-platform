@@ -24,6 +24,8 @@ import {
   fsWatch,
   modelChat,
   modelList,
+  modelRemove,
+  modelSave,
   projectList,
   sessionLoad,
   settingsGet,
@@ -212,6 +214,46 @@ const CASES: readonly {
       ],
     },
   },
+  {
+    channel: modelSave,
+    request: {
+      traceId: TRACE_ID,
+      input: {
+        mode: 'create',
+        label: '内网模型',
+        provider: 'openai-compatible',
+        baseUrl: 'https://llm.corp.example/v1',
+        model: 'corp-chat',
+        apiKey: 'sk-user-0123456789',
+        verify: true,
+      },
+    },
+    value: {
+      model: {
+        id: 'user-0123abcd',
+        displayName: '内网模型',
+        provider: 'openai-compatible',
+        model: 'corp-chat',
+        isDefault: false,
+        contextWindowLimit: 32768,
+        source: 'user',
+        keyState: 'set',
+      },
+      verified: true,
+      changedFields: ['label', 'baseUrl', 'model', 'apiKey'],
+      auditId: 'audit-2',
+    },
+  },
+  {
+    channel: modelRemove,
+    request: { traceId: TRACE_ID, input: { endpointId: 'user-0123abcd' } },
+    value: {
+      removedId: 'user-0123abcd',
+      secretDeleted: true,
+      selected: { endpointId: 'deepseek-chat', changed: true, reason: 'fallback-preset' },
+      auditId: 'audit-3',
+    },
+  },
 ];
 
 /** 以 CASES 的值构造全量适配器，保证每条通道都有接线目标 */
@@ -238,7 +280,12 @@ function createAdapters(): HostServiceAdapters {
       unwatch: pick(fsUnwatch),
     },
     settings: { get: pick(settingsGet), set: pick(settingsSet) },
-    model: { chat: pick(modelChat), list: pick(modelList) },
+    model: {
+      chat: pick(modelChat),
+      list: pick(modelList),
+      save: pick(modelSave),
+      remove: pick(modelRemove),
+    },
   };
 }
 

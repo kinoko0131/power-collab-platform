@@ -102,6 +102,7 @@ describe('model.list：设置记录派生 + 内置 DeepSeek', () => {
         provider: 'deepseek',
         isDefault: true,
         model: 'deepseek-chat',
+        source: 'preset',
       },
       {
         id: 'deepseek-reasoner',
@@ -109,6 +110,7 @@ describe('model.list：设置记录派生 + 内置 DeepSeek', () => {
         provider: 'deepseek',
         isDefault: false,
         model: 'deepseek-reasoner',
+        source: 'preset',
       },
     ]);
   });

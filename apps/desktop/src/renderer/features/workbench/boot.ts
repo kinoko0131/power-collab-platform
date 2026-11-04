@@ -21,7 +21,14 @@ import { createDemoGateway } from './demo-gateway.js';
 import { createHostGateway } from './gateway.js';
 import { t } from './i18n.js';
 import { activeTask, toWorkState } from './machine.js';
-import { loadSettings, saveSettings } from './settings-client.js';
+import {
+  getAppVersion,
+  loadModelCatalog,
+  loadSettings,
+  removeCustomModel,
+  saveCustomModel,
+  saveSettings,
+} from './settings-client.js';
 import { applyPreferences, createAppShell, loadPreferences } from './views/app-shell.js';
 import {
   DEFAULT_SETTINGS_FORM,
@@ -30,9 +37,6 @@ import {
   type UiPreferences,
 } from './views/settings-view.js';
 import type { WorkbenchState, GatewayResult } from './types.js';
-
-/** 构建期注入；声明在此避免渲染层依赖全局 d.ts 的包含顺序 */
-declare const __ASTER_DEV_BUILD__: boolean;
 
 export async function boot(root: HTMLElement): Promise<void> {
   const preferences: UiPreferences = loadPreferences();
@@ -115,7 +119,7 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
 
   const controller = new WorkbenchController(gateway, { autoTick: true });
   controller.setPreferences(preferences);
-  // 侧栏姓名与账户页共用同一个 account.get 结果：成功结果缓存，失败不缓存以便重试
+  // 侧栏姓名、账号页与模型页许可判定共用同一个 account.get 结果：成功结果缓存，失败不缓存以便重试
   let accountCache: GatewayResult<AccountView> | null = null;
   const loadAccount = async (): Promise<GatewayResult<AccountView>> => {
     if (accountCache !== null) return accountCache;
@@ -138,16 +142,22 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
     settings: {
       form,
       preferences,
-      save: saveSettings,
       onPreferences: (next) => {
         controller.setPreferences(next);
         applyPreferences(next);
         controller.notify(t('settings.pref.toast'));
       },
+      model: {
+        catalog: loadModelCatalog,
+        licenses: loadAccount,
+        save: saveCustomModel,
+        remove: removeCustomModel,
+        probe: probeEndpoint,
+        select: (endpointId) => saveSettings({ ...form, endpointId }),
+      },
     },
+    version: getAppVersion,
     initialSettingsError,
-    probe: probeEndpoint,
-    devBuild: typeof __ASTER_DEV_BUILD__ !== 'undefined' && __ASTER_DEV_BUILD__,
     onRequestAccess: () => controller.notify(t('settings.requestAccess.detail')),
     account: {
       // 账户页只读；退出后回到登录门

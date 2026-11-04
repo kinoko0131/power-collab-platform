@@ -5,7 +5,7 @@
  *
  * 作者：Sam（@sam）
  */
-import type { AsterBridge } from '@aster/contracts';
+import type { AsterBridge, ModelRemoveResult, ModelSaveResult } from '@aster/contracts';
 import type { GatewayResult } from './types.js';
 import {
   DEFAULT_SETTINGS_FORM,
@@ -25,9 +25,9 @@ function mapError(error: {
 }
 
 function api(): AsterBridge['v1'] | null {
-  return typeof window === 'undefined' || typeof window.aster?.v1 !== 'object'
-    ? null
-    : window.aster.v1;
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as Window & { readonly aster?: AsterBridge }).aster;
+  return bridge === undefined || typeof bridge.v1 !== 'object' ? null : bridge.v1;
 }
 
 export async function loadSettings(): Promise<GatewayResult<SettingsForm>> {
@@ -88,4 +88,103 @@ export async function saveSettings(form: SettingsForm): Promise<GatewayResult<Se
   });
   if (!result.ok) return mapError(result.error);
   return { ok: true, value: { keyRef: result.value.keyRef ?? null } };
+}
+
+/** 模型目录项：预置与自定义模型同表展示；source/keyState 只在宿主给出时才有值 */
+export interface ModelCatalogItem {
+  readonly id: string;
+  readonly displayName: string;
+  readonly provider: 'deepseek' | 'openai-compatible';
+  readonly model: string;
+  readonly contextWindowLimit: number | null;
+  readonly isDefault: boolean;
+  readonly source: 'preset' | 'user' | null;
+  readonly keyState: 'none' | 'set' | null;
+  /** 仅自定义模型回显地址与“完整 URL”开关 */
+  readonly baseUrl: string | null;
+  readonly fullUrl: boolean;
+}
+
+/** 自定义模型表单提交值（对应 `model.save` 入参） */
+export interface CustomModelPayload {
+  readonly mode: 'create' | 'update';
+  readonly endpointId?: string;
+  readonly label: string;
+  readonly baseUrl: string;
+  readonly fullUrl: boolean;
+  readonly model: string;
+  readonly contextWindowLimit: number | null;
+  readonly maxOutputTokens: number | null;
+  readonly apiKey: string;
+}
+
+export async function loadModelCatalog(): Promise<GatewayResult<readonly ModelCatalogItem[]>> {
+  const preload = api();
+  if (preload === null)
+    return mapError({ code: 'ASTER-IPC-UNIMPLEMENTED', message: 'preload 未注入' });
+  const result = await preload.model.list();
+  if (!result.ok) return mapError(result.error);
+  return {
+    ok: true,
+    value: result.value.models.map((model) => ({
+      id: model.id,
+      displayName: model.displayName,
+      provider: model.provider,
+      model: model.model,
+      contextWindowLimit: model.contextWindowLimit ?? null,
+      isDefault: model.isDefault,
+      source: model.source ?? null,
+      keyState: model.keyState ?? null,
+      baseUrl: model.baseUrl ?? null,
+      fullUrl: model.fullUrl === true,
+    })),
+  };
+}
+
+export async function saveCustomModel(
+  payload: CustomModelPayload,
+): Promise<GatewayResult<ModelSaveResult>> {
+  const preload = api();
+  if (preload === null)
+    return mapError({ code: 'ASTER-IPC-UNIMPLEMENTED', message: 'preload 未注入' });
+  const result = await preload.model.save({
+    input: {
+      mode: payload.mode,
+      ...(payload.endpointId === undefined ? {} : { endpointId: payload.endpointId }),
+      label: payload.label,
+      provider: 'openai-compatible',
+      baseUrl: payload.baseUrl,
+      fullUrl: payload.fullUrl,
+      model: payload.model,
+      ...(payload.apiKey.length > 0 ? { apiKey: payload.apiKey } : {}),
+      ...(payload.contextWindowLimit === null
+        ? {}
+        : { contextWindowLimit: payload.contextWindowLimit }),
+      ...(payload.maxOutputTokens === null ? {} : { maxOutputTokens: payload.maxOutputTokens }),
+      // 新增/修改都先发一次真实请求；失败不落盘
+      verify: true,
+    },
+  });
+  if (!result.ok) return mapError(result.error);
+  return { ok: true, value: result.value };
+}
+
+export async function removeCustomModel(
+  endpointId: string,
+): Promise<GatewayResult<ModelRemoveResult>> {
+  const preload = api();
+  if (preload === null)
+    return mapError({ code: 'ASTER-IPC-UNIMPLEMENTED', message: 'preload 未注入' });
+  const result = await preload.model.remove({ input: { endpointId } });
+  if (!result.ok) return mapError(result.error);
+  return { ok: true, value: result.value };
+}
+
+export async function getAppVersion(): Promise<GatewayResult<{ readonly version: string }>> {
+  const preload = api();
+  if (preload === null)
+    return mapError({ code: 'ASTER-IPC-UNIMPLEMENTED', message: 'preload 未注入' });
+  const result = await preload.app.getVersion();
+  if (!result.ok) return mapError(result.error);
+  return { ok: true, value: { version: result.value.version } };
 }

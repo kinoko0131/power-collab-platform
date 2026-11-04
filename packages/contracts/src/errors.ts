@@ -177,6 +177,11 @@ const SETTINGS_ERROR_CODES = [
   'ASTER-SETTINGS-UNAVAILABLE',
   'ASTER-SECRET-UNAVAILABLE',
   'ASTER-SECRET-DECRYPT',
+  // 自定义模型（BYO）：许可缺失/拒绝、非用户端点、主机不在白名单、条目达上限
+  'ASTER-SETTINGS-CUSTOM-DISABLED',
+  'ASTER-SETTINGS-ENDPOINT-NOT-USER',
+  'ASTER-SETTINGS-HOST-NOT-ALLOWED',
+  'ASTER-SETTINGS-CUSTOM-LIMIT',
 ] as const;
 
 /**
@@ -516,6 +521,23 @@ const SETTINGS_ERROR_META = [
   ['ASTER-SETTINGS-UNAVAILABLE', '设置存储端口尚未注入', false, ['contact_admin'], true],
   ['ASTER-SECRET-UNAVAILABLE', '系统密钥存储不可用', false, ['open_settings'], true],
   ['ASTER-SECRET-DECRYPT', '密钥解密失败', false, ['reconfigure_key'], true],
+  // 以下四条只在 model.save / model.remove 抛出；恢复动作给出可执行下一步
+  ['ASTER-SETTINGS-CUSTOM-DISABLED', '未获授「自定义模型」许可', false, ['contact_admin'], false],
+  [
+    'ASTER-SETTINGS-ENDPOINT-NOT-USER',
+    '该模型由部署提供，不可修改或删除',
+    false,
+    ['open_settings'],
+    false,
+  ],
+  [
+    'ASTER-SETTINGS-HOST-NOT-ALLOWED',
+    '该地址不在内网白名单，无法保存',
+    false,
+    ['contact_admin'],
+    true,
+  ],
+  ['ASTER-SETTINGS-CUSTOM-LIMIT', '自定义模型数量已达上限', false, ['open_settings'], false],
 ] as const satisfies readonly ErrorMetaRow[];
 
 /** K3 钉钉登录失败路径（HTTP 语义见 contract-requests.md 第 1 节） */

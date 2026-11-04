@@ -372,6 +372,7 @@ describe('K1 装配态通道：明确不可用码而非 UNIMPLEMENTED', () => {
           provider: 'deepseek',
           isDefault: true,
           model: 'deepseek-chat',
+          source: 'preset',
         },
         {
           id: 'deepseek-reasoner',
@@ -379,6 +380,7 @@ describe('K1 装配态通道：明确不可用码而非 UNIMPLEMENTED', () => {
           provider: 'deepseek',
           isDefault: false,
           model: 'deepseek-reasoner',
+          source: 'preset',
         },
       ]);
     }

@@ -226,7 +226,11 @@ export function createOpenAiCompatibleAdapter(options: OpenAiCompatibleOptions):
         ...stripAuthHeaders(endpoint.headers),
       };
       return {
-        url: `${endpoint.baseUrl.replace(/\/+$/, '')}/chat/completions`,
+        // “完整 URL”开关：为 true 时 baseUrl 已是最终地址，不再拼协议路径
+        url:
+          endpoint.fullUrl === true
+            ? endpoint.baseUrl
+            : `${endpoint.baseUrl.replace(/\/+$/, '')}/chat/completions`,
         method: 'POST',
         headers,
         body,

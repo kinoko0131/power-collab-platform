@@ -30,6 +30,8 @@ import type {
   DirectoryPageResult,
   ModelChatResult,
   ModelListResult,
+  ModelRemoveResult,
+  ModelSaveResult,
   OpenedTextFileResult,
   RecentProjectsResult,
   SavedTextFileResult,
@@ -46,6 +48,8 @@ import type {
   fsUnwatch,
   fsWatch,
   modelChat,
+  modelRemove,
+  modelSave,
   settingsSet,
   workspaceCreate,
   workspaceListRecent,
@@ -156,6 +160,10 @@ export interface PreloadApi {
   readonly model: {
     chat(input: RequestInput<typeof modelChat>): Promise<IpcResult<ModelChatResult>>;
     list(): Promise<IpcResult<ModelListResult>>;
+    /** 自定义模型保存（create/update，可选 verify）；与 settings.set 分离 */
+    save(input: RequestInput<typeof modelSave>): Promise<IpcResult<ModelSaveResult>>;
+    /** 自定义模型删除；响应内给出回落端点 */
+    remove(input: RequestInput<typeof modelRemove>): Promise<IpcResult<ModelRemoveResult>>;
   };
   readonly update: {
     check(input?: RequestInput<typeof updateCheck>): Promise<IpcResult<UpdateStatus>>;

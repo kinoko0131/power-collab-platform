@@ -82,6 +82,12 @@ export interface SettingsServiceOptions {
    * 由组合根按同一个运行形态判定注入，避免设置层再猜端口径。
    */
   readonly allowBuiltinEndpoints?: boolean;
+  /**
+   * 自定义模型端点 ID 来源（`user-endpoints.json` 的内存快照）。
+   * 与授权清单在同一次校验里合并，保证“设为当前”不出现假按钮；
+   * 不产生第二套授权判断——仍是这一处 `isAuthorized`。
+   */
+  readonly userEndpointIds?: () => Promise<readonly string[]>;
 }
 
 /** K3 设置服务（密钥只进 safeStorage）：授权端点清单 + 用户侧设置 */
@@ -310,12 +316,16 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
           throw new SettingsInvalidError('写入密钥必须指定 endpointId');
       }
 
-      // 授权判定单点：部署预置清单命中，或（仅 dev/test）内置端点视同已授权。
+      // 授权判定单点：预置清单命中 ∪ 内置端点（仅 dev/test）∪ 用户自定义端点。
+      // 三个来源都在 here 的同一次判定内合并，别处不再产生"是否授权"的结论；
       // 内置端点 ID 只在 builtin-endpoints.ts 定义一次，这里不复制列表。
       const authorized = await loadAuthorized();
+      const userEndpointIds =
+        options.userEndpointIds === undefined ? [] : await options.userEndpointIds();
       const isAuthorized = (endpointId: string): boolean =>
         authorized.some((record) => record.endpointId === endpointId && record.enabled) ||
-        (options.allowBuiltinEndpoints === true && isBuiltinEndpointId(endpointId));
+        (options.allowBuiltinEndpoints === true && isBuiltinEndpointId(endpointId)) ||
+        userEndpointIds.includes(endpointId);
       if (input.endpointId !== undefined && !isAuthorized(input.endpointId)) {
         throw new SettingsInvalidError(`端点未授权：${input.endpointId}`);
       }

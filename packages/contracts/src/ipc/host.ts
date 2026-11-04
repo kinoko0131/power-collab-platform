@@ -488,6 +488,13 @@ export const modelList = defineIpcChannel({
         /** 只读能力值：模型与上下文窗口，来自授权端点清单 */
         model: z.string().min(1).max(128),
         contextWindowLimit: z.number().int().positive().optional(),
+        /** 来源：预置（部署下发）或用户自定义；老客户端可缺省 */
+        source: z.enum(['preset', 'user']).optional(),
+        /** 密钥状态：自定义模型才有意义；预置端点的密钥由部署管理 */
+        keyState: z.enum(['none', 'set']).optional(),
+        /** 自定义模型的地址与“完整 URL”开关：编辑表单需要回显；预置端点不下发 */
+        baseUrl: z.string().min(1).max(2048).optional(),
+        fullUrl: z.boolean().optional(),
       }),
     ),
   }),
@@ -495,6 +502,130 @@ export const modelList = defineIpcChannel({
   timeoutMs: 3_000,
   permission: 'model.read',
   idempotent: true,
+});
+
+/**
+ * 自定义模型（BYO）保存：create / update 一条用户端点记录。
+ * 与 `settings.set` 分离——写端点与写偏好是两类语义，错误码与测试边界不同。
+ * `verify: true` 表示先发一次真实请求，成功后才落盘（失败不写文件、不写密钥、不写审计）。
+ */
+const UserModelSummarySchema = z.object({
+  id: z.string().min(1).max(64),
+  displayName: z.string().min(1).max(128),
+  provider: z.literal('openai-compatible'),
+  model: z.string().min(1).max(128),
+  isDefault: z.boolean(),
+  contextWindowLimit: z.number().int().positive().optional(),
+  source: z.literal('user'),
+  keyState: z.enum(['none', 'set']),
+});
+
+/** verify 走同一条网关链路，失败码与 `model.chat` 同域，避免设置页另造一套文案 */
+const MODEL_VERIFY_ERRORS = [
+  'ASTER-MODEL-BAD-REQUEST',
+  'ASTER-MODEL-AUTH',
+  'ASTER-MODEL-QUOTA',
+  'ASTER-MODEL-RATE-LIMIT',
+  'ASTER-MODEL-CONTEXT',
+  'ASTER-MODEL-SERVER',
+  'ASTER-MODEL-NETWORK',
+  'ASTER-MODEL-TIMEOUT',
+  'ASTER-MODEL-EGRESS-DENIED',
+  'ASTER-MODEL-UNKNOWN',
+] as const;
+
+export const modelSave = defineIpcChannel({
+  name: 'aster.v1.model.save',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    input: z
+      .object({
+        mode: z.enum(['create', 'update']),
+        /** update 必填且只接受 `user-` 前缀；create 由主进程生成，禁止传入 */
+        endpointId: z.string().min(1).max(64).optional(),
+        /** 展示名：≤64，空串回落 model */
+        label: z.string().max(64),
+        /** V1 仅 OpenAI Chat Completions 兼容协议 */
+        provider: z.literal('openai-compatible'),
+        baseUrl: z.string().min(1).max(2048),
+        /** true=按完整地址请求；false=追加 `/chat/completions` */
+        fullUrl: z.boolean().optional(),
+        model: z.string().min(1).max(128),
+        /** 可缺省（先建后填）；提供则写入 SecretStore，明文不进响应 */
+        apiKey: z.string().min(8).max(4096).optional(),
+        contextWindowLimit: z.number().int().min(1024).max(1_048_576).optional(),
+        maxOutputTokens: z.number().int().min(1).max(1_048_576).optional(),
+        verify: z.boolean().optional(),
+      })
+      .strict()
+      .refine(
+        (value) => (value.mode === 'update' ? value.endpointId !== undefined : true),
+        'update 必须提供 endpointId',
+      )
+      .refine(
+        (value) => (value.mode === 'create' ? value.endpointId === undefined : true),
+        'create 不接受 endpointId（由主进程生成）',
+      )
+      .refine(
+        (value) =>
+          value.maxOutputTokens === undefined ||
+          value.contextWindowLimit === undefined ||
+          value.maxOutputTokens <= value.contextWindowLimit / 2,
+        '输出上限不得超过上下文窗口的一半',
+      ),
+  }),
+  response: z.object({
+    model: UserModelSummarySchema,
+    verified: z.boolean(),
+    changedFields: z.array(z.string().min(1).max(128)),
+    auditId: z.string().min(1).max(128),
+  }),
+  errorCodes: [
+    ...SETTINGS_ERRORS,
+    ...SECRET_ERRORS,
+    ...MODEL_VERIFY_ERRORS,
+    'ASTER-SETTINGS-CUSTOM-DISABLED',
+    'ASTER-SETTINGS-ENDPOINT-NOT-USER',
+    'ASTER-SETTINGS-HOST-NOT-ALLOWED',
+    'ASTER-SETTINGS-CUSTOM-LIMIT',
+  ],
+  /** verify 会等待一次真实网络往返，超时上限需大于网关首字节计时器 */
+  timeoutMs: 20_000,
+  permission: 'settings.write',
+  idempotent: false,
+});
+
+/**
+ * 自定义模型删除：返回删除结果与回落端点。
+ * 回落在主进程计算并持久化，渲染层直接展示响应，避免两处实现同一套顺序。
+ */
+export const modelRemove = defineIpcChannel({
+  name: 'aster.v1.model.remove',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    input: z.object({ endpointId: z.string().min(1).max(64) }).strict(),
+  }),
+  response: z.object({
+    removedId: z.string().min(1).max(64),
+    secretDeleted: z.boolean(),
+    selected: z.object({
+      endpointId: z.string().min(1).max(64).nullable(),
+      changed: z.boolean(),
+      reason: z.enum(['was-not-selected', 'fallback-preset', 'fallback-user', 'none-left']),
+    }),
+    auditId: z.string().min(1).max(128),
+  }),
+  errorCodes: [
+    ...SETTINGS_ERRORS,
+    ...SECRET_ERRORS,
+    'ASTER-SETTINGS-CUSTOM-DISABLED',
+    'ASTER-SETTINGS-ENDPOINT-NOT-USER',
+  ],
+  timeoutMs: 5_000,
+  permission: 'settings.write',
+  idempotent: false,
 });
 
 export const fsUnwatch = defineIpcChannel({
@@ -515,6 +646,12 @@ export type WorkspaceSetTrustResult = z.infer<typeof workspaceSetTrust.response>
 export type WorkspacePickFolderResult = z.infer<typeof workspacePickFolder.response>;
 export type ModelListResult = z.infer<typeof modelList.response>;
 export type ModelSummary = ModelListResult['models'][number];
+/** 自定义模型（BYO）的保存/删除结果与入参 */
+export type UserModelSummary = z.infer<typeof UserModelSummarySchema>;
+export type ModelSaveInput = z.infer<typeof modelSave.request>['input'];
+export type ModelSaveResult = z.infer<typeof modelSave.response>;
+export type ModelRemoveInput = z.infer<typeof modelRemove.request>['input'];
+export type ModelRemoveResult = z.infer<typeof modelRemove.response>;
 
 export type WorkspaceOpenResult = z.infer<typeof workspaceOpen.response>;
 export type WorkspaceCreateResult = z.infer<typeof workspaceCreate.response>;
