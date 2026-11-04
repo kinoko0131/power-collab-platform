@@ -184,18 +184,15 @@ export function createAutomationHost(deps: AutomationHostDeps): AutomationHost {
     signal: AbortSignal,
     manual: boolean,
   ): Promise<AutomationRun> => {
-    const existing = await store.findRunByKey(input.automationId, input.runKey);
-    if (existing !== null) return existing;
-
     if (activeRun !== null) {
       throw createAppError('ASTER-AUTOMATION-BUSY', traceId, {
         running: activeRun,
         requested: input.automationId,
       });
     }
-
-    const automation = await requireAutomation(input.automationId, traceId);
+    // 先占位再 await：两个并发调用不得同时通过忙检查（AC-52-13）
     activeRun = input.automationId;
+
     const startedAtMs = now();
     const runBase = {
       id: newId('run'),
@@ -207,6 +204,11 @@ export function createAutomationHost(deps: AutomationHostDeps): AutomationHost {
     } as const;
 
     try {
+      // 闸门二：同 runKey 直接返回已有账本，不重复写
+      const existing = await store.findRunByKey(input.automationId, input.runKey);
+      if (existing !== null) return existing;
+      const automation = await requireAutomation(input.automationId, traceId);
+
       const gate = await resolveGate(signal);
       if (!gate.allowed) {
         // 手动点击必须给出可读原因；定时触发如实记一条 skipped
@@ -215,7 +217,8 @@ export function createAutomationHost(deps: AutomationHostDeps): AutomationHost {
             reason: gate.reason ?? 'license',
           });
         }
-        return await finishRun({
+        // 闸门拒绝时还没写入 running，必须先追加再更新 lastRun（AC-52-08/09）
+        const skipped: AutomationRun = {
           ...runBase,
           finishedAt: iso(now()),
           status: 'skipped',
@@ -225,7 +228,10 @@ export function createAutomationHost(deps: AutomationHostDeps): AutomationHost {
           text: null,
           truncated: false,
           modelId: null,
-        });
+        };
+        await store.appendRun(input.automationId, skipped);
+        await writeLastRun(input.automationId, skipped);
+        return skipped;
       }
 
       const running: AutomationRun = {

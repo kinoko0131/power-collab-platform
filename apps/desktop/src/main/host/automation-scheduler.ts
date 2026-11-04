@@ -87,7 +87,8 @@ function countMissed(
 ): { missedCount: number; nextDueMs: number } {
   if (trigger.kind === 'interval') {
     const period = trigger.everyMinutes * MINUTE;
-    const missedCount = Math.max(1, Math.floor((nowMs - dueMs) / period));
+    // 含当次 due 本身：错过 60 分钟的 5 分钟间隔 = 12 次（AC-52-07）
+    const missedCount = Math.floor((nowMs - dueMs) / period) + 1;
     return { missedCount, nextDueMs: nowMs + period };
   }
   // daily：逐日推进直到越过 now，避免用固定 24h 在夏令时下算错
