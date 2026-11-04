@@ -16,6 +16,13 @@ import type { GatewayResult } from '../types.js';
 import type { CustomModelPayload, ModelCatalogItem } from '../settings-client.js';
 import { button, el } from './primitives.js';
 
+/**
+ * 构建期注入：仅开发构建为 true。
+ * 模块级声明让 node / renderer 两套 tsconfig 都能看见（env.d.ts 只被 renderer 配置加载），
+ * 保持构建期字面量替换语义，不做运行时猜测。
+ */
+declare const __ASTER_DEV_BUILD__: boolean;
+
 export interface ProbeResult {
   readonly ok: boolean;
   readonly message: string;

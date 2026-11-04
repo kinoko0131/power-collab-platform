@@ -76,7 +76,7 @@ const USER_MODEL: ModelCatalogItem = {
 
 /** 扫描判据：密码型且标识（id/name）含 key 的输入，整页生效 */
 function passwordKeyInputs(root: ParentNode): HTMLInputElement[] {
-  return [...root.querySelectorAll('input')].filter((input) => {
+  return Array.from(root.querySelectorAll('input')).filter((input) => {
     const type = input.getAttribute('type') ?? 'text';
     const identity = `${input.id} ${input.getAttribute('name') ?? ''}`.toLowerCase();
     return type === 'password' && identity.includes('key');
@@ -180,13 +180,13 @@ describe('设置页密钥输入守卫（端点来源 + 许可）', () => {
 
     const note = root.querySelector('#pc-model-preset-key-note');
     expect(note?.textContent).toBe(t('settings.model.apiKey.orgManaged'));
-    const presetCard = note?.closest('.pc-card');
+    const presetCard = note?.closest('.pc-card') ?? null;
     expect(presetCard).not.toBeNull();
     if (presetCard === null) throw new Error('预置卡片缺失');
     expect(presetCard.querySelectorAll('#pc-apiKey')).toHaveLength(0);
     expect(passwordKeyInputs(presetCard)).toEqual([]);
     expect(
-      [...presetCard.querySelectorAll('input')].filter(
+      Array.from(presetCard.querySelectorAll('input')).filter(
         (input) => input.type === 'password' || input.type === 'file',
       ),
     ).toEqual([]);
@@ -215,11 +215,13 @@ describe('设置页密钥输入守卫（端点来源 + 许可）', () => {
     await flush();
 
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0]?.[0]).toMatchObject({
-      mode: 'create',
-      model: 'crew-chat',
-      apiKey: 'sk-user-secret',
-    });
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: 'create',
+        model: 'crew-chat',
+        apiKey: 'sk-user-secret',
+      }),
+    );
   });
 
   it('生产档 · 自定义端点新增时密钥为空：拦住并提示，不发请求', async () => {
