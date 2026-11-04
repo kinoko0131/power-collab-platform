@@ -247,6 +247,20 @@ export class WorkbenchController {
     if (cancelledWhileSending) {
       const created = activeTask(this.state);
       if (created !== null) await this.halt(created);
+      return;
+    }
+    // 计划在 agent.send 内同步生成，plan 事件早于 task.created 到达时会被丢弃；
+    // 以宿主回传的计划为准补一次自动推进（无 approval 门时），避免回合停在计划态
+    const planned = activeTask(this.state);
+    if (
+      planned !== null &&
+      planned.runtimeStatus === 'executing' &&
+      planned.plan !== null &&
+      planned.plan !== undefined &&
+      !planned.plan.steps.some((step) => step.gate === 'approval')
+    ) {
+      this.commit({ type: 'plan.approved', at: this.now() });
+      void this.pump();
     }
   }
 

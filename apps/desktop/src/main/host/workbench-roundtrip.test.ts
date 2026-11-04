@@ -119,42 +119,13 @@ describe('端到端：假模型端口驱动 plan → pump → diff → apply →
     await writeFile(filePath, ORIGINAL, 'utf8');
     let approveCalls = 0;
 
-    // 假模型端口：模拟主进程计划线——先落库计划并置 executing，再推送 plan.proposed
+    // 假模型端口：只产出模型文本；计划必须由主进程 agent.send 的真实计划线生成，
+    // 用例不得在此伪造 plan（否则等于绕过被测链路）
     const chat = async (request: unknown): Promise<Record<string, unknown>> => {
       const input = request as { sessionId: string; turnId: string };
       const record = await store.readTask(input.sessionId);
       if (record === null) throw new Error('任务不存在');
-      const plan = {
-        planId: `plan_${input.sessionId}`,
-        taskId: input.sessionId,
-        goal: '',
-        riskSummary: '',
-        createdAt: 1_000,
-        steps: [
-          {
-            stepId: 's1',
-            title: '修改 a.ts',
-            summary: '修改 a.ts',
-            target: 'a.ts',
-            risk: 'R1' as const,
-            acceptance: '修改完成',
-            status: 'pending' as const,
-            gate: 'diff' as const,
-          },
-        ],
-      };
-      await store.writeTask({
-        ...record,
-        view: { ...record.view, runtimeStatus: 'executing', plan },
-      });
-      hub.publish({
-        type: 'plan.proposed',
-        sessionId: input.sessionId,
-        turnId: input.turnId,
-        traceId: TRACE_ID,
-        payload: { plan },
-      });
-      return { ok: true, value: { text: '' } };
+      return { ok: true, value: { text: '已按要求修改 a.ts' } };
     };
 
     const v1 = {
@@ -243,6 +214,11 @@ describe('端到端：假模型端口驱动 plan → pump → diff → apply →
           expect(
             card.element.querySelector<HTMLButtonElement>('.pc-diff__actions button'),
           ).not.toBeNull();
+          // 形状锁定：主进程 diff 事件必须带 per-file unified，卡片才渲染出代码行；
+          // 若两边形状漂移（缺 unified），这里会空而失败，而不是静默丢弃整个事件
+          expect(
+            card.element.querySelector('.pc-diff__line--add')?.textContent ?? '',
+          ).toContain('hello world');
         },
         { timeout: 5_000 },
       );

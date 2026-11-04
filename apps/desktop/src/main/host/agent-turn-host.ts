@@ -878,6 +878,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         deletions: file.deletions,
         before: baseline,
         after: content,
+        // 渲染层按文件渲染 unified 预览，缺失会退化为空代码块
+        unified: unifiedOfFile(file),
       })),
       stats: statsOf(diff),
       unified: unifiedOf(diff),
@@ -969,25 +971,26 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     };
   }
 
+  /** 单文件 unified：与整单文本同一拼装规则，供渲染层按文件展示 */
+  function unifiedOfFile(file: DiffProposal['files'][number]): string {
+    const header = `--- a/${file.path}\n+++ b/${file.path}\n`;
+    const body = file.hunks
+      .map(
+        (hunk) =>
+          `${hunk.header}\n${hunk.lines
+            .map((line) => {
+              const prefix = line.kind === 'add' ? '+' : line.kind === 'del' ? '-' : ' ';
+              return `${prefix}${line.text}`;
+            })
+            .join('\n')}`,
+      )
+      .join('\n');
+    return header + body;
+  }
+
   /** unified diff 文本：渲染层可直接做只读预览，不再依赖本地补丁桩 */
   function unifiedOf(diff: DiffProposal): string {
-    return diff.files
-      .map((file) => {
-        const header = `--- a/${file.path}\n+++ b/${file.path}\n`;
-        const body = file.hunks
-          .map(
-            (hunk) =>
-              `${hunk.header}\n${hunk.lines
-                .map((line) => {
-                  const prefix = line.kind === 'add' ? '+' : line.kind === 'del' ? '-' : ' ';
-                  return `${prefix}${line.text}`;
-                })
-                .join('\n')}`,
-          )
-          .join('\n');
-        return header + body;
-      })
-      .join('\n');
+    return diff.files.map((file) => unifiedOfFile(file)).join('\n');
   }
 
   function statsOf(diff: DiffProposal): Record<string, number> {
