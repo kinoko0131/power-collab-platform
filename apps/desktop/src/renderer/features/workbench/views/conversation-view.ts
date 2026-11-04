@@ -10,6 +10,7 @@ import { createApprovalCard } from './approval-card.js';
 import { createComposer, type ComposerView } from './composer.js';
 import { createDiffCard } from './diff-card.js';
 import { createPlanCard } from './plan-card.js';
+import { createSkillPicker } from '../skills/skill-picker.js';
 import type { PageHandlers } from './handlers.js';
 import { button, el, formatTime, icon, skeleton, stateBadge } from './primitives.js';
 import { createTaskPanel } from './task-panel-view.js';
@@ -40,6 +41,9 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     el('span', { text: t('panel.open') }),
   );
   headActions.append(panelToggle);
+  // 会话头部技能入口：只在有活动任务时显示，选择写入会话索引
+  const skillPicker = createSkillPicker({ onNotice: handlers.onNotice });
+  headActions.prepend(skillPicker.element);
   head.append(headMain, headActions);
 
   const scroll = el('div', { className: 'pc-chat__scroll' });
@@ -126,6 +130,7 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     panelToggle.hidden = !hasTask || panel.isOpen();
     composer.update(state);
     panel.update(state);
+    skillPicker.update(state);
     approvalCard.update(state);
     planCard.update(task ?? emptyTask());
     renderError(state);

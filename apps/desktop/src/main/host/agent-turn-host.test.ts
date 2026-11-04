@@ -22,6 +22,7 @@ import { ApprovalService } from '../agent/approval-service.js';
 import { AgentEventHub } from '../agent/event-hub.js';
 import { createAgentStateStore, type AgentStateStore } from '../host/agent-state-store.js';
 import { createHostAdapters, type HostAdapters } from '../host/index.js';
+import type { SkillUsageSummary } from '../host/agent-turn-host.js';
 import { createIpcHandlers, type IpcHandlerContext } from '../ipc/handlers.js';
 
 const TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
@@ -67,8 +68,10 @@ let load: ReturnType<typeof callHandler>;
 let runStep: ReturnType<typeof callHandler>;
 let applyDiff: ReturnType<typeof callHandler>;
 let revertDiff: ReturnType<typeof callHandler>;
-/** M2 提案替身：每个用例可替换，用于验证出口校验与重试 */
-let propose: (input: { baseline: string }) => Promise<{ content: string }>;
+/** M2 提案替身：每个用例可替换，用于验证出口校验、重试与技能活动流 */
+let propose: (input: {
+  baseline: string;
+}) => Promise<{ content: string; skillUsage?: SkillUsageSummary }>;
 
 const defaultPropose = async (input: { baseline: string }): Promise<{ content: string }> => ({
   content: input.baseline.replace('hello', 'hello world'),
@@ -311,6 +314,41 @@ describe('T2：runStep 停点事件端到端', () => {
     });
     await flush();
     expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe("const hello = 'hello';\n");
+  });
+
+  it('回合把已使用技能与注入失败写入任务活动流', async () => {
+    propose = async (input) => ({
+      content: input.baseline.replace('hello', 'hello world'),
+      skillUsage: {
+        injected: [{ packageId: 'pc.skill.json', version: '0.1.0', name: 'JSON 输出' }],
+        failures: [
+          {
+            packageId: 'pc.skill.missing',
+            code: 'ASTER-MKT-SKILL-LOAD-FAILED',
+            reason: '技能包不存在',
+          },
+        ],
+      },
+    });
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'a.ts' }]);
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string };
+    expect(outcome.kind).toBe('diff');
+
+    const view = (await load({ traceId: TRACE_ID, taskId: created.sessionId })) as {
+      activities: readonly { text: string }[];
+    };
+    const texts = view.activities.map((activity) => activity.text);
+    expect(texts).toContain('已使用：JSON 输出@0.1.0');
+    expect(
+      texts.some(
+        (text) => text.includes('pc.skill.missing') && text.includes('ASTER-MKT-SKILL-LOAD-FAILED'),
+      ),
+    ).toBe(true);
   });
 
   it('P0-1 出口校验：整段围栏被剥离，围栏文本不落盘', async () => {

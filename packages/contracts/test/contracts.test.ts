@@ -48,6 +48,7 @@ import {
   sessionList,
   sessionLoad,
   sessionRename,
+  sessionUpdate,
   settingsGet,
   settingsSet,
   skillsLoad,
@@ -120,9 +121,23 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
     case sessionLoad.name:
       return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
     case sessionCreate.name:
-      return { traceId: VALID_TRACE_ID, name: '新会话' };
+      return {
+        traceId: VALID_TRACE_ID,
+        name: '新会话',
+        skillPackageIds: ['pc.skill.json'],
+      };
     case sessionRename.name:
-      return { traceId: VALID_TRACE_ID, sessionId: 's-1', name: '改名' };
+      return {
+        traceId: VALID_TRACE_ID,
+        sessionId: 's-1',
+        name: '改名',
+      };
+    case sessionUpdate.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        sessionId: 's-1',
+        skillPackageIds: ['pc.skill.json', 'pc.skill.zh'],
+      };
     case agentSend.name:
       return { traceId: VALID_TRACE_ID, sessionId: 's-1', content: '你好' };
     case agentCancel.name:
@@ -198,13 +213,14 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 49 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
+  it('登记 50 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    // 16（main）+ 3（K3 auth）+ 16（K1 产品面/宿主面，含 session.update）
+    // + 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
     // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）
     // + 1（v1-userface account.get 只读账户）
     // + 2（settings-model model.save/model.remove，与 settings.set 分离）
-    // + 2（P5 fs.events: fs.subscribeEvents/fs.unsubscribeEvents）= 49
-    expect(IPC_CHANNELS).toHaveLength(49);
+    // + 2（P5 fs.events: fs.subscribeEvents/fs.unsubscribeEvents）= 50
+    expect(IPC_CHANNELS).toHaveLength(50);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
@@ -243,6 +259,29 @@ describe('请求 schema', () => {
         false,
       );
     }
+  });
+
+  it('rename 拒绝技能字段；update 只接受白名单字段且不接受改名', () => {
+    const base = { traceId: VALID_TRACE_ID, sessionId: 's-1' };
+    // 改名通道回归纯改名：夹带 skillPackageIds 必须整包拒绝
+    expect(
+      sessionRename.request.safeParse({ ...base, name: '改名', skillPackageIds: ['pc.skill.a'] })
+        .success,
+    ).toBe(false);
+    expect(sessionRename.request.safeParse({ ...base, name: '改名' }).success).toBe(true);
+
+    // 元数据通道只认 skillPackageIds；只传 name 或未知字段必须拒绝
+    expect(
+      sessionUpdate.request.safeParse({ ...base, skillPackageIds: ['pc.skill.a'] }).success,
+    ).toBe(true);
+    expect(sessionUpdate.request.safeParse({ ...base, name: '改名' }).success).toBe(false);
+    expect(
+      sessionUpdate.request.safeParse({
+        ...base,
+        skillPackageIds: ['pc.skill.a'],
+        title: '标题',
+      }).success,
+    ).toBe(false);
   });
 });
 

@@ -32,6 +32,8 @@ export interface SessionCreateInput {
   readonly name?: string;
   /** 项目归属：渲染层下发并持久化；缺省取活动工作区的 projectId（spec/54 §8） */
   readonly projectId?: string;
+  /** 会话级技能选择；缺省沿用用户级默认，空数组显式关闭 */
+  readonly skillPackageIds?: readonly string[];
   readonly traceId: string;
 }
 
@@ -51,6 +53,18 @@ export interface SessionRenameResult {
   readonly name: string;
 }
 
+/** 会话元数据白名单更新：只写技能选择，改名必须走 rename */
+export interface SessionUpdateInput {
+  readonly sessionId: string;
+  readonly skillPackageIds: readonly string[];
+  readonly traceId: string;
+}
+
+export interface SessionUpdateResult {
+  readonly sessionId: string;
+  readonly skillPackageIds: readonly string[];
+}
+
 /** 恢复会话：taskId 是会话内任务的唯一标识，视图结构由契约 TaskViewSchema 固定。 */
 export interface SessionLoadInput {
   readonly taskId: string;
@@ -61,6 +75,7 @@ export interface SessionPort {
   list(signal: AbortSignal): Promise<SessionListResult>;
   create(input: SessionCreateInput, signal: AbortSignal): Promise<SessionCreateResult>;
   rename(input: SessionRenameInput, signal: AbortSignal): Promise<SessionRenameResult>;
+  update(input: SessionUpdateInput, signal: AbortSignal): Promise<SessionUpdateResult>;
   load(input: SessionLoadInput, signal: AbortSignal): Promise<TaskView>;
 }
 
@@ -189,7 +204,17 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
         });
         await options.store.writeSessions([
           ...sessions,
-          { id: sessionId, name, createdAt: at, updatedAt: at, taskId, projectId },
+          {
+            id: sessionId,
+            name,
+            createdAt: at,
+            updatedAt: at,
+            taskId,
+            projectId,
+            ...(input.skillPackageIds === undefined
+              ? {}
+              : { skillPackageIds: [...input.skillPackageIds] }),
+          },
         ]);
       } catch (error) {
         throw mapStoreError(error, input.traceId, 'aster.v1.session.create');
@@ -222,6 +247,32 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
       return { sessionId: input.sessionId, name: input.name };
     },
 
+    async update(input, signal) {
+      signal.throwIfAborted();
+      const sessions = await loadSessions(input.traceId).catch((error: unknown) => {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.update');
+      });
+      const target = sessions.find((record) => record.id === input.sessionId);
+      if (target === undefined) {
+        throw createAppError('ASTER-SESSION-NOT-FOUND', input.traceId, {
+          channel: 'aster.v1.session.update',
+          sessionId: input.sessionId,
+        });
+      }
+      const at = now();
+      const skillPackageIds = [...input.skillPackageIds];
+      try {
+        await options.store.writeSessions(
+          sessions.map((record) =>
+            record.id === input.sessionId ? { ...record, skillPackageIds, updatedAt: at } : record,
+          ),
+        );
+      } catch (error) {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.update');
+      }
+      return { sessionId: input.sessionId, skillPackageIds };
+    },
+
     async load(input, signal) {
       signal.throwIfAborted();
       let record;
@@ -236,7 +287,13 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
           taskId: input.taskId,
         });
       }
-      return record.view;
+      // 技能选择存于会话索引而非任务视图：load 时回填为只读投影，保证重启后仍可读
+      const sessions = await loadSessions(input.traceId).catch((error: unknown) => {
+        throw mapStoreError(error, input.traceId, 'aster.v1.session.load');
+      });
+      const session = sessions.find((item) => item.id === record.sessionId);
+      if (session?.skillPackageIds === undefined) return record.view;
+      return { ...record.view, skillPackageIds: [...session.skillPackageIds] };
     },
   };
 }

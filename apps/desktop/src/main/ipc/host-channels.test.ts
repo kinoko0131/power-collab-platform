@@ -447,6 +447,10 @@ describe('会话恢复与步骤推进通道（M5）', () => {
         },
       }),
       rename: async (input) => ({ sessionId: input.sessionId, name: input.name }),
+      update: async (input) => ({
+        sessionId: input.sessionId,
+        skillPackageIds: [...input.skillPackageIds],
+      }),
       load: async () => TASK_VIEW,
     };
   }

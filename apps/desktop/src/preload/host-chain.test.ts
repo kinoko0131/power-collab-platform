@@ -495,6 +495,10 @@ describe('K1 端口注入后 handler 真实委托（不写第二套实现）', (
       state: { status: 'idle', lastTurnId: null },
     }),
     rename: async (input) => ({ sessionId: input.sessionId, name: input.name }),
+    update: async (input) => ({
+      sessionId: input.sessionId,
+      skillPackageIds: [...input.skillPackageIds],
+    }),
     load: async (input) => sampleTaskView(input.taskId),
   };
   const turns: AgentTurnPort = {
@@ -532,7 +536,7 @@ describe('K1 端口注入后 handler 真实委托（不写第二套实现）', (
     await rm(root, { recursive: true, force: true });
   });
 
-  it('session 三通道委托给注入端口', async () => {
+  it('session 四通道委托给注入端口', async () => {
     const list = await harness.api.session.list();
     expect(list.ok).toBe(true);
     if (list.ok) expect(list.value.sessions[0]?.name).toBe('会话一');
@@ -544,6 +548,13 @@ describe('K1 端口注入后 handler 真实委托（不写第二套实现）', (
     const renamed = await harness.api.session.rename({ sessionId: 's-2', name: '改名' });
     expect(renamed.ok).toBe(true);
     if (renamed.ok) expect(renamed.value.name).toBe('改名');
+
+    const updated = await harness.api.session.update({
+      sessionId: 's-2',
+      skillPackageIds: ['pc.skill.json'],
+    });
+    expect(updated.ok).toBe(true);
+    if (updated.ok) expect(updated.value.skillPackageIds).toEqual(['pc.skill.json']);
   });
 
   it('agent.send/cancel 委托给回合端口', async () => {

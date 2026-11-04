@@ -171,6 +171,16 @@ export const PendingApprovalSchema = z.object({
   softReminder: z.boolean(),
 });
 
+/**
+ * 会话级技能选择（字段级契约，不新增通道）：
+ * - 缺省：沿用用户级默认选择；
+ * - 空数组：显式关闭本会话的技能注入；
+ * - 非空：按顺序注入，去重后生效。
+ */
+export const SkillPackageIdSchema = z.string().min(1).max(128);
+export const SkillPackageIdsSchema = z.array(SkillPackageIdSchema).max(32);
+export type SkillPackageIds = z.infer<typeof SkillPackageIdsSchema>;
+
 export const TaskViewSchema = z.object({
   taskId: z.string().min(1),
   title: z.string(),
@@ -193,6 +203,11 @@ export const TaskViewSchema = z.object({
   cancelledAt: z.number().int().min(0).nullable().optional(),
   /** 断流失败时保留的契约错误码；取消/成功态不得出现（便于重启后诊因） */
   lastErrorCode: z.string().min(1).optional(),
+  /**
+   * 会话级技能选择（只读投影）：不随任务视图落盘，由 `session.load`
+   * 从会话记录回填；`session.update` 负责写入，下一回合生效。
+   */
+  skillPackageIds: SkillPackageIdsSchema.optional(),
 });
 
 /**
