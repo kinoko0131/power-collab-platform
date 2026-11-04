@@ -42,6 +42,7 @@ import {
   createAgentTurnHost,
   type AgentTurnPort,
   type ProposePatchPort,
+  type SessionWorkspaceResolution,
   type WritePatchInput,
 } from './agent-turn-host.js';
 import type { PlanProposalPort } from './plan-proposal.js';
@@ -52,6 +53,10 @@ import { createSessionHost, type SessionPort } from './session-host.js';
 import type { SettingsPort } from './settings-host.js';
 import { createSettingsHost } from './settings-host.js';
 import { createWorkspaceHost, projectIdForPath, type WatchEventSink } from './workspace-host.js';
+import {
+  createJsonWorkspaceDescriptorStore,
+  type WorkspaceDescriptorStore,
+} from './workspace-descriptor-store.js';
 
 export interface HostAdapterOptions {
   /** 最近项目 JSON 的绝对路径（生产由 app.getPath('userData') 推导） */
@@ -65,6 +70,8 @@ export interface HostAdapterOptions {
   readonly onStoreCorrupt?: () => void;
   /** 测试可注入替身；生产使用 JSON 文件实现 */
   readonly store?: RecentProjectStore;
+  /** descriptor 根路径持久化；默认与最近项目同目录下的 workspace-descriptors.json */
+  readonly descriptorStore?: WorkspaceDescriptorStore;
   /** 会话/任务状态目录；默认沿用最近项目文件所在目录下的 agent-state */
   readonly agentStateRoot?: string;
   /** checkpoint 目录；默认沿用最近项目文件所在目录下的 checkpoints */
@@ -172,8 +179,14 @@ export function createModelProposePatch(
 
 export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
   const store = options.store ?? createJsonRecentProjectStore(options.recentStorePath);
+  const baseDir = dirname(options.recentStorePath);
+  // descriptor 根路径与最近项目同目录落盘：用户删除“最近项目”不会让会话归属一起失效
+  const descriptorStore =
+    options.descriptorStore ??
+    createJsonWorkspaceDescriptorStore(join(baseDir, 'workspace-descriptors.json'));
   const workspaceHost = createWorkspaceHost({
     store,
+    descriptors: descriptorStore,
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.onWatchEvent === undefined ? {} : { onWatchEvent: options.onWatchEvent }),
     ...(options.watchFactory === undefined ? {} : { watchFactory: options.watchFactory }),
@@ -188,7 +201,6 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     onStreamFailure: (input) => turnsRef.current?.recordStreamFailure?.(input),
   });
 
-  const baseDir = dirname(options.recentStorePath);
   const agentStore =
     options.agentStore ??
     createAgentStateStore(options.agentStateRoot ?? join(baseDir, 'agent-state'));
@@ -235,14 +247,27 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       });
     }
   };
-  // 会话级根：projectId → 本进程已打开 descriptor；缺失/未打开返回 null 由回合端口回落活动根
+  /**
+   * 会话级根（P8）：
+   * - 无 projectId（历史会话）→ unattributed，允许沿用活动根回落；
+   * - 有 projectId → 先查本进程，再按持久化路径重开；都失败则 unresolvable，回合端口拒绝写入。
+   * 这里刻意不返回 null 代表“有归属但找不到”，避免回合端口把会话写到活动根。
+   */
   const workspaceForSession = async (
     sessionId: string,
-  ): Promise<ReturnType<typeof workspaceHost.activeWorkspace>> => {
-    const sessions = await agentStore.readSessions();
+  ): Promise<SessionWorkspaceResolution> => {
+    let sessions: Awaited<ReturnType<AgentStateStore['readSessions']>>;
+    try {
+      sessions = await agentStore.readSessions();
+    } catch {
+      // 台账不可读时无法确认归属，按不可还原处理（宁拒绝也不写活动根）
+      return { kind: 'unresolvable', projectId: 'unknown' };
+    }
     const projectId = sessions.find((item) => item.id === sessionId)?.projectId ?? null;
-    if (projectId === null) return null;
-    return workspaceHost.workspaceForProject(projectId);
+    if (projectId === null) return { kind: 'unattributed' };
+    const restored = await workspaceHost.restoreProjectWorkspace(projectId);
+    if (restored === null) return { kind: 'unresolvable', projectId };
+    return { kind: 'resolved', workspace: restored };
   };
   const turns = createAgentTurnHost({
     store: agentStore,

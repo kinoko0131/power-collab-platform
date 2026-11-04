@@ -33,6 +33,16 @@ export const projectList = defineIpcChannel({
   idempotent: true,
 });
 
+/**
+ * 会话列表状态：由任务视图的 runtimeStatus 单点派生，不单独落库。
+ * draft=尚未形成计划；running=回合进行中；settled=turn.done（完成/取消）；
+ * failed=回合异常终止（可重新发送开启新回合）。
+ *
+ * 作者：Sam（@sam）
+ */
+export const SessionStatusSchema = z.enum(['draft', 'running', 'settled', 'failed']);
+export type SessionStatus = z.infer<typeof SessionStatusSchema>;
+
 export const SessionSummarySchema = z.object({
   id: z.string().min(1).max(128),
   name: z.string().min(1).max(128),
@@ -40,6 +50,8 @@ export const SessionSummarySchema = z.object({
   updatedAt: z.number().int().min(0),
   // 项目归属：显式 null 表示无活动工作区；旧台账缺该字段时允许缺省（字段级扩展）
   projectId: z.string().min(1).max(128).nullable().optional(),
+  // 旧宿主不回传状态时允许缺省；新版宿主必须按任务视图派生真实状态
+  status: SessionStatusSchema.optional(),
 });
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;
 

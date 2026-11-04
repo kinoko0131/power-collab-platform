@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import {
   createAppError,
   type SessionInitialState,
+  type SessionStatus,
   type SessionSummary,
   type TaskView,
 } from '@aster/contracts';
@@ -71,6 +72,20 @@ export interface SessionHostOptions {
   readonly defaultProjectId?: () => string | null;
 }
 
+/**
+ * 任务视图 runtimeStatus → 会话状态（单点映射，列表与详情共用同一口径）。
+ * 口径：turn.done 的两种收尾（completed / cancelled）都归 settled；
+ * 只有彻底失败的回合归 failed；其余进行中的停点归 running。可重新发送即“重开”。
+ *
+ * 作者：Sam（@sam）
+ */
+export function sessionStatusOf(runtimeStatus: TaskView['runtimeStatus']): SessionStatus {
+  if (runtimeStatus === 'created' || runtimeStatus === 'planning') return 'draft';
+  if (runtimeStatus === 'completed' || runtimeStatus === 'cancelled') return 'settled';
+  if (runtimeStatus === 'failed') return 'failed';
+  return 'running';
+}
+
 /** 新的空任务视图：未产生计划，也无任何消息与审批 */
 function createInitialTaskView(taskId: string, title: string, at: number): TaskView {
   return {
@@ -119,20 +134,37 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
     }
   }
 
+  /**
+   * 列表状态读源：任务视图 runtimeStatus。
+   * 任务缺失（历史台账）按草稿；读取失败按 failed，不把损坏伪装成“未开始”。
+   */
+  async function statusFor(record: SessionRecord): Promise<SessionStatus> {
+    try {
+      const task = await options.store.readTask(record.taskId);
+      return task === null ? 'draft' : sessionStatusOf(task.view.runtimeStatus);
+    } catch {
+      return 'failed';
+    }
+  }
+
   return {
     async list(signal) {
       signal.throwIfAborted();
       const sessions = await loadSessions('session-list');
+      const sorted = [...sessions].sort((left, right) => right.updatedAt - left.updatedAt);
       return {
-        sessions: [...sessions]
-          .sort((left, right) => right.updatedAt - left.updatedAt)
-          .map((record) => ({
-            id: record.id,
-            name: record.name,
-            createdAt: record.createdAt,
-            updatedAt: record.updatedAt,
-            projectId: record.projectId ?? null,
-          })),
+        sessions: await Promise.all(
+          sorted.map(
+            async (record): Promise<SessionSummary> => ({
+              id: record.id,
+              name: record.name,
+              createdAt: record.createdAt,
+              updatedAt: record.updatedAt,
+              projectId: record.projectId ?? null,
+              status: await statusFor(record),
+            }),
+          ),
+        ),
       };
     },
 

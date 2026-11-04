@@ -177,12 +177,31 @@ interface HostProject {
   readonly path: string;
 }
 
+/**
+ * 会话状态 → 列表工作态（与 machine.ts 的 runtimeStatus 投影同口径）。
+ * failed 归 W-SETTLED：该工作态本就覆盖 completed/cancelled/failed 三种终态；
+ * 失败的可读原因保留在详情 TaskView，不在列表里伪造第二条状态。
+ *
+ * 作者：Sam（@sam）
+ */
+const SESSION_LIST_STATE: Record<
+  NonNullable<HostSession['status']>,
+  'W-DRAFT' | 'W-RUN' | 'W-SETTLED'
+> = {
+  draft: 'W-DRAFT',
+  running: 'W-RUN',
+  settled: 'W-SETTLED',
+  failed: 'W-SETTLED',
+};
+
 interface HostSession {
   readonly id: string;
   readonly name: string;
   readonly updatedAt: number;
   /** 项目归属：主进程回传；显式 null 表示未归属，渲染层不得自造 */
   readonly projectId?: string | null;
+  /** 会话状态：由主进程按任务视图 runtimeStatus 派生；旧宿主缺省时按草稿 */
+  readonly status?: 'draft' | 'running' | 'settled' | 'failed';
 }
 
 interface HostModel {
@@ -430,8 +449,8 @@ export function createHostGateway(): AppGateway {
             // 会话归属以主进程回传为准；显式 null 时按当前查询项目归类（列表本身按项目过滤）
             projectId: session.projectId ?? projectId,
             title: session.name,
-            // 会话列表不携带运行时状态：以“草稿”投影，真实状态由打开后的 TaskView 决定
-            state: 'W-DRAFT',
+            // 主进程回传真实状态映射到工作态；settled/failed 都是终态（失败原因在详情 TaskView）
+            state: SESSION_LIST_STATE[session.status ?? 'draft'],
             updatedAt: session.updatedAt,
             pendingDecision: 0,
           })),

@@ -61,6 +61,10 @@ import { stat } from 'node:fs/promises';
 import type { z } from 'zod';
 import { assertFsOk, fsResultError } from './fs-errors.js';
 import type { RecentProjectStore } from './recent-store.js';
+import {
+  upsertDescriptorRecord,
+  type WorkspaceDescriptorStore,
+} from './workspace-descriptor-store.js';
 
 type WorkspaceOpenRequest = z.infer<typeof workspaceOpen.request>;
 type WorkspaceCreateRequest = z.infer<typeof workspaceCreate.request>;
@@ -83,6 +87,11 @@ export type WatchEventSink = (batch: WatchEventBatch) => void;
 
 export interface WorkspaceHostOptions {
   readonly store: RecentProjectStore;
+  /**
+   * descriptor 根路径持久化；重启后按路径重开会话级根。
+   * 缺省不持久化（测试/嵌入式场景），恢复请求返回 null 由上层 fail-closed。
+   */
+  readonly descriptors?: WorkspaceDescriptorStore;
   readonly now?: () => number;
   readonly onWatchEvent?: WatchEventSink;
   /** 测试注入假 watcher；生产使用 workspace-fs 默认实现 */
@@ -117,14 +126,14 @@ export interface WorkspaceHost {
   /** 活动工作区的稳定 projectId（= workspace.open 返回的 workspaceId），无则 null */
   activeProjectId(): string | null;
   /**
-   * 按项目 ID 解析本进程已打开的工作区（会话级写入根）。
-   * 未打开或不存在的 ID 返回 null，由调用方决定回落或拒绝。
+   * 重启恢复：按持久化根路径重开该项目的会话级工作区（restricted，写入 fail-closed）。
+   * 路径不存在、ID 与记录不一致或未配置持久化时返回 null；绝不猜路径、绝不回落活动根。
    */
-  workspaceForProject(projectId: string): {
+  restoreProjectWorkspace(projectId: string): Promise<{
     readonly root: WorkspaceRoot;
     readonly readOnly: boolean;
     readonly trustState: WorkspaceDescriptor['trustState'];
-  } | null;
+  } | null>;
   dispose(): Promise<void>;
 }
 
@@ -138,14 +147,23 @@ const UNKNOWN_WORKSPACE = 'unknown_workspace';
 export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHost {
   // workspaceId 只在本进程内有效：descriptor 是“本次运行已打开”的凭证
   const descriptors = new Map<string, WorkspaceDescriptor>();
+  /**
+   * 重启后按路径重开的会话级 descriptor。
+   * 单独一张表，避免“打开一个旧会话”就把重开根塞进 activity 选择（activeWorkspace 只看 descriptors）。
+   */
+  const restoredDescriptors = new Map<string, WorkspaceDescriptor>();
   const watchers = new Map<string, WatcherHandle>();
+
+  function findDescriptor(workspaceId: string): WorkspaceDescriptor | undefined {
+    return descriptors.get(workspaceId) ?? restoredDescriptors.get(workspaceId);
+  }
 
   function requireDescriptor(
     workspaceId: string,
     traceId: string,
     channel: string,
   ): WorkspaceDescriptor {
-    const descriptor = descriptors.get(workspaceId);
+    const descriptor = findDescriptor(workspaceId);
     if (descriptor === undefined) {
       throw createAppError('ASTER-FS-INVALID-ARGS', traceId, {
         channel,
@@ -182,6 +200,36 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
       // 最近项目只是辅助信息，持久化失败不应让“打开工作区”失败
       options.onStoreCorrupt?.();
     }
+    // 归属恢复单独落盘：最近项目列表会被用户删除，但会话根不能因此失效
+    if (options.descriptors !== undefined) {
+      try {
+        const records = await options.descriptors.load();
+        await options.descriptors.save(
+          upsertDescriptorRecord(records, {
+            workspaceId: descriptor.workspaceId,
+            rootPath: descriptor.rootPath,
+            openedAt: descriptor.openedAt,
+          }),
+        );
+      } catch {
+        options.onStoreCorrupt?.();
+      }
+    }
+  }
+
+  /** 用户重新打开同一路径时，用新 descriptor 取代重开表里的旧副本 */
+  function promote(descriptor: WorkspaceDescriptor): void {
+    descriptors.set(descriptor.workspaceId, descriptor);
+    restoredDescriptors.delete(descriptor.workspaceId);
+  }
+
+  /** 信任升级只改内存 descriptor；重开根保留在重开表，避免被误当成活动根 */
+  function storeDescriptor(descriptor: WorkspaceDescriptor): void {
+    if (restoredDescriptors.has(descriptor.workspaceId)) {
+      restoredDescriptors.set(descriptor.workspaceId, descriptor);
+    } else {
+      descriptors.set(descriptor.workspaceId, descriptor);
+    }
   }
 
   async function isAvailable(projectPath: string): Promise<boolean> {
@@ -190,6 +238,16 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
     } catch {
       return false;
     }
+  }
+
+  function workspaceView(descriptor: WorkspaceDescriptor): {
+    readonly root: WorkspaceRoot;
+    readonly readOnly: boolean;
+    readonly trustState: WorkspaceDescriptor['trustState'];
+  } | null {
+    const root = descriptor.roots[0];
+    if (root === undefined) return null;
+    return { root, readOnly: descriptor.readOnly, trustState: descriptor.trustState };
   }
 
   /** 最近打开的描述符：会话归属与 agent 写入根都以它为准 */
@@ -213,7 +271,7 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
         // 不再把 M1 新码降级为过渡码；旧码引用仅允许存在于契约声明，
         // 通道声明的迁移由集成方在 M1 合入后的契约批次执行（见 errors.ts 弃用计划第 3 条）
         const descriptor = assertFsOk(result, request.traceId, workspaceOpen.name);
-        descriptors.set(descriptor.workspaceId, descriptor);
+        promote(descriptor);
         await remember(descriptor);
         return {
           workspaceId: descriptor.workspaceId,
@@ -246,7 +304,7 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
           });
         }
         const descriptor = result.value;
-        descriptors.set(descriptor.workspaceId, descriptor);
+        promote(descriptor);
         await remember(descriptor);
         return { workspaceId: descriptor.workspaceId, rootPath: descriptor.rootPath };
       },
@@ -278,7 +336,7 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
           workspaceSetTrust.name,
         );
         const next = setWorkspaceTrust(descriptor, request.trust);
-        descriptors.set(next.workspaceId, next);
+        storeDescriptor(next);
         return { workspaceId: next.workspaceId, trustState: next.trustState };
       },
     },
@@ -477,12 +535,29 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
       return latestDescriptor()?.workspaceId ?? null;
     },
 
-    workspaceForProject(projectId) {
-      const descriptor = descriptors.get(projectId);
-      if (descriptor === undefined) return null;
-      const root = descriptor.roots[0];
-      if (root === undefined) return null;
-      return { root, readOnly: descriptor.readOnly, trustState: descriptor.trustState };
+    async restoreProjectWorkspace(projectId) {
+      // 已在本进程打开（含此前重开过）直接复用，避免重复 realpath
+      const existing = findDescriptor(projectId);
+      if (existing !== undefined) return workspaceView(existing);
+      if (options.descriptors === undefined) return null;
+
+      const record = (await options.descriptors.load()).find(
+        (item) => item.workspaceId === projectId,
+      );
+      if (record === undefined) return null;
+
+      // 按持久化路径重开；openWorkspace 默认 restricted，写入门禁仍要求用户显式信任
+      const result = await openWorkspace({
+        path: record.rootPath,
+        ...(options.now === undefined ? {} : { now: options.now }),
+      });
+      if (!result.ok) return null;
+      // 路径移动/符号链接目标变化会得到不同 workspaceId：宁可不可还原，也不串到别的目录
+      if (result.value.workspaceId !== projectId) return null;
+
+      const descriptor: WorkspaceDescriptor = { ...result.value, openedAt: record.openedAt };
+      restoredDescriptors.set(projectId, descriptor);
+      return workspaceView(descriptor);
     },
 
     async dispose() {
