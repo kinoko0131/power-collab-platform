@@ -389,9 +389,7 @@ describe('模型循环 propose_patch 接进 diff 卡片', () => {
     });
     const diffId = String(payload['diffId'] ?? '');
     const checkpointId = String(payload['checkpointId'] ?? '');
-    const files = payload['files'] as
-      | { hunks?: readonly { hunkId: string }[] }[]
-      | undefined;
+    const files = payload['files'] as { hunks?: readonly { hunkId: string }[] }[] | undefined;
     const hunks = files?.[0]?.hunks ?? [];
     expect(hunks).toHaveLength(2);
 
