@@ -116,6 +116,8 @@ export interface ToolResult {
   readonly batchId?: string;
   readonly indexInBatch?: number;
   readonly output?: unknown;
+  /** 执行层按 maxOutputBytes 截断时为 true；output 会被替换为带 preview 的明确标记 */
+  readonly truncated?: boolean;
   readonly artifacts?: readonly ToolArtifact[];
   readonly diffRef?: string;
   readonly error?: ToolError;

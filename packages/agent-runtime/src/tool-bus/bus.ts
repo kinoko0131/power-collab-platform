@@ -79,6 +79,24 @@ async function withTimeout<T>(task: Promise<T>, timeoutMs: number, label: string
   }
 }
 
+/** 输出字节上限的唯一执行点：超过 maxOutputBytes 时替换为显式截断标记，绝不静默放行 */
+function capOutput(
+  value: unknown,
+  maxOutputBytes: number,
+): { readonly output: unknown; readonly bytesOut: number; readonly truncated: boolean } {
+  const serialized = JSON.stringify(value) ?? 'null';
+  const bytesOut = Buffer.byteLength(serialized, 'utf8');
+  if (bytesOut <= maxOutputBytes) {
+    return { output: value, bytesOut, truncated: false };
+  }
+  const preview = Buffer.from(serialized, 'utf8').subarray(0, maxOutputBytes).toString('utf8');
+  return {
+    output: { truncated: true, reason: 'max_output_bytes', originalBytes: bytesOut, preview },
+    bytesOut: maxOutputBytes,
+    truncated: true,
+  };
+}
+
 class ConcurrencyLimiter {
   private active = 0;
   private readonly waiting: (() => void)[] = [];
@@ -327,16 +345,18 @@ export class ToolBus<TContext> {
         call.callId,
       );
       const durationMs = this.now() - startedAt;
+      const capped = capOutput(execution.result, executor.descriptor.maxOutputBytes);
       const result: ToolResult = {
         callId: call.callId,
         status: 'ok',
         settledBy: 'executed',
         ...(call.batchId === undefined ? {} : { batchId: call.batchId }),
         ...(call.indexInBatch === undefined ? {} : { indexInBatch: call.indexInBatch }),
-        output: execution.result,
+        output: capped.output,
+        ...(capped.truncated ? { truncated: true } : {}),
         ...(execution.artifacts === undefined ? {} : { artifacts: execution.artifacts }),
         ...(execution.diffRef === undefined ? {} : { diffRef: execution.diffRef }),
-        metrics: { ...EMPTY_METRICS, durationMs },
+        metrics: { ...EMPTY_METRICS, durationMs, bytesOut: capped.bytesOut },
       };
       this.record(call, result);
       return result;
@@ -354,6 +374,7 @@ export class ToolBus<TContext> {
         tool: call.tool,
         status: result.status,
         durationMs: result.metrics.durationMs,
+        ...(result.truncated === true ? { truncated: true } : {}),
         ...(result.error === undefined ? {} : { code: result.error.code }),
       },
     });
