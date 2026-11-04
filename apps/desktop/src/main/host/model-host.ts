@@ -45,6 +45,7 @@ import {
   parseAllowlist,
   type ModelProfile,
 } from './model-egress.js';
+import { BUILTIN_ENDPOINTS as BUILTIN_ENDPOINT_DEFS } from '../services/settings/builtin-endpoints.js';
 
 export type ModelChatRequest = z.infer<typeof modelChat.request>;
 
@@ -147,36 +148,14 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 
 /**
  * 内置 DeepSeek 官方端点（OpenAI 兼容协议）——**仅 dev/test profile 可见**：
- * - 两个可选模型共享同一把 Key（用户只需填一次，secretId 落在 `deepseek`）；
- * - baseUrl 取官方推荐值 `https://api.deepseek.com`，provider 只拼 `/chat/completions`；
+ * - 定义与授权规则集中在 `services/settings/builtin-endpoints.ts`，此处只补齐网关注入字段；
  * - 生产打包态不注入任何云端内置项，只使用部署注入的私有端点（M1 fail-closed）。
  */
-const BUILTIN_ENDPOINTS: readonly EndpointConfig[] = [
-  {
-    id: 'deepseek',
-    provider: 'deepseek',
-    label: 'DeepSeek Chat',
-    baseUrl: 'https://api.deepseek.com',
-    model: 'deepseek-chat',
-    keyRef: 'safeStorage://powercollab/api-key.deepseek',
-    authStyle: 'bearer',
-    enabled: true,
-    maxOutputTokens: 8_192,
-    contextWindow: DEFAULT_CONTEXT_WINDOW_TOKENS,
-  },
-  {
-    id: 'deepseek-reasoner',
-    provider: 'deepseek',
-    label: 'DeepSeek Reasoner',
-    baseUrl: 'https://api.deepseek.com',
-    model: 'deepseek-reasoner',
-    keyRef: 'safeStorage://powercollab/api-key.deepseek',
-    authStyle: 'bearer',
-    enabled: true,
-    maxOutputTokens: 8_192,
-    contextWindow: DEFAULT_CONTEXT_WINDOW_TOKENS,
-  },
-];
+const BUILTIN_ENDPOINTS: readonly EndpointConfig[] = BUILTIN_ENDPOINT_DEFS.map((builtin) => ({
+  ...builtin,
+  authStyle: 'bearer',
+  enabled: true,
+}));
 
 const DEFAULT_MAX_OUTPUT_TOKENS = 2_048;
 

@@ -21,6 +21,7 @@ import type {
 } from '@aster/contracts';
 
 import type { SecretResult, SecretStore } from './secret-types.js';
+import { isBuiltinEndpointId } from './builtin-endpoints.js';
 
 /** 授权端点清单的记录结构（由部署预置，桌面端不改写） */
 export interface SettingsRecord {
@@ -74,6 +75,12 @@ export interface SettingsServiceOptions {
   readonly secretStorageMode: 'system-keychain' | 'encrypted-file';
   /** 生产构建拒绝 apiKey 写入；由组合根按构建 profile 注入 */
   readonly allowApiKey: boolean;
+  /**
+   * 内置端点视同已授权（仅 dev/test 打开）。
+   * 内置项不写进部署预置清单，故首次保存默认端点必须走到这条单点规则；
+   * 由组合根按同一个运行形态判定注入，避免设置层再猜端口径。
+   */
+  readonly allowBuiltinEndpoints?: boolean;
 }
 
 /** K3 设置服务（密钥只进 safeStorage）：授权端点清单 + 用户侧设置 */
@@ -301,10 +308,12 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
           throw new SettingsInvalidError('写入密钥必须指定 endpointId');
       }
 
-      // 授权端点清单只读：选择必须命中清单，否则拒绝
+      // 授权判定单点：部署预置清单命中，或（仅 dev/test）内置端点视同已授权。
+      // 内置端点 ID 只在 builtin-endpoints.ts 定义一次，这里不复制列表。
       const authorized = await loadAuthorized();
       const isAuthorized = (endpointId: string): boolean =>
-        authorized.some((record) => record.endpointId === endpointId && record.enabled);
+        authorized.some((record) => record.endpointId === endpointId && record.enabled) ||
+        (options.allowBuiltinEndpoints === true && isBuiltinEndpointId(endpointId));
       if (input.endpointId !== undefined && !isAuthorized(input.endpointId)) {
         throw new SettingsInvalidError(`端点未授权：${input.endpointId}`);
       }
