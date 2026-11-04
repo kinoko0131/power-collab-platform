@@ -427,7 +427,148 @@ describe('模型循环 propose_patch 接进 diff 卡片', () => {
     expect(written).toBe(baseline.replace('line2\n', 'LINE2\n'));
     expect(written).not.toContain('LINE11');
   });
+
+  it('多文件 hunk 决策不串扰：A 接受第 1 块、B 拒绝第 1 块，逐文件字节正确', async () => {
+    const now = () => 1_700_000_000_000;
+    const aBaseline = numberedLines('a');
+    const bBaseline = numberedLines('b');
+    const { payload, registry, workspaceDir } = await proposeViaModel(aBaseline, now, {
+      files: { 'second.ts': bBaseline },
+      toolArgs: {
+        files: [
+          { path: 'guarded.ts', edits: [editOf('a2', 'A2FIX'), editOf('a11', 'A11FIX')] },
+          { path: 'second.ts', edits: [editOf('b2', 'B2FIX'), editOf('b11', 'B11FIX')] },
+        ],
+      },
+    });
+    const diffId = String(payload['diffId'] ?? '');
+    const checkpointId = String(payload['checkpointId'] ?? '');
+    const files = payload['files'] as
+      | { path: string; hunks?: readonly { hunkId: string }[] }[]
+      | undefined;
+    const aHunks = files?.[0]?.hunks ?? [];
+    const bHunks = files?.[1]?.hunks ?? [];
+    expect(aHunks).toHaveLength(2);
+    expect(bHunks).toHaveLength(2);
+    // 致命缺陷回归：同一 diffId 下四个 hunk 必须全局唯一，否则决策会跨文件串写
+    const allIds = [...aHunks, ...bHunks].map((hunk) => hunk.hunkId);
+    expect(new Set(allIds).size).toBe(4);
+
+    const turns = createHost(registry, workspaceDir, now);
+    await turns.applyDiff(
+      {
+        taskId: SESSION_ID,
+        diffId,
+        checkpointId,
+        traceId: TRACE_ID,
+        hunks: [
+          { hunkId: aHunks[0]?.hunkId ?? '', decision: 'accepted' },
+          { hunkId: aHunks[1]?.hunkId ?? '', decision: 'rejected' },
+          { hunkId: bHunks[0]?.hunkId ?? '', decision: 'rejected' },
+          { hunkId: bHunks[1]?.hunkId ?? '', decision: 'accepted' },
+        ],
+      },
+      new AbortController().signal,
+    );
+
+    const aWritten = await readFile(path.join(workspaceDir, 'guarded.ts'), 'utf8');
+    const bWritten = await readFile(path.join(workspaceDir, 'second.ts'), 'utf8');
+    // A：只接受第 1 块 → 出现 A2FIX，不能出现 A11FIX
+    expect(aWritten).toBe(replaceLine(aBaseline, 'a2', 'A2FIX'));
+    expect(aWritten).toContain('A2FIX');
+    expect(aWritten).not.toContain('A11FIX');
+    // B：拒绝第 1 块、接受第 2 块 → 出现 B11FIX，不能出现 B2FIX
+    expect(bWritten).toBe(replaceLine(bBaseline, 'b11', 'B11FIX'));
+    expect(bWritten).toContain('B11FIX');
+    expect(bWritten).not.toContain('B2FIX');
+  });
+
+  it('跨文件决策互不影响：翻转 A 的决策后 B 的落盘结果不变', async () => {
+    const now = () => 1_700_000_000_000;
+    const aBaseline = numberedLines('a');
+    const bBaseline = numberedLines('b');
+    const { payload, registry, workspaceDir } = await proposeViaModel(aBaseline, now, {
+      files: { 'second.ts': bBaseline },
+      toolArgs: {
+        files: [
+          { path: 'guarded.ts', edits: [editOf('a2', 'A2FIX'), editOf('a11', 'A11FIX')] },
+          { path: 'second.ts', edits: [editOf('b2', 'B2FIX'), editOf('b11', 'B11FIX')] },
+        ],
+      },
+    });
+    const diffId = String(payload['diffId'] ?? '');
+    const checkpointId = String(payload['checkpointId'] ?? '');
+    const files = payload['files'] as
+      | { path: string; hunks?: readonly { hunkId: string }[] }[]
+      | undefined;
+    const aHunks = files?.[0]?.hunks ?? [];
+    const bHunks = files?.[1]?.hunks ?? [];
+
+    const turns = createHost(registry, workspaceDir, now);
+    await turns.applyDiff(
+      {
+        taskId: SESSION_ID,
+        diffId,
+        checkpointId,
+        traceId: TRACE_ID,
+        hunks: [
+          // A 翻转：拒绝第 1 块、接受第 2 块
+          { hunkId: aHunks[0]?.hunkId ?? '', decision: 'rejected' },
+          { hunkId: aHunks[1]?.hunkId ?? '', decision: 'accepted' },
+          // B 与上一用例完全一致：拒绝第 1 块、接受第 2 块
+          { hunkId: bHunks[0]?.hunkId ?? '', decision: 'rejected' },
+          { hunkId: bHunks[1]?.hunkId ?? '', decision: 'accepted' },
+        ],
+      },
+      new AbortController().signal,
+    );
+
+    const aWritten = await readFile(path.join(workspaceDir, 'guarded.ts'), 'utf8');
+    const bWritten = await readFile(path.join(workspaceDir, 'second.ts'), 'utf8');
+    expect(aWritten).toBe(replaceLine(aBaseline, 'a11', 'A11FIX'));
+    expect(aWritten).not.toContain('A2FIX');
+    // A 的决策翻转后，B 仍然只写入第 2 块，字节与上一用例一致
+    expect(bWritten).toBe(replaceLine(bBaseline, 'b11', 'B11FIX'));
+    expect(bWritten).not.toContain('B2FIX');
+  });
 });
+
+/** 12 行编号文本（含结尾换行），用于稳定切出「距离足够远」的两个 hunk */
+function numberedLines(prefix: string): string {
+  return `${Array.from({ length: 12 }, (_, index) => `${prefix}${String(index + 1)}`).join('\n')}\n`;
+}
+
+function editOf(find: string, replace: string): { find: string; replace: string } {
+  return { find: `${find}\n`, replace: `${replace}\n` };
+}
+
+/** 按整行替换，避免子串命中造成误判 */
+function replaceLine(text: string, from: string, to: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line === from ? to : line))
+    .join('\n');
+}
+
+/** 与生产同构的 applyDiff 宿主：真实 checkpoint、真实 writePatch */
+function createHost(
+  registry: ReturnType<typeof createModelDiffRegistry>,
+  workspaceDir: string,
+  now: () => number,
+) {
+  return createAgentTurnHost({
+    store: createAgentStateStore(path.join(root, 'agent-state')),
+    workspace: () => ({
+      root: { rootPath: workspaceDir, realRootPath: workspaceDir },
+      readOnly: false,
+      trustState: 'trusted',
+    }),
+    checkpointRoot: path.join(root, 'checkpoints'),
+    modelDiffs: registry,
+    writePatch: writePatchWith(now),
+    now,
+  });
+}
 
 /** 生产 writePatch 的同构实现：每次 apply 现建任务级 ToolBus（fs.write_file 原子写） */
 function writePatchWith(now: () => number): (input: WritePatchInput) => Promise<void> {

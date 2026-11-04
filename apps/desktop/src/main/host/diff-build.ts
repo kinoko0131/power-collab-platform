@@ -113,10 +113,16 @@ function minimalLineOps(baseline: readonly string[], content: readonly string[])
   return ops;
 }
 
-/** 把行操作按 3 行上下文切成标准 unified hunk（改动块间距 ≤6 行时合并） */
+/**
+ * 把行操作按 3 行上下文切成标准 unified hunk（改动块间距 ≤6 行时合并）。
+ *
+ * `fileIndex` 必须参与 hunkId：多文件提案共用同一个 diffId，若 id 只含文件内序号，
+ * 不同文件的同序号 hunk 会撞成同一个 id，用户按文件接受/拒绝时会串写到别的文件。
+ */
 export function hunksOf(
   ops: readonly LineOp[],
   diffId: string,
+  fileIndex = 0,
 ): DiffProposal['files'][number]['hunks'] {
   const changed = ops.flatMap((op, index) => (op.kind === 'context' ? [] : [index]));
   if (changed.length === 0) return [];
@@ -142,7 +148,8 @@ export function hunksOf(
     const oldBefore = ops.slice(0, from).filter((line) => line.kind !== 'add').length;
     const newBefore = ops.slice(0, from).filter((line) => line.kind !== 'del').length;
     return {
-      hunkId: `hunk_${diffId}_${hunkIndex + 1}`,
+      // 形如 hunk_<diffId>_<文件序号>_<文件内序号>，跨文件全局唯一
+      hunkId: `hunk_${diffId}_${fileIndex}_${hunkIndex + 1}`,
       // 计数为 0 时标准写法是 "起点=已消费行数"，不能加 1
       header: `@@ -${oldCount === 0 ? oldBefore : oldBefore + 1},${oldCount} +${
         newCount === 0 ? newBefore : newBefore + 1
@@ -163,6 +170,8 @@ export function buildProposal(input: {
   readonly baselineSha256: string | null;
   readonly content: string;
   readonly at: number;
+  /** 多文件提案里的文件序号：参与 hunkId，默认 0（单文件任务路径） */
+  readonly fileIndex?: number;
 }): DiffProposal {
   const oldLines = input.baseline === '' ? [] : input.baseline.split('\n');
   const newLines = input.content === '' ? [] : input.content.split('\n');
@@ -181,7 +190,7 @@ export function buildProposal(input: {
         additions,
         deletions,
         binary: false,
-        hunks: hunksOf(ops, input.diffId),
+        hunks: hunksOf(ops, input.diffId, input.fileIndex ?? 0),
       },
     ],
   };

@@ -138,8 +138,8 @@ export function publishModelDiffProposal(
       },
     ],
   };
-  // 每个文件用同一 diffId 生成 hunkId，保证跨文件唯一、可被 IPC 决策精确命中
-  const files: ModelDiffFile[] = input.files.map((file) => {
+  // 同一个 diffId 下用文件序号参与 hunkId，保证跨文件唯一、可被 IPC 决策精确命中
+  const files: ModelDiffFile[] = input.files.map((file, fileIndex) => {
     const proposal = buildProposal({
       diffId: input.diffId,
       taskId,
@@ -149,6 +149,7 @@ export function publishModelDiffProposal(
       baselineSha256: file.baselineSha256,
       content: file.after,
       at: input.now,
+      fileIndex,
     });
     return {
       path: file.path,

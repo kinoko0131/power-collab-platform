@@ -362,8 +362,8 @@ function withHunkDecisions<
 }
 
 /**
- * 审阅摘要：接受/拒绝的 hunk 计数、被拒绝的 hunkId、未产生磁盘变化的文件。
- * 只描述决策结果，不携带内容，供事件与审计共用。
+ * 审阅摘要：接受/拒绝的 hunk 计数、被拒绝的 hunk（带 path 便于跨文件回溯）、
+ * 未产生磁盘变化的文件。只描述决策结果，不携带内容，供事件与审计共用。
  */
 function reviewSummaryOf<
   T extends { readonly path: string; readonly hunks: DiffProposal['files'][number]['hunks'] },
@@ -380,13 +380,14 @@ function reviewSummaryOf<
   }[],
 ): {
   readonly hunks: { readonly applied: number; readonly rejected: number };
-  readonly rejectedHunks: readonly string[];
+  readonly rejectedHunks: readonly { readonly path: string; readonly hunkId: string }[];
   readonly skippedFiles: readonly string[];
 } {
+  // hunkId 已跨文件唯一，这里再带上 path：审计既能精确命中，也能直接看出属于哪个文件
   const rejectedHunks = all.flatMap((item) =>
     item.file.hunks
       .filter((hunk) => hunk.decision === 'rejected')
-      .map((hunk) => hunk.hunkId),
+      .map((hunk) => ({ path: item.file.path, hunkId: hunk.hunkId })),
   );
   const applied = all.reduce(
     (total, item) => total + item.file.hunks.filter((hunk) => hunk.decision !== 'rejected').length,
@@ -1602,7 +1603,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       const rejectedHunks = changes.flatMap((item) =>
         item.file.hunks
           .filter((hunk) => hunk.decision === 'rejected')
-          .map((hunk) => hunk.hunkId),
+          .map((hunk) => ({ path: item.file.path, hunkId: hunk.hunkId })),
       );
       const appliedHunks = changes.reduce(
         (total, item) =>
