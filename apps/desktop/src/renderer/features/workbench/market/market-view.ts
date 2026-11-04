@@ -29,6 +29,11 @@ export interface MarketViewElement {
   update(state: MarketState): void;
 }
 
+/** 资产类型筛选；`all` 只作为视图值，不写回契约 */
+type MarketFilter = 'all' | MarketItem['kind'];
+
+const FILTERS: readonly MarketFilter[] = ['all', 'plugin', 'skill', 'template'];
+
 export function createMarketView(handlers: MarketViewHandlers): MarketViewElement {
   const element = el('section', {
     className: 'pc-market',
@@ -59,7 +64,19 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
   let commandId = '';
   let filePath = '';
 
+  // 筛选同样属于视图：切换搜索/类型/已安装只重排列表，不触发任何通道
+  let query = '';
+  let kind: MarketFilter = 'all';
+  let installedOnly = false;
+  let currentState: MarketState | null = null;
+  let listNode: HTMLElement | null = null;
+  let detailNode: HTMLElement | null = null;
+  let searchInput: HTMLInputElement | null = null;
+  let installedBox: HTMLInputElement | null = null;
+  let kindButtons: Array<{ readonly value: MarketFilter; readonly node: HTMLButtonElement }> = [];
+
   function update(state: MarketState): void {
+    currentState = state;
     refresh.disabled = state.phase === 'loading';
     body.replaceChildren();
 
@@ -83,24 +100,143 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
       return;
     }
 
+    const toolbar = buildToolbar();
+
     const layout = el('div', { className: 'pc-market__layout' });
     const list = el('div', { className: 'pc-market__list' });
-    for (const item of state.items) {
-      list.append(row(item, state, () => handlers.onSelect(item.packageId)));
-    }
+    listNode = list;
 
     const detail = el('section', { className: 'pc-market__detail' });
+    detailNode = detail;
     const current = selectedItem(state);
     if (current !== null) detail.append(...detailNodes(current, state));
     detail.hidden = current === null;
 
     layout.append(list, detail);
-    body.append(layout);
+    body.append(toolbar, layout);
+    renderList();
   }
 
-  function row(item: MarketItem, state: MarketState, onSelect: () => void): HTMLElement {
+  /** 只重建列表与详情可见性：输入框在列表外，敲字不会丢焦点 */
+  function renderList(): void {
+    if (listNode === null) return;
+    listNode.replaceChildren();
+    const items = filterItems(currentState?.items ?? []);
+    if (items.length === 0) {
+      listNode.append(noMatchBlock());
+    } else {
+      for (const item of items) {
+        const selectedId = currentState?.selectedId ?? null;
+        listNode.append(row(item, selectedId, () => handlers.onSelect(item.packageId)));
+      }
+    }
+    // 选中项被筛掉时隐藏详情，避免出现"列表里找不到、右侧还挂着"的错位
+    if (detailNode !== null) {
+      detailNode.hidden =
+        currentState === null ||
+        currentState.selectedId === null ||
+        !items.some((item) => item.packageId === currentState?.selectedId);
+    }
+  }
+
+  function filterItems(items: readonly MarketItem[]): MarketItem[] {
+    const needle = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (kind !== 'all' && item.kind !== kind) return false;
+      if (installedOnly && !item.installed) return false;
+      if (needle.length === 0) return true;
+      return (
+        item.name.toLowerCase().includes(needle) ||
+        item.summary.toLowerCase().includes(needle) ||
+        item.packageId.toLowerCase().includes(needle)
+      );
+    });
+  }
+
+  function buildToolbar(): HTMLElement {
+    const wrap = el('div', { className: 'pc-market__toolbar' });
+
+    const search = el('label', { className: 'pc-market__search' });
+    search.append(icon('search'));
+    const input = el('input', {
+      className: 'pc-market__searchinput',
+      attrs: {
+        type: 'search',
+        placeholder: t('market.search'),
+        'aria-label': t('market.search'),
+        spellcheck: 'false',
+      },
+    });
+    input.value = query;
+    input.addEventListener('input', () => {
+      query = input.value;
+      renderList();
+    });
+    search.append(input);
+    searchInput = input;
+
+    const kinds = el('div', {
+      className: 'pc-market__kinds',
+      attrs: { role: 'group', 'aria-label': t('market.filterLabel') },
+    });
+    kindButtons = FILTERS.map((value) => {
+      const node = el('button', {
+        className: 'pc-market__kind',
+        attrs: { type: 'button' },
+        text: t(`market.kind.${value}`),
+      });
+      node.addEventListener('click', () => {
+        kind = value;
+        syncKindButtons();
+        renderList();
+      });
+      kinds.append(node);
+      return { value, node };
+    });
+    syncKindButtons();
+
+    const only = el('label', { className: 'pc-market__only' });
+    const box = el('input', { attrs: { type: 'checkbox' } });
+    box.checked = installedOnly;
+    box.addEventListener('change', () => {
+      installedOnly = box.checked;
+      renderList();
+    });
+    installedBox = box;
+    only.append(box, el('span', { text: t('market.installedOnly') }));
+
+    wrap.append(search, kinds, only);
+    return wrap;
+  }
+
+  function syncKindButtons(): void {
+    for (const { value, node } of kindButtons) {
+      node.setAttribute('aria-pressed', value === kind ? 'true' : 'false');
+    }
+  }
+
+  function resetFilters(): void {
+    query = '';
+    kind = 'all';
+    installedOnly = false;
+    if (searchInput !== null) searchInput.value = '';
+    if (installedBox !== null) installedBox.checked = false;
+    syncKindButtons();
+    renderList();
+  }
+
+  function noMatchBlock(): HTMLElement {
+    const wrap = el('div', { className: 'pc-market__empty' });
+    wrap.append(
+      el('p', { text: t('market.noMatch') }),
+      button(t('market.clearFilters'), { size: 'sm', onClick: resetFilters }),
+    );
+    return wrap;
+  }
+
+  function row(item: MarketItem, selectedId: string | null, onSelect: () => void): HTMLElement {
     const node = el('button', {
-      className: `pc-market__row${item.packageId === state.selectedId ? ' is-selected' : ''}`,
+      className: `pc-market__row${item.packageId === selectedId ? ' is-selected' : ''}`,
       attrs: { type: 'button' },
     });
     const main = el('span', { className: 'pc-market__rowmain' });
