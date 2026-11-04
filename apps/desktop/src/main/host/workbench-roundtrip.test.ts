@@ -319,7 +319,13 @@ describe('端到端：工作区信任门控与 plan → pump → diff → apply 
         },
         { timeout: 5_000 },
       );
-      expect(mounted.card.element.dataset['status']).toBe('reverted');
+      // 磁盘写入先于 IPC 回包可见，状态提交在回包之后；等待而不是即时断言，避免竞态
+      await vi.waitFor(
+        () => {
+          expect(mounted.card.element.dataset['status']).toBe('reverted');
+        },
+        { timeout: 5_000 },
+      );
     } finally {
       mounted.dispose();
     }
