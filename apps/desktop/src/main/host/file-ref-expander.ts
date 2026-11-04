@@ -10,7 +10,12 @@
  * 作者：Sam（@sam）
  */
 import { createAppError, modelChat, type ErrorCode } from '@aster/contracts';
-import { readTextFile, type OpenedTextFile, type WorkspaceRoot } from '@aster/workspace-fs';
+import {
+  DEFAULT_MAX_EDITABLE_BYTES,
+  readTextFile,
+  type OpenedTextFile,
+  type WorkspaceRoot,
+} from '@aster/workspace-fs';
 import type { z } from 'zod';
 import { assertFsOk, type FsErrorOverrides } from './fs-errors.js';
 
@@ -31,8 +36,14 @@ export interface FileRefExpansionOptions {
 }
 
 const CHANNEL = modelChat.name;
-const DEFAULT_MAX_FILE_BYTES = 256 * 1024;
-const DEFAULT_MAX_TOTAL_BYTES = 1024 * 1024;
+/**
+ * 单引用出网正文上限必须与 workspace-fs 的全文读取上限（DEFAULT_MAX_EDITABLE_BYTES）同口径：
+ * 低于它时 file_ref 路径对 >512KB 文件永远只能给出局部正文（E2 判据 FAIL-1 根因：256KB≈32.7%）；
+ * 高于它则 readTextFile 自身已截断，出网再多也只是假象。
+ * 超出上限的大文件不静默：truncated + nextStartLine 标记仍在（完整性元数据永不裁剪）。
+ */
+const DEFAULT_MAX_FILE_BYTES = DEFAULT_MAX_EDITABLE_BYTES;
+const DEFAULT_MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 
 /**
  * 文件读取失败统一映射为模型请求参数错误：
@@ -82,17 +93,66 @@ function sliceLines(
   return { text, range: `${start}${suffix}` };
 }
 
+/**
+ * 按字节裁剪并保持 UTF-8 边界。
+ *
+ * 为什么不能用 String.slice(0, maxBytes)：那是按「字符数」裁剪，
+ * 中文/emoji 会让出网字节数超过预算（预算闸门形同虚设），
+ * 且切在多字节序列中间会解出 \uFFFD，破坏"正文可按字节复原"的前提。
+ */
+function cutUtf8Bytes(text: string, maxBytes: number): string {
+  const buffer = Buffer.from(text, 'utf8');
+  if (buffer.byteLength <= maxBytes) return text;
+  let cut = Math.max(0, Math.min(maxBytes, buffer.byteLength - 1));
+  // 0x80–0xBF 是续字节，不能作为裁剪点
+  while (cut > 0 && (buffer.readUInt8(cut) & 0xc0) === 0x80) cut -= 1;
+  return buffer.subarray(0, cut).toString('utf8');
+}
+
+/** 出网正文的行覆盖情况：只描述"这次真正给了多少"，绝不暗示覆盖全文 */
+interface Coverage {
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly totalLines: number | null;
+  readonly emittedBytes: number;
+  readonly nextStartLine: number | null;
+}
+
+function coverageOf(text: string, range: string | null, totalLinesKnown: number | null): Coverage {
+  const startLine = range === null ? 1 : Number.parseInt(range.split('-')[0] ?? '1', 10) || 1;
+  const emittedBytes = Buffer.byteLength(text, 'utf8');
+  const lineCount = text.length === 0 ? 0 : text.split('\n').length;
+  const endLine = lineCount === 0 ? startLine : startLine + lineCount - 1;
+  const complete = totalLinesKnown === null ? false : endLine >= totalLinesKnown;
+  return {
+    startLine,
+    endLine,
+    totalLines: totalLinesKnown,
+    emittedBytes,
+    nextStartLine: complete ? null : endLine + 1,
+  };
+}
+
 function formatFileBlock(
   path: string,
   file: OpenedTextFile,
   text: string,
   range: string | null,
   truncated: boolean,
+  coverage: Coverage,
 ): string {
+  // sha256 / totalBytes 始终来自 workspace-fs 的全文口径，与本次出网多少正文无关
   const attributes = [
     `path="${path}"`,
     `sha256="${file.sha256}"`,
+    `totalBytes="${file.sizeBytes}"`,
+    ...(coverage.totalLines === null ? [] : [`totalLines="${coverage.totalLines}"`]),
+    `emittedBytes="${coverage.emittedBytes}"`,
     ...(range === null ? [] : [`lines="${range}"`]),
+    `coveredLines="${coverage.startLine}-${coverage.endLine}"`,
+    ...(coverage.nextStartLine === null
+      ? []
+      : [`nextStartLine="${coverage.nextStartLine}"`, 'more="true"']),
     `truncated="${truncated ? 'true' : 'false'}"`,
   ];
   return `<file ${attributes.join(' ')}>\n${text}\n</file>`;
@@ -161,16 +221,18 @@ export async function expandFileRefs(
 
       const sliced = sliceLines(file.content, part.startLine, part.endLine);
       const remaining = Math.max(0, Math.min(maxFileBytes, maxTotalBytes - consumedBytes));
-      let text = sliced.text;
-      let truncated = file.truncated;
-      if (Buffer.byteLength(text, 'utf8') > remaining) {
-        text = text.slice(0, remaining);
-        truncated = true;
-      }
-      consumedBytes += Buffer.byteLength(text, 'utf8');
+      // workspace-fs 已按 5MiB 截断正文时，行数不再是全文口径，只能报告"未知"
+      const totalLines = file.truncated ? null : file.content.split('\n').length;
+      const budgeted = cutUtf8Bytes(sliced.text, remaining);
+      const coverage = coverageOf(budgeted, sliced.range, totalLines);
+      const truncated =
+        file.truncated ||
+        Buffer.byteLength(sliced.text, 'utf8') > remaining ||
+        coverage.nextStartLine !== null;
+      consumedBytes += coverage.emittedBytes;
       content.push({
         type: 'text',
-        text: formatFileBlock(part.path, file, text, sliced.range, truncated),
+        text: formatFileBlock(part.path, file, budgeted, sliced.range, truncated, coverage),
       });
     }
     messages.push({ ...message, content });

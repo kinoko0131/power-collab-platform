@@ -53,72 +53,69 @@ async function executePropose(
   context: ToolContext,
   args: Record<string, unknown>,
 ): Promise<ToolExecution> {
-    const { absPath, relPath } = toWorkspaceRelative(
-      context.workspaceRoot,
-      readString(args, 'path'),
-    );
-    await assertRealPathInside(context.workspaceRoot, absPath);
-    const file = await readTextFile(absPath);
-    const baselineSha256 = sha256Text(file.text);
-    const expected = readOptionalString(args, 'expectedSha256');
-    if (expected !== undefined && expected !== baselineSha256) {
-      throw new AgentRuntimeError('ASTER-FS-CHANGED', { path: relPath });
-    }
+  const { absPath, relPath } = toWorkspaceRelative(context.workspaceRoot, readString(args, 'path'));
+  await assertRealPathInside(context.workspaceRoot, absPath);
+  const file = await readTextFile(absPath);
+  const baselineSha256 = sha256Text(file.text);
+  const expected = readOptionalString(args, 'expectedSha256');
+  if (expected !== undefined && expected !== baselineSha256) {
+    throw new AgentRuntimeError('ASTER-FS-CHANGED', { path: relPath });
+  }
 
-    // edits 与 content 二选一：同时给出说明参数不可信，直接拒绝而不是择一执行
-    const content = args['content'];
-    const hasEdits = args['edits'] !== undefined;
-    const hasContent = typeof content === 'string';
-    if (hasEdits && hasContent) {
-      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'content_and_edits_exclusive' });
-    }
-    if (!hasEdits && !hasContent) {
-      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'edits_or_content_required' });
-    }
-    let after: string;
-    let diff: string;
-    if (hasContent) {
-      after = content;
-      diff = wholeFileDiff(file.text, after);
-    } else {
-      const outcome = applyEdits(file.text, parseEdits(args['edits']));
-      after = outcome.after;
-      diff = outcome.diff;
-    }
-    if (after === file.text) {
-      throw new AgentRuntimeError('ASTER-FS-PATCH-CONFLICT', { path: relPath, reason: 'no_change' });
-    }
-    const afterSha256 = sha256Text(after);
+  // edits 与 content 二选一：同时给出说明参数不可信，直接拒绝而不是择一执行
+  const content = args['content'];
+  const hasEdits = args['edits'] !== undefined;
+  const hasContent = typeof content === 'string';
+  if (hasEdits && hasContent) {
+    throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'content_and_edits_exclusive' });
+  }
+  if (!hasEdits && !hasContent) {
+    throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'edits_or_content_required' });
+  }
+  let after: string;
+  let diff: string;
+  if (hasContent) {
+    after = content;
+    diff = wholeFileDiff(file.text, after);
+  } else {
+    const outcome = applyEdits(file.text, parseEdits(args['edits']));
+    after = outcome.after;
+    diff = outcome.diff;
+  }
+  if (after === file.text) {
+    throw new AgentRuntimeError('ASTER-FS-PATCH-CONFLICT', { path: relPath, reason: 'no_change' });
+  }
+  const afterSha256 = sha256Text(after);
 
-    // checkpoint 只快照当前基线（写应用状态目录，不碰工作区）；端口缺失时不伪造 id
-    const checkpoints = context.checkpoints;
-    if (checkpoints.create === undefined) {
-      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'checkpoint_port_unavailable' });
-    }
-    // 必须保留接收者调用：create 依赖 this（workspaceRoot/checkpointRoot）
-    const manifest = await checkpoints.create({
-      taskId: context.taskId,
-      trigger: 'propose_patch',
-      message: `step:${context.stepId}`,
-      paths: [relPath],
-    });
+  // checkpoint 只快照当前基线（写应用状态目录，不碰工作区）；端口缺失时不伪造 id
+  const checkpoints = context.checkpoints;
+  if (checkpoints.create === undefined) {
+    throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'checkpoint_port_unavailable' });
+  }
+  // 必须保留接收者调用：create 依赖 this（workspaceRoot/checkpointRoot）
+  const manifest = await checkpoints.create({
+    taskId: context.taskId,
+    trigger: 'propose_patch',
+    message: `step:${context.stepId}`,
+    paths: [relPath],
+  });
 
-    const diffRef = diffRefOf(relPath, baselineSha256, afterSha256);
-    return {
-      result: {
-        path: relPath,
-        diffId: diffRef.replace(/^diff:/, 'diff_'),
-        checkpointId: manifest.checkpointId,
-        baselineSha256,
-        afterSha256,
-        diff,
-        ...lineSummary(file.text, after),
-        applied: false,
-        // 完整应用后文本：只给用户确认后的原子写用；循环回灌前会被剥离，避免占用模型上下文
-        afterContent: after,
-      },
-      diffRef,
-    };
+  const diffRef = diffRefOf(relPath, baselineSha256, afterSha256);
+  return {
+    result: {
+      path: relPath,
+      diffId: diffRef.replace(/^diff:/, 'diff_'),
+      checkpointId: manifest.checkpointId,
+      baselineSha256,
+      afterSha256,
+      diff,
+      ...lineSummary(file.text, after),
+      applied: false,
+      // 完整应用后文本：只给用户确认后的原子写用；循环回灌前会被剥离，避免占用模型上下文
+      afterContent: after,
+    },
+    diffRef,
+  };
 }
 
 export const proposePatchTool: ToolExecutor<ToolContext> = {
