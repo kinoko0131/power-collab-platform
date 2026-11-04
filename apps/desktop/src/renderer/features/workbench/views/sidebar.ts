@@ -225,6 +225,7 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
         session.state,
         session.title,
         session.updatedAt,
+        session.failed === true,
       ]),
       collapsed: state.projectsCollapsed,
       menu: state.composer.openMenu,
@@ -418,11 +419,15 @@ function sessionRow(
     attrs: { type: 'button' },
   });
   const dot = el('span', {
-    className: `pc-session__dot pc-session__dot--${session.state.toLowerCase()}`,
+    // 失败只在展示层区分：状态点换失败色，工作态仍是“已结束”
+    className: `pc-session__dot pc-session__dot--${session.failed === true ? 'failed' : session.state.toLowerCase()}`,
     attrs: { 'aria-hidden': 'true' },
   });
-  // 状态文字只在会话顶栏显示一处；侧栏用状态点表达，避免同一信息重复两层
+  // 状态文字只在会话顶栏显示一处；侧栏用状态点表达，失败另加一枚短标识（原因在详情）
   button.append(dot, el('span', { className: 'pc-session__title', text: session.title }));
+  if (session.failed === true) {
+    button.append(el('span', { className: 'pc-session__failed', text: t('session.failed') }));
+  }
   button.addEventListener('click', () => onSelect(session.taskId));
   return button;
 }

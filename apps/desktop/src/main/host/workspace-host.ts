@@ -92,6 +92,11 @@ export interface WorkspaceHostOptions {
    * 缺省不持久化（测试/嵌入式场景），恢复请求返回 null 由上层 fail-closed。
    */
   readonly descriptors?: WorkspaceDescriptorStore;
+  /**
+   * 当前被会话引用的 projectId 列表：淘汰超限 descriptor 时必须先保住它们。
+   * 缺省视为“无引用信息”，沿用纯时间淘汰。
+   */
+  readonly referencedProjectIds?: () => Promise<readonly string[]>;
   readonly now?: () => number;
   readonly onWatchEvent?: WatchEventSink;
   /** 测试注入假 watcher；生产使用 workspace-fs 默认实现 */
@@ -134,6 +139,11 @@ export interface WorkspaceHost {
     readonly readOnly: boolean;
     readonly trustState: WorkspaceDescriptor['trustState'];
   } | null>;
+  /**
+   * 重新绑定后清理旧 projectId 的内存与落盘 descriptor。
+   * 只允许在会话已迁移到新根之后调用；失败抛出存储错误，由调用方决定是否回滚。
+   */
+  forgetProjectWorkspace(projectId: string): Promise<void>;
   dispose(): Promise<void>;
 }
 
@@ -204,12 +214,25 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
     if (options.descriptors !== undefined) {
       try {
         const records = await options.descriptors.load();
+        let referenced: ReadonlySet<string> | undefined;
+        if (options.referencedProjectIds !== undefined) {
+          try {
+            referenced = new Set(await options.referencedProjectIds());
+          } catch {
+            // 引用查询失败时不要按时间淘汰（可能误删被引用根），本次保持旧文件
+            return;
+          }
+        }
         await options.descriptors.save(
-          upsertDescriptorRecord(records, {
-            workspaceId: descriptor.workspaceId,
-            rootPath: descriptor.rootPath,
-            openedAt: descriptor.openedAt,
-          }),
+          upsertDescriptorRecord(
+            records,
+            {
+              workspaceId: descriptor.workspaceId,
+              rootPath: descriptor.rootPath,
+              openedAt: descriptor.openedAt,
+            },
+            referenced,
+          ),
         );
       } catch {
         options.onStoreCorrupt?.();
@@ -558,6 +581,14 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
       const descriptor: WorkspaceDescriptor = { ...result.value, openedAt: record.openedAt };
       restoredDescriptors.set(projectId, descriptor);
       return workspaceView(descriptor);
+    },
+
+    async forgetProjectWorkspace(projectId) {
+      descriptors.delete(projectId);
+      restoredDescriptors.delete(projectId);
+      if (options.descriptors === undefined) return;
+      const records = await options.descriptors.load();
+      await options.descriptors.save(records.filter((item) => item.workspaceId !== projectId));
     },
 
     async dispose() {

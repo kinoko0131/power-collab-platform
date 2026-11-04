@@ -167,6 +167,8 @@ export function createAppShell(options: AppShellOptions): AppShell {
       controller.dismissFeedback();
       void controller.refreshProjects();
     },
+    onRebindProject: () => void controller.rebindProject(),
+    onTrustWorkspace: () => void controller.grantWorkspaceAccess(),
     onPage: (page) => controller.setPage(page),
   };
 

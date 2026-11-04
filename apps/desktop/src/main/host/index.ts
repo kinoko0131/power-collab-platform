@@ -13,15 +13,19 @@
  *
  * 作者：Sam（@sam）
  */
-import { createTraceId, type ErrorCode } from '@aster/contracts';
+import { createAppError, createTraceId, type ErrorCode } from '@aster/contracts';
 import {
   AgentRuntimeError,
   CheckpointStore,
   RUNTIME_ERROR_CODES,
   type RuntimeErrorCode,
 } from '@aster/agent-runtime';
-import { refreshRecentProjectAvailability, type WatchFactory } from '@aster/workspace-fs';
-import { stat } from 'node:fs/promises';
+import {
+  createWorkspaceId,
+  refreshRecentProjectAvailability,
+  type WatchFactory,
+} from '@aster/workspace-fs';
+import { realpath, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 /** 工具结果可能带契约层错误码，收敛到运行时集合，未登记统一 INTERNAL */
@@ -53,6 +57,7 @@ import { createSessionHost, type SessionPort } from './session-host.js';
 import type { SettingsPort } from './settings-host.js';
 import { createSettingsHost } from './settings-host.js';
 import { createWorkspaceHost, projectIdForPath, type WatchEventSink } from './workspace-host.js';
+import type { WorkspaceHost } from './workspace-host.js';
 import {
   createJsonWorkspaceDescriptorStore,
   type WorkspaceDescriptorStore,
@@ -184,9 +189,23 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
   const descriptorStore =
     options.descriptorStore ??
     createJsonWorkspaceDescriptorStore(join(baseDir, 'workspace-descriptors.json'));
+  const agentStore =
+    options.agentStore ??
+    createAgentStateStore(options.agentStateRoot ?? join(baseDir, 'agent-state'));
+  /**
+   * 会话引用的 projectId 集合：descriptor 淘汰时据此保命。
+   * 读台账失败时抛出，workspace-host 会跳过本次淘汰（宁可超限也不误删）。
+   */
+  const referencedProjectIds = async (): Promise<readonly string[]> => {
+    const records = await agentStore.readSessions();
+    return records
+      .map((record) => record.projectId)
+      .filter((projectId): projectId is string => projectId !== null && projectId !== undefined);
+  };
   const workspaceHost = createWorkspaceHost({
     store,
     descriptors: descriptorStore,
+    referencedProjectIds,
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.onWatchEvent === undefined ? {} : { onWatchEvent: options.onWatchEvent }),
     ...(options.watchFactory === undefined ? {} : { watchFactory: options.watchFactory }),
@@ -201,9 +220,6 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     onStreamFailure: (input) => turnsRef.current?.recordStreamFailure?.(input),
   });
 
-  const agentStore =
-    options.agentStore ??
-    createAgentStateStore(options.agentStateRoot ?? join(baseDir, 'agent-state'));
   const now = options.now ?? Date.now;
   // 会话归属：未显式传 projectId 时取活动工作区的稳定 ID（spec/54 §8）
   const sessions = createSessionHost({
@@ -298,14 +314,25 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
         return false;
       }
     });
-    return {
-      projects: refreshed.map((entry) => ({
-        id: projectIdForPath(entry.path),
-        name: entry.name,
-        path: entry.path,
-        lastActiveAt: entry.lastOpenedAt,
-      })),
-    };
+    // project.list 与 workspace.open 必须同一 ID 算法：open 用真实路径取 ID，
+    // 这里也按 realpath 归一，否则经符号链接打开的项目列表 ID 与会话归属不一致
+    const projects = await Promise.all(
+      refreshed.map(async (entry) => {
+        let id: string;
+        try {
+          id = createWorkspaceId(await realpath(entry.path));
+        } catch {
+          id = projectIdForPath(entry.path);
+        }
+        return {
+          id,
+          name: entry.name,
+          path: entry.path,
+          lastActiveAt: entry.lastOpenedAt,
+        };
+      }),
+    );
+    return { projects };
   };
 
   const marketExtensionHost =
@@ -333,9 +360,85 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
           extensionHost: marketExtensionHost,
         });
 
+  /**
+   * 重新绑定（P8 补）：复用 workspace.open 通道，不新增通道。
+   * 顺序：先开新根 → 校验根内仍能命中会话引用文件 → 迁移会话 projectId → 清理旧 descriptor。
+   * 任一步在迁移前失败，旧会话与旧 descriptor 都不动；校验失败连新 descriptor 一并清理。
+   */
+  const openWorkspaceRaw = workspaceHost.workspace.open.bind(workspaceHost.workspace);
+  const openWorkspaceWithRebind = async (
+    request: Parameters<WorkspaceHost['workspace']['open']>[0],
+  ): Promise<unknown> => {
+    const rebindProjectId = request.rebindProjectId;
+    if (rebindProjectId === undefined) return openWorkspaceRaw(request);
+
+    const sessions = await agentStore.readSessions();
+    const affected = sessions.filter((record) => record.projectId === rebindProjectId);
+    if (affected.length === 0) {
+      throw createAppError('ASTER-FS-INVALID-ARGS', request.traceId, {
+        channel: 'aster.v1.workspace.open',
+        reason: 'rebind_project_unknown',
+      });
+    }
+
+    // 1）先在候选根打开；此时尚未修改任何旧记录
+    const opened = (await openWorkspaceRaw(request)) as {
+      readonly workspaceId: string;
+      readonly rootPath: string;
+    };
+
+    // 2）校验候选根仍能命中至少一个“会话引用文件”（计划 target / diff 文件）
+    const referenced = new Set<string>();
+    for (const record of affected) {
+      try {
+        const task = await agentStore.readTask(record.taskId);
+        if (task === null) continue;
+        for (const step of task.view.plan?.steps ?? []) {
+          if (step.target !== '' && !step.target.startsWith('/') && !step.target.includes('..')) {
+            referenced.add(step.target);
+          }
+        }
+        for (const file of task.view.diff?.files ?? []) {
+          if (!file.path.startsWith('/') && !file.path.includes('..')) referenced.add(file.path);
+        }
+      } catch {
+        // 单个任务不可读不阻断绑定；其余引用仍参与校验
+      }
+    }
+    let matched = referenced.size === 0;
+    for (const relative of referenced) {
+      try {
+        if ((await stat(join(opened.rootPath, relative)).then((info) => info.isFile())) === true) {
+          matched = true;
+          break;
+        }
+      } catch {
+        // 继续尝试下一个引用
+      }
+    }
+    if (!matched) {
+      await workspaceHost.forgetProjectWorkspace(opened.workspaceId);
+      throw createAppError('ASTER-FS-INVALID-ARGS', request.traceId, {
+        channel: 'aster.v1.workspace.open',
+        reason: 'rebind_refs_not_found',
+      });
+    }
+
+    // 3）迁移会话归属并清理旧 descriptor（写台账是原子的，失败则旧记录不变）
+    await agentStore.writeSessions(
+      sessions.map((record) =>
+        record.projectId === rebindProjectId
+          ? { ...record, projectId: opened.workspaceId }
+          : record,
+      ),
+    );
+    await workspaceHost.forgetProjectWorkspace(rebindProjectId);
+    return opened;
+  };
+
   const adapters = {
     project: { list: handleProjectList },
-    workspace: workspaceHost.workspace,
+    workspace: { ...workspaceHost.workspace, open: openWorkspaceWithRebind },
     fs: workspaceHost.fs,
     settings: settingsHost,
     model: modelHost,

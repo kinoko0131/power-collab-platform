@@ -45,16 +45,35 @@ function isRecord(value: unknown): value is WorkspaceDescriptorRecord {
   );
 }
 
-/** 按 workspaceId 去重并保留最近打开的 N 条 */
+/**
+ * 按 workspaceId 去重并保留最近打开的条目。
+ *
+ * 淘汰规则（P8 补）：
+ * - 传入 referencedIds 时，被会话引用的 descriptor 永不淘汰；
+ * - 超限只淘汰“无引用且最旧”的条目；
+ * - 若被引用条目已超过上限，则全部保留（宁可超限，也不让会话变孤儿）；
+ * - 未传 referencedIds（无引用信息）时沿用纯时间淘汰。
+ *
+ * 作者：Sam（@sam）
+ */
 export function upsertDescriptorRecord(
   records: readonly WorkspaceDescriptorRecord[],
   entry: WorkspaceDescriptorRecord,
+  referencedIds?: ReadonlySet<string>,
 ): WorkspaceDescriptorRecord[] {
   const merged = records.filter((item) => item.workspaceId !== entry.workspaceId);
   merged.push(entry);
-  return merged
-    .sort((left, right) => right.openedAt - left.openedAt)
-    .slice(0, MAX_PERSISTED_DESCRIPTORS);
+  const sorted = merged.sort((left, right) => right.openedAt - left.openedAt);
+  if (referencedIds === undefined || sorted.length <= MAX_PERSISTED_DESCRIPTORS) {
+    return sorted.slice(0, MAX_PERSISTED_DESCRIPTORS);
+  }
+
+  const referenced = sorted.filter((item) => referencedIds.has(item.workspaceId));
+  const unreferenced = sorted.filter((item) => !referencedIds.has(item.workspaceId));
+  if (referenced.length >= MAX_PERSISTED_DESCRIPTORS) return referenced;
+  return [...referenced, ...unreferenced.slice(0, MAX_PERSISTED_DESCRIPTORS - referenced.length)].sort(
+    (left, right) => right.openedAt - left.openedAt,
+  );
 }
 
 export function createJsonWorkspaceDescriptorStore(filePath: string): WorkspaceDescriptorStore {

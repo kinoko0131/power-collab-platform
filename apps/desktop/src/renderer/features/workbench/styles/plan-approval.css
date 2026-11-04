@@ -337,6 +337,31 @@
   color: var(--pc-text-3);
 }
 
+/* 失败详情：空态不占位；失败时给出宿主真实原因 */
+.pc-companion__failure:empty {
+  display: none;
+}
+
+.pc-failure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--pc-danger) 30%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pc-danger) 6%, transparent);
+}
+
+.pc-failure strong {
+  font-size: 11px;
+  color: var(--pc-danger);
+}
+
+.pc-failure span {
+  font-size: 11px;
+  color: var(--pc-text-2);
+}
+
 /* 待办空态：虚线框 + 一句说明，而不是留一块空白 */
 .pc-companion__empty {
   list-style: none;

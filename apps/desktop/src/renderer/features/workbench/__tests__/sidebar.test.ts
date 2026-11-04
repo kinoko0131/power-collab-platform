@@ -221,6 +221,25 @@ describe('Sidebar', () => {
     expect(sessions[1]?.textContent).toContain('补全巡检报告导出');
   });
 
+  it('failed 会话在列表加失败标识，但工作态仍是“已结束”', () => {
+    const h = handlers();
+    const view = createSidebar(h);
+    document.body.append(view.element);
+    const base = state();
+    view.update({
+      ...base,
+      sessions: base.sessions.map((session) =>
+        session.taskId === 'demo-1' ? { ...session, failed: true } : session,
+      ),
+    });
+
+    const first = view.element.querySelector<HTMLButtonElement>('.pc-session');
+    expect(first?.querySelector('.pc-session__failed')?.textContent).toBe(t('session.failed'));
+    // 只做展示区分：状态点换失败色，不新增工作态枚举
+    expect(first?.querySelector('.pc-session__dot--failed')).not.toBeNull();
+    expect(first?.querySelector('.pc-session__dot--w-settled')).toBeNull();
+  });
+
   it('收起后按钮标签切换为展开', () => {
     const h = handlers();
     const view = createSidebar(h);

@@ -50,7 +50,8 @@ interface AsterV1Bridge {
   };
   readonly workspace?: {
     pickFolder?(): Promise<unknown>;
-    open?(input: { readonly path: string }): Promise<unknown>;
+    /** rebindProjectId：目录移动/改名后的重新绑定（复用同一通道，不新增 IPC） */
+    open?(input: { readonly path: string; readonly rebindProjectId?: string }): Promise<unknown>;
     /** 契约已暴露的信任通道：用户确认后由渲染层真实调用 */
     setTrust?(input: {
       readonly workspaceId: string;
@@ -118,17 +119,35 @@ function errorReason(details: unknown): string | null {
   return typeof reason === 'string' ? reason : null;
 }
 
+/**
+ * 可行动出口：只有契约明确给出的原因才换按钮，其余一律「重试」。
+ * - 根不可还原 / 重新绑定校验失败 → 重新绑定项目路径；
+ * - 目录未信任 → 允许写入（用户确认后再 setTrust）。
+ *
+ * 作者：Sam（@sam）
+ */
+function recoverActionOf(code: string, reason: string | null): string {
+  if (
+    reason === 'project_workspace_unrestorable' ||
+    reason === 'rebind_refs_not_found' ||
+    reason === 'rebind_project_unknown'
+  ) {
+    return 'rebind-project';
+  }
+  return code === 'ASTER-WORKSPACE-UNTRUSTED' ? 'trust-workspace' : 'retry';
+}
+
 function failFrom<T>(error: unknown, fallback: string): GatewayResult<T> {
   const record = error as IpcErrorLike | null;
   const code = typeof record?.code === 'string' ? record.code : 'ASTER-INTERNAL';
-  const isPlanMissing =
-    code === 'ASTER-TASK-STATE-INVALID' && errorReason(record?.details) === 'plan_missing';
+  const reason = errorReason(record?.details);
+  const isPlanMissing = code === 'ASTER-TASK-STATE-INVALID' && reason === 'plan_missing';
   return {
     ok: false,
     error: {
       code,
       message: isPlanMissing ? PLAN_MISSING : userMessage(record?.message ?? fallback),
-      recoverAction: 'retry',
+      recoverAction: recoverActionOf(code, reason),
     },
   };
 }
@@ -446,13 +465,15 @@ export function createHostGateway(): AppGateway {
           ok: true,
           value: result.value.sessions.map((session) => ({
             taskId: session.id,
-            // 会话归属以主进程回传为准；显式 null 时按当前查询项目归类（列表本身按项目过滤）
+            // 会话归属以主进程回传为准；宿主一次回传全部会话，缺省 projectId 时按当前查询项目归类
             projectId: session.projectId ?? projectId,
             title: session.name,
             // 主进程回传真实状态映射到工作态；settled/failed 都是终态（失败原因在详情 TaskView）
             state: SESSION_LIST_STATE[session.status ?? 'draft'],
             updatedAt: session.updatedAt,
             pendingDecision: 0,
+            // 失败仅做展示区分，不新增工作态；未回传 status 的旧宿主不算失败
+            failed: session.status === 'failed',
           })),
         };
       } catch (error) {
@@ -508,12 +529,16 @@ export function createHostGateway(): AppGateway {
         return failFrom<string>(error, '目录选择失败。');
       }
     },
-    async openWorkspace(path) {
+    async openWorkspace(path, rebindProjectId) {
       const open = api()?.workspace?.open;
       if (open === undefined) return unreachable<string>();
       try {
-        // 真实打开目录：返回 workspaceId，同时作为 project.list 的稳定项目 ID
-        const result = unwrap<{ workspaceId: string }>(await open({ path }), '工作区打开失败。');
+        // 真实打开目录：返回 workspaceId，同时作为 project.list 的稳定项目 ID；
+        // 重新绑定时由宿主校验引用文件并迁移会话归属（失败不改旧记录）
+        const result = unwrap<{ workspaceId: string }>(
+          await open(rebindProjectId === undefined ? { path } : { path, rebindProjectId }),
+          '工作区打开失败。',
+        );
         if (!result.ok) return result;
         currentProjectId = result.value.workspaceId;
         return { ok: true, value: result.value.workspaceId };

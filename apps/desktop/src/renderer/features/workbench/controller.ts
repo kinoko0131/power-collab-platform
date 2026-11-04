@@ -71,6 +71,8 @@ export class WorkbenchController {
     | null;
   /** 本次会话内的工作区确认结果：不落盘，重启后重新确认 */
   private readonly trustDecisions = new Map<string, 'trusted' | 'restricted'>();
+  /** 待重新绑定的项目：根不可还原时由失败路径设置，供错误卡片的“重新绑定”按钮消费 */
+  private rebindTargetId: string | null = null;
   private pumping = false;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -189,7 +191,12 @@ export class WorkbenchController {
     if (askTrust && project !== undefined) {
       const opened = await this.gateway.openWorkspace(project.path);
       if (!opened.ok) {
-        this.commit({ type: 'error', error: opened.error });
+        // 目录已被移动/改名：保留失败事实，并给出可重新绑定的出口（不静默换根）
+        this.rebindTargetId = projectId;
+        this.commit({
+          type: 'error',
+          error: { ...opened.error, recoverAction: 'rebind-project' },
+        });
       } else {
         // 重新 open 会把宿主 descriptor 还原为 restricted；已确认过的工作区在此静默恢复信任
         const decision = await this.resolveWorkspaceTrust(opened.value, project.path, project.name);
@@ -223,12 +230,166 @@ export class WorkbenchController {
       this.commit({ type: 'session.selected', taskId });
       return;
     }
+    this.commit({ type: 'error', error: null });
     const result = await this.gateway.loadTask(taskId);
     if (!result.ok) {
       this.commit({ type: 'error', error: result.error });
       return;
     }
+    // task.restored 会清空错误：先落会话详情，再做信任确认，失败提示才不会被覆盖
     this.commit({ type: 'task.restored', task: result.value });
+    // 重启后 descriptor 重开为 restricted：首次打开该会话的项目必须显式确认信任，
+    // 未确认（或点“仅浏览”）时保持 restricted，由写操作返回 ASTER-WORKSPACE-UNTRUSTED
+    await this.ensureSessionProject(taskId);
+  }
+
+  /**
+   * 打开会话所属项目并完成信任确认。
+   * 只对“有真实 projectId”的会话生效：未归属会话不猜目录；
+   * 项目不在列表或目录不可打开时，如实失败并给出重新绑定入口。
+   */
+  private async ensureSessionProject(taskId: string): Promise<void> {
+    const summary = this.state.sessions.find((item) => item.taskId === taskId);
+    const projectId = summary?.projectId ?? '';
+    if (projectId.length === 0) return;
+    const project = this.state.projects.find((item) => item.projectId === projectId);
+    if (project === undefined) {
+      this.failUnrestorable(
+        projectId,
+        '会话所属项目已不在列表中；请重新绑定项目路径后再试。',
+      );
+      return;
+    }
+    // 本次已选择“仅浏览”：不重复弹窗；写操作会得到可见的 UNTRUSTED 失败
+    if (this.trustDecisions.get(projectId) === 'restricted') return;
+    const opened = await this.gateway.openWorkspace(project.path);
+    if (!opened.ok) {
+      this.failUnrestorable(
+        projectId,
+        '项目根目录不可还原（可能已移动或改名）；请重新绑定项目路径。',
+      );
+      return;
+    }
+    // 路径哈希与项目 ID 不一致说明目录内容已换：不把会话悄悄挂到另一个根
+    if (opened.value !== projectId) {
+      this.failUnrestorable(projectId, '项目目录已变化；请重新绑定项目路径以恢复会话归属。');
+      return;
+    }
+    const decision = await this.resolveWorkspaceTrust(projectId, project.path, project.name);
+    if (decision === 'restricted') this.notify('仅浏览：Agent 不会写入此目录');
+  }
+
+  private failUnrestorable(projectId: string, message: string): void {
+    this.rebindTargetId = projectId;
+    this.commit({
+      type: 'error',
+      error: {
+        code: 'ASTER-AGENT-UNAVAILABLE',
+        message,
+        recoverAction: 'rebind-project',
+      },
+    });
+  }
+
+  /**
+   * 目录移动/改名后的修复入口：选新目录 → workspace.open(rebindProjectId)
+   * → 宿主校验根内仍能命中会话引用文件并迁移归属。
+   * 失败时宿主不改旧记录，界面也不改项目列表。
+   */
+  async rebindProject(): Promise<void> {
+    // 目标优先级：失败时记录的项目 → 当前会话归属 → 当前选中项目
+    const target =
+      this.rebindTargetId ??
+      this.sessionProjectIdOf(this.state.activeTaskId) ??
+      this.state.activeProjectId;
+    if (target === null) {
+      this.notify('没有可重新绑定的项目');
+      return;
+    }
+    const picked = await this.gateway.pickFolder();
+    if (!picked.ok) {
+      this.commit({ type: 'error', error: picked.error });
+      return;
+    }
+    const path = picked.value;
+    const opened = await this.gateway.openWorkspace(path, target);
+    if (!opened.ok) {
+      this.rebindTargetId = target;
+      this.commit({
+        type: 'error',
+        error: { ...opened.error, recoverAction: 'rebind-project' },
+      });
+      return;
+    }
+    const projectId = opened.value;
+    const name = path.split('/').filter((part) => part.length > 0).at(-1) ?? path;
+    this.commit({
+      type: 'projects.loaded',
+      projects: [
+        ...this.state.projects.filter(
+          (project) => project.projectId !== target && project.projectId !== projectId,
+        ),
+        { projectId, name, path },
+      ],
+    });
+    this.commit({ type: 'project.selected', projectId });
+    this.commit({ type: 'project.expanded', projectId, expanded: true });
+    this.commit({ type: 'composer.patch', patch: { workspacePath: path } });
+    this.rebindTargetId = null;
+    this.trustDecisions.delete(target);
+    await this.loadSessions(projectId);
+    const trust = await this.resolveWorkspaceTrust(projectId, path, name);
+    this.commit({ type: 'error', error: null });
+    this.notify(
+      trust === 'trusted' ? `已重新绑定项目：${name}` : `已重新绑定项目：${name}（仅浏览）`,
+    );
+  }
+
+  /**
+   * 错误卡片上的“允许写入”：用户显式请求，清除“仅浏览”缓存后重新确认，
+   * 确认后真实调用 workspace.setTrust；不自动信任、不静默升级。
+   */
+  async grantWorkspaceAccess(): Promise<void> {
+    const projectId =
+      this.sessionProjectIdOf(this.state.activeTaskId) ?? this.state.activeProjectId;
+    const project =
+      projectId === null
+        ? undefined
+        : this.state.projects.find((item) => item.projectId === projectId);
+    if (projectId === null || project === undefined) {
+      if (projectId !== null) this.rebindTargetId = projectId;
+      this.commit({
+        type: 'error',
+        error: {
+          code: 'ASTER-AGENT-UNAVAILABLE',
+          message: '找不到该会话的项目目录；请重新绑定项目路径。',
+          recoverAction: projectId === null ? 'retry' : 'rebind-project',
+        },
+      });
+      return;
+    }
+    this.trustDecisions.delete(projectId);
+    const decision =
+      this.askTrust === null
+        ? 'restricted'
+        : await this.askTrust({ projectId, path: project.path, name: project.name });
+    if (decision !== 'trusted') {
+      this.trustDecisions.set(projectId, 'restricted');
+      this.notify('仅浏览：Agent 不会写入此目录');
+      return;
+    }
+    const applied = await this.applyWorkspaceTrust(projectId);
+    this.trustDecisions.set(projectId, applied ? 'trusted' : 'restricted');
+    if (applied) {
+      this.commit({ type: 'error', error: null });
+      this.notify('已允许写入，可重新执行');
+    }
+  }
+
+  private sessionProjectIdOf(taskId: string | null): string | null {
+    if (taskId === null) return null;
+    const projectId = this.state.sessions.find((item) => item.taskId === taskId)?.projectId ?? '';
+    return projectId.length === 0 ? null : projectId;
   }
 
   /** 新建任务：立即回到空输入态；会话落库需要宿主通道，失败时明确提示 */

@@ -22,5 +22,8 @@ export interface PageHandlers {
   readonly onDeny: () => void;
   readonly onRevokePreauth: () => void;
   readonly onRetry: () => void;
+  /** 错误卡片上的可行动出口：目录移动/改名后重新绑定、未信任时允许写入 */
+  readonly onRebindProject?: (() => void) | undefined;
+  readonly onTrustWorkspace?: (() => void) | undefined;
   readonly onPage: (page: PageId) => void;
 }

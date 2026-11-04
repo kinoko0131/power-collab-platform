@@ -10,14 +10,18 @@
  * 作者：Sam（@sam）
  */
 import { existsSync, mkdtempSync } from 'node:fs';
-import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { SessionStatus } from '@aster/contracts';
 import { createHostAdapters, type HostAdapters } from './index.js';
 import { createJsonRecentProjectStore } from './recent-store.js';
-import { createJsonWorkspaceDescriptorStore } from './workspace-descriptor-store.js';
+import {
+  MAX_PERSISTED_DESCRIPTORS,
+  createJsonWorkspaceDescriptorStore,
+  upsertDescriptorRecord,
+} from './workspace-descriptor-store.js';
 import { createWorkspaceHost } from './workspace-host.js';
 
 const TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
@@ -76,6 +80,29 @@ async function makeHostFixture(dir: string, instruction: string): Promise<HostFi
     stateRoot,
     checkpointRoot,
   };
+}
+
+type WorkspaceHandlers = NonNullable<HostAdapters['workspace']> & {
+  readonly open: NonNullable<NonNullable<HostAdapters['workspace']>['open']>;
+  readonly setTrust: NonNullable<NonNullable<HostAdapters['workspace']>['setTrust']>;
+};
+
+/** project.list 同样是可选装配：测试里显式取用 */
+function listProjectsOf(
+  host: HostAdapters,
+): NonNullable<NonNullable<HostAdapters['project']>['list']> {
+  const list = host.project?.list;
+  if (list === undefined) throw new Error('project 适配器未装配');
+  return list;
+}
+
+/** workspace 端口是可选装配：测试里显式取用，避免把未装配当成空实现 */
+function workspaceOf(host: HostAdapters): WorkspaceHandlers {
+  const api = host.workspace;
+  if (api?.open === undefined || api.setTrust === undefined) {
+    throw new Error('workspace 适配器未装配');
+  }
+  return api as WorkspaceHandlers;
 }
 
 async function listedStatus(host: HostAdapters, sessionId: string): Promise<SessionStatus> {
@@ -302,6 +329,220 @@ describe('P8 最近项目真实写入与去重', () => {
     expect(listed.items).toEqual([]);
     expect(JSON.parse(await readFile(recentPath, 'utf8')) as unknown[]).toEqual([]);
     await host.dispose();
+  });
+});
+
+describe('P8 补：descriptor 淘汰按引用而非纯时间', () => {
+  it('超限时被会话引用的 descriptor 优先保留，只淘汰无引用且最旧的', () => {
+    const base = 1_700_000_000_000;
+    const records = Array.from({ length: MAX_PERSISTED_DESCRIPTORS }, (_, index) => ({
+      workspaceId: `w${String(index).padStart(2, '0')}`,
+      rootPath: `/tmp/project-${String(index)}`,
+      openedAt: base + index,
+    }));
+    // w00 最旧但被会话引用；w01 次旧且无引用
+    const next = upsertDescriptorRecord(
+      records,
+      { workspaceId: 'w-new', rootPath: '/tmp/project-new', openedAt: base + 100 },
+      new Set(['w00']),
+    );
+    const ids = next.map((item) => item.workspaceId);
+    expect(next).toHaveLength(MAX_PERSISTED_DESCRIPTORS);
+    expect(ids).toContain('w00');
+    expect(ids).not.toContain('w01');
+    expect(ids).toContain('w-new');
+  });
+});
+
+describe('P8 补：目录移动/改名后的重新绑定', () => {
+  it('按新路径重新绑定：会话迁移、descriptor 的 rootPath 更新、旧记录清理，且新根可写', async () => {
+    const dir = tempRoot('aster-p8-rebind-ok-');
+    const fixture = await makeHostFixture(dir, 'const next = 1;');
+    const sessionId = await completeOneTurn(fixture);
+
+    const renamed = join(dir, 'renamed');
+    await rename(fixture.projectDir, renamed);
+
+    const rebound = (await workspaceOf(fixture.host).open(
+      {
+        traceId: TRACE_ID,
+        path: renamed,
+        rebindProjectId: fixture.projectId,
+      },
+      SIGNAL,
+    )) as { workspaceId: string; rootPath: string };
+    expect(rebound.workspaceId).not.toBe(fixture.projectId);
+    expect(rebound.rootPath).toBe(resolve(renamed));
+
+    // 会话归属已迁移到新根，不再挂在不存在的旧目录
+    const sessions = await fixture.host.sessions.list(SIGNAL);
+    expect(sessions.sessions.find((item) => item.id === sessionId)?.projectId).toBe(
+      rebound.workspaceId,
+    );
+    const descriptors = JSON.parse(
+      await readFile(join(dir, 'workspace-descriptors.json'), 'utf8'),
+    ) as { workspaceId: string; rootPath: string }[];
+    expect(descriptors.find((item) => item.workspaceId === fixture.projectId)).toBeUndefined();
+    expect(descriptors.find((item) => item.workspaceId === rebound.workspaceId)?.rootPath).toBe(
+      resolve(renamed),
+    );
+
+    // 新 descriptor 默认 restricted：显式信任后写入应落在新目录
+    await workspaceOf(fixture.host).setTrust(
+      {
+        traceId: TRACE_ID,
+        workspaceId: rebound.workspaceId,
+        trust: 'trusted',
+      },
+      SIGNAL,
+    );
+    // 复位基线，否则确定性提案与磁盘相同会得到“无变更”
+    await writeFile(join(renamed, 'a.txt'), "const hello = 'hello';\n", 'utf8');
+    await fixture.host.turns.send(
+      { traceId: TRACE_ID, sessionId, content: '更新 a.txt' },
+      SIGNAL,
+    );
+    const outcome = (await fixture.host.turns.runStep(
+      { traceId: TRACE_ID, taskId: sessionId, stepId: 'step_01' },
+      SIGNAL,
+    )) as { kind: string; diff?: { diffId: string; checkpointId: string } };
+    expect(outcome.kind).toBe('diff');
+    const diff = outcome.diff;
+    if (diff === undefined) throw new Error('diff 缺失');
+    await fixture.host.turns.applyDiff(
+      {
+        traceId: TRACE_ID,
+        taskId: sessionId,
+        diffId: diff.diffId,
+        checkpointId: diff.checkpointId,
+      },
+      SIGNAL,
+    );
+    expect(await readFile(join(renamed, 'a.txt'), 'utf8')).toBe('const next = 1;\n');
+  });
+
+  it('候选目录不含会话引用文件时拒绝绑定，旧会话与旧 descriptor 都不改', async () => {
+    const dir = tempRoot('aster-p8-rebind-fail-');
+    const fixture = await makeHostFixture(dir, 'const next = 1;');
+    const sessionId = await completeOneTurn(fixture);
+
+    const other = join(dir, 'other');
+    await mkdir(other, { recursive: true });
+    await writeFile(join(other, 'b.txt'), 'b\n', 'utf8');
+
+    const thrown = (await workspaceOf(fixture.host)
+      .open({ traceId: TRACE_ID, path: other, rebindProjectId: fixture.projectId }, SIGNAL)
+      .then(
+        () => null,
+        (error: unknown) => error,
+      )) as { code?: string; details?: { reason?: string } } | null;
+    expect(thrown?.code).toBe('ASTER-FS-INVALID-ARGS');
+    expect(thrown?.details?.reason).toBe('rebind_refs_not_found');
+
+    const sessions = await fixture.host.sessions.list(SIGNAL);
+    expect(sessions.sessions.find((item) => item.id === sessionId)?.projectId).toBe(
+      fixture.projectId,
+    );
+    const descriptors = JSON.parse(
+      await readFile(join(dir, 'workspace-descriptors.json'), 'utf8'),
+    ) as { workspaceId: string }[];
+    expect(descriptors.map((item) => item.workspaceId)).toEqual([fixture.projectId]);
+  });
+
+  it('旧 projectId 没有任何会话时拒绝重新绑定', async () => {
+    const dir = tempRoot('aster-p8-rebind-unknown-');
+    const fixture = await makeHostFixture(dir, 'const next = 1;');
+    const other = join(dir, 'other');
+    await mkdir(other, { recursive: true });
+
+    const thrown = (await workspaceOf(fixture.host)
+      .open({ traceId: TRACE_ID, path: other, rebindProjectId: 'f'.repeat(32) }, SIGNAL)
+      .then(
+        () => null,
+        (error: unknown) => error,
+      )) as { code?: string; details?: { reason?: string } } | null;
+    expect(thrown?.code).toBe('ASTER-FS-INVALID-ARGS');
+    expect(thrown?.details?.reason).toBe('rebind_project_unknown');
+  });
+});
+
+describe('P8 补：project.list 与会话归属同一真实路径 ID', () => {
+  it('经符号链接打开的项目，列表 ID 仍等于 workspace.open 的 workspaceId', async () => {
+    const dir = tempRoot('aster-p8-symlink-');
+    const fixture = await makeHostFixture(dir, 'const next = 1;');
+    const link = join(dir, 'link-project');
+    await symlink(fixture.projectDir, link, 'dir');
+
+    const opened = (await workspaceOf(fixture.host).open(
+      { traceId: TRACE_ID, path: link },
+      SIGNAL,
+    )) as { workspaceId: string };
+    const listed = (await listProjectsOf(fixture.host)({ traceId: TRACE_ID }, SIGNAL)) as {
+      projects: { id: string; path: string }[];
+    };
+    // 列表按 realpath 归一，避免符号链接路径算出另一个 ID 导致会话挂不回项目
+    expect(listed.projects.find((item) => item.path === link)?.id).toBe(opened.workspaceId);
+  });
+});
+
+describe('P8 补：重启后写入前的信任确认', () => {
+  it('重开为 restricted 时写操作可见失败且磁盘不变；显式 setTrust 后才落盘', async () => {
+    const dir = tempRoot('aster-p8-trust-gate-');
+    const fixture = await makeHostFixture(dir, 'const next = 1;');
+    const sessionId = await completeOneTurn(fixture);
+    const filePath = join(fixture.projectDir, 'a.txt');
+    const before = await readFile(filePath, 'utf8');
+
+    const restarted = createHostAdapters({
+      recentStorePath: fixture.recentPath,
+      agentStateRoot: fixture.stateRoot,
+      checkpointRoot: fixture.checkpointRoot,
+      proposePatch: async () => ({ content: 'const next = 1;\n' }),
+    });
+    await restarted.turns.send(
+      { traceId: TRACE_ID, sessionId, content: '更新 a.txt' },
+      SIGNAL,
+    );
+    const blocked = (await restarted.turns.runStep(
+      { traceId: TRACE_ID, taskId: sessionId, stepId: 'step_01' },
+      SIGNAL,
+    )) as { kind: string; error?: { code?: string } };
+    expect(blocked.kind).toBe('failed');
+    expect(blocked.error?.code).toBe('ASTER-WORKSPACE-UNTRUSTED');
+    expect(await readFile(filePath, 'utf8')).toBe(before);
+
+    // 等价于界面点“信任”后调用 workspace.setTrust：显式确认后才允许写入
+    await workspaceOf(restarted).setTrust(
+      {
+        traceId: TRACE_ID,
+        workspaceId: fixture.projectId,
+        trust: 'trusted',
+      },
+      SIGNAL,
+    );
+    // 复位基线，否则确定性提案与磁盘相同会得到“无变更”
+    await writeFile(filePath, "const hello = 'hello';\n", 'utf8');
+    await restarted.turns.send(
+      { traceId: TRACE_ID, sessionId, content: '更新 a.txt' },
+      SIGNAL,
+    );
+    const outcome = (await restarted.turns.runStep(
+      { traceId: TRACE_ID, taskId: sessionId, stepId: 'step_01' },
+      SIGNAL,
+    )) as { kind: string; diff?: { diffId: string; checkpointId: string } };
+    expect(outcome.kind).toBe('diff');
+    const diff = outcome.diff;
+    if (diff === undefined) throw new Error('diff 缺失');
+    await restarted.turns.applyDiff(
+      {
+        traceId: TRACE_ID,
+        taskId: sessionId,
+        diffId: diff.diffId,
+        checkpointId: diff.checkpointId,
+      },
+      SIGNAL,
+    );
+    expect(await readFile(filePath, 'utf8')).toBe('const next = 1;\n');
   });
 });
 

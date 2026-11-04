@@ -481,12 +481,10 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
       return { ...state, projectFilter: action.value };
     case 'projects.collapse':
       return { ...state, projectsCollapsed: action.collapsed };
-    case 'sessions.loaded': {
-      const others = state.sessions.filter(
-        (session) => session.projectId !== (action.sessions[0]?.projectId ?? state.activeProjectId),
-      );
-      return { ...state, sessions: [...action.sessions, ...others] };
-    }
+    case 'sessions.loaded':
+      // 宿主 session.list 一次回传全部会话：以回传为准整体替换，
+      // 否则“保留其他项目会话”会与同一份回传重叠，导致列表出现重复行
+      return { ...state, sessions: action.sessions };
     case 'session.created':
       return { ...state, sessions: [action.session, ...state.sessions] };
     case 'task.created': {
