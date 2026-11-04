@@ -185,33 +185,31 @@ beforeEach(async () => {
 });
 
 describe('T2：runStep 停点事件端到端', () => {
-  it('done 停点：step.completed 投影为 step.finished，seq 严格 +1，turn.done 唯一收尾', async () => {
+  it('非 gate 步骤没有 artifact/回执 → step.finished 失败、任务 failed、turn.done 收尾', async () => {
     const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
-    await seedPlan(created.sessionId, [
-      { stepId: 's1', gate: 'none', target: '' },
-      { stepId: 's2', gate: 'none', target: '' },
-    ]);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'none', target: '' }]);
 
     const before = recorder.events.length;
-    await runStep({ traceId: TRACE_ID, taskId: created.sessionId, stepId: 's1' });
-    await flush();
-    await runStep({ traceId: TRACE_ID, taskId: created.sessionId, stepId: 's2' });
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string; error: { code: string } };
     await flush();
 
+    expect(outcome.kind).toBe('failed');
+    expect(outcome.error.code).toBe('ASTER-NOT-EXECUTED');
     const slice = recorder.events.slice(before);
     expect(slice.map((event) => event.type)).toEqual([
       'step.started',
       'step.finished',
-      'step.started',
-      'step.finished',
-      'task.settled',
       'turn.done',
     ]);
-    expect(slice.map((event) => event.seq)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(slice.filter((event) => event.type === 'turn.done')).toHaveLength(1);
+    expect(slice.at(-1)?.payload['finishReason']).toBe('failed');
 
     const view = await load({ traceId: TRACE_ID, taskId: created.sessionId });
-    expect((view as { runtimeStatus: string }).runtimeStatus).toBe('completed');
+    expect((view as { runtimeStatus: string }).runtimeStatus).toBe('failed');
+    expect((view as { lastErrorCode?: string }).lastErrorCode).toBe('ASTER-NOT-EXECUTED');
   });
 
   it('approval 停点：tool.approval_required 投影为 approval.requested，并可被 decide 结算', async () => {

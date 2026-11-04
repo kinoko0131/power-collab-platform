@@ -445,15 +445,19 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     return { kind: 'done', summary };
   }
 
-  /** 停点 failed：记录失败步骤并发射 step.failed，不伪造完成 */
+  /**
+   * 停点 failed：记录失败步骤并发射 step.failed，不伪造完成。
+   * terminal=true 用于“没有可核验产出”的确定性失败：任务与回合都落 failed，避免留在 executing。
+   */
   async function failStep(
     record: TaskRecord,
     step: PlanStep,
     traceId: string,
     error: { code: string; message: string; recoverAction: string },
     at: number,
+    terminal = false,
   ): Promise<StepOutcome> {
-    const view: TaskView = {
+    const failedView: TaskView = {
       ...record.view,
       updatedAt: at,
       plan:
@@ -470,8 +474,12 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         { id: `act_${createId()}`, kind: 'step', text: step.title, at, status: 'failed' },
       ],
     };
+    const view: TaskView = terminal
+      ? { ...failedView, runtimeStatus: 'failed', lastErrorCode: error.code }
+      : failedView;
     await persist({ ...record, view });
     emit(STEP_FAILED, record, traceId, { stepId: step.stepId, status: 'failed', error });
+    if (terminal) emit(TURN_ENDED, record, traceId, { finishReason: 'failed' });
     return { kind: 'failed', error };
   }
 
@@ -1047,7 +1055,20 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       if (step.gate === 'diff') {
         return proposeDiff(record, step, input.traceId, at);
       }
-      return completeStep(record, step, input.traceId, at);
+      // 非 gate 步骤当前没有任何执行器，也就没有 artifact/命令回执；
+      // 判据只写在这里：无证据不得 completed，必须落 failed 并终止回合。
+      return failStep(
+        record,
+        step,
+        input.traceId,
+        {
+          code: 'ASTER-NOT-EXECUTED',
+          message: '步骤没有任何可核验的产物（artifact/diff/回执）',
+          recoverAction: 'retry_step',
+        },
+        at,
+        true,
+      );
     },
 
     async applyDiff(input, signal) {
