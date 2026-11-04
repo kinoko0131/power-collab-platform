@@ -525,8 +525,49 @@ async function seedCatalog(db: Queryable): Promise<void> {
   }
 }
 
+/** 更新通道：先只建空通道，版本由后台发布流程写入（不预置发布记录，避免伪造签名） */
+async function seedUpdateChannels(db: Queryable): Promise<void> {
+  const channels: readonly (readonly SqlParam[])[] = [
+    [
+      'chan-mac-arm64-stable',
+      'darwin',
+      'arm64',
+      'stable',
+      null,
+      100,
+      0,
+      1,
+      iso(-30 * MIN),
+    ],
+    [
+      'chan-mac-arm64-beta',
+      'darwin',
+      'arm64',
+      'beta',
+      null,
+      20,
+      0,
+      1,
+      iso(-30 * MIN),
+    ],
+  ];
+  for (const row of channels) {
+    await execute(
+      db,
+      `INSERT INTO update_channel
+         (channel_id, platform, arch, name, current_version, rollout_percent,
+          required, enabled, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      row,
+    );
+  }
+}
+
 export async function seedAll(db: Queryable): Promise<void> {
+  // 先删子表再删父表：update_release 引用 update_channel
   for (const table of [
+    'update_release',
+    'update_channel',
     'entitlement_grant',
     'entitlement_request',
     'license',
@@ -547,6 +588,7 @@ export async function seedAll(db: Queryable): Promise<void> {
   await seedLicenses(db);
   await seedEntitlements(db);
   await seedCatalog(db);
+  await seedUpdateChannels(db);
 }
 
 /** 独立运行：建池 → 迁移 → 单事务重建种子；任何一步失败都 exit≠0 */
@@ -562,6 +604,8 @@ async function runSeedCli(pool: Pool): Promise<void> {
     'entitlement_request',
     'package',
     'template',
+    'update_channel',
+    'update_release',
   ];
   const counts: string[] = [];
   for (const table of tables) {

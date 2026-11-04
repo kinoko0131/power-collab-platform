@@ -106,8 +106,8 @@ afterAll(async () => {
 });
 
 describe('契约对齐', () => {
-  it('13 条契约端点在服务端全部实现，method/path 逐字一致', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(13);
+  it('20 条契约端点在服务端全部实现，method/path 逐字一致', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(20);
     // 端点名逐条核对：新增市场审计写入端点必须真实存在，避免以后只改数字
     expect(
       ADMIN_ENDPOINTS.some(
@@ -378,6 +378,158 @@ describe('成功路径与数据可见性', () => {
     expect(user['userId']).toBe('u-aud-denied');
     const licenses = result.json?.['licenses'] as Array<Record<string, unknown>>;
     expect(licenses.some((item) => item['effect'] === 'deny')).toBe(true);
+  });
+});
+
+describe('更新通道：发布 → 客户端清单 → 下架', () => {
+  const publishBody = {
+    channelId: 'chan-mac-arm64-stable',
+    version: '1.4.0',
+    build: 140,
+    sequence: 1,
+    artifactUrl: 'https://download.example.com/Aster-1.4.0-arm64.zip',
+    sha256: 'b'.repeat(64),
+    sizeBytes: 2048,
+    keyId: 'key-2026',
+    signature: Buffer.from('integration-signature-payload').toString('base64'),
+    notes: 'P6 联调版本',
+    minimumVersion: '1.2.0',
+  };
+
+  it('SUPER 发布后通道当前版本更新，客户端清单匿名可取且带签名', async () => {
+    const cookie = await cookieFor('u-super');
+    const before = await call('/admin/updates/channels', { cookie });
+    expect(before.status).toBe(200);
+    expect((before.json as unknown as unknown[]).length).toBe(2);
+
+    const published = await call('/admin/updates/releases', {
+      cookie,
+      method: 'POST',
+      body: publishBody,
+    });
+    expect(published.status).toBe(201);
+    expect(published.json?.['sequence']).toBe(1);
+    expect(published.json?.['yankedAt']).toBeNull();
+
+    const channels = await call('/admin/updates/channels', { cookie });
+    const stable = (channels.json as unknown as Array<Record<string, unknown>>).find(
+      (channel) => channel['channelId'] === 'chan-mac-arm64-stable',
+    );
+    expect(stable?.['currentVersion']).toBe('1.4.0');
+
+    const manifest = await call('/updates/darwin/arm64/stable/manifest.json');
+    expect(manifest.status).toBe(200);
+    expect(manifest.json?.['version']).toBe('1.4.0');
+    expect(manifest.json?.['sha256']).toBe(publishBody.sha256);
+    expect(manifest.json?.['signature']).toBe(publishBody.signature);
+    expect(manifest.json?.['minimumVersion']).toBe('1.2.0');
+    expect(manifest.json?.['artifactName']).toBe('Aster-1.4.0-arm64.zip');
+
+    const rows = await allAuditRows(running.pool);
+    const publishAudit = rows.find((row) => row.action === 'update.release.publish');
+    expect(publishAudit?.targetId).toBe(published.json?.['releaseId']);
+    expect(publishAudit?.detail).toContain(publishBody.sha256);
+  });
+
+  it('创建通道并修改灰度/强制后落库，写操作分别留审计', async () => {
+    const cookie = await cookieFor('u-super');
+    const created = await call('/admin/updates/channels', {
+      cookie,
+      method: 'POST',
+      body: { platform: 'win32', arch: 'x64', name: 'beta', rolloutPercent: 10 },
+    });
+    expect(created.status).toBe(201);
+    const channelId = created.json?.['channelId'] as string;
+    expect(created.json?.['enabled']).toBe(true);
+
+    const updated = await call(`/admin/updates/channels/${channelId}`, {
+      cookie,
+      method: 'POST',
+      body: { rolloutPercent: 35, required: true, enabled: false },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.json?.['rolloutPercent']).toBe(35);
+    expect(updated.json?.['required']).toBe(true);
+    expect(updated.json?.['enabled']).toBe(false);
+
+    // 停用通道的客户端清单必须是 204（不是错误）
+    const manifest = await call('/updates/win32/x64/beta/manifest.json');
+    expect(manifest.status).toBe(204);
+
+    const rows = await allAuditRows(running.pool);
+    expect(rows.some((row) => row.action === 'update.channel.create')).toBe(true);
+    expect(
+      rows.some(
+        (row) =>
+          row.action === 'update.channel.update' &&
+          row.targetId === channelId &&
+          row.detail?.includes('"rolloutPercent":35') === true,
+      ),
+    ).toBe(true);
+  });
+
+  it('同通道重复 sequence 被拒绝，且不产生第二条发布记录', async () => {
+    const cookie = await cookieFor('u-super');
+    const duplicate = await call('/admin/updates/releases', {
+      cookie,
+      method: 'POST',
+      body: { ...publishBody, version: '1.4.1', build: 141 },
+    });
+    expect(duplicate.status).toBe(400);
+    const history = await call('/admin/updates/releases?channelId=chan-mac-arm64-stable', {
+      cookie,
+    });
+    expect((history.json as unknown as unknown[]).length).toBe(1);
+  });
+
+  it('ADM-AUD 只读：发布被 403 且审计留 deny', async () => {
+    const cookie = await cookieFor('u-aud');
+    const denied = await call('/admin/updates/releases', {
+      cookie,
+      method: 'POST',
+      body: { ...publishBody, sequence: 2 },
+    });
+    expect(denied.status).toBe(403);
+    const rows = await allAuditRows(running.pool);
+    expect(
+      rows.some(
+        (row) =>
+          row.action === 'authz.reject' &&
+          row.result === 'deny' &&
+          row.targetId.includes('/admin/updates/releases'),
+      ),
+    ).toBe(true);
+  });
+
+  it('下架后 currentVersion 回退为空，客户端清单变 204', async () => {
+    const cookie = await cookieFor('u-super');
+    const history = await call('/admin/updates/releases?channelId=chan-mac-arm64-stable', {
+      cookie,
+    });
+    const releaseId = (history.json as unknown as Array<Record<string, unknown>>)[0]?.[
+      'releaseId'
+    ] as string;
+    const yanked = await call(`/admin/updates/releases/${releaseId}/yank`, {
+      cookie,
+      method: 'POST',
+      body: { reason: '联调下架：验证客户端回到无更新' },
+    });
+    expect(yanked.status).toBe(200);
+    expect(yanked.json?.['yankedAt']).not.toBeNull();
+
+    const channels = await call('/admin/updates/channels', { cookie });
+    const stable = (channels.json as unknown as Array<Record<string, unknown>>).find(
+      (channel) => channel['channelId'] === 'chan-mac-arm64-stable',
+    );
+    expect(stable?.['currentVersion']).toBeNull();
+
+    const manifest = await call('/updates/darwin/arm64/stable/manifest.json');
+    expect(manifest.status).toBe(204);
+    expect(manifest.text).toBe('');
+
+    const rows = await allAuditRows(running.pool);
+    const yankAudit = rows.find((row) => row.action === 'update.release.yank');
+    expect(yankAudit?.detail).toContain('联调下架');
   });
 });
 
