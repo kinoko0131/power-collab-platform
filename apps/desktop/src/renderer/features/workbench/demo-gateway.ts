@@ -415,6 +415,10 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
       void path;
       return { ok: true, value: 'grid-console' };
     },
+    async setWorkspaceTrust() {
+      // 演示适配器无真实文件系统，信任不产生副作用
+      return { ok: true, value: null };
+    },
     async listModels() {
       return { ok: true, value: MODELS };
     },

@@ -28,6 +28,8 @@ export interface UpdateOverlay {
   readonly marker: HTMLElement;
   /** preload 是否暴露 update 通道；缺失时设置页不展示「检查更新」 */
   readonly available: boolean;
+  /** 宿主未配置更新源：设置页显示禁用而不是“检查失败”，且不轮询 */
+  readonly isDisabled: boolean;
   start(): void;
   stop(): void;
   setRunning(running: boolean): void;
@@ -192,6 +194,9 @@ export function createUpdateOverlay(options: UpdateOverlayOptions): UpdateOverla
     element: nodes.element,
     marker,
     available: options.bridge !== null,
+    get isDisabled(): boolean {
+      return controller.isDisabled;
+    },
     start(): void {
       controller.start();
       if (!escaping) {

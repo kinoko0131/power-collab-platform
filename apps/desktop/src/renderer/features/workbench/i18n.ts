@@ -420,6 +420,13 @@ const MESSAGES = {
   'update.settings.failed': '检查失败：{message}',
   'update.settings.managed': '设备由企业策略管理',
   'update.settings.retry': '请稍后重试',
+  // 未配置更新源：明确禁用而不是当成检查失败
+  'update.settings.disabled': '更新源未配置',
+
+  /* 工作区信任确认：只表达“是否允许写入”，不解释策略 */
+  'trust.title': '允许 Agent 在此目录写入？',
+  'trust.confirm': '信任此目录并允许 Agent 写入',
+  'trust.browse': '仅浏览',
   'update.preview.title': '更新就绪浮层 · 六态预览',
   'update.preview.note': '仅用于视觉核对，数据为固定夹具，不代表真实更新状态',
 } as const;

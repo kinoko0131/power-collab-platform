@@ -30,6 +30,7 @@ import {
   saveSettings,
 } from './settings-client.js';
 import { applyPreferences, createAppShell, loadPreferences } from './views/app-shell.js';
+import { createTrustDialog } from './views/trust-dialog.js';
 import {
   DEFAULT_SETTINGS_FORM,
   type ProbeResult,
@@ -117,7 +118,14 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
   // 更新能力独立于工作区网关：只接 preload 的 update 通道，缺失时静默
   const updates = createUpdateOverlay({ bridge: readUpdateBridge() });
 
-  const controller = new WorkbenchController(gateway, { autoTick: true });
+  // 工作区信任确认独立于外壳：每次打开目录/最近项目弹一次，选择结果只作用于本次会话
+  const trustDialog = createTrustDialog();
+  const controller = new WorkbenchController(gateway, {
+    autoTick: true,
+    // settings.get（app-preferences.json 的 modelId）作为已选端点回填，不用列表首项
+    preferredModelId: form.endpointId,
+    askTrust: trustDialog.ask,
+  });
   controller.setPreferences(preferences);
   // 侧栏姓名、账号页与模型页许可判定共用同一个 account.get 结果：成功结果缓存，失败不缓存以便重试
   let accountCache: GatewayResult<AccountView> | null = null;
@@ -179,12 +187,13 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
     },
     ...(updates.available
       ? {
-          onCheckUpdate: async () => updateCheckMessage(await updates.checkManually()),
+          onCheckUpdate: async () =>
+            updateCheckMessage(await updates.checkManually(), updates.isDisabled),
         }
       : {}),
   });
 
-  root.append(shell.element, updates.element, updates.marker);
+  root.append(shell.element, updates.element, updates.marker, trustDialog.element);
   controller.subscribe((state) => {
     shell.update(state);
     updates.setRunning(isRunning(state));

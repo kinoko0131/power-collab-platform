@@ -101,7 +101,8 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onFilter: (value) => controller.filterProjects(value),
     onRefresh: () => void controller.refreshProjects(),
     onCollapse: (collapsed) => controller.setProjectsCollapsed(collapsed),
-    onSelectProject: (projectId) => void controller.selectProject(projectId),
+    // 用户点击最近项目时同样走目录信任确认；启动时的自动选中不弹窗
+    onSelectProject: (projectId) => void controller.selectProject(projectId, true),
     onToggleProject: (projectId) => void controller.toggleProject(projectId),
     onSelectSession: (taskId) => void controller.selectSession(taskId),
     onPalette: openPalette,
