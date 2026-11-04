@@ -6,7 +6,7 @@
  *
  * 作者：Sam（@sam）
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export interface MockProfile {
@@ -47,8 +47,6 @@ function requireNumber(source: Record<string, unknown>, key: string): number {
 }
 
 function readJson(path: string): Record<string, unknown> {
-  if (!existsSync(path))
-    throw new DepError('ASTER-DEP-PROFILE-NOT-FOUND', `profile 文件不存在：${path}`);
   try {
     const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -57,7 +55,8 @@ function readJson(path: string): Record<string, unknown> {
     return parsed as Record<string, unknown>;
   } catch (error) {
     if (error instanceof DepError) throw error;
-    throw new DepError('ASTER-DEP-PROFILE-NOT-FOUND', `profile 文件解析失败：${path}`);
+    const reason = (error as NodeJS.ErrnoException).code === 'ENOENT' ? '文件不存在' : '解析失败';
+    throw new DepError('ASTER-DEP-PROFILE-NOT-FOUND', `profile ${reason}：${path}`);
   }
 }
 
