@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "quarter": "2026Q4",
+  "note": "验收欠账台账（spec/51 §6.1 裁决 A）。entries 只能由验收方（非实现方）登记：registeredBy 不得以 impl- 开头，registeredByTicket 必须指向 docs/acceptance/tickets/<id>.yaml 且票据 approver == registeredBy（Z-1）；caseSha256/assertionLines 由 acceptance-debt.mjs 现场计算，此处只作比对目标（Z-3）；reviewRunId 必须是当轮 test:acceptance 运行指纹（Z-4）；baseline: true 仅允许出现在首次接入的那一次提交（Z-5）。本文件由实现方以空台账落库：当前所有红均为未登记，门禁如实 FAIL，等待验收方逐条签票登记。",
+  "entries": []
+}
