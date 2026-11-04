@@ -92,12 +92,10 @@ describe('market 响应结构违约', () => {
       catalogSourceDir: '/tmp/not-used',
     });
 
-    const error = await market
-      .list({ traceId: TRACE_ID }, new AbortController().signal)
-      .then(
-        () => null,
-        (cause: unknown) => cause,
-      );
+    const error = await market.list({ traceId: TRACE_ID }, new AbortController().signal).then(
+      () => null,
+      (cause: unknown) => cause,
+    );
     if (!isAppError(error)) {
       throw error;
     }
