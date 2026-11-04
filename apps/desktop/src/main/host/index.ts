@@ -300,7 +300,16 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     chat: async (request, signal) =>
       modelHost.chat(
         await expandFileRefs(request, {
-          resolveWorkspace: workspaceForSession,
+          // 适配层：@引用只认"已解析的根"；unresolved 返回 null，绝不回落活动根（fail-closed）
+          resolveWorkspace: async (sessionId) => {
+            const resolution = await workspaceForSession(sessionId);
+            if (resolution.kind === 'resolved') return { root: resolution.workspace.root };
+            if (resolution.kind === 'unattributed') {
+              const active = workspaceHost.activeWorkspace();
+              return active === null ? null : { root: active.root };
+            }
+            return null;
+          },
           activeWorkspace: () => workspaceHost.activeWorkspace(),
         }),
         signal,
