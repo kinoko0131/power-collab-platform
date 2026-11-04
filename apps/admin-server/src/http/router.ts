@@ -8,6 +8,7 @@ import { ADMIN_ENDPOINTS } from '@aster/contracts';
 import { auditRoutes } from './routes/audit-routes.js';
 import { authRoutes } from './routes/auth-routes.js';
 import { directoryRoutes } from './routes/directory-routes.js';
+import { directoryWriteRoutes } from './routes/directory-write-routes.js';
 import { entitlementRoutes } from './routes/entitlement-routes.js';
 import { marketAuditRoutes } from './routes/market-audit-routes.js';
 import { sessionRoutes } from './routes/session-routes.js';
@@ -24,6 +25,7 @@ export function buildRoutes(): RouteDef[] {
     ...auditRoutes,
     ...marketAuditRoutes,
     ...directoryRoutes,
+    ...directoryWriteRoutes,
     ...authRoutes,
     ...updateRoutes,
   ];
