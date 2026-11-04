@@ -240,8 +240,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
   const bind = bindHostChannel;
 
   const handleProjectList: IpcChannelHandler = async (rawRequest, context) => {
-    const request = projectList.request.parse(rawRequest);
-    return bindHostChannel(projectList, host, (h) => h.project?.list)(request, context);
+    return bindHostChannel(projectList, host, (h) => h.project?.list)(rawRequest, context);
   };
 
   const handlePickFolder: IpcChannelHandler = async (rawRequest) => {
