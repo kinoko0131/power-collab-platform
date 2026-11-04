@@ -7,6 +7,8 @@
 
 /** 路径参数占位符写法与契约一致：`{requestId}` */
 export const DECISION_PATH_TEMPLATE = '/admin/entitlements/{requestId}/decision';
+export const UPDATE_CHANNEL_PATH_TEMPLATE = '/admin/updates/channels/{channelId}';
+export const YANK_RELEASE_PATH_TEMPLATE = '/admin/updates/releases/{releaseId}/yank';
 
 export const ADMIN_PATHS = {
   session: '/me',
@@ -20,9 +22,19 @@ export const ADMIN_PATHS = {
   members: '/admin/members',
   packages: '/market/packages',
   templates: '/templates',
+  updateChannels: '/admin/updates/channels',
+  updateReleases: '/admin/updates/releases',
 } as const;
 
 /** 把路径参数编码后填入契约模板；requestId 可能含 `/`，必须 encodeURIComponent */
 export function decisionPath(requestId: string): string {
   return DECISION_PATH_TEMPLATE.replace('{requestId}', encodeURIComponent(requestId));
+}
+
+export function updateChannelPath(channelId: string): string {
+  return UPDATE_CHANNEL_PATH_TEMPLATE.replace('{channelId}', encodeURIComponent(channelId));
+}
+
+export function yankReleasePath(releaseId: string): string {
+  return YANK_RELEASE_PATH_TEMPLATE.replace('{releaseId}', encodeURIComponent(releaseId));
 }

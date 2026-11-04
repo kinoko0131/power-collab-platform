@@ -24,6 +24,11 @@ import type {
   PackageSummary,
   Session,
   TemplateItem,
+  UpdateChannel,
+  UpdateChannelCreateInput,
+  UpdateChannelPatch,
+  UpdateRelease,
+  UpdateReleasePublishInput,
 } from '../types';
 import { DependencyRegistry } from '../registry';
 import { MockDingTalkDirectory } from './dingtalk';
@@ -100,6 +105,31 @@ export class MockAdminApi implements AdminApi {
   private auditAscending: AuditEvent[] = [];
   private auditReady: Promise<void> | null = null;
   private grants: EntitlementGrant[] = [];
+  private updateChannels: UpdateChannel[] = [
+    {
+      channelId: 'chan-mac-arm64-stable',
+      platform: 'darwin',
+      arch: 'arm64',
+      name: 'stable',
+      currentVersion: null,
+      rolloutPercent: 100,
+      required: false,
+      enabled: true,
+      updatedAt: nowIso(),
+    },
+    {
+      channelId: 'chan-mac-arm64-beta',
+      platform: 'darwin',
+      arch: 'arm64',
+      name: 'beta',
+      currentVersion: null,
+      rolloutPercent: 20,
+      required: false,
+      enabled: true,
+      updatedAt: nowIso(),
+    },
+  ];
+  private updateReleases: UpdateRelease[] = [];
   private readonly failedOnce = new Set<string>();
   private traceSequence = 1;
   private sequence = 1;
@@ -396,6 +426,114 @@ export class MockAdminApi implements AdminApi {
     });
 
     return { filename, csv, rowCount: page.items.length, traceId };
+  }
+
+  public async listUpdateChannels(): Promise<UpdateChannel[]> {
+    return clone(this.updateChannels);
+  }
+
+  public async createUpdateChannel(input: UpdateChannelCreateInput): Promise<UpdateChannel> {
+    if (
+      this.updateChannels.some(
+        (channel) =>
+          channel.platform === input.platform &&
+          channel.arch === input.arch &&
+          channel.name === input.name,
+      )
+    ) {
+      throw new MockApiError(
+        'INVALID_REQUEST',
+        '同平台/架构/通道名已存在',
+        400,
+        this.nextTraceId(),
+      );
+    }
+    const channel: UpdateChannel = {
+      channelId: `chan-mock-${this.sequence++}`,
+      platform: input.platform,
+      arch: input.arch,
+      name: input.name,
+      currentVersion: null,
+      rolloutPercent: input.rolloutPercent ?? 100,
+      required: input.required ?? false,
+      enabled: input.enabled ?? true,
+      updatedAt: nowIso(),
+    };
+    this.updateChannels.push(channel);
+    return clone(channel);
+  }
+
+  public async updateUpdateChannel(
+    channelId: string,
+    patch: UpdateChannelPatch,
+  ): Promise<UpdateChannel> {
+    const channel = this.updateChannels.find((candidate) => candidate.channelId === channelId);
+    if (!channel) throw new MockApiError('NOT_FOUND', '更新通道不存在', 404, this.nextTraceId());
+    Object.assign(channel, patch, { updatedAt: nowIso() });
+    return clone(channel);
+  }
+
+  public async listUpdateReleases(channelId?: string): Promise<UpdateRelease[]> {
+    const items = channelId
+      ? this.updateReleases.filter((release) => release.channelId === channelId)
+      : this.updateReleases;
+    return clone([...items].sort((a, b) => b.sequence - a.sequence));
+  }
+
+  public async publishUpdateRelease(input: UpdateReleasePublishInput): Promise<UpdateRelease> {
+    const channel = this.updateChannels.find(
+      (candidate) => candidate.channelId === input.channelId,
+    );
+    if (!channel) throw new MockApiError('NOT_FOUND', '更新通道不存在', 404, this.nextTraceId());
+    if (
+      this.updateReleases.some(
+        (release) => release.channelId === input.channelId && release.sequence === input.sequence,
+      )
+    ) {
+      throw new MockApiError('INVALID_REQUEST', '该通道的发布序号已存在', 400, this.nextTraceId());
+    }
+    const release: UpdateRelease = {
+      releaseId: `rel-mock-${this.sequence++}`,
+      channelId: channel.channelId,
+      platform: channel.platform,
+      arch: channel.arch,
+      channel: channel.name,
+      version: input.version,
+      build: input.build,
+      sequence: input.sequence,
+      artifactUrl: input.artifactUrl,
+      sha256: input.sha256,
+      sizeBytes: input.sizeBytes,
+      keyId: input.keyId,
+      signature: input.signature,
+      notes: input.notes ?? '',
+      minimumVersion: input.minimumVersion,
+      publishedBy: CURRENT_USER.userId,
+      publishedByName: CURRENT_USER.name,
+      publishedAt: nowIso(),
+      yankedAt: null,
+    };
+    this.updateReleases.push(release);
+    channel.currentVersion = release.version;
+    channel.updatedAt = release.publishedAt;
+    return clone(release);
+  }
+
+  public async yankUpdateRelease(releaseId: string): Promise<UpdateRelease> {
+    const release = this.updateReleases.find((candidate) => candidate.releaseId === releaseId);
+    if (!release) throw new MockApiError('NOT_FOUND', '发布记录不存在', 404, this.nextTraceId());
+    release.yankedAt ??= nowIso();
+    const channel = this.updateChannels.find(
+      (candidate) => candidate.channelId === release.channelId,
+    );
+    if (channel) {
+      const latest = this.updateReleases
+        .filter((candidate) => candidate.channelId === release.channelId && !candidate.yankedAt)
+        .sort((a, b) => b.sequence - a.sequence)[0];
+      channel.currentVersion = latest?.version ?? null;
+      channel.updatedAt = release.yankedAt;
+    }
+    return clone(release);
   }
 
   /** 首次使用时按正序构建初始链；后续追加事件沿用链头 */

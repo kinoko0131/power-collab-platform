@@ -19,6 +19,7 @@ import { PermissionMatrixPage } from './pages/PermissionMatrixPage';
 import { PackageMarketPage } from './pages/PackageMarketPage';
 import { TemplatesPage } from './pages/TemplatesPage';
 import { AuditPage } from './pages/AuditPage';
+import { UpdatesPage } from './pages/UpdatesPage';
 import { LoginPage } from './pages/LoginPage';
 import { getRole } from './domain/permissions';
 
@@ -31,6 +32,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/skills': 'Skills 市场',
   '/templates': '国企办公模板库',
   '/audit': '审计日志',
+  '/updates': '更新通道',
 };
 
 interface NavItem {
@@ -94,8 +96,11 @@ function ShellContent({
       ],
     },
     {
-      label: '合规',
-      items: [{ href: '#/audit', label: '审计日志', icon: 'audit' }],
+      label: '发布与合规',
+      items: [
+        { href: '#/updates', label: '更新通道', icon: 'download' },
+        { href: '#/audit', label: '审计日志', icon: 'audit' },
+      ],
     },
   ];
 
@@ -117,6 +122,8 @@ function ShellContent({
         return <TemplatesPage />;
       case '/audit':
         return <AuditPage />;
+      case '/updates':
+        return <UpdatesPage />;
       default:
         return (
           <StateBlock

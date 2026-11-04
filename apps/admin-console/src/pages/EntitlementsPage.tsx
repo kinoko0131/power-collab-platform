@@ -23,9 +23,6 @@ import { formatDateTime } from '../lib/format';
 import { runOptimistic } from '../lib/optimistic';
 import { checkPermission } from '../domain/permissions';
 
-/** 演示用固定时刻，保证 SLA 文案与截图可复核；真实环境由服务端返回时钟。 */
-const DEMO_NOW = '2026-11-03T09:56:00+08:00';
-
 const STATUS_META: Record<
   EntitlementRequestStatus,
   { text: string; tone: 'review' | 'success' | 'error' | 'neutral' }
@@ -38,7 +35,7 @@ const STATUS_META: Record<
 
 function slaText(request: EntitlementRequest): { text: string; overdue: boolean } {
   const due = new Date(request.slaDueAt).getTime();
-  const now = new Date(DEMO_NOW).getTime();
+  const now = Date.now();
   const diffMinutes = Math.round((now - due) / 60000);
   if (diffMinutes > 0) return { text: `已超时 ${diffMinutes} 分钟`, overdue: true };
   return { text: `剩余 ${Math.abs(diffMinutes)} 分钟`, overdue: false };

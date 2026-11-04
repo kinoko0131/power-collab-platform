@@ -24,8 +24,13 @@ import type {
   PackageSummary,
   Session,
   TemplateItem,
+  UpdateChannel,
+  UpdateChannelCreateInput,
+  UpdateChannelPatch,
+  UpdateRelease,
+  UpdateReleasePublishInput,
 } from '../types';
-import { ADMIN_PATHS, decisionPath } from './endpoints';
+import { ADMIN_PATHS, decisionPath, updateChannelPath, yankReleasePath } from './endpoints';
 
 export class HttpApiError extends Error implements ApiErrorShape {
   public readonly code: string;
@@ -183,5 +188,43 @@ export class HttpAdminApi implements AdminApi {
         limit: input.query.limit,
       })}`,
     );
+  }
+
+  public listUpdateChannels(): Promise<UpdateChannel[]> {
+    return this.request<UpdateChannel[]>(ADMIN_PATHS.updateChannels);
+  }
+
+  public createUpdateChannel(input: UpdateChannelCreateInput): Promise<UpdateChannel> {
+    return this.request<UpdateChannel>(ADMIN_PATHS.updateChannels, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  public updateUpdateChannel(channelId: string, patch: UpdateChannelPatch): Promise<UpdateChannel> {
+    return this.request<UpdateChannel>(updateChannelPath(channelId), {
+      method: 'POST',
+      body: JSON.stringify(patch),
+    });
+  }
+
+  public listUpdateReleases(channelId?: string): Promise<UpdateRelease[]> {
+    return this.request<UpdateRelease[]>(
+      `${ADMIN_PATHS.updateReleases}${buildQuery({ channelId })}`,
+    );
+  }
+
+  public publishUpdateRelease(input: UpdateReleasePublishInput): Promise<UpdateRelease> {
+    return this.request<UpdateRelease>(ADMIN_PATHS.updateReleases, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  public yankUpdateRelease(releaseId: string, reason: string): Promise<UpdateRelease> {
+    return this.request<UpdateRelease>(yankReleasePath(releaseId), {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
   }
 }

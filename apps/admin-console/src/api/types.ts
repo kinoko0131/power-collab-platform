@@ -376,6 +376,72 @@ export interface AuditExportResult {
   traceId: string;
 }
 
+export type UpdateChannelName = 'stable' | 'beta' | 'hotfix';
+
+export interface UpdateChannel {
+  channelId: string;
+  platform: 'darwin' | 'win32' | 'linux';
+  arch: 'arm64' | 'x64';
+  name: UpdateChannelName;
+  currentVersion: string | null;
+  rolloutPercent: number;
+  required: boolean;
+  enabled: boolean;
+  updatedAt: string;
+}
+
+export interface UpdateRelease {
+  releaseId: string;
+  channelId: string;
+  platform: UpdateChannel['platform'];
+  arch: UpdateChannel['arch'];
+  channel: UpdateChannelName;
+  version: string;
+  build: number;
+  sequence: number;
+  artifactUrl: string;
+  sha256: string;
+  sizeBytes: number;
+  keyId: string;
+  signature: string;
+  notes: string;
+  minimumVersion: string;
+  publishedBy: string;
+  publishedByName: string;
+  publishedAt: string;
+  yankedAt: string | null;
+}
+
+export interface UpdateChannelCreateInput {
+  platform: UpdateChannel['platform'];
+  arch: UpdateChannel['arch'];
+  name: UpdateChannelName;
+  rolloutPercent?: number;
+  required?: boolean;
+  enabled?: boolean;
+}
+
+export interface UpdateChannelPatch {
+  rolloutPercent?: number;
+  required?: boolean;
+  enabled?: boolean;
+}
+
+export interface UpdateReleasePublishInput {
+  channelId: string;
+  version: string;
+  build: number;
+  /** 参与签名；必须与签名载荷一致，服务端不改写 */
+  sequence: number;
+  artifactUrl: string;
+  sha256: string;
+  sizeBytes: number;
+  keyId: string;
+  signature: string;
+  notes?: string;
+  minimumVersion: string;
+}
+
 /** 真实后端 / mock 必须实现的同一接口；页面只依赖此接口。 */
 export interface AdminApi {
   getSession(): Promise<Session>;
@@ -391,6 +457,12 @@ export interface AdminApi {
   listTemplates(query?: { q?: string; category?: string }): Promise<TemplateItem[]>;
   listAudit(query: AuditQuery): Promise<AuditPage>;
   exportAudit(input: AuditExportInput): Promise<AuditExportResult>;
+  listUpdateChannels(): Promise<UpdateChannel[]>;
+  createUpdateChannel(input: UpdateChannelCreateInput): Promise<UpdateChannel>;
+  updateUpdateChannel(channelId: string, patch: UpdateChannelPatch): Promise<UpdateChannel>;
+  listUpdateReleases(channelId?: string): Promise<UpdateRelease[]>;
+  publishUpdateRelease(input: UpdateReleasePublishInput): Promise<UpdateRelease>;
+  yankUpdateRelease(releaseId: string, reason: string): Promise<UpdateRelease>;
   /** 仅 Mock 数据源提供的演示入口：篡改一条审计用于验证链断裂能被检出 */
   tamperAuditForDemo?(): Promise<void>;
 }
