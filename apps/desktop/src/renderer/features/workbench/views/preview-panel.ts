@@ -5,6 +5,10 @@
  * 预览内容由宿主 `<webview>` 承载（guest 的安全开关与协议白名单在主进程强制，见
  * `main/preview-policy.ts`）；渲染层只负责界面，不持有任何宿主能力。
  *
+ * 出网判定全部留在主进程：首屏 `src` 与页面自取的子资源都由分区级请求闸门
+ * （`main/preview-service.ts` 的 `armPreviewRequestEgressGate`，复用 `checkPreviewEgress`）
+ * 在真正发出请求之前拦截；本面板只做输入形态预校验与失败提示，不自行判定主机能否出网。
+ *
  * 二期（Agent 打开页面/截图/取控制台）由主进程 `preview.*` 通道驱动，面板本身不新增
  * 按钮；这里只需把当前会话 id 标到 `<webview>` 上，宿主据此把 guest 登记到会话。
  *
@@ -149,7 +153,8 @@ export function createPreviewPanel(handlers: PreviewPanelHandlers): PreviewPanel
 
   /**
    * 渲染层的输入预校验：只放行 http(s) 与 host 形态输入。
-   * 这是给用户的即时反馈；真正的权威判定在主进程（`normalizePreviewUrl`）。
+   * 这是给用户的即时反馈；权威判定在主进程（协议 = `normalizePreviewUrl`，
+   * 主机能否出网 = 分区请求闸门 `armPreviewRequestEgressGate`），渲染层结论不作数。
    */
   function normalize(raw: string): string | null {
     const input = raw.trim();

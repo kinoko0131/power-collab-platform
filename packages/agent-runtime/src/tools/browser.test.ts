@@ -100,11 +100,7 @@ describe('browser 工具', () => {
   });
 
   it('console 返回真实条目与截断标记', async () => {
-    const result = await consoleTool.execute(
-      context(fakePort),
-      {},
-      invocation('browser.console'),
-    );
+    const result = await consoleTool.execute(context(fakePort), {}, invocation('browser.console'));
     expect(result.result).toMatchObject({ truncated: false, dropped: 0 });
     expect((result.result as { entries: unknown[] }).entries).toHaveLength(1);
   });
@@ -134,9 +130,12 @@ describe('browser 工具', () => {
 describe('createBrowserRegistry', () => {
   it('只接受浏览器工具白名单，首批 8 个的断言不受影响', () => {
     const registry = createBrowserRegistry();
-    expect(registry.descriptors().map((descriptor) => descriptor.name).sort()).toEqual(
-      [...BROWSER_TOOL_NAMES].sort(),
-    );
+    expect(
+      registry
+        .descriptors()
+        .map((descriptor) => descriptor.name)
+        .sort(),
+    ).toEqual([...BROWSER_TOOL_NAMES].sort());
     expect(BROWSER_EXECUTORS).toHaveLength(3);
   });
 });

@@ -2,9 +2,14 @@
  * 浏览器工具（P7 二期，spec/56）：让 Agent 驱动内置预览并留下证据。
  *
  * 三条工具与三条 IPC 通道一一对应，执行体只依赖注入的 `PreviewToolPort`：
- * - browser.navigate（R1/network）：打开 http(s) 页面，地址判定在宿主侧复用一期策略；
+ * - browser.navigate（R2/network，每次审批）：打开 http(s) 页面；协议与主机白名单都在
+ *   宿主侧判定（`preview-policy.checkPreviewEgress`），运行时不复制规则也不放宽档位；
  * - browser.screenshot（R0）：截取 guest 页面，产物是真落盘文件（带 sha256）；
  * - browser.console（R0）：读取已脱敏、已限容的控制台条目。
+ *
+ * navigate 之所以是 R2 + `always`：一次导航就是一次真实出网请求，属于「代码默认不出内网」
+ * 的边界动作，不得由模型单方面静默触发（AGENTS §7 红线 3）；它同时是非幂等的，
+ * 超时后禁止自动重放。
  *
  * 没有可预览面板时由宿主端口抛 `ASTER-PREVIEW-NO-PANEL`，工具如实失败；
  * 这里不吞错误、不返回伪造结果。
@@ -26,19 +31,25 @@ function sessionKey(context: ToolContext, invocation: { readonly sessionId?: str
   return invocation.sessionId ?? context.taskId;
 }
 
+/**
+ * navigate 是 Agent 唯一能直接触发外部网络请求的入口：R2 + 每次审批。
+ * requiresApproval 用 `always` 而不是 `policy`：同一会话内的第二次导航同样是新的出网动作，
+ * 不能因为「上次批过」而静默放行（AGENTS §7 红线 3）。
+ */
 const NAVIGATE_DESCRIPTOR: ToolDescriptor = {
   name: 'browser.navigate',
   domain: 'web',
   version: '1.0.0',
-  description: '在内置预览面板打开 http/https 页面',
+  description: '在内置预览面板打开 http/https 页面（需人工审批，且受出网白名单约束）',
   sideEffects: ['network'],
-  risk: 'R1',
-  requiresApproval: 'never',
+  risk: 'R2',
+  requiresApproval: 'always',
   requiresCheckpoint: false,
   timeoutMs: 15_000,
   maxOutputBytes: 16_384,
   pathExposure: 'none',
   concurrency: 'per_session',
+  // 非幂等：超时后不得自动重放（AGENTS §7 红线 8）
   idempotent: false,
   dryRunSupported: false,
 };
@@ -49,8 +60,10 @@ const SCREENSHOT_DESCRIPTOR: ToolDescriptor = {
   version: '1.0.0',
   description: '截取内置预览当前页面并落盘为带 sha256 的产物',
   sideEffects: ['fs.write'],
-  risk: 'R0',
-  requiresApproval: 'never',
+  // 自洽规则（contracts/tool-descriptor-policy）：fs.write 副作用禁止 never；
+  // 截图产物确实落盘，审批口径与其余写路径一致取 policy，风险相应提到 R1
+  risk: 'R1',
+  requiresApproval: 'policy',
   requiresCheckpoint: false,
   timeoutMs: 20_000,
   maxOutputBytes: 16_384,
@@ -170,17 +183,20 @@ function requirePreview(context: ToolContext): PreviewToolPort {
 /**
  * 宿主端口抛的是契约 AppError：取回其 code 并转成运行时错误，
  * 保证 `ASTER-PREVIEW-NO-PANEL` 等码原样出现在 tool.result，而不是统一 INTERNAL。
+ * 端口的拒绝原因（如 `host-not-allowlisted`）必须一并透出：出网白名单拒绝与地址非法
+ * 在审计上不可混为一谈，否则排障时看不出是策略拦的还是用户输错。
  */
 async function withPreviewError<T>(task: () => Promise<T>): Promise<T> {
   try {
     return await task();
   } catch (error: unknown) {
     const code = (error as { code?: unknown }).code;
-    if (
-      typeof code === 'string' &&
-      (RUNTIME_ERROR_CODES as readonly string[]).includes(code)
-    ) {
-      throw new AgentRuntimeError(code as AgentRuntimeError['code'], { reason: 'preview_port' });
+    if (typeof code === 'string' && (RUNTIME_ERROR_CODES as readonly string[]).includes(code)) {
+      const portReason = (error as { details?: { reason?: unknown } }).details?.reason;
+      throw new AgentRuntimeError(code as AgentRuntimeError['code'], {
+        reason: 'preview_port',
+        ...(typeof portReason === 'string' ? { denyReason: portReason } : {}),
+      });
     }
     throw error;
   }
