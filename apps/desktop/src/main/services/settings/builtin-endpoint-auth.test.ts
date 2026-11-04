@@ -33,6 +33,7 @@ describe('内置端点授权', () => {
   });
 
   function service(options: {
+    allowApiKey: boolean;
     allowBuiltinEndpoints: boolean;
   }): ReturnType<typeof createApiKeySettings> {
     return createApiKeySettings({
@@ -40,7 +41,7 @@ describe('内置端点授权', () => {
       secrets: createSecretStore({ dir, backend: backend(), clock }),
       clock,
       secretStorageMode: 'system-keychain',
-      allowApiKey: options.allowBuiltinEndpoints,
+      allowApiKey: options.allowApiKey,
       allowBuiltinEndpoints: options.allowBuiltinEndpoints,
     });
   }
@@ -49,7 +50,7 @@ describe('内置端点授权', () => {
     const defaultEndpoint = BUILTIN_ENDPOINTS[0];
     expect(defaultEndpoint).toBeDefined();
     if (defaultEndpoint === undefined) throw new Error('缺少内置默认端点');
-    const target = service({ allowBuiltinEndpoints: true });
+    const target = service({ allowApiKey: true, allowBuiltinEndpoints: true });
 
     const saved = await target.set({ endpointId: defaultEndpoint.id, apiKey: 'sk-dev' });
 
@@ -62,14 +63,15 @@ describe('内置端点授权', () => {
   });
 
   it('生产态（内置项不可见）保存内置端点仍被拒绝', async () => {
-    const target = service({ allowBuiltinEndpoints: false });
+    // apiKey 开关保持打开，确保拒绝来自“内置端点授权”这一条，而不是写入开关
+    const target = service({ allowApiKey: true, allowBuiltinEndpoints: false });
     await expect(target.set({ endpointId: 'deepseek', apiKey: 'sk-prod' })).rejects.toBeInstanceOf(
       SettingsInvalidError,
     );
   });
 
   it('非内置且未授权的端点不受该规则放行', async () => {
-    const target = service({ allowBuiltinEndpoints: true });
+    const target = service({ allowApiKey: true, allowBuiltinEndpoints: true });
     await expect(target.set({ endpointId: 'ep-unknown', apiKey: 'sk-dev' })).rejects.toBeInstanceOf(
       SettingsInvalidError,
     );
