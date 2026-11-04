@@ -137,6 +137,7 @@ export interface AgentTurnHostOptions {
 type PlanStep = NonNullable<TaskView['plan']>['steps'][number];
 
 const STEP_STARTED: AgentEventName = 'step.started';
+const STEP_COMPLETED: AgentEventName = 'step.completed';
 const STEP_FAILED: AgentEventName = 'step.failed';
 const DIFF_PROPOSED: AgentEventName = 'diff.proposed';
 const DIFF_APPLIED: AgentEventName = 'diff.applied';
@@ -397,6 +398,48 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
 
   function allStepsDone(view: TaskView): boolean {
     return view.plan !== null && view.plan.steps.every((step) => step.status === 'done');
+  }
+
+  /** 停点 done：标记步骤完成，必要时收尾任务与回合 */
+  async function completeStep(
+    record: TaskRecord,
+    step: PlanStep,
+    traceId: string,
+    at: number,
+  ): Promise<StepOutcome> {
+    const summary = step.acceptance !== '' ? step.acceptance : step.summary;
+    const view: TaskView = {
+      ...record.view,
+      updatedAt: at,
+      runtimeStatus: 'executing',
+      plan:
+        record.view.plan === null
+          ? null
+          : {
+              ...record.view.plan,
+              steps: record.view.plan.steps.map((candidate) =>
+                candidate.stepId === step.stepId ? { ...candidate, status: 'done' } : candidate,
+              ),
+            },
+      activities: [
+        ...record.view.activities,
+        { id: `act_${createId()}`, kind: 'step', text: step.title, at, status: 'success' },
+      ],
+    };
+    const completed = allStepsDone(view);
+    const next: TaskView = completed ? { ...view, runtimeStatus: 'completed', summary } : view;
+    await persist({ ...record, view: next });
+    emit(STEP_COMPLETED, record, traceId, {
+      stepId: step.stepId,
+      status: 'done',
+      summary,
+      acceptance: step.acceptance,
+    });
+    if (completed) {
+      emit(TASK_COMPLETED, record, traceId, { taskId: record.view.taskId, summary });
+      emit(TURN_ENDED, record, traceId, { finishReason: 'stop' });
+    }
+    return { kind: 'done', summary };
   }
 
   /**
@@ -913,15 +956,25 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       if (step.gate === 'diff') {
         return proposeDiff(record, step, input.traceId, at);
       }
-      // 非 gate 步骤当前没有任何执行器，也就没有 artifact/命令回执；
-      // 判据只写在这里：无证据不得 completed，必须落 failed 并终止回合。
+      // 判据只写在这一处：用户可见产出（助手文本 / 工具回执 / diff）任一即算有证据。
+      // 纯文本回答没有 artifact，不能因此判失败；三者皆无才落 failed。
+      const hasVisibleOutput =
+        record.view.messages.some(
+          (message) => message.role === 'assistant' && message.text.trim() !== '',
+        ) ||
+        record.view.activities.some(
+          (activity) => activity.kind === 'tool' && activity.status === 'success',
+        );
+      if (hasVisibleOutput) {
+        return completeStep(record, step, input.traceId, at);
+      }
       return failStep(
         record,
         step,
         input.traceId,
         {
           code: 'ASTER-NOT-EXECUTED',
-          message: '步骤没有任何可核验的产物（artifact/diff/回执）',
+          message: '步骤没有任何用户可见产出（文本/artifact/回执）',
           recoverAction: 'retry_step',
         },
         at,

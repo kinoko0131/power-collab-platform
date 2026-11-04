@@ -184,7 +184,46 @@ beforeEach(async () => {
 });
 
 describe('T2：runStep 停点事件端到端', () => {
-  it('非 gate 步骤没有 artifact/回执 → step.finished 失败、任务 failed、turn.done 收尾', async () => {
+  it('只有助手文本、无 artifact 与工具调用 → 不判失败，回合正常收尾', async () => {
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'none', target: '' }]);
+    // 模拟模型已输出可见文本：纯文本回答没有 artifact，不得因此判失败
+    const record = await store.readTask(created.sessionId);
+    if (record === null) throw new Error('任务不存在');
+    await store.writeTask({
+      ...record,
+      view: {
+        ...record.view,
+        messages: [
+          ...record.view.messages,
+          { id: 'msg_text_only', role: 'assistant' as const, text: '已经处理完成。', at: 1_000 },
+        ],
+      },
+    });
+
+    const before = recorder.events.length;
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string };
+    await flush();
+
+    expect(outcome.kind).toBe('done');
+    const slice = recorder.events.slice(before);
+    expect(slice.map((event) => event.type)).toEqual([
+      'step.started',
+      'step.finished',
+      'task.settled',
+      'turn.done',
+    ]);
+    expect(slice.at(-1)?.payload['finishReason']).toBe('stop');
+
+    const view = await load({ traceId: TRACE_ID, taskId: created.sessionId });
+    expect((view as { runtimeStatus: string }).runtimeStatus).toBe('completed');
+  });
+
+  it('既无文本、又无 artifact、又无回执 → step.finished 失败、任务 failed、turn.done 收尾', async () => {
     const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
     await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'none', target: '' }]);
 
