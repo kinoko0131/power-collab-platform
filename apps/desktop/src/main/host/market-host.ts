@@ -33,6 +33,11 @@ import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { downloadArtifact, unpackBundle } from './market-download.js';
+import {
+  MARKET_ARTIFACT_MAX_BYTES,
+  parseMarketCatalogBody,
+  type RemoteMarketItem,
+} from '../market/remote-catalog.js';
 import type { z } from 'zod';
 
 export interface MarketHostOptions {
@@ -56,21 +61,10 @@ export interface MarketChangeDraft {
   readonly version: string | null;
 }
 
-interface RemoteMarketItem {
-  readonly id: string;
-  readonly name: string;
-  readonly version: string;
-  readonly summary: string;
-  readonly requiredLicense?: string | null;
-  /** 网关条目类型；老网关可能省略，由调用端点补齐 */
-  readonly kind?: 'plugin' | 'skill' | 'template';
-  /** 服务端目录下发的包体声明；下载地址只允许与该目录同域（spec/57 §6） */
-  readonly artifact?: {
-    readonly url: string;
-    readonly sha256: string;
-    readonly bytes?: number;
-  };
-}
+/**
+ * 远端目录条目类型由 `market/remote-catalog.ts` 的 Zod schema 派生（H-4）：
+ * 未过 schema 的响应体不会成为该类型，宿主因此不可能再拿到服务端任意形状的对象。
+ */
 
 export interface MarketHost {
   list(
@@ -132,7 +126,7 @@ function publisherNameOf(pkg: InstalledPackage): string | null {
 
 /** skill/template 的 name/summary 是本地化对象；优先中文，缺失回退英文 */
 function localizedText(text: { 'zh-CN': string; 'en-US'?: string | undefined }): string {
-  return text['zh-CN'] !== '' ? text['zh-CN'] : text['en-US'] ?? '';
+  return text['zh-CN'] !== '' ? text['zh-CN'] : (text['en-US'] ?? '');
 }
 
 function displayNameOf(pkg: InstalledPackage | undefined, fallback: string): string {
@@ -144,9 +138,7 @@ function summaryOf(pkg: InstalledPackage | undefined, remoteSummary: string | un
   if (remoteSummary !== undefined) return remoteSummary;
   if (pkg === undefined) return '';
   if (pkg.manifest.summary === undefined) return '';
-  return pkg.kind === 'plugin'
-    ? pkg.manifest.summary
-    : localizedText(pkg.manifest.summary);
+  return pkg.kind === 'plugin' ? pkg.manifest.summary : localizedText(pkg.manifest.summary);
 }
 
 function detailCommandsOf(
@@ -210,11 +202,9 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
         if (!response.ok) {
           throw createAppError('AUTH-2002', traceId);
         }
-        const body = (await response.json()) as { items?: RemoteMarketItem[] };
-        return (body.items ?? []).map((item) => ({
-          ...item,
-          kind: item.kind ?? endpoint.kind,
-        }));
+        // 远端响应是不可信输入：必须过 Zod 才能进入许可判定、UI 与下载描述符（H-4，AGENTS.md §4.2）
+        const body: unknown = await response.json();
+        return parseMarketCatalogBody(body, endpoint.kind, traceId);
       }),
     );
     return lists.flat();
@@ -350,7 +340,9 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
       // 已安装条目即使网关不可达也必须能看详情：清单是本地验签落盘证据，不依赖远端
       let remote: RemoteMarketItem | undefined;
       try {
-        remote = (await fetchItems(input.traceId, signal)).find((item) => item.id === input.packageId);
+        remote = (await fetchItems(input.traceId, signal)).find(
+          (item) => item.id === input.packageId,
+        );
       } catch (error: unknown) {
         if (local === undefined) throw error;
       }
@@ -358,7 +350,8 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
         // 未安装且目录不可见：与安装/调用同一口径，按无许可处理
         throw createAppError('ASTER-MKT-NOT-ENTITLED', input.traceId);
       }
-      const enabled = local === undefined ? false : await options.extensionHost.isEnabled(local.packageId);
+      const enabled =
+        local === undefined ? false : await options.extensionHost.isEnabled(local.packageId);
       return {
         packageId: input.packageId,
         kind: (local?.kind ?? remote?.kind ?? 'plugin') as 'plugin' | 'skill' | 'template',
@@ -407,7 +400,10 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
       // 更新同样要求当前许可：无许可不得借"更新"继续使用
       await requireEntitled(input.traceId, input.packageId, signal);
       try {
-        const result = await options.extensionHost.update(input.packageId, options.catalogSourceDir);
+        const result = await options.extensionHost.update(
+          input.packageId,
+          options.catalogSourceDir,
+        );
         if (result.updated) {
           emit({ type: 'updated', packageId: result.packageId, version: result.toVersion });
         }
@@ -470,10 +466,7 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
         throw createAppError('ASTER-MKT-INSTALL-FAILED', input.traceId);
       }
       const baseUrl = new URL(`${base}/`);
-      if (
-        (url.protocol !== 'http:' && url.protocol !== 'https:') ||
-        url.host !== baseUrl.host
-      ) {
+      if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.host !== baseUrl.host) {
         throw createAppError('ASTER-MKT-INSTALL-FAILED', input.traceId);
       }
       if (!/^[0-9a-f]{64}$/iu.test(artifact.sha256)) {
@@ -489,9 +482,11 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
           expectedSha256: artifact.sha256.toLowerCase(),
           targetFile: bundleFile,
           signal,
-          ...(typeof artifact.bytes === 'number' && artifact.bytes > 0
-            ? { maxBytes: artifact.bytes }
-            : {}),
+          // 宿主硬天花板：写入上限永不依赖服务端自报的 bytes（H-4）；
+          // schema 已在目录侧拒超界值，这里再夹一次，保证两处口径一致
+          ...(artifact.bytes === undefined || artifact.bytes <= 0
+            ? {}
+            : { maxBytes: Math.min(artifact.bytes, MARKET_ARTIFACT_MAX_BYTES) }),
         });
         const unpacked = join(workDir, 'unpacked');
         await unpackBundle(bundleFile, unpacked);

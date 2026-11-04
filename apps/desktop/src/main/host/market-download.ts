@@ -38,7 +38,9 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 export async function downloadArtifact(
   input: DownloadArtifactInput,
 ): Promise<DownloadArtifactResult> {
-  const maxBytes = input.maxBytes ?? DEFAULT_MAX_BYTES;
+  // 宿主天花板先于调用方声明生效：`maxBytes` 只允许把上限压低，不允许抬高（安全审查 H-4）。
+  // 否则被攻陷的市场端点只需自报 bytes=1e15，就能把「按声明截断」变成「无上限落盘」。
+  const maxBytes = Math.min(input.maxBytes ?? DEFAULT_MAX_BYTES, DEFAULT_MAX_BYTES);
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const signal = AbortSignal.any([input.signal, AbortSignal.timeout(timeoutMs)]);
 
