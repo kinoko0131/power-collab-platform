@@ -21,7 +21,6 @@ import {
   fsReadFile,
   fsSave,
   fsSubscribeEvents,
-  fsUnsubscribeEvents,
   fsUnwatch,
   fsWatch,
   workspaceCreate,
@@ -133,7 +132,10 @@ export interface WorkspaceHost {
     watch(request: FsWatchRequest): Promise<unknown>;
     unwatch(request: FsUnwatchRequest): Promise<unknown>;
     /** fs.events：订阅工作区增量事件（递归 + 去抖 + 忽略目录） */
-    subscribeEvents(request: { readonly traceId: string; readonly workspaceId: string }): Promise<unknown>;
+    subscribeEvents(request: {
+      readonly traceId: string;
+      readonly workspaceId: string;
+    }): Promise<unknown>;
     unsubscribeEvents(request: FsUnwatchRequest): Promise<unknown>;
   };
   /**

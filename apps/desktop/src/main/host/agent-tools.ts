@@ -19,7 +19,6 @@ import {
   ToolBus,
   assertDescriptor,
   applyPatchTool,
-  createMemoryEventSink,
   createMarketTools,
   InMemoryTodoStore,
   listDirTool,
@@ -35,6 +34,7 @@ import {
   DEFAULT_MAX_READ_BYTES,
   type CheckpointPort,
   type CommandRunner,
+  type EventSink,
   type MarketToolPort,
   type TaskPlan,
   type TaskRecord,
@@ -48,6 +48,10 @@ import {
   type ToolResult,
 } from '@aster/agent-runtime';
 import { saveTextFile, type WorkspaceFsErrorCode, type WorkspaceRoot } from '@aster/workspace-fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createAgentAuditEventSink } from '../audit/agent-event-sink.js';
+import { sessionApprovalRoot } from './approval.js';
 
 /** 单回合累计写入上限：超限拒绝后续写入（单文件上限见 DEFAULT_MAX_READ_BYTES） */
 const MAX_TURN_WRITE_BYTES = MAX_WRITE_BYTES;
@@ -175,6 +179,20 @@ function createWriteFileTool(workspace: WorkspaceRoot): ToolExecutor<ToolContext
   return tool;
 }
 
+/**
+ * 计划级批准凭据（H-2 的可指认载体）。
+ *
+ * grantedBy='user' 表示用户在计划审批手势里确认过这份 planId；
+ * grantedBy='implicit' 表示宿主尚未接计划审批 UI、沿用 spec/54 §6.1「视图计划即已批准」口径。
+ * 边界说明：本字段只解决"批准来源可指认、可落审计"，**没有**关闭 H-2——
+ * 让计划闸门真正依赖人的决定需要新增 plan 审批 IPC/契约（见交付报告 NEEDS-DECISION），
+ * 因此 toRuntimePlan 的 approved 口径保持原样，不做任何粉饰。
+ */
+export interface PlanApprovalEvidence {
+  readonly grantedBy: 'user' | 'implicit';
+  readonly approvalId?: string;
+}
+
 /** 视图计划 → 运行时计划：工具闸门只认运行时计划（含 step/targets/risk） */
 export interface ToolPlanView {
   readonly planId: string;
@@ -188,6 +206,8 @@ export interface ToolPlanView {
     readonly acceptance: string;
     readonly gate: 'none' | 'approval' | 'diff';
   }[];
+  /** 计划批准凭据；缺省按 implicit 记录（不静默伪装成用户批准） */
+  readonly planApproval?: PlanApprovalEvidence;
 }
 
 export function toRuntimePlan(taskId: string, plan: ToolPlanView): TaskPlan {
@@ -196,7 +216,7 @@ export function toRuntimePlan(taskId: string, plan: ToolPlanView): TaskPlan {
     taskId,
     version: 1,
     goal: plan.goal,
-    // 本阶段无计划审批 UI：send 生成计划即视为已批准（spec/54 §6.1）
+    // 本阶段无计划审批 UI：send 生成计划即视为已批准（spec/54 §6.1）；口径未变，来源由 plan.approved 事件指认
     approved: true,
     steps: plan.steps.map((step) => ({
       stepId: step.stepId,
@@ -219,6 +239,28 @@ export interface CreateToolRuntimeOptions {
   readonly preview?: PreviewToolPort;
   /** 市场端口；缺省时不注册 market.* 工具（无能力的工具不出现） */
   readonly market?: MarketToolPort;
+  /**
+   * 本地链式审计文件路径（装配根注入 userData 下的审计目录）。
+   * 未注入时取 ASTER_AGENT_AUDIT_FILE，再缺省落临时审计目录，绝不落工作区、绝不只留内存。
+   */
+  readonly auditFile?: string;
+  /** 完整事件出口；注入后优先于 auditFile（便于接 SQLite/测试替身） */
+  readonly eventSink?: EventSink;
+}
+
+/** 装配根未注入审计路径时的环境变量注入口（与 ASTER_ADMIN_BASE_URL 等同一装配风格） */
+export const AGENT_AUDIT_FILE_ENV = 'ASTER_AGENT_AUDIT_FILE';
+
+/**
+ * 审计文件解析顺序：显式注入 > 环境变量 > 临时审计目录（按 pid 分片）。
+ * 默认值刻意落在应用状态侧而非工作区：审计是产品证据，不是用户产物。
+ */
+export function resolveAgentAuditFile(options: { readonly auditFile?: string }): string {
+  const injected = options.auditFile;
+  if (typeof injected === 'string' && injected.length > 0) return injected;
+  const fromEnv = process.env[AGENT_AUDIT_FILE_ENV];
+  if (typeof fromEnv === 'string' && fromEnv.length > 0) return fromEnv;
+  return join(tmpdir(), 'aster-agent-audit', `agent-events-${process.pid}.jsonl`);
 }
 
 export interface ToolCallInput {
@@ -284,8 +326,11 @@ function modelWriteDenied(callId: string, tool: string): ToolResult {
  * 构造任务级工具运行时：一个 apply 批次一个 ToolBus，执行完即丢弃，不跨请求共享状态。
  */
 export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskToolRuntime {
+  // 审批密钥与一次性集合来自会话根：随机密钥只驻主进程内存，nonce 跨工具批次存活（H-1）
+  const approvalRoot = sessionApprovalRoot(options.sessionId);
   const approvals = new ApprovalService({
-    secret: `aster-desktop-${options.sessionId}-${options.taskId}`,
+    secret: approvalRoot.secret,
+    nonces: approvalRoot.nonces,
     now: options.now,
   });
   const tools: readonly ToolExecutor<ToolContext>[] = [
@@ -305,9 +350,16 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
     list: () => tools,
   };
 
+  // 事件必须落盘：回合的 tool.* / plan.* 事件是 E2「导出审计含该链事件」的唯一证据来源，
+  // 只进内存会让导出件里 Agent 侧行数为 0（首轮取证 FAIL-2 的根因）。
+  const journal = new EventJournal(
+    options.eventSink ?? createAgentAuditEventSink(resolveAgentAuditFile(options)),
+    options.now,
+  );
+
   const bus = new ToolBus<ToolContext>({
     registry,
-    journal: new EventJournal(createMemoryEventSink(), options.now),
+    journal,
     approvals,
     verifyCheckpoint: (checkpointId, taskId) =>
       options.checkpoints.verify(checkpointId, taskId, []),
@@ -341,7 +393,33 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
     };
   }
 
+  let approvedPlanEvidence: string | null = null;
+
+  /**
+   * 把「这份计划凭什么算已批准」写进链式审计（H-2 的可指认证据，不是 H-2 的修复）。
+   * 计划审批 UI/IPC 尚未存在时来源只能是 implicit：宁可让审计里出现一个诚实的
+   * grantedBy='implicit'，也不把内部常量伪装成人的决定。
+   */
+  function recordPlanApprovalEvidence(plan: ToolPlanView): void {
+    const evidence: PlanApprovalEvidence = plan.planApproval ?? { grantedBy: 'implicit' };
+    const key = `${plan.planId}:${evidence.grantedBy}:${evidence.approvalId ?? ''}`;
+    if (approvedPlanEvidence === key) return;
+    approvedPlanEvidence = key;
+    journal.append({
+      taskId: options.taskId,
+      type: 'plan.approved',
+      payload: {
+        planId: plan.planId,
+        grantedBy: evidence.grantedBy,
+        humanDecision: evidence.grantedBy === 'user',
+        ...(evidence.approvalId === undefined ? {} : { approvalId: evidence.approvalId }),
+      },
+      visibility: 'internal',
+    });
+  }
+
   async function invoke(input: ToolCallInput, callId: string): Promise<ToolResult> {
+    recordPlanApprovalEvidence(input.plan);
     // 参数哈希绑定审批令牌，避免「批准 A 却执行 B」
     const argsHash = sha256Text(JSON.stringify(input.args));
     // 令牌风险必须与工具描述符一致：R2 的市场工具不能被 R1 令牌降级执行

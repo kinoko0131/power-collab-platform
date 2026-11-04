@@ -100,6 +100,16 @@ export interface ToolLoopResult {
   readonly traces: readonly ToolLoopTrace[];
 }
 
+/**
+ * createToolLoop 的装配产物。返回类型必须显式声明：`specs`/`now` 是只读视图，
+ * 一旦靠推导暴露成可变数组，调用方便可在回合之间改写注入模型的工具清单。
+ */
+export interface ToolLoop {
+  run(input: ModelChatRequest, signal: AbortSignal): Promise<ToolLoopResult>;
+  readonly specs: readonly ModelToolSpec[];
+  readonly now: () => number;
+}
+
 function planForTurn(turnId: string, goal: string): ToolPlanView {
   return {
     planId: `plan_turn_${turnId}`,
@@ -138,7 +148,9 @@ function sanitizeProposeFeed(tool: string, result: ToolResult): ToolResult {
   if (tool !== 'fs.propose_patch' || result.status !== 'ok') return result;
   const output = result.output;
   if (output === null || typeof output !== 'object') return result;
-  const { afterContent: _afterContent, ...rest } = output as Record<string, unknown>;
+  // 复制后删除：解构出的占位变量会被 no-unused-vars 判为死代码，且删除意图更易核对
+  const rest = { ...(output as Record<string, unknown>) };
+  delete rest['afterContent'];
   return { ...result, output: rest };
 }
 
@@ -176,7 +188,7 @@ function errorCodeOf(result: ToolResult): string | null {
   return result.error === undefined ? null : String(result.error.code);
 }
 
-export function createToolLoop(options: ToolLoopOptions) {
+export function createToolLoop(options: ToolLoopOptions): ToolLoop {
   const maxRounds = options.maxRounds ?? DEFAULT_MAX_ROUNDS;
   const now = options.now ?? Date.now;
   const approvalIdFactory = options.approvalIdFactory ?? (() => `apr_${randomUUID()}`);
@@ -193,7 +205,11 @@ export function createToolLoop(options: ToolLoopOptions) {
    */
   async function runCall(input: {
     readonly round: number;
-    readonly call: { readonly id: string; readonly name: string; readonly arguments: Record<string, unknown> };
+    readonly call: {
+      readonly id: string;
+      readonly name: string;
+      readonly arguments: Record<string, unknown>;
+    };
     readonly plan: ToolPlanView;
     readonly request: ModelChatRequest;
     readonly signal: AbortSignal;
@@ -322,10 +338,7 @@ export function createToolLoop(options: ToolLoopOptions) {
     };
   }
 
-  async function run(
-    input: ModelChatRequest,
-    signal: AbortSignal,
-  ): Promise<ToolLoopResult> {
+  async function run(input: ModelChatRequest, signal: AbortSignal): Promise<ToolLoopResult> {
     // 无 tools 或无会话上下文时退化为纯文本回合：不注入工具，避免半截循环
     if (specs.length === 0 || input.sessionId === undefined || input.turnId === undefined) {
       return { result: await options.chat(input, signal), rounds: 0, traces: [] };
@@ -342,10 +355,7 @@ export function createToolLoop(options: ToolLoopOptions) {
     };
 
     for (let round = 1; round <= maxRounds; round += 1) {
-      const response = await options.chat(
-        { ...input, messages, tools: [...specs] },
-        signal,
-      );
+      const response = await options.chat({ ...input, messages, tools: [...specs] }, signal);
       last = response;
       const calls = response.toolCalls ?? [];
       const trace: ToolLoopTrace = {
