@@ -114,6 +114,17 @@ export interface WorkspaceHost {
     readonly readOnly: boolean;
     readonly trustState: WorkspaceDescriptor['trustState'];
   } | null;
+  /** 活动工作区的稳定 projectId（= workspace.open 返回的 workspaceId），无则 null */
+  activeProjectId(): string | null;
+  /**
+   * 按项目 ID 解析本进程已打开的工作区（会话级写入根）。
+   * 未打开或不存在的 ID 返回 null，由调用方决定回落或拒绝。
+   */
+  workspaceForProject(projectId: string): {
+    readonly root: WorkspaceRoot;
+    readonly readOnly: boolean;
+    readonly trustState: WorkspaceDescriptor['trustState'];
+  } | null;
   dispose(): Promise<void>;
 }
 
@@ -179,6 +190,17 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
     } catch {
       return false;
     }
+  }
+
+  /** 最近打开的描述符：会话归属与 agent 写入根都以它为准 */
+  function latestDescriptor(): WorkspaceDescriptor | null {
+    let latest: WorkspaceDescriptor | null = null;
+    for (const descriptor of descriptors.values()) {
+      if (latest === null || descriptor.openedAt > latest.openedAt) {
+        latest = descriptor;
+      }
+    }
+    return latest;
   }
 
   return {
@@ -443,16 +465,24 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
 
     activeWorkspace() {
       // 取最近打开的描述符；没有打开过任何工作区时返回 null（不猜路径）
-      let latest: WorkspaceDescriptor | null = null;
-      for (const descriptor of descriptors.values()) {
-        if (latest === null || descriptor.openedAt > latest.openedAt) {
-          latest = descriptor;
-        }
-      }
+      const latest = latestDescriptor();
       if (latest === null) return null;
       const root = latest.roots[0];
       if (root === undefined) return null;
       return { root, readOnly: latest.readOnly, trustState: latest.trustState };
+    },
+
+    activeProjectId() {
+      // 直接复用 open 的稳定 ID，避免 rootPath/realRootPath 差异导致两套哈希
+      return latestDescriptor()?.workspaceId ?? null;
+    },
+
+    workspaceForProject(projectId) {
+      const descriptor = descriptors.get(projectId);
+      if (descriptor === undefined) return null;
+      const root = descriptor.roots[0];
+      if (root === undefined) return null;
+      return { root, readOnly: descriptor.readOnly, trustState: descriptor.trustState };
     },
 
     async dispose() {

@@ -83,6 +83,8 @@ export const sessionCreate = defineIpcChannel({
   request: z.object({
     traceId: TraceIdSchema,
     name: z.string().min(1).max(128).optional(),
+    /** 项目归属（= workspace.open 的 workspaceId）；缺省由主进程取活动工作区 */
+    projectId: z.string().min(1).max(128).optional(),
   }),
   response: z.object({
     sessionId: z.string().min(1).max(128),

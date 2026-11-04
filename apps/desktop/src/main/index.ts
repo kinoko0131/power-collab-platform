@@ -8,7 +8,11 @@
  * 作者：Sam（@sam）
  */
 import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
-import type { UpdateCheckRequest, UpdateInstallRequest } from '@aster/contracts';
+import {
+  createTraceId,
+  type UpdateCheckRequest,
+  type UpdateInstallRequest,
+} from '@aster/contracts';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -454,7 +458,19 @@ async function start(): Promise<void> {
           title: '选择项目目录',
           properties: ['openDirectory'],
         });
-        return selected.canceled ? null : (selected.filePaths[0] ?? null);
+        const selectedPath = selected.canceled ? null : (selected.filePaths[0] ?? null);
+        if (selectedPath === null) return null;
+        // 选目录即打开：注册 descriptor、写入最近项目并成为活动根；
+        // 失败不阻断返回路径，显式 workspace.open 仍是权威入口（spec/54 §8）。
+        await host.workspace
+          ?.open?.({ traceId: createTraceId(), path: selectedPath }, AbortSignal.timeout(10_000))
+          .catch((error: unknown) => {
+            logger.warn('workspace.auto_open_failed', {
+              path: selectedPath,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          });
+        return selectedPath;
       },
     }),
   });
