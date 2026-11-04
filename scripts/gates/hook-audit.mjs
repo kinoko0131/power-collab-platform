@@ -10,9 +10,12 @@
  * legacy 清单：config/gates/hook-audit-legacy.json 逐条具名收纳基线之后、钩子落地之前的历史无记录
  *   提交（每条必须带 reason、sha 必须真实存在）；只对列举的 sha 生效，无"范围豁免"。
  *   该文件与基线文件都在 verifier 受保护路径内，新增条目必须持 verifier 票据。
- * 合并提交：--no-ff 合并由 post-merge 钩子写 hooks:["post-merge"]、note=merge-commit 的记录；
- *   只有"记录存在 + 该 sha 确为 merge 提交"才通过。没有记录的 merge 提交仍报 no-audit-record，
- *   防止"绕开钩子做合并"被无条件豁免；基线不因合并而推进。
+ * 合并提交：两条合法留痕路径等价。
+ *   a) 一次过 git merge：post-merge 写 hooks:["post-merge"]、note=merge-commit；
+ *   b) merge 被 commit-msg 中止后 git commit 收尾：普通钩子记录 + post-commit 补写 note=merge-commit。
+ *   两条路径都要求记录存在且该 sha 确为 merge 提交（git rev-list --merges 校验）。
+ *   没有记录的 merge 提交仍报 no-audit-record，防止"绕开钩子做合并"被无条件豁免；
+ *   基线不因合并而推进。
  * 另对 "ALLOW_VERIFIER_WRITE=1 且暂存过受保护路径" 的提交单独告警（allow-verifier-write-used）：
  * 该 env 已不再是放行条件，但使用痕迹必须可被人工复核。
  * CI 例外：CI 为新克隆且从未产生本地日志；仅当 CI=true 且日志文件不存在、告警全部是
@@ -75,6 +78,11 @@ function evaluate(records, shas, exempt = new Set(), mergeShas = new Set()) {
       continue;
     }
     const hooks = Array.isArray(record.hooks) ? record.hooks : [];
+    // 合法合并留痕有两条路径，语义等价，均判通过：
+    // a) 一次过 git merge：post-merge 写 hooks:["post-merge"] + note=merge-commit；
+    // b) merge 被 commit-msg 中止后 git commit 收尾：普通钩子记录 + post-commit 补写的
+    //    note=merge-commit（同样经过 pre-commit/commit-msg，验证强度不低于 a）。
+    // 未标 note 的历史记录（如 400ee1a6）只要钩子齐全也放行；没有任何记录的 merge 仍报红。
     const mergeRecord =
       record.note === 'merge-commit' &&
       hooks.length === 1 &&
