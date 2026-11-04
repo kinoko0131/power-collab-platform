@@ -9,6 +9,11 @@
 import { BrowserWindow } from 'electron';
 import { isTrustedSourceUrl } from './ipc/guard.js';
 import type { Logger } from './lifecycle/logger.js';
+import {
+  lockDownPreviewGuest,
+  shouldAttachPreview,
+  type PreviewGuestLike,
+} from './preview-policy.js';
 
 export interface MainWindowOptions {
   readonly preloadPath: string;
@@ -31,7 +36,9 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      webviewTag: false,
+      // 预览面板（P7）使用 <webview> 承载不可信页面：开启元素能力，但所有 guest
+      // 的安全参数与地址由宿主在 will-attach-webview 强制，渲染层无法自行放宽
+      webviewTag: true,
       plugins: false,
       preload: options.preloadPath,
       // 仅测试环境开放 DevTools；生产环境关闭，避免被诱导执行任意脚本
@@ -49,9 +56,21 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
     }
   });
 
-  // 本应用不使用 webview；出现即视为异常并阻止附加
-  window.webContents.on('will-attach-webview', (event) => {
-    event.preventDefault();
+  // 唯一允许存在的 webview 是内置预览：宿主先收紧 webPreferences，再校验 src；
+  // 其余来源（自定义 preload、非 http(s)、本地文件）一律拒绝附加
+  window.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    const allowed = shouldAttachPreview(webPreferences, params['src']);
+    if (!allowed) {
+      event.preventDefault();
+      options.logger.warn('preview.attach_denied', { reason: 'url-not-allowed' });
+      return;
+    }
+    options.logger.info('preview.attach', { host: safeHost(params['src']) });
+  });
+
+  // guest 挂载后继续锁死：禁新窗口、禁越界跳转与重定向（页面内导航不受上面一次性校验保护）
+  window.webContents.on('did-attach-webview', (_event, guest) => {
+    lockDownPreviewGuest(guest as unknown as PreviewGuestLike);
   });
 
   const bounds = window.getBounds();
@@ -79,4 +98,14 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   });
 
   return window;
+}
+
+/** 日志只记 host，不落完整地址（可能带查询串里的敏感参数） */
+function safeHost(url: string | undefined): string {
+  if (url === undefined) return '';
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
 }

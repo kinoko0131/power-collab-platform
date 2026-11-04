@@ -12,6 +12,7 @@ import { createDiffCard } from './diff-card.js';
 import { createPlanCard } from './plan-card.js';
 import type { PageHandlers } from './handlers.js';
 import { button, el, formatTime, icon, skeleton, stateBadge } from './primitives.js';
+import { createPreviewPanel } from './preview-panel.js';
 import { createTaskPanel } from './task-panel-view.js';
 
 export interface ConversationView {
@@ -76,14 +77,40 @@ export function createConversationView(handlers: PageHandlers): ConversationView
       panelToggle.hidden = open;
     },
   });
-  panelToggle.addEventListener('click', () => panel.setOpen(true));
+  // 右侧只有一个附属面板位：任务面板与预览互斥，避免两栏同时展开把对话列挤到不可读
+  panelToggle.addEventListener('click', () => {
+    preview.setOpen(false);
+    panel.setOpen(true);
+  });
   panel.element.hidden = true;
   panelToggle.hidden = true;
+
+  // 预览面板随会话：关闭即整块移除，没有地址时不占位（空态不渲染空块）
+  const preview = createPreviewPanel({
+    onClose: () => preview.setOpen(false),
+    onOpenChange: (open) => {
+      previewToggle.hidden = open;
+    },
+  });
+  const previewToggle = el('button', {
+    className: 'pc-chat__panelbtn',
+    attrs: { type: 'button', 'aria-label': t('preview.open'), title: t('preview.open') },
+  });
+  previewToggle.append(
+    icon('eye', 'pc-icon pc-icon--inline'),
+    el('span', { text: t('preview.open') }),
+  );
+  previewToggle.addEventListener('click', () => {
+    panel.setOpen(false);
+    preview.setOpen(true);
+  });
+  previewToggle.hidden = true;
+  headActions.append(previewToggle);
 
   const col = el('div', { className: 'pc-chat__col' });
   col.append(scroll, composerWrap);
   const body = el('div', { className: 'pc-chat__body' });
-  body.append(col, panel.element);
+  body.append(col, panel.element, preview.element);
 
   element.append(head, body);
 
@@ -121,6 +148,8 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     if (!hasTask) panel.element.hidden = true;
     else panel.element.hidden = !panel.isOpen();
     panelToggle.hidden = !hasTask || panel.isOpen();
+    preview.update(state);
+    previewToggle.hidden = !hasTask || preview.isOpen();
     composer.update(state);
     panel.update(state);
     approvalCard.update(state);

@@ -32,7 +32,11 @@ import { registerIpcRouter } from './ipc/router.js';
 import { isPackagedRun } from './services/runtime-mode.js';
 import { createRevokeRetryHook } from './services/auth/index.js';
 import type { RevokeRetryHook } from './services/auth/index.js';
-import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
+import {
+  applySessionSecurityPolicy,
+  configurePreviewSession,
+  createAllowedUrlPrefixes,
+} from './security.js';
 import {
   createApiKeySettings,
   migrateLegacySettings,
@@ -142,6 +146,8 @@ function focusExistingWindow(): void {
 async function start(): Promise<void> {
   await app.whenReady();
   applySessionSecurityPolicy();
+  // 预览专用会话必须在任何 <webview> 创建前配置完成（权限拒绝 + 禁下载）
+  configurePreviewSession();
   logger.info('app.start', { pid: process.pid });
 
   // 构建期注入版本（见 scripts/build.mjs），避免无 package.json 的启动路径回落到 Electron 版本
