@@ -20,7 +20,8 @@ import {
 export const SKIPPED_VERSION_KEY = 'aster.update.skippedVersion';
 /** 宿主未配置更新源时，status 返回 UNIMPLEMENTED：据此进入 disabled 并停止轮询 */
 const UNCONFIGURED_CODE = 'ASTER-IPC-UNIMPLEMENTED';
-const DEFAULT_POLL_MS = 30_000;
+/** 后台轮询间隔：60 秒起步，36 秒窗口内不会产生第二次调用 */
+const DEFAULT_POLL_MS = 60_000;
 const MAX_POLL_MS = 10 * 60_000;
 
 export interface StorageLike {
@@ -96,16 +97,27 @@ export class UpdateOverlayController {
     this.emit();
   }
 
-  /** 轮询宿主状态；disabled/页面隐藏时直接跳过，不制造无意义 IPC */
-  async refresh(): Promise<void> {
+  /**
+   * 轮询宿主状态；disabled/页面隐藏时直接跳过，不制造无意义 IPC。
+   * `silent` 用于后台自动轮询：失败的 status 只计入退避，不投影成浮层，
+   * 错误留给用户手动「检查更新」的结果。
+   */
+  async refresh(options: { readonly silent?: boolean } = {}): Promise<void> {
     if (this.bridge === null || this.disabled || this.inFlight) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     this.inFlight = true;
     try {
       const result = await this.bridge.status();
       if (result.ok) {
-        this.failures = 0;
-        this.apply(result.value);
+        const status = result.value;
+        // 后台轮询看到 failed：只退避，不弹「更新失败」；强制更新仍如实展示
+        if (options.silent === true && status.state === 'failed' && !status.required) {
+          this.failures += 1;
+          this.apply(null);
+        } else {
+          this.failures = 0;
+          this.apply(status);
+        }
       } else if (result.error.code === UNCONFIGURED_CODE) {
         this.disable();
       } else {
@@ -126,14 +138,28 @@ export class UpdateOverlayController {
     if (this.bridge?.check === undefined) return this.status;
     this.ignoreSkip = true;
     this.dismissedState = null;
+    let observed: UpdateStatus | null = this.status;
     try {
       const result = await this.bridge.check({ manual: true });
-      if (result.ok) this.apply(result.value);
-      else await this.refresh();
+      if (result.ok) {
+        observed = result.value;
+        // 手动失败只在设置页文案里出现，同样不弹浮层
+        if (result.value.state === 'failed' && !result.value.required) {
+          this.failures += 1;
+          this.apply(null);
+        } else {
+          this.failures = 0;
+          this.apply(result.value);
+        }
+      } else {
+        await this.refresh();
+        observed = null;
+      }
     } catch {
       await this.refresh();
+      observed = null;
     }
-    return this.status;
+    return observed;
   }
 
   async download(): Promise<void> {
@@ -171,10 +197,10 @@ export class UpdateOverlayController {
     return true;
   }
 
-  /** 单次轮询 + 调度下一次；失败次数驱动指数退避（30s → 60s → … → 10min） */
+  /** 单次轮询 + 调度下一次；失败次数驱动指数退避（60s → 120s → … → 10min） */
   private async poll(): Promise<void> {
     if (!this.started || this.disabled) return;
-    await this.refresh();
+    await this.refresh({ silent: true });
     if (!this.started || this.disabled) return;
     this.scheduleNext();
   }

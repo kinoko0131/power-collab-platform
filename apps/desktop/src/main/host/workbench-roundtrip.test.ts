@@ -28,6 +28,7 @@ import { WorkbenchController } from '../../renderer/features/workbench/controlle
 import { createHostGateway } from '../../renderer/features/workbench/gateway.js';
 import { activeTask } from '../../renderer/features/workbench/machine.js';
 import { createDiffCard } from '../../renderer/features/workbench/views/diff-card.js';
+import { bindMenuDismissal } from '../../renderer/features/workbench/views/app-shell.js';
 
 const TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
 const ORIGINAL = "const hello = 'hello';\n";
@@ -115,6 +116,9 @@ interface Mounted {
   readonly card: ReturnType<typeof createDiffCard>;
   readonly trustCalls: Array<{ workspaceId: string; trust: string }>;
   readonly approveCalls: () => number;
+  /** 渲染层真实发起的写操作次数（按 IPC 调用计，不按 handler 实现计） */
+  readonly applyCalls: () => number;
+  readonly revertCalls: () => number;
   dispose(): void;
 }
 
@@ -124,6 +128,8 @@ interface Mounted {
  */
 function mount(decision: 'trusted' | 'restricted'): Mounted {
   let approveCalls = 0;
+  let applyCalls = 0;
+  let revertCalls = 0;
   const trustCalls: Array<{ workspaceId: string; trust: string }> = [];
 
   // 假模型端口：只产出模型文本；计划必须由主进程 agent.send 的真实计划线生成，
@@ -158,8 +164,14 @@ function mount(decision: 'trusted' | 'restricted'): Mounted {
         };
       },
       runStep: invoke('aster.v1.agent.runStep'),
-      applyDiff: invoke('aster.v1.agent.applyDiff'),
-      revertDiff: invoke('aster.v1.agent.revertDiff'),
+      applyDiff: (request?: Record<string, unknown>) => {
+        applyCalls += 1;
+        return invoke('aster.v1.agent.applyDiff')(request);
+      },
+      revertDiff: (request?: Record<string, unknown>) => {
+        revertCalls += 1;
+        return invoke('aster.v1.agent.revertDiff')(request);
+      },
       approve: (request?: Record<string, unknown>) => {
         approveCalls += 1;
         return invoke('aster.v1.agent.approve')(request);
@@ -197,6 +209,8 @@ function mount(decision: 'trusted' | 'restricted'): Mounted {
     card,
     trustCalls,
     approveCalls: () => approveCalls,
+    applyCalls: () => applyCalls,
+    revertCalls: () => revertCalls,
     dispose: () => {
       unsubscribe();
       controller.destroy();
@@ -307,6 +321,82 @@ describe('端到端：工作区信任门控与 plan → pump → diff → apply 
       );
       expect(mounted.card.element.dataset['status']).toBe('reverted');
     } finally {
+      mounted.dispose();
+    }
+  }, 20_000);
+
+  it('鼠标 pointerdown → mousedown → click：应用/回滚各恰好 1 次', async () => {
+    await writeFile(filePath, ORIGINAL, 'utf8');
+    const mounted = mount('trusted');
+    // 复用外壳同一条文档级监听：菜单已关闭时不得提交状态
+    const unbind = bindMenuDismissal(mounted.controller);
+    try {
+      await mounted.controller.boot();
+      await mounted.controller.pickWorkspace();
+      await mounted.controller.newTask();
+      mounted.controller.setDraft('把 a.ts 里的 hello 改成 hello world');
+      await mounted.controller.send();
+
+      await vi.waitFor(
+        () => {
+          const apply = mounted.card.element.querySelector<HTMLButtonElement>(
+            '.pc-diff__actions button',
+          );
+          expect(mounted.card.element.hidden).toBe(false);
+          expect(apply).not.toBeNull();
+        },
+        { timeout: 5_000 },
+      );
+
+      // 行首前缀：不依赖背景色也能读出增删
+      const addLine = mounted.card.element.querySelector('.pc-diff__line--add');
+      const delLine = mounted.card.element.querySelector('.pc-diff__line--del');
+      expect(addLine?.textContent?.startsWith('+')).toBe(true);
+      expect(delLine?.textContent?.startsWith('-')).toBe(true);
+      expect(addLine?.textContent ?? '').toContain('hello world');
+
+      const press = (button: HTMLButtonElement): void => {
+        // 真实浏览器顺序：pointerdown → mousedown → click。
+        // 若 pointerdown 触发了重渲染，按钮节点被替换，click 会落在
+        // mousedown/mouseup 的最近共同祖先上而不是按钮本身。
+        button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        const live = mounted.card.element.querySelector<HTMLButtonElement>(
+          '.pc-diff__actions button',
+        );
+        const target: Element = live === button ? button : mounted.card.element;
+        target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      };
+
+      press(
+        mounted.card.element.querySelector<HTMLButtonElement>(
+          '.pc-diff__actions button',
+        ) as HTMLButtonElement,
+      );
+      await vi.waitFor(
+        async () => {
+          expect(await readFile(filePath, 'utf8')).toBe(PATCHED);
+          expect(mounted.card.element.dataset['status']).toBe('applied');
+        },
+        { timeout: 5_000 },
+      );
+      expect(mounted.applyCalls()).toBe(1);
+
+      press(
+        mounted.card.element.querySelector<HTMLButtonElement>(
+          '.pc-diff__actions button',
+        ) as HTMLButtonElement,
+      );
+      await vi.waitFor(
+        async () => {
+          expect(await readFile(filePath, 'utf8')).toBe(ORIGINAL);
+          expect(mounted.card.element.dataset['status']).toBe('reverted');
+        },
+        { timeout: 5_000 },
+      );
+      expect(mounted.revertCalls()).toBe(1);
+    } finally {
+      unbind();
       mounted.dispose();
     }
   }, 20_000);

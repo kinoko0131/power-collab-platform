@@ -285,15 +285,95 @@ describe('UpdateOverlayController', () => {
       controller.start();
       await vi.advanceTimersByTimeAsync(0);
       expect(status).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(30_000);
+      // 首次失败后间隔 60s 起步并翻倍：下一次在 t=120s
+      await vi.advanceTimersByTimeAsync(60_000);
       expect(status).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(60_000);
       expect(status).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(120_000);
+      await vi.advanceTimersByTimeAsync(240_000);
       expect(status).toHaveBeenCalledTimes(3);
       controller.stop();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('宿主返回 failed 状态：后台轮询不弹浮层，36 秒内不再轮询', async () => {
+    vi.useFakeTimers();
+    try {
+      const failed: UpdateStatus = {
+        state: 'failed',
+        currentVersion: '1.8.2',
+        currentBuild: 1,
+        channel: 'stable',
+        installMode: 'signed-managed',
+        installModeReason: '已签名',
+        required: false,
+        update: null,
+        progress: null,
+        lastCheckedAt: 1,
+        lastError: {
+          code: 'ASTER-UPD-NETWORK',
+          message: '无法连接更新源，请检查网络后重试',
+        },
+        rollbackAvailable: false,
+        managed: false,
+        pendingPrompt: false,
+        secretCheckOk: null,
+      };
+      const status = vi.fn(async () => ({ ok: true as const, value: failed, traceId: 'test' }));
+      const sink = collect();
+      const controller = new UpdateOverlayController({
+        bridge: { status },
+        storage: new MemoryStorage(),
+        onChange: sink.onChange,
+      });
+      controller.start();
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+      // 后台看到 failed 只退避，不投影成「更新失败」浮层
+      expect(sink.decisions.at(-1)?.view).toBeNull();
+      await vi.advanceTimersByTimeAsync(36_000);
+      expect(status).toHaveBeenCalledTimes(1);
+      controller.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('手动检查失败：结果返回给设置页，浮层仍不弹失败卡片', async () => {
+    const failedStatus: UpdateStatus = {
+      state: 'failed',
+      currentVersion: '1.8.2',
+      currentBuild: 1,
+      channel: 'stable',
+      installMode: 'signed-managed',
+      installModeReason: '已签名',
+      required: false,
+      update: null,
+      progress: null,
+      lastCheckedAt: 1,
+      lastError: {
+        code: 'ASTER-UPD-NETWORK',
+        message: '无法连接更新源，请检查网络后重试',
+      },
+      rollbackAvailable: false,
+      managed: false,
+      pendingPrompt: false,
+      secretCheckOk: null,
+    };
+    const sink = collect();
+    const controller = new UpdateOverlayController({
+      bridge: {
+        status: async () => ({ ok: true, value: failedStatus, traceId: 'test' }),
+        check: async () => ({ ok: true, value: failedStatus, traceId: 'test' }),
+      },
+      storage: new MemoryStorage(),
+      pollIntervalMs: 0,
+      onChange: sink.onChange,
+    });
+    const result = await controller.checkManually();
+    expect(result?.state).toBe('failed');
+    expect(sink.decisions.at(-1)?.view).toBeNull();
   });
 });
