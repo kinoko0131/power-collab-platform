@@ -22,6 +22,12 @@ import type {
 import type { AgentPingResult } from './agent-ping-schema.js';
 import type { AppHealth, AppVersion } from './app.js';
 import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js';
+import type {
+  automationApply,
+  automationList,
+  automationRun,
+  automationRuns,
+} from './automation.js';
 import type { marketInstall, marketInvoke, marketList } from './market.js';
 import type { skillsLoad } from './skills.js';
 import type {
@@ -82,6 +88,9 @@ type RequestInput<C extends { readonly request: z.ZodTypeAny }> = Omit<
   z.infer<C['request']>,
   'traceId'
 >;
+
+/** 联合请求必须逐支 Omit，否则 Omit 会把 op 分发结构压平成公共字段 */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /**
  * `window.aster.v1` 的全部暴露面。键路径必须与契约通道路径完全一致：
@@ -214,6 +223,23 @@ export interface PreloadApi {
     load(
       input: RequestInput<typeof skillsLoad>,
     ): Promise<IpcResult<z.infer<typeof skillsLoad.response>>>;
+  };
+  /** 自动化 v1：只生成文本，不执行工具、不写工作区、不建会话 */
+  readonly automation: {
+    list(): Promise<IpcResult<z.infer<typeof automationList.response>>>;
+    apply(
+      input: DistributiveOmit<z.infer<typeof automationApply.request>, 'traceId'>,
+    ): Promise<IpcResult<z.infer<typeof automationApply.response>>>;
+    run(
+      input: Omit<RequestInput<typeof automationRun>, 'automationId'> & {
+        automationId: string;
+      },
+    ): Promise<IpcResult<z.infer<typeof automationRun.response>>>;
+    runs(
+      input: Omit<RequestInput<typeof automationRuns>, 'automationId'> & {
+        automationId: string;
+      },
+    ): Promise<IpcResult<z.infer<typeof automationRuns.response>>>;
   };
 }
 

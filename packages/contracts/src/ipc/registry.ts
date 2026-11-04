@@ -20,6 +20,7 @@ import {
 } from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
 import { accountGet } from './account.js';
+import { automationApply, automationList, automationRuns, automationRun } from './automation.js';
 import { authLogin, authLoginCancel, authLogout, authMe, authStartupState } from './auth.js';
 import {
   projectList,
@@ -117,6 +118,10 @@ export const IPC_CHANNELS = [
   terminalCancel,
   terminalSubscribe,
   terminalUnsubscribe,
+  automationList,
+  automationApply,
+  automationRun,
+  automationRuns,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

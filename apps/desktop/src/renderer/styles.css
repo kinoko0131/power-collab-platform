@@ -14,6 +14,7 @@
 @import '../../src/renderer/features/workbench/styles/plan-approval.css';
 @import '../../src/renderer/features/workbench/styles/settings.css';
 @import '../../src/renderer/features/workbench/styles/terminal.css';
+@import '../../src/renderer/features/workbench/styles/automation.css';
 @import '../../src/renderer/features/workbench/styles/responsive.css';
 @import '../../src/renderer/features/updates/styles/update.css';
 @import '../../src/renderer/features/auth/styles/auth.css';

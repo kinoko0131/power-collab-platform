@@ -9,8 +9,10 @@
  */
 import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
 import {
+  createAppError,
   createTraceId,
   FS_EVENTS_CHANNEL,
+  type ModelChatResult,
   type TerminalCancelRequest,
   type TerminalRunRequest,
   type UpdateCheckRequest,
@@ -21,6 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
+import { createAutomationHost } from './host/automation-host.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { TerminalEventHub } from './terminal/terminal-events.js';
 import { TerminalService } from './terminal/terminal-service.js';
@@ -76,6 +79,8 @@ let revokeHook: RevokeRetryHook | null = null;
 let hostAdapters: HostAdapters | null = null;
 let updaterService: UpdateService | null = null;
 let terminalService: TerminalService | null = null;
+/** 自动化调度器：退出时先停，避免退出流程继续发起模型请求 */
+let automationScheduler: { stop(): void } | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -99,6 +104,8 @@ function registerQuitHandlers(): void {
     updaterService?.stop();
     // 终端子进程按进程组回收，避免退出后残留
     terminalService?.dispose();
+    // 退出先停调度，避免退出流程里继续发起模型请求
+    automationScheduler?.stop();
     if (stopPromise !== null) {
       return;
     }
@@ -357,6 +364,7 @@ async function start(): Promise<void> {
     adminBaseUrl,
     currentSession: () => authRuntime?.sessions.currentSession() ?? null,
   });
+
   // 自定义模型写入面：save/remove 独立通道；许可 fail-closed（读取失败即 deny）
   const modelSettings = createModelSettingsHost({
     store: userEndpoints,
@@ -379,6 +387,33 @@ async function start(): Promise<void> {
         .licenses,
     verify: (draft, traceId, signal) => host.model.verify(draft, traceId, signal),
   });
+
+  // 自动化：定义/账本落 userData/automation-state，执行走用户当前选中的模型端点
+  const automationHost = createAutomationHost({
+    dir: path.join(userData, 'automation-state'),
+    model: {
+      chat: (request, signal) => {
+        const chat = host.model?.chat;
+        if (chat === undefined) {
+          throw createAppError('ASTER-MODEL-UNAVAILABLE', request.traceId);
+        }
+        return chat(request, signal) as Promise<ModelChatResult>;
+      },
+    },
+    gate: {
+      me: async (signal) => {
+        const me = authRuntime?.host.me;
+        if (me === undefined) return { authenticated: false, mode: 'real' as const };
+        return (await me({ traceId: createTraceId() }, signal)) as {
+          authenticated: boolean;
+          mode: 'mock' | 'real';
+        };
+      },
+      account: async (signal) => accountHost({ traceId: createTraceId() }, signal),
+    },
+    logger,
+  });
+  automationScheduler = automationHost.scheduler;
 
   const window = createMainWindow({
     preloadPath,
@@ -470,6 +505,12 @@ async function start(): Promise<void> {
           events: terminalEvents,
         },
         ...(authRuntime === undefined ? {} : { auth: authRuntime.host }),
+        automation: {
+          list: automationHost.ports.list,
+          apply: automationHost.ports.apply,
+          run: automationHost.ports.run,
+          runs: automationHost.ports.runs,
+        },
         ...(updater === null
           ? {}
           : {
@@ -517,6 +558,11 @@ async function start(): Promise<void> {
 
   // 先渲染界面，再在后台启动恢复：恢复慢不得拖住首屏（门禁由 startup 状态拦截任务）
   await window.loadFile(rendererHtmlPath);
+
+  // 自动化调度在首屏之后启动：对账 running → interrupted 并开始 30s 周期
+  void automationHost.scheduler.start().catch((error: unknown) => {
+    logger.error('automation.scheduler_start_failed', { error: String(error) });
+  });
 
   if (authRuntime !== undefined) {
     const runtime = authRuntime;

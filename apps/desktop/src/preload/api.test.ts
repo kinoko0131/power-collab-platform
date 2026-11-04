@@ -209,6 +209,8 @@ const NAMESPACES = [
   'agent',
   'app',
   'auth',
+  // 自动化 v1：定义 CRUD、手动运行与运行历史四个方法
+  'automation',
   'fs',
   // market 由 M1 引入（94936cd），仅暴露 list / install / invoke 三个方法
   'market',

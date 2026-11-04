@@ -46,6 +46,9 @@ export const IPC_PERMISSIONS = [
   'market.read',
   'market.write',
   'market.invoke',
+  // 自动化：定义读写与运行分离；运行会消耗模型，归入写权限
+  'automation.read',
+  'automation.write',
 ] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 
