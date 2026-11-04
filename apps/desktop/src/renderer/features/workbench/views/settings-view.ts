@@ -297,8 +297,8 @@ export function createSettingsView(
   }
 
   function renderKeyRef(): void {
-    keyRef.textContent =
-      state.form.keyRef === null ? '' : t('settings.keyref', { ref: state.form.keyRef });
+    // keyRef 里的存储协议标识（如 safeStorage://）属于实现细节，不下发到用户面
+    keyRef.textContent = state.form.keyRef === null ? '' : t('settings.keyref');
     keyRef.hidden = state.form.keyRef === null;
   }
 
