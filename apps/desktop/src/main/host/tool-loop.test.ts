@@ -474,7 +474,11 @@ describe('回合工具选择循环', () => {
       const firstTools = (testBodies[0]?.['tools'] ?? []) as {
         function?: {
           name?: string;
-          parameters?: { properties?: Record<string, unknown>; required?: string[] };
+          parameters?: {
+            properties?: Record<string, unknown>;
+            required?: string[];
+            anyOf?: unknown;
+          };
         };
       }[];
       const toolNames = firstTools.map((tool) => String(tool.function?.name));
@@ -485,9 +489,15 @@ describe('回合工具选择循环', () => {
       expect(Object.keys(proposeSpec?.function?.parameters?.properties ?? {}).sort()).toEqual([
         'content',
         'edits',
+        'files',
         'path',
       ]);
-      expect(proposeSpec?.function?.parameters?.required).toEqual(['path']);
+      // 单文件与批量二选一由 anyOf 表达，不再强制 path
+      expect(proposeSpec?.function?.parameters?.required).toEqual([]);
+      expect(proposeSpec?.function?.parameters?.anyOf).toEqual([
+        { required: ['path'] },
+        { required: ['files'] },
+      ]);
 
       // 2) 模型回合只执行 propose：磁盘逐字节不变，结果带 diffId/checkpointId/diff
       expect(await readFile(target, 'utf8')).toBe(baseline);

@@ -184,6 +184,16 @@ export const agentApplyDiff = defineIpcChannel({
     taskId: z.string().min(1).max(128),
     diffId: z.string().min(1).max(128),
     checkpointId: z.string().min(1).max(128),
+    /** 可选：逐 hunk 显式决策；缺省时按整体应用处理（拒绝项不落盘） */
+    hunks: z
+      .array(
+        z.object({
+          hunkId: z.string().min(1).max(128),
+          decision: z.enum(['accepted', 'rejected']),
+        }),
+      )
+      .max(200)
+      .optional(),
   }),
   response: z.object({ ok: z.literal(true) }),
   errorCodes: [

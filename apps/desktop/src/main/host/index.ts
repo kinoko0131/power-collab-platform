@@ -67,6 +67,7 @@ import {
 } from './model-host.js';
 import { createToolLoop } from './tool-loop.js';
 import { createModelDiffRegistry, publishModelDiffProposal } from './model-diff-registry.js';
+import { createChainedJsonlAuditSink } from '../audit/local-audit.js';
 import type { ApprovalGateway } from '../agent/approval-service.js';
 import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
 import { createSessionHost, type SessionPort } from './session-host.js';
@@ -101,6 +102,8 @@ export interface HostAdapterOptions {
   readonly agentStateRoot?: string;
   /** checkpoint 目录；默认沿用最近项目文件所在目录下的 checkpoints */
   readonly checkpointRoot?: string;
+  /** diff 审阅审计 JSONL 路径；缺省时只保留记录内的 hunk 决策，不额外落审计文件 */
+  readonly diffAuditFile?: string;
   /** 事件中心：回合停点事件与审批事件由此发射 */
   readonly events?: AgentEventHub;
   /** M2 提案生产者接入缝 */
@@ -450,6 +453,18 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
             tokenProvider: options.market.tokenProvider,
           }),
         });
+  // 审阅审计出口：只写决策与路径，不写文件内容；写失败不阻断用户操作
+  const diffAuditSink =
+    options.diffAuditFile === undefined
+      ? undefined
+      : createChainedJsonlAuditSink(options.diffAuditFile);
+  const auditDiff = (event: Readonly<Record<string, unknown>>): void => {
+    try {
+      diffAuditSink?.(event);
+    } catch {
+      // 审计写失败不影响已提交的变更；下次导出会如实反映缺失记录
+    }
+  };
   const turns = createAgentTurnHost({
     store: agentStore,
     workspace: () => workspaceHost.activeWorkspace(),
@@ -487,6 +502,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     ...(options.planProposal === undefined ? {} : { planProposal: options.planProposal }),
     modelDiffs,
     writePatch,
+    ...(options.diffAuditFile === undefined ? {} : { auditDiff }),
   });
   // 延迟绑定：model-host 构造时回合端口还不存在，这里补上断流落库通路
   turnsRef.current = turns;

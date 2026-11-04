@@ -54,6 +54,12 @@ export type ToolStatus = 'running' | 'success' | 'failed' | 'denied' | 'not_exec
 export type DiffLineKind = 'context' | 'add' | 'del';
 export type HunkDecision = 'pending' | 'accepted' | 'rejected';
 
+/** 提交给主进程的逐 hunk 决策：只允许明确的接受/拒绝 */
+export interface HunkDecisionInput {
+  readonly hunkId: string;
+  readonly decision: 'accepted' | 'rejected';
+}
+
 /** 权限三档：只在发送时随请求下传，不改变运行时策略 */
 export type PermissionMode = 'full' | 'standard' | 'readonly';
 
@@ -81,6 +87,8 @@ export interface DiffPreviewFile {
   readonly additions: number;
   readonly deletions: number;
   readonly unified?: string;
+  /** 模型提议路径的逐 hunk 数据：有值时卡片按 hunk 渲染并支持接受/拒绝 */
+  readonly hunks?: readonly DiffHunk[];
 }
 
 /** 真实变更上下文：应用/回滚只认宿主给出的 diffId + checkpointId */
@@ -489,6 +497,7 @@ export interface AppGateway {
     diffId: string,
     checkpointId: string,
     now: number,
+    decisions?: readonly HunkDecisionInput[],
   ): Promise<GatewayResult<null>>;
   revertDiff(
     taskId: string,

@@ -30,6 +30,7 @@ import {
   CheckpointStore,
   hashFileOrNull,
   removeIfExists,
+  sha256Text,
   validatePlan,
   type TaskPlan,
 } from '@aster/agent-runtime';
@@ -43,6 +44,7 @@ import {
   type PlanProposalPort,
 } from './plan-proposal.js';
 import type { ModelDiffProposal, ModelDiffRegistry } from './model-diff-registry.js';
+import { applyHunks, buildProposal } from './diff-build.js';
 
 export interface AgentSendInput {
   readonly sessionId: string;
@@ -80,12 +82,20 @@ export interface AgentRunStepInput {
   readonly traceId: string;
 }
 
+/** 用户在卡片上对单个 hunk 的显式决策：只允许接受/拒绝，pending 表示未表态 */
+export interface HunkDecisionInput {
+  readonly hunkId: string;
+  readonly decision: 'accepted' | 'rejected';
+}
+
 /** diff 应用/回滚共用入参：checkpointId 用于 INV-04 的基线校验。 */
 export interface AgentDiffInput {
   readonly taskId: string;
   readonly diffId: string;
   readonly checkpointId: string;
   readonly traceId: string;
+  /** 可选：逐 hunk 显式决策；缺省时所有 hunk 按整体应用语义落盘 */
+  readonly hunks?: readonly HunkDecisionInput[];
 }
 
 export interface AgentTurnPort {
@@ -199,6 +209,11 @@ export interface AgentTurnHostOptions {
   /** 整文件写入端口（由 agent-tools 的 ToolBus 实现）；缺省视为未接线 */
   readonly writePatch?: (input: WritePatchInput) => Promise<void>;
   /**
+   * diff 审阅审计出口：应用/回滚时记录 hunk 决策与落盘摘要（不含文件内容）。
+   * 未接线时只保留任务记录与事件里的决策，不额外落审计文件。
+   */
+  readonly auditDiff?: (event: Readonly<Record<string, unknown>>) => void;
+  /**
    * 用户中断端口：先终止该回合在飞的模型流，再落库 cancelled。
    * 返回的文字是中断瞬间已收到的部分输出，只能以 truncated 语义保存。
    */
@@ -233,43 +248,6 @@ function mapRuntimeError(error: unknown, traceId: string, channel: string): unkn
   return error;
 }
 
-/**
- * 应用 diff hunk 到基线文本。
- * hunk 行按 oldLine 坐标定位；context/del 必须与基线逐行一致，否则判冲突，
- * 不允许“尽力而为”地写出半对的内容。
- */
-function applyHunks(baseline: string, hunks: DiffProposal['files'][number]['hunks']): string {
-  const source = baseline === '' ? [] : baseline.split('\n');
-  let cursor = 0;
-  const output: string[] = [];
-  for (const hunk of hunks) {
-    const first = hunk.lines.find((line) => line.oldLine !== null);
-    const start = first?.oldLine ?? cursor;
-    if (start < cursor || start > source.length) {
-      throw new AgentRuntimeError('ASTER-FS-PATCH-CONFLICT', { reason: 'hunk_start' });
-    }
-    output.push(...source.slice(cursor, start));
-    cursor = start;
-    for (const line of hunk.lines) {
-      if (line.kind === 'context') {
-        if (source[cursor] !== line.text) {
-          throw new AgentRuntimeError('ASTER-FS-PATCH-CONFLICT', { reason: 'hunk_context' });
-        }
-        output.push(line.text);
-        cursor += 1;
-      } else if (line.kind === 'del') {
-        if (source[cursor] !== line.text) {
-          throw new AgentRuntimeError('ASTER-FS-PATCH-CONFLICT', { reason: 'hunk_delete' });
-        }
-        cursor += 1;
-      } else {
-        output.push(line.text);
-      }
-    }
-  }
-  output.push(...source.slice(cursor));
-  return output.join('\n');
-}
 /**
  * 模型返回的整文件内容出口校验（唯一判定点）。
  * 校验顺序固定：剥离外层代码围栏 → 首行白名单 → 硬阈值；任一失败都不得构造 diff。
@@ -365,177 +343,59 @@ function validatePatchContent(text: string, baseline: string): PatchShape {
   return stripped;
 }
 
-/** unified diff 的上下文行数（与 git 默认一致） */
-const HUNK_CONTEXT_LINES = 3;
-/** 中间段 LCS 的规模上限：超过即降级为整段替换，避免大文件占用 O(n×m) 内存 */
-const LCS_CELL_LIMIT = 4_000_000;
-
-type LineOp = {
-  readonly kind: 'context' | 'add' | 'del';
-  readonly oldLine: number | null;
-  readonly newLine: number | null;
-  readonly text: string;
-};
-
-/** LCS 长度表：只服务最小行差异，行数乘积受 LCS_CELL_LIMIT 约束 */
-function lcsTable(oldMid: readonly string[], newMid: readonly string[]): Uint32Array {
-  const width = newMid.length + 1;
-  const table = new Uint32Array((oldMid.length + 1) * width);
-  for (let i = oldMid.length - 1; i >= 0; i -= 1) {
-    for (let j = newMid.length - 1; j >= 0; j -= 1) {
-      const down = table[(i + 1) * width + j] ?? 0;
-      const right = table[i * width + j + 1] ?? 0;
-      table[i * width + j] =
-        oldMid[i] === newMid[j] ? (table[(i + 1) * width + j + 1] ?? 0) + 1 : Math.max(down, right);
-    }
-  }
-  return table;
+/**
+ * 把 IPC 传入的逐 hunk 决策合并进提案。
+ * 只覆盖命中的 hunkId；未知 id 直接忽略——决策只能收窄落盘内容，不能凭空扩大范围。
+ */
+function withHunkDecisions<
+  T extends { readonly hunks: DiffProposal['files'][number]['hunks'] },
+>(files: readonly T[], decisions: readonly HunkDecisionInput[] | undefined): readonly T[] {
+  if (decisions === undefined || decisions.length === 0) return files;
+  const byId = new Map(decisions.map((item) => [item.hunkId, item.decision] as const));
+  return files.map((file) => ({
+    ...file,
+    hunks: file.hunks.map((hunk) => {
+      const decision = byId.get(hunk.hunkId);
+      return decision === undefined ? hunk : { ...hunk, decision };
+    }),
+  }));
 }
 
 /**
- * 行级最小差异：先裁公共前后缀，再对中间段做 LCS。
- * 只改一行时输出 1 删 1 加，不再整文件全删全加。
+ * 审阅摘要：接受/拒绝的 hunk 计数、被拒绝的 hunkId、未产生磁盘变化的文件。
+ * 只描述决策结果，不携带内容，供事件与审计共用。
  */
-function minimalLineOps(baseline: readonly string[], content: readonly string[]): LineOp[] {
-  let prefix = 0;
-  while (
-    prefix < baseline.length &&
-    prefix < content.length &&
-    baseline[prefix] === content[prefix]
-  ) {
-    prefix += 1;
-  }
-  let suffix = 0;
-  while (
-    suffix < baseline.length - prefix &&
-    suffix < content.length - prefix &&
-    baseline[baseline.length - 1 - suffix] === content[content.length - 1 - suffix]
-  ) {
-    suffix += 1;
-  }
-  const ops: LineOp[] = [];
-  for (let index = 0; index < prefix; index += 1) {
-    ops.push({ kind: 'context', oldLine: index, newLine: index, text: baseline[index] ?? '' });
-  }
-  const oldMid = baseline.slice(prefix, baseline.length - suffix);
-  const newMid = content.slice(prefix, content.length - suffix);
-  const table = oldMid.length * newMid.length <= LCS_CELL_LIMIT ? lcsTable(oldMid, newMid) : null;
-  if (table === null) {
-    oldMid.forEach((text, index) =>
-      ops.push({ kind: 'del', oldLine: prefix + index, newLine: null, text }),
-    );
-    newMid.forEach((text, index) =>
-      ops.push({ kind: 'add', oldLine: null, newLine: prefix + index, text }),
-    );
-  } else {
-    const width = newMid.length + 1;
-    let i = 0;
-    let j = 0;
-    while (i < oldMid.length || j < newMid.length) {
-      if (i < oldMid.length && j < newMid.length && oldMid[i] === newMid[j]) {
-        ops.push({
-          kind: 'context',
-          oldLine: prefix + i,
-          newLine: prefix + j,
-          text: oldMid[i] ?? '',
-        });
-        i += 1;
-        j += 1;
-        continue;
-      }
-      // 平分时优先删除，保持 "- 在 + 前" 的常规 unified 顺序
-      const down = table[(i + 1) * width + j] ?? 0;
-      const right = table[i * width + j + 1] ?? 0;
-      if (j >= newMid.length || (i < oldMid.length && down >= right)) {
-        ops.push({ kind: 'del', oldLine: prefix + i, newLine: null, text: oldMid[i] ?? '' });
-        i += 1;
-      } else {
-        ops.push({ kind: 'add', oldLine: null, newLine: prefix + j, text: newMid[j] ?? '' });
-        j += 1;
-      }
-    }
-  }
-  for (let index = 0; index < suffix; index += 1) {
-    const oldIndex = baseline.length - suffix + index;
-    const newIndex = content.length - suffix + index;
-    ops.push({
-      kind: 'context',
-      oldLine: oldIndex,
-      newLine: newIndex,
-      text: baseline[oldIndex] ?? '',
-    });
-  }
-  return ops;
-}
-
-/** 把行操作按 3 行上下文切成标准 unified hunk（改动块间距 ≤6 行时合并） */
-function hunksOf(ops: readonly LineOp[], diffId: string): DiffProposal['files'][number]['hunks'] {
-  const changed = ops.flatMap((op, index) => (op.kind === 'context' ? [] : [index]));
-  if (changed.length === 0) return [];
-  const ranges: { start: number; end: number }[] = [];
-  for (const index of changed) {
-    const last = ranges.at(-1);
-    if (last !== undefined && index - last.end - 1 <= HUNK_CONTEXT_LINES * 2) {
-      last.end = index;
-    } else {
-      ranges.push({ start: index, end: index });
-    }
-  }
-  return ranges.map((range, hunkIndex) => {
-    const from = Math.max(0, range.start - HUNK_CONTEXT_LINES);
-    const to = Math.min(ops.length - 1, range.end + HUNK_CONTEXT_LINES);
-    const lines = ops.slice(from, to + 1);
-    let oldCount = 0;
-    let newCount = 0;
-    for (const line of lines) {
-      if (line.kind !== 'add') oldCount += 1;
-      if (line.kind !== 'del') newCount += 1;
-    }
-    const oldBefore = ops.slice(0, from).filter((line) => line.kind !== 'add').length;
-    const newBefore = ops.slice(0, from).filter((line) => line.kind !== 'del').length;
-    return {
-      hunkId: `hunk_${diffId}_${hunkIndex + 1}`,
-      // 计数为 0 时标准写法是 "起点=已消费行数"，不能加 1
-      header: `@@ -${oldCount === 0 ? oldBefore : oldBefore + 1},${oldCount} +${
-        newCount === 0 ? newBefore : newBefore + 1
-      },${newCount} @@`,
-      lines: [...lines],
-      decision: 'pending' as const,
-    };
-  });
-}
-
-/** 由基线/新内容构造一份真实的最小 hunk diff（before/after 仍保留全文） */
-function buildProposal(input: {
-  readonly diffId: string;
-  readonly taskId: string;
-  readonly checkpointId: string;
-  readonly target: string;
-  readonly baseline: string;
-  readonly baselineSha256: string | null;
-  readonly content: string;
-  readonly at: number;
-}): DiffProposal {
-  const oldLines = input.baseline === '' ? [] : input.baseline.split('\n');
-  const newLines = input.content === '' ? [] : input.content.split('\n');
-  const ops = minimalLineOps(oldLines, newLines);
-  const additions = ops.filter((line) => line.kind === 'add').length;
-  const deletions = ops.filter((line) => line.kind === 'del').length;
+function reviewSummaryOf<
+  T extends { readonly path: string; readonly hunks: DiffProposal['files'][number]['hunks'] },
+>(
+  all: readonly {
+    readonly file: T;
+    readonly baselineContent: string;
+    readonly content: string;
+  }[],
+  effective: readonly {
+    readonly file: T;
+    readonly baselineContent: string;
+    readonly content: string;
+  }[],
+): {
+  readonly hunks: { readonly applied: number; readonly rejected: number };
+  readonly rejectedHunks: readonly string[];
+  readonly skippedFiles: readonly string[];
+} {
+  const rejectedHunks = all.flatMap((item) =>
+    item.file.hunks
+      .filter((hunk) => hunk.decision === 'rejected')
+      .map((hunk) => hunk.hunkId),
+  );
+  const applied = all.reduce(
+    (total, item) => total + item.file.hunks.filter((hunk) => hunk.decision !== 'rejected').length,
+    0,
+  );
   return {
-    diffId: input.diffId,
-    taskId: input.taskId,
-    checkpointId: input.checkpointId,
-    createdAt: input.at,
-    files: [
-      {
-        path: input.target,
-        status: input.baselineSha256 === null ? 'added' : 'modified',
-        additions,
-        deletions,
-        binary: false,
-        hunks: hunksOf(ops, input.diffId),
-      },
-    ],
+    hunks: { applied, rejected: rejectedHunks.length },
+    rejectedHunks,
+    skippedFiles: all.filter((item) => !effective.includes(item)).map((item) => item.file.path),
   };
 }
 
@@ -670,22 +530,6 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         checkpointId: pending.checkpointId,
       });
     }
-    const baseline = manifest.files.find((item) => item.path === pending.path);
-    if (baseline === undefined) {
-      throw createAppError('ASTER-CKPT-CONFLICT', input.traceId, {
-        channel: 'aster.v1.agent.applyDiff',
-        reason: 'checkpoint_missing_path',
-      });
-    }
-    // INV-04：磁盘必须仍是提案时的基线，外部修改一律拒绝
-    const absolutePath = join(workspace.root.realRootPath, pending.path);
-    const disk = await hashFileOrNull(absolutePath);
-    if (disk !== pending.baselineSha256) {
-      throw createAppError('ASTER-FS-CHANGED', input.traceId, {
-        channel: 'aster.v1.agent.applyDiff',
-        path: pending.path,
-      });
-    }
     const writePatch = options.writePatch;
     if (writePatch === undefined) {
       throw createAppError('ASTER-AGENT-UNAVAILABLE', input.traceId, {
@@ -693,35 +537,102 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         reason: 'write_patch_unwired',
       });
     }
+    // 逐 hunk 合并用户决策：多文件各自校验基线，检查点必须一次覆盖全部路径
+    const files = withHunkDecisions(pending.files, input.hunks);
+    const reviewed = files.map((file) => {
+      const baseline = manifest.files.find((item) => item.path === file.path);
+      if (baseline === undefined) {
+        throw createAppError('ASTER-CKPT-CONFLICT', input.traceId, {
+          channel: 'aster.v1.agent.applyDiff',
+          reason: 'checkpoint_missing_path',
+          path: file.path,
+        });
+      }
+      return { file, baseline };
+    });
+    // 先全部校验、后统一写盘：任一文件被外部改动都 fail-closed，不留下半套改动
+    const writes: {
+      readonly file: ModelDiffProposal['files'][number];
+      readonly baselineContent: string;
+      readonly content: string;
+    }[] = [];
+    for (const item of reviewed) {
+      const absolutePath = join(workspace.root.realRootPath, item.file.path);
+      const disk = await hashFileOrNull(absolutePath);
+      if (disk !== item.file.baselineSha256) {
+        throw createAppError('ASTER-FS-CHANGED', input.traceId, {
+          channel: 'aster.v1.agent.applyDiff',
+          path: item.file.path,
+        });
+      }
+      const opened = await readTextFile({ root: workspace.root, relativePath: item.file.path });
+      const baselineContent = assertFsOk(opened, input.traceId, 'aster.v1.agent.applyDiff').content;
+      // 拒绝的 hunk 不参与合成；全部接受时必须与提案 after 字节一致
+      const content = applyHunks(baselineContent, item.file.hunks);
+      if (
+        item.file.hunks.every((hunk) => hunk.decision !== 'rejected') &&
+        sha256Text(content) !== item.file.afterSha256
+      ) {
+        throw createAppError('ASTER-FS-PATCH-CONFLICT', input.traceId, {
+          channel: 'aster.v1.agent.applyDiff',
+          path: item.file.path,
+          reason: 'after_hash_mismatch',
+        });
+      }
+      writes.push({ file: item.file, baselineContent, content });
+    }
+    // 无实际变化的文件（hunk 全部拒绝）不写盘：磁盘零变化
+    const effective = writes.filter((item) => item.content !== item.baselineContent);
     try {
-      await writePatch({
-        workspace,
-        checkpointRoot: options.checkpointRoot,
-        // checkpoint 清单与校验都按回合级 taskId 记录
-        taskId: pending.checkpointTaskId,
-        sessionId: pending.sessionId,
-        traceId: input.traceId,
-        plan: pending.plan,
-        stepId: pending.stepId,
-        path: pending.path,
-        content: pending.afterContent,
-        baselineSha256: pending.baselineSha256,
-        checkpointId: pending.checkpointId,
-        signal,
-      });
+      for (const item of effective) {
+        await writePatch({
+          workspace,
+          checkpointRoot: options.checkpointRoot,
+          // checkpoint 清单与校验都按回合级 taskId 记录
+          taskId: pending.checkpointTaskId,
+          sessionId: pending.sessionId,
+          traceId: input.traceId,
+          plan: pending.plan,
+          stepId: pending.stepId,
+          path: item.file.path,
+          content: item.content,
+          baselineSha256: item.file.baselineSha256,
+          checkpointId: pending.checkpointId,
+          signal,
+        });
+      }
     } catch (error) {
       await checkpointStore.restore(pending.checkpointId).catch(() => undefined);
       throw mapRuntimeError(error, input.traceId, 'aster.v1.agent.applyDiff');
     }
     options.modelDiffs?.markApplied(pending.diffId);
+    const review = reviewSummaryOf(writes, effective);
     emitEnvelope(pending.sessionId, pending.turnId, input.traceId, {
       toolName: 'fs.write_file',
       status: 'success',
       diffId: pending.diffId,
       checkpointId: pending.checkpointId,
-      files: [pending.path],
+      files: effective.map((item) => item.file.path),
+      skippedFiles: review.skippedFiles,
+      rejectedHunks: review.rejectedHunks,
+      hunks: review.hunks,
       stats: { additions: pending.additions, deletions: pending.deletions },
       unified: pending.unified,
+    });
+    // 审计只记决策与路径，不落文件内容；拒绝的 hunk 必须可回溯
+    options.auditDiff?.({
+      kind: 'diff.review',
+      action: 'apply',
+      taskId: pending.taskId,
+      sessionId: pending.sessionId,
+      turnId: pending.turnId,
+      diffId: pending.diffId,
+      checkpointId: pending.checkpointId,
+      files: effective.map((item) => item.file.path),
+      skippedFiles: review.skippedFiles,
+      rejectedHunks: review.rejectedHunks,
+      hunks: review.hunks,
+      at: now(),
     });
     return { ok: true };
   }
@@ -755,9 +666,22 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       throw mapRuntimeError(error, input.traceId, 'aster.v1.agent.revertDiff');
     }
     options.modelDiffs?.markReverted(pending.diffId);
+    const paths = pending.files.map((file) => file.path);
     emitEnvelope(pending.sessionId, pending.turnId, input.traceId, {
       checkpointId: pending.checkpointId,
-      files: [pending.path],
+      files: paths,
+    });
+    // 回滚同样进入审计：恢复的是提案基线，不代表用户接受了任何 hunk
+    options.auditDiff?.({
+      kind: 'diff.review',
+      action: 'revert',
+      taskId: pending.taskId,
+      sessionId: pending.sessionId,
+      turnId: pending.turnId,
+      diffId: pending.diffId,
+      checkpointId: pending.checkpointId,
+      files: paths,
+      at: now(),
     });
     return { ok: true };
   }
@@ -1607,13 +1531,15 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       }
 
       // INV-04：逐文件比对当前磁盘与 checkpoint 基线，任何外部修改都必须拒绝
+      // 逐 hunk 决策只影响写入内容，不改变基线校验口径
+      const diffFiles = withHunkDecisions(diff.files, input.hunks);
       const expectations: {
         readonly file: DiffProposal['files'][number];
         readonly baselineSha256: string | null;
         readonly absolutePath: string;
         readonly baselineContent: string;
       }[] = [];
-      for (const file of diff.files) {
+      for (const file of diffFiles) {
         const baseline = manifest.files.find((item) => item.path === file.path);
         if (baseline === undefined) {
           throw createAppError('ASTER-CKPT-CONFLICT', input.traceId, {
@@ -1664,13 +1590,31 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         });
       }
 
+      // 先合成后写盘：hunk 冲突在落盘前就暴露；全部拒绝的文件不产生任何磁盘变化
+      const changes = expectations.map((item) => ({
+        ...item,
+        content:
+          item.file.status === 'deleted' ? '' : applyHunks(item.baselineContent, item.file.hunks),
+      }));
+      const effective = changes.filter(
+        (item) => item.file.status === 'deleted' || item.content !== item.baselineContent,
+      );
+      const rejectedHunks = changes.flatMap((item) =>
+        item.file.hunks
+          .filter((hunk) => hunk.decision === 'rejected')
+          .map((hunk) => hunk.hunkId),
+      );
+      const appliedHunks = changes.reduce(
+        (total, item) =>
+          total + item.file.hunks.filter((hunk) => hunk.decision !== 'rejected').length,
+        0,
+      );
       try {
-        for (const item of expectations) {
+        for (const item of effective) {
           if (item.file.status === 'deleted') {
             await removeIfExists(item.absolutePath);
             continue;
           }
-          const content = applyHunks(item.baselineContent, item.file.hunks);
           await writePatch({
             workspace,
             checkpointRoot: options.checkpointRoot,
@@ -1680,7 +1624,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
             plan,
             stepId,
             path: item.file.path,
-            content,
+            content: item.content,
             baselineSha256: item.baselineSha256,
             checkpointId: input.checkpointId,
             signal,
@@ -1707,19 +1651,41 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         runtimeStatus: 'executing',
         diffAppliedAt: at,
         diffRevertedAt: null,
+        // 落库合并后的逐 hunk 决策：审阅结论必须可回溯，而不是只留 diffAppliedAt
+        diff: { ...diff, files: [...diffFiles] },
         plan: record.view.plan === null ? null : { ...record.view.plan, steps: appliedSteps },
       };
       const completed = allStepsDone(view);
       const next: TaskView = completed ? { ...view, runtimeStatus: 'completed' } : view;
       await persist({ ...record, view: next });
+      const skippedFiles = changes
+        .filter((item) => !effective.includes(item))
+        .map((item) => item.file.path);
       emit(DIFF_APPLIED, record, input.traceId, {
         toolName: 'fs.write_file',
         status: 'success',
         diffId: diff.diffId,
         checkpointId: diff.checkpointId,
-        files: diff.files.map((file) => file.path),
+        files: effective.map((item) => item.file.path),
+        skippedFiles,
+        rejectedHunks,
+        hunks: { applied: appliedHunks, rejected: rejectedHunks.length },
         stats: statsOf(diff),
         unified: unifiedOf(diff),
+      });
+      // 审计只记录决策与路径，拒绝的 hunk 不落盘但必须留下痕迹
+      options.auditDiff?.({
+        kind: 'diff.review',
+        action: 'apply',
+        taskId: record.view.taskId,
+        sessionId: record.sessionId,
+        diffId: diff.diffId,
+        checkpointId: diff.checkpointId,
+        files: effective.map((item) => item.file.path),
+        skippedFiles,
+        rejectedHunks,
+        hunks: { applied: appliedHunks, rejected: rejectedHunks.length },
+        at,
       });
       if (completed) {
         emit(TASK_COMPLETED, record, input.traceId, {
@@ -1787,6 +1753,16 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
               },
       };
       await persist({ ...record, view });
+      options.auditDiff?.({
+        kind: 'diff.review',
+        action: 'revert',
+        taskId: record.view.taskId,
+        sessionId: record.sessionId,
+        diffId: diff.diffId,
+        checkpointId: diff.checkpointId,
+        files: diff.files.map((file) => file.path),
+        at,
+      });
       // 回滚可能发生在回合已收尾之后；此时再发射会破坏“turn.done 唯一收尾”，故仅在回合仍活跃时推送
       if (record.view.runtimeStatus !== 'completed' && record.view.runtimeStatus !== 'cancelled') {
         emit(CHECKPOINT_RESTORED, record, input.traceId, {

@@ -62,6 +62,18 @@ export interface ToolLoopTrace {
   readonly calls: ToolLoopCallTrace[];
 }
 
+/** 单个文件提议：before/after 全文只用于本地构造 hunk，回灌前会被剥离 */
+export interface ToolLoopDiffFile {
+  readonly path: string;
+  readonly baselineSha256: string;
+  readonly afterSha256: string;
+  readonly before: string;
+  readonly after: string;
+  readonly unified: string;
+  readonly additions: number;
+  readonly deletions: number;
+}
+
 export interface ToolLoopDiffProposal {
   readonly traceId: string;
   readonly sessionId: string;
@@ -69,13 +81,7 @@ export interface ToolLoopDiffProposal {
   readonly goal: string;
   readonly diffId: string;
   readonly checkpointId: string;
-  readonly path: string;
-  readonly baselineSha256: string;
-  readonly afterSha256: string;
-  readonly afterContent: string;
-  readonly unified: string;
-  readonly additions: number;
-  readonly deletions: number;
+  readonly files: readonly ToolLoopDiffFile[];
 }
 
 export interface ToolLoopOptions {
@@ -138,8 +144,24 @@ function sanitizeProposeFeed(tool: string, result: ToolResult): ToolResult {
   if (tool !== 'fs.propose_patch' || result.status !== 'ok') return result;
   const output = result.output;
   if (output === null || typeof output !== 'object') return result;
-  const { afterContent: _afterContent, ...rest } = output as Record<string, unknown>;
-  return { ...result, output: rest };
+  const {
+    afterContent: _afterContent,
+    before: _before,
+    files,
+    ...rest
+  } = output as Record<string, unknown>;
+  // 多文件提议的全文同样不能进入模型上下文；只保留路径/哈希/统计
+  const cleanFiles = Array.isArray(files)
+    ? files.map((item) => {
+        if (item === null || typeof item !== 'object') return item;
+        const { afterContent: _a, before: _b, after: _c, ...fileRest } = item as Record<
+          string,
+          unknown
+        >;
+        return fileRest;
+      })
+    : files;
+  return { ...result, output: { ...rest, ...(cleanFiles === undefined ? {} : { files: cleanFiles }) } };
 }
 
 function capFeed(value: unknown): string {
@@ -287,6 +309,38 @@ export function createToolLoop(options: ToolLoopOptions) {
     ) {
       const output = result.output as Record<string, unknown> | null;
       if (output !== null && typeof output === 'object') {
+        const rawFiles = Array.isArray(output['files']) ? output['files'] : null;
+        // 单文件旧形态兼容：没有 files[] 时按顶层字段折叠成一份文件提议
+        const files: ToolLoopDiffFile[] =
+          rawFiles === null
+            ? [
+                {
+                  path: String(output['path'] ?? ''),
+                  baselineSha256: String(output['baselineSha256'] ?? ''),
+                  afterSha256: String(output['afterSha256'] ?? ''),
+                  before: String(output['before'] ?? ''),
+                  after: String(output['afterContent'] ?? ''),
+                  unified: String(output['diff'] ?? ''),
+                  additions: Number(output['added'] ?? 0),
+                  deletions: Number(output['removed'] ?? 0),
+                },
+              ]
+            : rawFiles.flatMap((item) => {
+                if (item === null || typeof item !== 'object') return [];
+                const file = item as Record<string, unknown>;
+                return [
+                  {
+                    path: String(file['path'] ?? ''),
+                    baselineSha256: String(file['baselineSha256'] ?? ''),
+                    afterSha256: String(file['afterSha256'] ?? ''),
+                    before: String(file['before'] ?? ''),
+                    after: String(file['after'] ?? ''),
+                    unified: String(file['diff'] ?? ''),
+                    additions: Number(file['added'] ?? 0),
+                    deletions: Number(file['removed'] ?? 0),
+                  },
+                ];
+              });
         options.onDiffProposed?.({
           traceId: input.request.traceId,
           sessionId: input.request.sessionId,
@@ -294,13 +348,7 @@ export function createToolLoop(options: ToolLoopOptions) {
           goal: userGoalOf(input.request.messages),
           diffId: String(output['diffId'] ?? ''),
           checkpointId: String(output['checkpointId'] ?? ''),
-          path: String(output['path'] ?? ''),
-          baselineSha256: String(output['baselineSha256'] ?? ''),
-          afterSha256: String(output['afterSha256'] ?? ''),
-          afterContent: String(output['afterContent'] ?? ''),
-          unified: String(output['diff'] ?? ''),
-          additions: Number(output['added'] ?? 0),
-          deletions: Number(output['removed'] ?? 0),
+          files,
         });
       }
     }

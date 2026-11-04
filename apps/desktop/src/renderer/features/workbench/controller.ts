@@ -22,6 +22,7 @@ import type {
   AppGateway,
   ApprovalScope,
   GatewayResult,
+  HunkDecisionInput,
   PageId,
   StepOutcome,
   TaskView,
@@ -71,6 +72,22 @@ function diffRefOf(task: TaskView): { diffId: string; checkpointId: string } | n
     return { diffId: task.diff.diffId, checkpointId: task.diff.checkpointId };
   }
   return task.diffRef ?? null;
+}
+
+/**
+ * 汇总用户显式表态的 hunk 决策：任务返回的完整 diff 优先，模型提议的回退预览次之。
+ * 未表态（pending）的 hunk 不下传，由宿主按「整体应用」语义落盘。
+ */
+function hunkDecisionsOf(task: TaskView): HunkDecisionInput[] | undefined {
+  const files = task.diff?.files ?? task.diffPreview ?? [];
+  const decisions: HunkDecisionInput[] = [];
+  for (const file of files) {
+    for (const hunk of file.hunks ?? []) {
+      if (hunk.decision === 'pending') continue;
+      decisions.push({ hunkId: hunk.hunkId, decision: hunk.decision });
+    }
+  }
+  return decisions.length === 0 ? undefined : decisions;
 }
 
 export class WorkbenchController {
@@ -621,6 +638,7 @@ export class WorkbenchController {
       ref.diffId,
       ref.checkpointId,
       this.now(),
+      hunkDecisionsOf(task),
     );
     if (!result.ok) {
       this.commit({ type: 'error', error: result.error });

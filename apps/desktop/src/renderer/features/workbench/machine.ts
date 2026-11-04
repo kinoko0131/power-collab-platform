@@ -16,6 +16,7 @@ import type {
   ApprovalScope,
   ChatMessage,
   ComposerState,
+  DiffHunk,
   HunkDecision,
   ModelOption,
   PendingApproval,
@@ -643,14 +644,21 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
       }));
     case 'diff.hunk':
       return mapTask(state, (task) => {
-        if (task.diff === null) return task;
-        const files = task.diff.files.map((file) => ({
-          ...file,
-          hunks: file.hunks.map((hunk) =>
-            hunk.hunkId === action.hunkId ? { ...hunk, decision: action.decision } : hunk,
-          ),
-        }));
-        return { ...task, diff: { ...task.diff, files } };
+        if (task.diff === null && task.diffPreview == null) return task;
+        // 任务路径与模型提议（预览）都要支持逐 hunk 表态
+        const decide = <T extends { readonly hunks?: readonly DiffHunk[] }>(file: T): T =>
+          file.hunks === undefined
+            ? file
+            : {
+                ...file,
+                hunks: file.hunks.map((hunk) =>
+                  hunk.hunkId === action.hunkId ? { ...hunk, decision: action.decision } : hunk,
+                ),
+              };
+        const diff =
+          task.diff === null ? null : { ...task.diff, files: task.diff.files.map(decide) };
+        const preview = task.diffPreview?.map(decide) ?? null;
+        return { ...task, diff, diffPreview: preview };
       });
     case 'diff.applied':
       return {

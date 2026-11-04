@@ -422,6 +422,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
         diffId: request.diffId,
         checkpointId: request.checkpointId,
         traceId: request.traceId,
+        ...(request.hunks === undefined ? {} : { hunks: request.hunks }),
       },
       context.signal,
     );
