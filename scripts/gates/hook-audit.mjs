@@ -7,6 +7,9 @@
  *   若用 --absolute-git-dir，每个 worktree 各写各的，合并后的集成线看不到彼此记录（恒空转）。
  * 基线豁免：config/gates/hook-audit-baseline.json 记录一个基线 SHA，基线及其祖先提交一律豁免；
  *   只有基线之后的提交缺记录才算违规（历史提交不可能有记录，直接开 strict 会永久红）。
+ * 合并提交：--no-ff 合并由 post-merge 钩子写 hooks:["post-merge"]、note=merge-commit 的记录；
+ *   只有"记录存在 + 该 sha 确为 merge 提交"才通过。没有记录的 merge 提交仍报 no-audit-record，
+ *   防止"绕开钩子做合并"被无条件豁免；基线不因合并而推进。
  * 另对 "ALLOW_VERIFIER_WRITE=1 且暂存过受保护路径" 的提交单独告警（allow-verifier-write-used）：
  * 该 env 已不再是放行条件，但使用痕迹必须可被人工复核。
  * CI 例外：CI 为新克隆且从未产生本地日志；仅当 CI=true 且日志文件不存在、告警全部是
@@ -51,8 +54,10 @@ function readAuditLog(gitDir) {
   return records;
 }
 
-/** 纯函数：按提交 sha 列表评估审计记录；exempt 内的 sha（基线及祖先）整条跳过 */
-function evaluate(records, shas, exempt = new Set()) {
+/** 纯函数：按提交 sha 列表评估审计记录；exempt 内的 sha（基线及祖先）整条跳过。
+ *  mergeShas 为真实的 merge 提交集合：post-merge 记录仅对其中 sha 有效，
+ *  非 merge 提交即便伪造 post-merge 记录也按 hooks-missing 报红。 */
+function evaluate(records, shas, exempt = new Set(), mergeShas = new Set()) {
   const bySha = new Map(records.filter((r) => r?.sha).map((r) => [r.sha, r]));
   const warnings = [];
   for (const sha of shas) {
@@ -63,12 +68,19 @@ function evaluate(records, shas, exempt = new Set()) {
       continue;
     }
     const hooks = Array.isArray(record.hooks) ? record.hooks : [];
-    if (hooks.length === 0) {
-      const knownNote = ['no-pre-commit-trace', 'trace-tree-mismatch'].includes(record.note);
-      warnings.push({ sha, reason: knownNote ? record.note : 'no-hooks' });
-    } else {
-      const missing = REQUIRED_HOOKS.filter((hook) => !hooks.includes(hook));
-      if (missing.length > 0) warnings.push({ sha, reason: 'hooks-missing', missing });
+    const mergeRecord =
+      record.note === 'merge-commit' &&
+      hooks.length === 1 &&
+      hooks[0] === 'post-merge' &&
+      mergeShas.has(sha);
+    if (!mergeRecord) {
+      if (hooks.length === 0) {
+        const knownNote = ['no-pre-commit-trace', 'trace-tree-mismatch'].includes(record.note);
+        warnings.push({ sha, reason: knownNote ? record.note : 'no-hooks' });
+      } else {
+        const missing = REQUIRED_HOOKS.filter((hook) => !hooks.includes(hook));
+        if (missing.length > 0) warnings.push({ sha, reason: 'hooks-missing', missing });
+      }
     }
     // ALLOW_VERIFIER_WRITE 已不再是放行条件，但"用了 env 且改了受保护路径"的提交
     // 仍需单独告警：即便票据合法，也要求人工复核这次变更是验收方主动操作。
@@ -198,6 +210,19 @@ function selfTest() {
   ).warnings;
   // 基线豁免：c3 无记录但在豁免集内 → 不得产生告警（历史提交不可能有日志）
   const exempted = evaluate(full.slice(0, 2), shas, new Set(['c3'])).warnings;
+  // merge 记录：仅对真实 merge sha 生效；非 merge 提交伪造同样记录必须报 hooks-missing
+  const mergeOk = evaluate(
+    [{ sha: 'e5', hooks: ['post-merge'], note: 'merge-commit' }],
+    ['e5'],
+    new Set(),
+    new Set(['e5']),
+  ).warnings;
+  const mergeForged = evaluate(
+    [{ sha: 'e5', hooks: ['post-merge'], note: 'merge-commit' }],
+    ['e5'],
+    new Set(),
+    new Set(),
+  ).warnings;
   // env 放行痕迹：钩子齐全但用了 ALLOW_VERIFIER_WRITE 且改了受保护路径 → 必须单独告警
   const envUsed = evaluate(
     [{ sha: 'd4', hooks: [...REQUIRED_HOOKS], allowVerifierWrite: true, protectedCount: 2 }],
@@ -213,6 +238,9 @@ function selfTest() {
     mismatched.length === 1 &&
     mismatched[0].reason === 'trace-tree-mismatch' &&
     exempted.length === 0 &&
+    mergeOk.length === 0 &&
+    mergeForged.length === 1 &&
+    mergeForged[0].reason === 'hooks-missing' &&
     envUsed.length === 1 &&
     envUsed[0].reason === 'allow-verifier-write-used' &&
     drill.step1Blocked &&
@@ -233,6 +261,8 @@ function selfTest() {
     forgedTrace: forged[0]?.reason,
     mismatchedTrace: mismatched[0]?.reason,
     exemptTrace: exempted.length,
+    mergeTrace: mergeOk.length,
+    forgedMergeTrace: mergeForged[0]?.reason,
     envTrace: envUsed[0]?.reason,
     forgeDrill: drill,
   };
@@ -258,10 +288,16 @@ function main() {
     .filter(Boolean);
   const baseline = resolveBaseline(ROOT);
   const exempt = new Set(baseline ? shas.filter((sha) => isAncestor(ROOT, sha, baseline)) : []);
+  // 真实 merge 提交集合（与 shas 同一窗口），用于确认 post-merge 记录只对真正的合并生效
+  const mergeShas = new Set(
+    git(ROOT, ['rev-list', `-n${LIMIT}`, '--merges', 'HEAD'])
+      .split('\n')
+      .filter(Boolean),
+  );
   const commonDir = gitCommonDir(ROOT);
   const records = readAuditLog(commonDir);
   const hasLocalLog = existsSync(path.join(commonDir, 'hook-audit.log'));
-  const { warnings } = evaluate(records, shas, exempt);
+  const { warnings } = evaluate(records, shas, exempt, mergeShas);
   // 基线不可用（文件缺失/格式非法/对象不在本地）按 fail-closed 处理：strict 下直接告警
   if (!baseline) warnings.unshift({ sha: null, reason: 'baseline-unavailable' });
   const recorded = shas.filter((sha) => records.some((record) => record.sha === sha)).length;

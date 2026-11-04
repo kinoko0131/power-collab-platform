@@ -63,7 +63,7 @@ function createRepo() {
   for (const file of ['hook-audit.mjs', 'verifier-ticket.mjs']) {
     cpSync(path.join(REPO_ROOT, `scripts/gates/${file}`), path.join(dir, `scripts/gates/${file}`));
   }
-  for (const hook of ['pre-commit', 'commit-msg', 'post-commit']) {
+  for (const hook of ['pre-commit', 'commit-msg', 'post-commit', 'post-merge']) {
     cpSync(
       path.join(REPO_ROOT, `scripts/git-hooks/${hook}`),
       path.join(dir, `scripts/git-hooks/${hook}`),
@@ -230,6 +230,84 @@ test('4) 两条门禁确实在 g0 链与 CI 中执行', () => {
     encoding: 'utf8',
   });
   assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+});
+
+test('6) --no-ff 合并有 post-merge 记录→通过；删钩子→红；--ff-only→不写记录仍通过', () => {
+  // A. 正常 --no-ff：post-merge 写记录，strict 通过
+  const passRepo = createRepo();
+  try {
+    assert.equal(git(passRepo.dir, ['checkout', '-qb', 'side']).ok, true);
+    writeCommit(passRepo.dir, 'side.txt', 'side\n', 'feat: side branch');
+    assert.equal(git(passRepo.dir, ['checkout', '-q', 'work']).ok, true);
+    const merged = git(passRepo.dir, ['merge', '--no-ff', '-q', '-m', 'chore: merge side', 'side']);
+    assert.equal(merged.ok, true, merged.out);
+    const mergeSha = headSha(passRepo.dir);
+
+    const logText = readFileSync(path.join(passRepo.dir, '.git', 'hook-audit.log'), 'utf8');
+    const lines = logText.split('\n').filter((line) => line.includes(mergeSha));
+    assert.equal(lines.length, 1, 'post-merge 必须为该 merge 提交写入一条记录');
+    const record = JSON.parse(lines[0]);
+    assert.deepEqual(record.hooks, ['post-merge']);
+    assert.equal(record.note, 'merge-commit');
+    assert.equal(
+      record.tree,
+      execFileSync('git', ['rev-parse', 'HEAD^{tree}'], {
+        cwd: passRepo.dir,
+        encoding: 'utf8',
+      }).trim(),
+    );
+
+    const result = audit(passRepo.dir, ['--strict']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.payload.warnings.length, 0);
+  } finally {
+    rmSync(passRepo.dir, { recursive: true, force: true });
+  }
+
+  // B. 删掉 post-merge（模拟绕过）：merge 提交无记录，strict 必须红
+  const bypassRepo = createRepo();
+  try {
+    assert.equal(git(bypassRepo.dir, ['checkout', '-qb', 'side']).ok, true);
+    writeCommit(bypassRepo.dir, 'side.txt', 'side\n', 'feat: side branch');
+    assert.equal(git(bypassRepo.dir, ['checkout', '-q', 'work']).ok, true);
+    rmSync(path.join(bypassRepo.dir, 'scripts/git-hooks/post-merge'));
+    const merged = git(bypassRepo.dir, [
+      'merge',
+      '--no-ff',
+      '-q',
+      '-m',
+      'chore: merge side',
+      'side',
+    ]);
+    assert.equal(merged.ok, true, merged.out);
+    const mergeSha = headSha(bypassRepo.dir);
+
+    const result = audit(bypassRepo.dir, ['--strict']);
+    assert.equal(result.status, 1, '没有 post-merge 记录的 merge 提交必须报红');
+    const hit = result.payload.warnings.find((item) => item.sha === mergeSha);
+    assert.equal(hit.reason, 'no-audit-record');
+  } finally {
+    rmSync(bypassRepo.dir, { recursive: true, force: true });
+  }
+
+  // C. --ff-only：不产生新提交，也不得凭空写记录；HEAD 自身有提交记录，strict 仍通过
+  const ffRepo = createRepo();
+  try {
+    assert.equal(git(ffRepo.dir, ['checkout', '-qb', 'ff']).ok, true);
+    writeCommit(ffRepo.dir, 'ff.txt', 'ff\n', 'feat: ff branch');
+    assert.equal(git(ffRepo.dir, ['checkout', '-q', 'work']).ok, true);
+    const logFile = path.join(ffRepo.dir, '.git', 'hook-audit.log');
+    const before = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).length;
+    const merged = git(ffRepo.dir, ['merge', '--ff-only', '-q', 'ff']);
+    assert.equal(merged.ok, true, merged.out);
+    const after = readFileSync(logFile, 'utf8').split('\n').filter(Boolean).length;
+    assert.equal(after, before, '快进合并不应写入任何记录');
+
+    const result = audit(ffRepo.dir, ['--strict']);
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(ffRepo.dir, { recursive: true, force: true });
+  }
 });
 
 test('5) 临时副本删掉一条契约通道 → gate:ipc-ledger 退出 1', () => {
