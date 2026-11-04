@@ -6,7 +6,7 @@
       "id": "g0",
       "script": "g0",
       "kind": "static",
-      "note": "格式 + lint + 类型 + no-skip + ipc-ledger + bridge-shape + tests-lock + secrets + hook-audit(strict) + repo-hygiene + 门禁回归测试。链序风险：tests-lock 是第 9 段，其后还有 secrets 与 hook-audit(strict)；该段一旦退出码失真（如被管道/tee/尾部 true 吞掉），后两段会被假绿放行，故必须保留退出码回归测试。"
+      "note": "格式 + lint + 类型 + no-skip + ipc-ledger + bridge-shape + tests-lock + test:acceptance + secrets + hook-audit(strict) + repo-hygiene + 门禁回归测试。链序风险：tests-lock 是第 9 段，其后是 test:acceptance（spec/51 §6.1 写死紧随 tests-lock）、再后是 secrets 与 hook-audit(strict)；该段一旦退出码失真（如被管道/tee/尾部 true 吞掉），后两段会被假绿放行，故必须保留退出码回归测试。"
     },
     {
       "id": "ipc-ledger",
@@ -31,6 +31,31 @@
       "script": "gate:repo-hygiene",
       "kind": "static",
       "note": "根目录白名单 + 临时产物入库 + 目录索引 + 文档规模与孤立文档"
+    },
+    {
+      "id": "install-residual",
+      "script": "gate:install-residual",
+      "kind": "static",
+      "note": "E0「能安装」卸载残留 diff（spec/51 §4.3 E0 / §2 C-8）。发布阶段判据、不是模块门禁：按 AGENTS.md §12 与 spec/51 §4.3 E0 约束 1，**不进 g0 链**，只在 CI 以 --self-test 形态跑脚本自身的判定逻辑（干净/安装目录残留/白名单放行/win32 三条/未登记平台 fail-closed）。真跑由发布负责人在 V1-β 出口按需用 --before/--after 快照执行，白名单数据在 apps/desktop/config/install-residual-whitelist.json。"
+    },
+    {
+      "id": "package-hygiene",
+      "script": "gate:package-hygiene",
+      "kind": "static",
+      "note": "E0 判据「包内不含 mock 分支与开发凭证」的机器化（AGENTS.md §13 规则 3/9，spec/51 §4.3 E0）。发布阶段按需门禁、**不进 g0 链**（AGENTS.md §12：打包不是常规门禁）：CI 只跑 --self-test 验证判定内核（干净 PASS / mock 数据夹具 FAIL / 明文私钥 FAIL / return 型 mock 分支 FAIL / 清单 production=mock FAIL）；真跑由发布负责人对 dist/pack 产物执行 `node scripts/gates/package-hygiene.mjs <.app|.asar>`。判定：包内 mock 数据/仿真 profile 资产、明文密钥、dev-only 仿真模块、可执行 mock 分支均为 0，且传输选择分支必须由 fail-closed 抛码（ASTER-DEP-MODE-ILLEGAL）+ isPackaged→production 强制 + 包内清单非 mock 三要件共同证明不可达。"
+    },
+    {
+      "id": "deps-audit",
+      "script": "gate:deps-audit",
+      "kind": "static",
+      "note": "生产依赖高危漏洞门禁（AGENTS.md §1 高危门禁 / §13.5 DEFERRED 纪律）：实跑 pnpm audit --json --prod，HIGH/CRITICAL 必须在 config/gates/dependency-deferrals.json 有字段齐全且未过 dueMilestone 的 DEFERRED 登记，否则退出 1；DEFERRED 显式计数、不计入通过。**不进 g0 链**：audit 需访问公网 advisory 源，内网离线构建机上 g0 必须可跑；CI（有外网安装步骤）以真跑 + --self-test 两条执行。zod GHSA-mrhx-c7xc-m3w5 已登记延期，dueMilestone 2026-12-31 到期自动判红。"
+    },
+    {
+      "id": "test:acceptance",
+      "script": "test:acceptance",
+      "kind": "test",
+      "configFile": "vitest.acceptance.config.ts",
+      "note": "spec/51 §6.1 裁决 A 第一步：验收欠账台账门禁（scripts/gates/acceptance-debt.mjs）。收集 docs/acceptance/*/cases/*.test.ts 实跑后按「有没有未登记的红」判定：全绿 PASS；红全部登记且满足 Z-1~Z-5 PASS 并打印欠账条数；任一未登记红 FAIL。位置写死：g0 链中 tests-lock --verify 之后、secrets 之前，只新增这一步，不改其它步骤语义与顺序。台账 docs/acceptance/acceptance-debt.json；票据 docs/acceptance/tickets/<id>.yaml 由验收方（非实现方）签署；季度快照 docs/acceptance/debt-history/<quarter>.json。"
     },
     {
       "id": "g1",

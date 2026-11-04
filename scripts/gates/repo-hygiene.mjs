@@ -51,6 +51,9 @@ const ROOT_FILES_OK = new Set([
   'tests.lock.json',
   'vitest.config.ts',
   'vitest.e2e.config.ts',
+  // spec/51 §6.1 裁决 A：验收套独立 runner 配置（pnpm test:acceptance 的收集面），
+  // 与 vitest.config/e2e 同级注册；已入 gates.manifest 的 test:acceptance 行纳管。
+  'vitest.acceptance.config.ts',
 ]);
 
 /** 禁止入库的临时产物扩展名 */

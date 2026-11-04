@@ -12,6 +12,7 @@
     "audit:export": "node --experimental-strip-types --import ./scripts/ts-resolve.mjs src/main/audit/cli.ts",
     "pack": "node scripts/build.mjs && node ../../scripts/gates/renderer-assets.mjs && electron-builder --dir --publish never --config electron-builder.config.cjs",
     "dist:mac": "node scripts/build.mjs && node ../../scripts/gates/renderer-assets.mjs && electron-builder --mac --publish never --config electron-builder.config.cjs",
+    "dist:win": "node scripts/build.mjs && node ../../scripts/gates/renderer-assets.mjs && electron-builder --win --publish never --config electron-builder.config.cjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

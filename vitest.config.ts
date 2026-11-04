@@ -17,6 +17,7 @@ export default defineConfig({
     alias: {
       '@aster/contracts': path.resolve('packages/contracts/src/index.ts'),
       '@aster/agent-runtime': path.resolve('packages/agent-runtime/src/index.ts'),
+      '@aster/extension-host': path.resolve('packages/extension-host/src/index.ts'),
     },
   },
   test: {

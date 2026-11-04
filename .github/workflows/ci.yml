@@ -92,6 +92,12 @@ jobs:
       - name: g0
         run: pnpm g0
 
+      # spec/51 §6.1 裁决 A 第一步：验收套已作为独立门禁步骤进入 g0 链（写死在 tests-lock --verify 之后、
+      # secrets 之前）。判定对象是「有没有未登记的红」而非「有没有红」；此独立步骤只为失败时可从
+      # 步骤名直接定位，与 g0 内执行同口径。
+      - name: test-acceptance
+        run: pnpm test:acceptance
+
       # IPC 契约门禁：此前只写在 package.json 的 scripts 里，既不在 g0 链也不在 CI，
       # 43→44 条通道的契约漂移因此无人拦截。现与 g0 同段执行，并保留独立步骤便于定位。
       - name: ipc-ledger
@@ -108,6 +114,27 @@ jobs:
       # 已接入 g0，此步骤保留独立可观测性（失败时可从步骤名直接定位）。
       - name: repo-hygiene
         run: pnpm gate:repo-hygiene
+
+      # E0「能安装」卸载残留 diff。发布阶段判据、不是模块门禁（AGENTS.md §12 / spec/51 §4.3 E0 约束 1），
+      # 故不进 g0 链；CI 只跑 --self-test 验证脚本自身的放行与判残留逻辑，
+      # 真跑由发布负责人在 V1-β 出口用安装前/卸载后两份快照按需执行。
+      - name: install-residual
+        run: pnpm gate:install-residual
+
+      # E0「包内不含 mock 分支与开发凭证」机器化（AGENTS.md §13.3/§13.9）。发布阶段按需门禁、不进 g0 链
+      # （AGENTS.md §12：打包不是常规门禁）；CI 只跑 --self-test 验证判定内核，
+      # 真跑由发布负责人对 dist/pack 产物执行 node scripts/gates/package-hygiene.mjs <.app|.asar>。
+      - name: package-hygiene
+        run: pnpm gate:package-hygiene
+
+      # 依赖高危漏洞门禁（AGENTS.md §1/§13.5）：CI 有外网安装步骤，真跑 pnpm audit；
+      # 不进 g0 链（内网离线构建机无 advisory 源，g0 必须离线可跑）。
+      # 未登记 DEFERRED 的 HIGH/CRITICAL 或延期过期一律退出 1；DEFERRED 显式计数、不计入通过。
+      - name: deps-audit
+        run: pnpm gate:deps-audit
+
+      - name: deps-audit-self-test
+        run: pnpm gate:deps-audit:self-test
 
       - name: g1
         run: pnpm g1

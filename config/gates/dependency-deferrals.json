@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "note": "依赖高危漏洞延期台账（gate:deps-audit 唯一数据源；AGENTS.md §13.5：DEFERRED 不是 SKIP 也不是 PASS，dueMilestone 到期自动升级 FAIL）。dueMilestone/revalidateBy 必须为 YYYY-MM-DD，格式不合法按过期处理（fail-closed）。登记同步出现在 docs/spec/31 §1 状态总览。",
+  "deferrals": [
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod",
+      "versionRange": "<4.6.6",
+      "severity": "high",
+      "deferredReason": "zod 3→4 为破坏性大版本迁移，波及全仓所有 Zod 边界（IPC/工具入参/manifest/服务端契约），且当前 3.x 补丁线内无安全版本；漏洞形态为超大受限集合校验时的内存无界消耗（CVE-2023-54404），本仓库 schema 输入均来自内网受信边界，无外部直连超大集合入口。禁止在功能 PR 夹带迁移。",
+      "owner": "Sam (@sam)",
+      "dueMilestone": "2026-12-31",
+      "registeredBy": "Sam (@sam)",
+      "revalidateBy": "2026-12-31",
+      "plan": "单开 feat/contracts-zod4 迁移 PR：升级 zod>=4.6.6，类型由 schema 推导不变、错误码映射逐条回归；迁移后实跑 pnpm audit --json --prod 确认该条消失，并重跑 G-CONTRACT/G-SEC/G-INTEGRATION，然后删除本登记条目并同步撤下 docs/spec/31 对应行。"
+    }
+  ]
+}
