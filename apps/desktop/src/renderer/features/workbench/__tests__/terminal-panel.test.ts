@@ -68,8 +68,9 @@ describe('终端面板', () => {
     const output = page.element.querySelector<HTMLElement>('.pc-terminal__output');
     expect(output?.hidden).toBe(true);
     expect(output?.childElementCount).toBe(0);
-    // 没有运行中的终端就不显示取消按钮
-    expect(textButton(page.element, t('terminal.cancel'))?.hidden).toBe(true);
+    // 没有运行中的终端就不显示取消按钮（限定在终端面板内，避免命中技能选择等其他“取消”）
+    const panel = page.element.querySelector<HTMLElement>('.pc-terminal');
+    expect(textButton(panel ?? page.element, t('terminal.cancel'))?.hidden).toBe(true);
   });
 
   it('真实输出行与退出摘要来自任务状态', () => {
@@ -110,8 +111,9 @@ describe('终端面板', () => {
     const { page } = mount({ ...baseHandlers(), onRunTerminal: onRun, onCancelTerminal: onCancel });
     (page.element.querySelector('[aria-label="终端"]') as HTMLButtonElement).click();
 
-    const input = page.element.querySelector<HTMLInputElement>('.pc-terminal__input');
-    const run = textButton(page.element, t('terminal.run'));
+    const panel = page.element.querySelector<HTMLElement>('.pc-terminal') ?? page.element;
+    const input = panel.querySelector<HTMLInputElement>('.pc-terminal__input');
+    const run = textButton(panel, t('terminal.run'));
     expect(input).not.toBeNull();
     expect(run).not.toBeNull();
     if (input === null || run === null) return;
@@ -138,7 +140,7 @@ describe('终端面板', () => {
       ),
     );
 
-    const cancel = textButton(page.element, t('terminal.cancel'));
+    const cancel = textButton(panel, t('terminal.cancel'));
     expect(cancel?.hidden).toBe(false);
     cancel?.click();
     expect(onCancel).toHaveBeenCalledWith('term-1');
