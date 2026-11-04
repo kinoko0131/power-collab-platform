@@ -3,7 +3,7 @@
  * 作者：Sam（@sam）
  */
 import type { GatewayResult, PageId } from '../types.js';
-import type { MentionItem } from '../files/workspace-files-controller.js';
+import type { MentionItem } from '../workspace-files-controller.js';
 
 export interface PageHandlers {
   readonly onDraft: (value: string) => void;

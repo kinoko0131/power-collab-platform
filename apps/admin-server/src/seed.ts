@@ -528,28 +528,8 @@ async function seedCatalog(db: Queryable): Promise<void> {
 /** 更新通道：先只建空通道，版本由后台发布流程写入（不预置发布记录，避免伪造签名） */
 async function seedUpdateChannels(db: Queryable): Promise<void> {
   const channels: readonly (readonly SqlParam[])[] = [
-    [
-      'chan-mac-arm64-stable',
-      'darwin',
-      'arm64',
-      'stable',
-      null,
-      100,
-      0,
-      1,
-      iso(-30 * MIN),
-    ],
-    [
-      'chan-mac-arm64-beta',
-      'darwin',
-      'arm64',
-      'beta',
-      null,
-      20,
-      0,
-      1,
-      iso(-30 * MIN),
-    ],
+    ['chan-mac-arm64-stable', 'darwin', 'arm64', 'stable', null, 100, 0, 1, iso(-30 * MIN)],
+    ['chan-mac-arm64-beta', 'darwin', 'arm64', 'beta', null, 20, 0, 1, iso(-30 * MIN)],
   ];
   for (const row of channels) {
     await execute(

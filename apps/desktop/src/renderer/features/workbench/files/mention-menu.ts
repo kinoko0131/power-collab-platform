@@ -6,7 +6,7 @@
  *
  * 作者：Sam（@sam）
  */
-import type { MentionItem } from './workspace-files-controller.js';
+import type { MentionItem } from '../workspace-files-controller.js';
 
 export interface MentionMenuOptions {
   readonly labels: { readonly empty: string; readonly loading: string };

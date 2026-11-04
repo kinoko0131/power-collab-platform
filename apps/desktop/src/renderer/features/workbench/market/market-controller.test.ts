@@ -204,7 +204,8 @@ describe('市场管理动作（详情/卸载/更新/启停）', () => {
         detailCalls += 1;
         return ok(detail);
       },
-      uninstall: async () => ok({ packageId: 'pc.plugin.hello', removedVersions: ['1.0.0'], auditEventId: 'a' }),
+      uninstall: async () =>
+        ok({ packageId: 'pc.plugin.hello', removedVersions: ['1.0.0'], auditEventId: 'a' }),
       update: async () =>
         ok({
           packageId: 'pc.plugin.hello',
@@ -219,7 +220,10 @@ describe('市场管理动作（详情/卸载/更新/启停）', () => {
     await withDetail.load();
     withDetail.select('pc.plugin.hello');
     await vi.waitFor(() => expect(detailCalls).toBe(1));
-    expect(withDetail.getState().detail).toMatchObject({ packageId: 'pc.plugin.hello', enabled: true });
+    expect(withDetail.getState().detail).toMatchObject({
+      packageId: 'pc.plugin.hello',
+      enabled: true,
+    });
     expect(withDetail.getState().capabilities.uninstall).toBe(true);
   });
 
@@ -250,7 +254,9 @@ describe('市场管理动作（详情/卸载/更新/启停）', () => {
     let marketVersion = '1.0.0';
     const controller = new MarketController({
       list: async () =>
-        ok({ items: [{ ...hello, version: marketVersion, installed: true, installedVersion: '1.0.0' }] }),
+        ok({
+          items: [{ ...hello, version: marketVersion, installed: true, installedVersion: '1.0.0' }],
+        }),
       install: async () => fail('ASTER-MKT-NOT-ENTITLED'),
       invoke: async () => fail('ASTER-MKT-PLUGIN-ERROR'),
       detail: async () => ok(detail),

@@ -27,14 +27,14 @@ import {
   openEditorTab,
   syncTabFromSession,
   type EditorTabsState,
-} from '../../editor/editor-view-model.js';
+} from '../editor/editor-view-model.js';
 import {
   createFileTreeState,
   reduceFileTree,
   type FileTreeNode,
   type FileTreeState,
-} from '../../files/file-tree-model.js';
-import type { AppGateway, FsEventsBatch, GatewayResult, WorkspaceFsGateway } from '../types.js';
+} from '../files/file-tree-model.js';
+import type { AppGateway, FsEventsBatch, GatewayResult, WorkspaceFsGateway } from './types.js';
 
 export interface WorkspaceFilesSnapshot {
   readonly projectId: string | null;
@@ -160,7 +160,7 @@ export function createWorkspaceFilesController(gateway: AppGateway): WorkspaceFi
   };
 
   const activeSession = (): EditorSessionState | null =>
-    state.tabs.activePath === null ? null : sessions.get(state.tabs.activePath) ?? null;
+    state.tabs.activePath === null ? null : (sessions.get(state.tabs.activePath) ?? null);
 
   const syncSession = (session: EditorSessionState): void => {
     sessions.set(session.path, session);
@@ -213,7 +213,11 @@ export function createWorkspaceFilesController(gateway: AppGateway): WorkspaceFi
     cache.set(dir, result.value);
     state = {
       ...state,
-      tree: reduceFileTree(state.tree, { type: 'childrenLoaded', path: dir, children: result.value }),
+      tree: reduceFileTree(state.tree, {
+        type: 'childrenLoaded',
+        path: dir,
+        children: result.value,
+      }),
     };
     notify();
   };
@@ -256,14 +260,13 @@ export function createWorkspaceFilesController(gateway: AppGateway): WorkspaceFi
     if (state.workspaceId === null) return;
     const workspaceId = state.workspaceId;
     const result = await readAll(workspaceId, '');
-    const tree =
-      result.ok
-        ? reduceFileTree(state.tree, { type: 'rootsLoaded', roots: result.value })
-        : reduceFileTree(state.tree, {
-            type: 'error',
-            path: '',
-            code: result.error.code,
-          });
+    const tree = result.ok
+      ? reduceFileTree(state.tree, { type: 'rootsLoaded', roots: result.value })
+      : reduceFileTree(state.tree, {
+          type: 'error',
+          path: '',
+          code: result.error.code,
+        });
     cache.clear();
     if (result.ok) cache.set('', result.value);
     state = { ...state, tree };
@@ -518,7 +521,7 @@ export function createWorkspaceFilesController(gateway: AppGateway): WorkspaceFi
   const closeTab = (path: string): void => {
     sessions.delete(path);
     const tabs = closeEditorTab(state.tabs, path);
-    const session = tabs.activePath === null ? null : sessions.get(tabs.activePath) ?? null;
+    const session = tabs.activePath === null ? null : (sessions.get(tabs.activePath) ?? null);
     state = { ...state, tabs, session, openError: null, saveError: null };
     notify();
   };

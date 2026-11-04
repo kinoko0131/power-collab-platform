@@ -66,14 +66,17 @@ describe('fs.events 推送', () => {
       workspaceId: opened.workspaceId,
     })) as { subscriptionId: string };
     expect(sub.subscriptionId).not.toBe('');
-    const source = sources[0]!;
+    const source = sources[0];
+    if (source === undefined) throw new Error('watcher 未创建');
 
     source.emit('change', 'a.txt');
     await wait(320);
     expect(batches).toHaveLength(1);
-    expect(batches[0]!.workspaceId).toBe(opened.workspaceId);
-    expect(batches[0]!.events).toContainEqual({ type: 'change', path: 'a.txt' });
-    expect(batches[0]!.truncated).toBe(false);
+    const batch = batches[0];
+    if (batch === undefined) throw new Error('首批事件未送达');
+    expect(batch.workspaceId).toBe(opened.workspaceId);
+    expect(batch.events).toContainEqual({ type: 'change', path: 'a.txt' });
+    expect(batch.truncated).toBe(false);
 
     // 忽略目录：node_modules / .git / dist
     for (const ignored of ['node_modules/pkg/index.js', '.git/config', 'dist/out.js']) {
@@ -116,6 +119,7 @@ describe('fs.events 推送', () => {
       batches.some((batch) => batch.events.some((event) => event.path === 'live.txt'));
     while (!hit() && Date.now() < deadline) await wait(50);
     expect(hit()).toBe(true);
+    // eslint-disable-next-line no-console -- 验收取证输出（真实 fs.watch 命中），不进入应用结构化日志
     console.log(`[验收·监听] real fs.watch 命中 live.txt batches=${batches.length}`);
     await host.dispose();
   }, 15_000);
@@ -155,16 +159,19 @@ describe('fs.events 推送', () => {
       subscriptionId: subA.subscriptionId,
     });
     // watcher 收到的是 realRootPath（macOS 下 /var 会解析成 /private/var），按创建顺序取
-    const sourceA = sources[0]!;
-    const sourceB = sources[1]!;
+    const sourceA = sources[0];
+    const sourceB = sources[1];
+    if (sourceA === undefined || sourceB === undefined) throw new Error('两个 watcher 未创建');
     expect(sourceA.closed).toBe(true);
 
     sourceA.emit('change', 'old.txt');
     sourceB.emit('change', 'new.txt');
     await wait(320);
     expect(batches).toHaveLength(1);
-    expect(batches[0]!.workspaceId).toBe(b.workspaceId);
-    expect(batches[0]!.events).toContainEqual({ type: 'change', path: 'new.txt' });
+    const batch = batches[0];
+    if (batch === undefined) throw new Error('切换后首批事件未送达');
+    expect(batch.workspaceId).toBe(b.workspaceId);
+    expect(batch.events).toContainEqual({ type: 'change', path: 'new.txt' });
 
     await host.fs.unsubscribeEvents({
       traceId: TRACE,

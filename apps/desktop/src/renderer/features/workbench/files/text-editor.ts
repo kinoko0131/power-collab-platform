@@ -33,10 +33,7 @@ interface CachedHandle extends TextEditorHandle {
 const handles = new Map<string, CachedHandle>();
 
 function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
 /** token → 高亮 DOM 片段；pure 文本 token 不再包 span，减少节点数 */
@@ -122,10 +119,7 @@ function createHandle(options: TextEditorOptions): CachedHandle {
   };
 }
 
-export function mountTextEditor(
-  host: HTMLElement,
-  options: TextEditorOptions,
-): TextEditorHandle {
+export function mountTextEditor(host: HTMLElement, options: TextEditorOptions): TextEditorHandle {
   let handle = handles.get(options.path);
   if (handle === undefined) {
     handle = createHandle(options);

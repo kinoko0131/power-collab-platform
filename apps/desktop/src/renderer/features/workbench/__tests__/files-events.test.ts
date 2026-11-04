@@ -4,8 +4,9 @@
  * 作者：Sam（@sam）
  */
 import { describe, expect, it } from 'vitest';
+// eslint-disable-next-line no-restricted-imports -- 测试需直连 renderer 内部模型（同 config 中 test/** 的既有豁免口径）；生产代码不受影响
 import { buildFileTreeRows } from '../../files/file-tree-model.js';
-import { createWorkspaceFilesController } from '../files/workspace-files-controller.js';
+import { createWorkspaceFilesController } from '../workspace-files-controller.js';
 import type { FsEventsBatch, WorkspaceFsGateway } from '../types.js';
 import { FakeGateway } from './fixtures.js';
 
@@ -68,7 +69,12 @@ describe('fs.events → 渲染层', () => {
   it('外部改动刷新文件树，打开文件进入冲突态且不覆盖缓冲区', async () => {
     const gateway = new FsGateway();
     const controller = createWorkspaceFilesController(gateway);
-    await controller.attach({ projectId: 'p1', path: '/w', workspaceId: WS1, trustState: 'trusted' });
+    await controller.attach({
+      projectId: 'p1',
+      path: '/w',
+      workspaceId: WS1,
+      trustState: 'trusted',
+    });
     await controller.openFile('a.txt');
     expect(controller.getState().session?.phase).toBe('clean');
 
@@ -98,13 +104,27 @@ describe('fs.events → 渲染层', () => {
   it('切换项目解绑旧订阅，旧项目事件不再影响当前状态', async () => {
     const gateway = new FsGateway();
     const controller = createWorkspaceFilesController(gateway);
-    await controller.attach({ projectId: 'p1', path: '/w', workspaceId: WS1, trustState: 'trusted' });
+    await controller.attach({
+      projectId: 'p1',
+      path: '/w',
+      workspaceId: WS1,
+      trustState: 'trusted',
+    });
     await controller.openFile('a.txt');
 
-    await controller.attach({ projectId: 'p2', path: '/w2', workspaceId: WS2, trustState: 'trusted' });
+    await controller.attach({
+      projectId: 'p2',
+      path: '/w2',
+      workspaceId: WS2,
+      trustState: 'trusted',
+    });
     expect(gateway.unsubscribed).toBe(1);
 
-    gateway.emitFs({ workspaceId: WS1, events: [{ type: 'change', path: 'a.txt' }], truncated: false });
+    gateway.emitFs({
+      workspaceId: WS1,
+      events: [{ type: 'change', path: 'a.txt' }],
+      truncated: false,
+    });
     await tick();
     expect(controller.getState().workspaceId).toBe(WS2);
     expect(controller.getState().session).toBeNull();

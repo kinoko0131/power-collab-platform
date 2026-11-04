@@ -38,7 +38,6 @@ import type {
   MarketChangeEvent,
   marketDetail,
   marketDownload,
-  marketEvents,
   marketInstall,
   marketInvoke,
   marketList,
@@ -194,10 +193,7 @@ export interface PreloadApi {
      * 订阅 fs.events 推送（aster.v1.fs.events）。必须显式传 workspaceId：
      * 主进程按该工作区建立 watcher，切换项目时渲染层先取消旧订阅再订阅新项目。
      */
-    subscribeEvents(
-      workspaceId: string,
-      listener: (payload: FsEventsPayload) => void,
-    ): () => void;
+    subscribeEvents(workspaceId: string, listener: (payload: FsEventsPayload) => void): () => void;
     unsubscribeEvents(
       input: RequestInput<typeof fsUnsubscribeEvents>,
     ): Promise<IpcResult<{ ok: true }>>;

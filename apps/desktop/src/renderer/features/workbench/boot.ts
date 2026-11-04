@@ -17,7 +17,7 @@ import { updateCheckMessage } from '../updates/update-model.js';
 import { createUpdateOverlay } from '../updates/update-overlay.js';
 import { mountUpdatePreview } from '../updates/update-preview.js';
 import { WorkbenchController } from './controller.js';
-import { createWorkspaceFilesController } from './files/workspace-files-controller.js';
+import { createWorkspaceFilesController } from './workspace-files-controller.js';
 import { createDemoGateway } from './demo-gateway.js';
 import { createHostGateway } from './gateway.js';
 import { t } from './i18n.js';

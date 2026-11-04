@@ -268,10 +268,7 @@ describe('P8 重启恢复会话归属与工作区根', () => {
     expect(record?.status).toBe('settled');
 
     // 会话仍有归属但根不可还原：send 仍可产计划，runStep 必须报“不可还原”，不回落活动根
-    await restarted.turns.send(
-      { traceId: TRACE_ID, sessionId, content: '更新 a.txt' },
-      SIGNAL,
-    );
+    await restarted.turns.send({ traceId: TRACE_ID, sessionId, content: '更新 a.txt' }, SIGNAL);
     expect(await listedStatus(restarted, sessionId)).toBe('running');
     const outcome = (await restarted.turns.runStep(
       { traceId: TRACE_ID, taskId: sessionId, stepId: 'step_01' },
@@ -315,10 +312,7 @@ describe('P8 最近项目真实写入与去重', () => {
 
     await workspaceApi.open({ traceId: TRACE_ID, path: projectB });
     listed = (await workspaceApi.listRecent({ traceId: TRACE_ID })) as typeof listed;
-    expect(listed.items.map((item) => item.path)).toEqual([
-      resolve(projectB),
-      resolve(projectA),
-    ]);
+    expect(listed.items.map((item) => item.path)).toEqual([resolve(projectB), resolve(projectA)]);
 
     await workspaceApi.removeRecent({ traceId: TRACE_ID, path: projectA });
     listed = (await workspaceApi.listRecent({ traceId: TRACE_ID })) as typeof listed;
@@ -398,10 +392,7 @@ describe('P8 补：目录移动/改名后的重新绑定', () => {
     );
     // 复位基线，否则确定性提案与磁盘相同会得到“无变更”
     await writeFile(join(renamed, 'a.txt'), "const hello = 'hello';\n", 'utf8');
-    await fixture.host.turns.send(
-      { traceId: TRACE_ID, sessionId, content: '更新 a.txt' },
-      SIGNAL,
-    );
+    await fixture.host.turns.send({ traceId: TRACE_ID, sessionId, content: '更新 a.txt' }, SIGNAL);
     const outcome = (await fixture.host.turns.runStep(
       { traceId: TRACE_ID, taskId: sessionId, stepId: 'step_01' },
       SIGNAL,
@@ -499,10 +490,7 @@ describe('P8 补：重启后写入前的信任确认', () => {
       checkpointRoot: fixture.checkpointRoot,
       proposePatch: async () => ({ content: 'const next = 1;\n' }),
     });
-    await restarted.turns.send(
-      { traceId: TRACE_ID, sessionId, content: '更新 a.txt' },
-      SIGNAL,
-    );
+    await restarted.turns.send({ traceId: TRACE_ID, sessionId, content: '更新 a.txt' }, SIGNAL);
     const blocked = (await restarted.turns.runStep(
       { traceId: TRACE_ID, taskId: sessionId, stepId: 'step_01' },
       SIGNAL,
@@ -522,10 +510,7 @@ describe('P8 补：重启后写入前的信任确认', () => {
     );
     // 复位基线，否则确定性提案与磁盘相同会得到“无变更”
     await writeFile(filePath, "const hello = 'hello';\n", 'utf8');
-    await restarted.turns.send(
-      { traceId: TRACE_ID, sessionId, content: '更新 a.txt' },
-      SIGNAL,
-    );
+    await restarted.turns.send({ traceId: TRACE_ID, sessionId, content: '更新 a.txt' }, SIGNAL);
     const outcome = (await restarted.turns.runStep(
       { traceId: TRACE_ID, taskId: sessionId, stepId: 'step_01' },
       SIGNAL,
@@ -575,6 +560,7 @@ describe('P8 两次启动日志', () => {
         ),
         'utf8',
       );
+      // eslint-disable-next-line no-console -- 两次启动取证：外部按 P8_EVIDENCE_DIR 跑两次后读这两行 boot 日志
       console.log(
         `[P8-BOOT#1] phase=create session=${sessionId} projectId=${fixture.projectId} root=${await realpath(fixture.projectDir)} status=${status}`,
       );
@@ -605,6 +591,7 @@ describe('P8 两次启动日志', () => {
     const restored = await restoredHost.restoreProjectWorkspace(saved.projectId);
     expect(restored?.root.realRootPath).toBe(saved.realProjectPath);
     expect(restoredHost.activeWorkspace()).toBeNull();
+    // eslint-disable-next-line no-console -- 两次启动取证：外部按 P8_EVIDENCE_DIR 跑两次后读这两行 boot 日志
     console.log(
       `[P8-BOOT#2] phase=verify session=${record?.id} projectId=${record?.projectId} root=${restored?.root.realRootPath} status=${record?.status}`,
     );

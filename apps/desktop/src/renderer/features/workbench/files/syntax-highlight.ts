@@ -130,14 +130,58 @@ function rulesFor(language: string): readonly Rule[] {
         { kind: 'comment', pattern: '#[^\\n]*' },
         { kind: 'string', pattern: STRING_PATTERN },
         { kind: 'number', pattern: NUMBER_PATTERN },
-        { kind: 'keyword', pattern: keywordPattern(['if', 'then', 'else', 'fi', 'for', 'in', 'do', 'done', 'while', 'function', 'export', 'local', 'return', 'echo']) },
+        {
+          kind: 'keyword',
+          pattern: keywordPattern([
+            'if',
+            'then',
+            'else',
+            'fi',
+            'for',
+            'in',
+            'do',
+            'done',
+            'while',
+            'function',
+            'export',
+            'local',
+            'return',
+            'echo',
+          ]),
+        },
       ];
     case 'python':
       return [
         { kind: 'comment', pattern: '#[^\\n]*' },
         { kind: 'string', pattern: STRING_PATTERN },
         { kind: 'number', pattern: NUMBER_PATTERN },
-        { kind: 'keyword', pattern: keywordPattern(['def', 'class', 'import', 'from', 'return', 'if', 'elif', 'else', 'for', 'while', 'try', 'except', 'finally', 'with', 'as', 'lambda', 'True', 'False', 'None', 'and', 'or', 'not']) },
+        {
+          kind: 'keyword',
+          pattern: keywordPattern([
+            'def',
+            'class',
+            'import',
+            'from',
+            'return',
+            'if',
+            'elif',
+            'else',
+            'for',
+            'while',
+            'try',
+            'except',
+            'finally',
+            'with',
+            'as',
+            'lambda',
+            'True',
+            'False',
+            'None',
+            'and',
+            'or',
+            'not',
+          ]),
+        },
       ];
     case 'yaml':
     case 'ini':
@@ -151,7 +195,35 @@ function rulesFor(language: string): readonly Rule[] {
         { kind: 'comment', pattern: /--[^\n]*|\/\*[\s\S]*?\*\//.source },
         { kind: 'string', pattern: /'(?:[^'\n]|'')*'/.source },
         { kind: 'number', pattern: NUMBER_PATTERN },
-        { kind: 'keyword', pattern: keywordPattern(['select', 'from', 'where', 'insert', 'into', 'values', 'update', 'set', 'delete', 'create', 'table', 'index', 'join', 'left', 'right', 'inner', 'on', 'group', 'by', 'order', 'limit', 'and', 'or', 'as']) },
+        {
+          kind: 'keyword',
+          pattern: keywordPattern([
+            'select',
+            'from',
+            'where',
+            'insert',
+            'into',
+            'values',
+            'update',
+            'set',
+            'delete',
+            'create',
+            'table',
+            'index',
+            'join',
+            'left',
+            'right',
+            'inner',
+            'on',
+            'group',
+            'by',
+            'order',
+            'limit',
+            'and',
+            'or',
+            'as',
+          ]),
+        },
       ];
     default:
       return [];
@@ -203,9 +275,11 @@ export function highlightSource(source: string, language: string): readonly High
       }
       const groups = match.groups ?? {};
       const hit = rules.findIndex((_, index) => groups[`g${index}`] !== undefined);
+      // noUncheckedIndexedAccess 下 rules[hit] 仍可能为 undefined：越界一律降级为 plain，不做非空断言
+      const rule = hit >= 0 ? rules[hit] : undefined;
       tokens.push({
         text: match[0],
-        kind: hit >= 0 ? rules[hit]!.kind : 'plain',
+        kind: rule === undefined ? 'plain' : rule.kind,
       });
       cursor = match.index + match[0].length;
       if (match[0].length === 0) pattern.lastIndex += 1;

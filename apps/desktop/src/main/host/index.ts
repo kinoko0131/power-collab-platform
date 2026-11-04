@@ -346,10 +346,14 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
   // 模型循环提案登记：applyDiff/revertDiff 在任务记录缺失时按 diffId 回退查找
   const modelDiffs = createModelDiffRegistry();
   /**
+   * 市场端口占位：真正的 marketHost 在本函数后段才装配，前面的 writePatch / buildTurnRuntime
+   * 闭包必须先持有该变量，因此保留 `let`（显式初始化为 undefined 即"已初始化、后续赋值"）。
+   */
+  let marketPortRef: MarketToolPort | undefined = undefined;
+  /**
    * diff 落盘端口：每次 apply 构造任务级 ToolBus（生命周期 = 一次 apply 批次）。
    * 写盘统一走 fs.write_file：checkpoint 覆盖校验 + 一次性审批令牌 + 原子替换。
    */
-  let marketPortRef: MarketToolPort | undefined;
   const writePatch = async (input: WritePatchInput): Promise<void> => {
     const checkpoints = new CheckpointStore({
       workspaceRoot: input.workspace.root.realRootPath,
@@ -389,9 +393,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
    * - 有 projectId → 先查本进程，再按持久化路径重开；都失败则 unresolvable，回合端口拒绝写入。
    * 这里刻意不返回 null 代表“有归属但找不到”，避免回合端口把会话写到活动根。
    */
-  const workspaceForSession = async (
-    sessionId: string,
-  ): Promise<SessionWorkspaceResolution> => {
+  const workspaceForSession = async (sessionId: string): Promise<SessionWorkspaceResolution> => {
     let sessions: Awaited<ReturnType<AgentStateStore['readSessions']>>;
     try {
       sessions = await agentStore.readSessions();
@@ -409,6 +411,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
    * `model.chat` 对外端口：先把 `file_ref` 展开为真实文件正文再交给模型宿主。
    * 展开失败走 `ASTER-MODEL-BAD-REQUEST`，不把渲染层给的路径直接透传给上游。
    */
+  // 是否暴露 contextWindow 由宿主实现决定；先取引用再判空，避免在闭包内用非空断言绕过收窄
+  const contextWindowProbe = modelHost.contextWindow;
   const modelWithFileRefs: ModelHost = {
     chat: async (request, signal) =>
       modelHost.chat(
@@ -430,9 +434,9 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     list: () => modelHost.list(),
     cancel: (sessionId, turnId) => modelHost.cancel(sessionId, turnId),
     verify: (draft, traceId, signal) => modelHost.verify(draft, traceId, signal),
-    ...(modelHost.contextWindow === undefined
+    ...(contextWindowProbe === undefined
       ? {}
-      : { contextWindow: () => modelHost.contextWindow!() }),
+      : { contextWindow: () => contextWindowProbe.call(modelHost) }),
   };
   // 先装配市场扩展宿主：回合的 skill 注入端口依赖它；未配置市场时为 undefined
   const marketExtensionHost: ExtensionHost | undefined =

@@ -43,15 +43,43 @@ describe('会话列表回传', () => {
     const stale: WorkbenchState = {
       ...base,
       sessions: [
-        { taskId: 'a', projectId: 'p1', title: 'A', state: 'W-DRAFT' as const, updatedAt: NOW, pendingDecision: 0 },
-        { taskId: 'a', projectId: 'p1', title: 'A', state: 'W-DRAFT' as const, updatedAt: NOW, pendingDecision: 0 },
+        {
+          taskId: 'a',
+          projectId: 'p1',
+          title: 'A',
+          state: 'W-DRAFT' as const,
+          updatedAt: NOW,
+          pendingDecision: 0,
+        },
+        {
+          taskId: 'a',
+          projectId: 'p1',
+          title: 'A',
+          state: 'W-DRAFT' as const,
+          updatedAt: NOW,
+          pendingDecision: 0,
+        },
       ],
     };
     const next = reduce(stale, {
       type: 'sessions.loaded',
       sessions: [
-        { taskId: 'a', projectId: 'p1', title: 'A', state: 'W-DRAFT' as const, updatedAt: NOW, pendingDecision: 0 },
-        { taskId: 'b', projectId: 'p2', title: 'B', state: 'W-DRAFT' as const, updatedAt: NOW, pendingDecision: 0 },
+        {
+          taskId: 'a',
+          projectId: 'p1',
+          title: 'A',
+          state: 'W-DRAFT' as const,
+          updatedAt: NOW,
+          pendingDecision: 0,
+        },
+        {
+          taskId: 'b',
+          projectId: 'p2',
+          title: 'B',
+          state: 'W-DRAFT' as const,
+          updatedAt: NOW,
+          pendingDecision: 0,
+        },
       ],
     });
     expect(next.sessions.map((session) => session.taskId)).toEqual(['a', 'b']);

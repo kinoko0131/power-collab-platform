@@ -85,11 +85,7 @@ export const previewConsole = defineIpcChannel({
     /** 被丢弃的条目数（含容量淘汰与单条超长裁剪） */
     dropped: z.number().int().min(0),
   }),
-  errorCodes: [
-    'ASTER-IPC-INVALID-ARGS',
-    'ASTER-PREVIEW-NO-PANEL',
-    'ASTER-INTERNAL',
-  ],
+  errorCodes: ['ASTER-IPC-INVALID-ARGS', 'ASTER-PREVIEW-NO-PANEL', 'ASTER-INTERNAL'],
   timeoutMs: 5_000,
   permission: 'preview.read',
   idempotent: true,

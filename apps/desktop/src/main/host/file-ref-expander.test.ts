@@ -33,7 +33,7 @@ describe('@文件引用展开', () => {
     const opened = await openWorkspace({ path: work });
     expect(opened.ok).toBe(true);
     const root = (opened as { value: { roots: readonly WorkspaceRoot[] } }).value.roots[0];
-    expect(root).toBeDefined();
+    if (root === undefined) throw new Error('工作区根缺失');
 
     const captured: ProviderRequest[] = [];
     const inner = createTimedTransport({
@@ -79,26 +79,31 @@ describe('@文件引用展开', () => {
       ],
     };
     const expanded = await expandFileRefs(request, {
-      resolveWorkspace: async () => ({ root: root! }),
-      activeWorkspace: () => ({ root: root! }),
+      resolveWorkspace: async () => ({ root }),
+      activeWorkspace: () => ({ root }),
     });
     expect(expanded.messages[0]?.content[1]?.type).toBe('text');
 
     const result = await host.chat(expanded, new AbortController().signal);
     expect(result.text).toBe('已读');
     expect(captured).toHaveLength(1);
-    const body = captured[0]!.body as { messages: Array<{ content: string }> };
+    const first = captured[0];
+    if (first === undefined) throw new Error('未捕获到出网请求');
+    const body = first.body as { messages: Array<{ content: string }> };
     const text = body.messages.map((message) => message.content).join('\n');
     expect(text).toContain('<file path="a.txt"');
     expect(text).toContain('export const answer = 42;');
-    console.log(`[验收·引用] url=${captured[0]!.url}`);
+    // eslint-disable-next-line no-console -- 验收取证输出（stdout），不进入应用结构化日志
+    console.log(`[验收·引用] url=${first.url}`);
+    // eslint-disable-next-line no-console -- 验收取证输出（stdout），不进入应用结构化日志
     console.log(`[验收·引用] body.messages=${JSON.stringify(body.messages)}`);
   });
 
   it('越界或缺失文件按 ASTER-MODEL-BAD-REQUEST 拒绝', async () => {
     const work = await mkdtemp(path.join(tmpdir(), 'aster-ref-'));
     const opened = await openWorkspace({ path: work });
-    const root = (opened as { value: { roots: readonly WorkspaceRoot[] } }).value.roots[0]!;
+    const root = (opened as { value: { roots: readonly WorkspaceRoot[] } }).value.roots[0];
+    if (root === undefined) throw new Error('工作区根缺失');
     await expect(
       expandFileRefs(
         {

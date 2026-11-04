@@ -21,7 +21,7 @@ import {
   computePackageDigest,
   type AuditEvent,
   type SignatureFile,
-} from '../../../../../packages/extension-host/src/index.js';
+} from '@aster/extension-host';
 import { createMarketHost } from './market-host.js';
 
 const WORKER_PATH = path.join(
@@ -77,7 +77,9 @@ async function writePluginPackage(dir: string, version: string): Promise<void> {
       publisher: 'PowerCollab',
       summary: `下载链路验收 ${version}`,
       entry: 'main.js',
-      commands: [{ id: 'verify', title: 'verify', inputSchema: { type: 'object', properties: {} } }],
+      commands: [
+        { id: 'verify', title: 'verify', inputSchema: { type: 'object', properties: {} } },
+      ],
       integrity: { algorithm: 'sha256', hash },
     }),
   );
@@ -93,9 +95,11 @@ async function writePluginPackage(dir: string, version: string): Promise<void> {
   };
   const signatureFile: SignatureFile = {
     ...payload,
-    signature: sign(null, Buffer.from(buildSignaturePayload(payload), 'utf8'), PRIVATE_PEM).toString(
-      'base64',
-    ),
+    signature: sign(
+      null,
+      Buffer.from(buildSignaturePayload(payload), 'utf8'),
+      PRIVATE_PEM,
+    ).toString('base64'),
   };
   await writeFile(path.join(dir, 'signature.json'), JSON.stringify(signatureFile));
 }
@@ -222,7 +226,14 @@ describe('market.download 真实下载安装', () => {
     await writePluginPackage(v2, '2.0.0');
     await fixture.host.install(v1);
 
-    const configPath = path.join(fixture.root, 'plugin-data', PACKAGE_ID, '1.0.0', 'work', 'config.json');
+    const configPath = path.join(
+      fixture.root,
+      'plugin-data',
+      PACKAGE_ID,
+      '1.0.0',
+      'work',
+      'config.json',
+    );
     await mkdir(path.dirname(configPath), { recursive: true });
     await writeFile(configPath, '{"user":true}');
 
@@ -264,8 +275,12 @@ describe('market.download 真实下载安装', () => {
     await writePluginPackage(v2, '2.0.0');
     await fixture.host.install(v1);
 
-    const oldManifest = await readFile(path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'manifest.json'));
-    const oldEntry = await readFile(path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'main.js'));
+    const oldManifest = await readFile(
+      path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'manifest.json'),
+    );
+    const oldEntry = await readFile(
+      path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'main.js'),
+    );
     const oldSignature = await readFile(
       path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'signature.json'),
     );
@@ -288,13 +303,15 @@ describe('market.download 真实下载安装', () => {
     expect(
       await readFile(path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'manifest.json')),
     ).toEqual(oldManifest);
-    expect(await readFile(path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'main.js'))).toEqual(
-      oldEntry,
-    );
+    expect(
+      await readFile(path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'main.js')),
+    ).toEqual(oldEntry);
     expect(
       await readFile(path.join(fixture.root, 'plugins', PACKAGE_ID, '1.0.0', 'signature.json')),
     ).toEqual(oldSignature);
-    expect(await readFile(path.join(fixture.root, 'plugins', 'installed.json'))).toEqual(oldInstalled);
+    expect(await readFile(path.join(fixture.root, 'plugins', 'installed.json'))).toEqual(
+      oldInstalled,
+    );
     await expect(stat(path.join(fixture.root, 'plugins', PACKAGE_ID, '2.0.0'))).rejects.toThrow();
     await expect(readdir(fixture.downloadRoot)).resolves.toEqual([]);
   });

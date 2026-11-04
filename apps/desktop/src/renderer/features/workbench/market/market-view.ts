@@ -293,7 +293,11 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
       state.detail !== null && state.detail.packageId === item.packageId ? state.detail : null;
     const facts = el('dl', { className: 'pc-market__facts' });
     appendFact(facts, t('market.version'), item.version);
-    if (item.installed && item.installedVersion !== null && item.installedVersion !== item.version) {
+    if (
+      item.installed &&
+      item.installedVersion !== null &&
+      item.installedVersion !== item.version
+    ) {
       appendFact(facts, t('market.installedVersion'), item.installedVersion);
     }
     const license = licenseLabel(item.requiredLicense);
@@ -390,16 +394,25 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
     // 卸载：通道存在且详情确认已安装时才可用；执行前必须二次确认
     if (state.capabilities.uninstall) {
       management.append(
-        button(busyHere && busy?.action === 'uninstall' ? t('market.uninstalling') : t('market.uninstall'), {
-          size: 'sm',
-          className: 'pc-market__danger',
-          disabled: busy !== null,
-          ...(busy === null ? {} : { title: t('market.busyHint') }),
-          onClick: () => handlers.onRequestUninstall(item.packageId),
-        }),
+        button(
+          busyHere && busy?.action === 'uninstall'
+            ? t('market.uninstalling')
+            : t('market.uninstall'),
+          {
+            size: 'sm',
+            className: 'pc-market__danger',
+            disabled: busy !== null,
+            ...(busy === null ? {} : { title: t('market.busyHint') }),
+            onClick: () => handlers.onRequestUninstall(item.packageId),
+          },
+        ),
       );
     }
-    if (state.capabilities.setEnabled || state.capabilities.update || state.capabilities.uninstall) {
+    if (
+      state.capabilities.setEnabled ||
+      state.capabilities.update ||
+      state.capabilities.uninstall
+    ) {
       nodes.push(management);
     }
 

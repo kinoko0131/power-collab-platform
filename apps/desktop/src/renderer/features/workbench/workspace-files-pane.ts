@@ -8,12 +8,19 @@
  * 共享外壳（app-shell / pages / conversation）只做挂载，主体逻辑都在这里。
  * 作者：Sam（@sam）
  */
-import { createBreadcrumbsView, createEditorPaneView, createEditorTabsView } from '../../editor/editor-view.js';
-import { resolveEditorPaneView } from '../../editor/editor-view-model.js';
-import { createFileTreeView } from '../../files/file-tree-view.js';
-import { t } from '../i18n.js';
-import type { WorkspaceFilesController, WorkspaceFilesSnapshot } from './workspace-files-controller.js';
-import { mountTextEditor, releaseTextEditor, syncTextEditor } from './text-editor.js';
+import {
+  createBreadcrumbsView,
+  createEditorPaneView,
+  createEditorTabsView,
+} from '../editor/editor-view.js';
+import { resolveEditorPaneView } from '../editor/editor-view-model.js';
+import { createFileTreeView } from '../files/file-tree-view.js';
+import { t } from './i18n.js';
+import type {
+  WorkspaceFilesController,
+  WorkspaceFilesSnapshot,
+} from './workspace-files-controller.js';
+import { mountTextEditor, releaseTextEditor, syncTextEditor } from './files/text-editor.js';
 
 export interface WorkspaceFilesPane {
   readonly element: HTMLElement;
@@ -29,9 +36,7 @@ function button(label: string, className: string): HTMLButtonElement {
   return element;
 }
 
-export function createWorkspaceFilesPane(
-  controller: WorkspaceFilesController,
-): WorkspaceFilesPane {
+export function createWorkspaceFilesPane(controller: WorkspaceFilesController): WorkspaceFilesPane {
   const element = document.createElement('div');
   element.className = 'pc-files';
 
@@ -185,7 +190,9 @@ export function createWorkspaceFilesPane(
       if (!attached) return;
 
       railTitle.textContent =
-        snapshot.rootPath === null ? t('files.title') : `${t('files.title')} · ${snapshot.rootPath}`;
+        snapshot.rootPath === null
+          ? t('files.title')
+          : `${t('files.title')} · ${snapshot.rootPath}`;
       refresh.disabled = snapshot.attaching;
       tree.update(snapshot.tree);
 
@@ -207,7 +214,9 @@ export function createWorkspaceFilesPane(
       } else stateLabel.textContent = '';
 
       save.disabled =
-        session === null || session.readOnly || !(session.phase === 'dirty' || session.phase === 'conflict');
+        session === null ||
+        session.readOnly ||
+        !(session.phase === 'dirty' || session.phase === 'conflict');
       save.hidden = !hasTabs;
 
       const view = resolveEditorPaneView({

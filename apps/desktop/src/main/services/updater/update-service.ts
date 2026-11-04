@@ -607,9 +607,11 @@ export class UpdateService {
   /** 统一组装清单地址；路径由装配层决定，避免把服务端/静态源差异散落到检查逻辑 */
   private manifestUrl(): string {
     const base = this.deps.baseUrl.replace(/\/$/, '');
-    const path = (
-      this.deps.manifestPath ?? ((input) => `${input.channel}/manifest.json`)
-    )({ channel: this.status.channel, platform: this.deps.platform, arch: this.deps.arch });
+    const path = (this.deps.manifestPath ?? ((input) => `${input.channel}/manifest.json`))({
+      channel: this.status.channel,
+      platform: this.deps.platform,
+      arch: this.deps.arch,
+    });
     return `${base}/${path.replace(/^\//, '')}`;
   }
 

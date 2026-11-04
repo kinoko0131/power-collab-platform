@@ -5,7 +5,12 @@
 import { describe, expect, it } from 'vitest';
 import { MarketEventHub } from './market-events.js';
 
-function sender(): { events: unknown[]; destroyed: boolean; send: (channel: string, payload: unknown) => void; isDestroyed: () => boolean } {
+function sender(): {
+  events: unknown[];
+  destroyed: boolean;
+  send: (channel: string, payload: unknown) => void;
+  isDestroyed: () => boolean;
+} {
   const events: unknown[] = [];
   const target = {
     events,

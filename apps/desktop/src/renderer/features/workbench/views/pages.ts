@@ -10,8 +10,8 @@ import { createConversationView } from './conversation-view.js';
 import { createEmptyState } from './empty-state.js';
 import type { PageHandlers } from './handlers.js';
 import { button, el, icon } from './primitives.js';
-import { createWorkspaceFilesPane, type WorkspaceFilesPane } from '../files/workspace-files-pane.js';
-import type { WorkspaceFilesController } from '../files/workspace-files-controller.js';
+import { createWorkspaceFilesPane, type WorkspaceFilesPane } from '../workspace-files-pane.js';
+import type { WorkspaceFilesController } from '../workspace-files-controller.js';
 
 export interface WorkbenchPageView {
   readonly element: HTMLElement;

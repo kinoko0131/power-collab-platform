@@ -595,9 +595,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
    * 回落活动根只允许发生在“会话无 projectId”的历史数据；有归属但不可还原必须报错。
    */
   async function workspaceForSession(sessionId: string): Promise<SessionWorkspaceResolution> {
-    return (
-      (await options.workspaceForSession?.(sessionId)) ?? { kind: 'unattributed' as const }
-    );
+    return (await options.workspaceForSession?.(sessionId)) ?? { kind: 'unattributed' as const };
   }
 
   async function requireWorkspace(
@@ -615,9 +613,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       });
     }
     const current =
-      resolution.kind === 'resolved'
-        ? resolution.workspace
-        : (options.workspace?.() ?? null);
+      resolution.kind === 'resolved' ? resolution.workspace : (options.workspace?.() ?? null);
     if (current === null) {
       throw createAppError('ASTER-AGENT-UNAVAILABLE', traceId, {
         channel,

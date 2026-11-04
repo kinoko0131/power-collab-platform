@@ -15,6 +15,7 @@ import {
   type WorkspaceEntry,
   type WorkspaceRoot,
 } from '@aster/workspace-fs';
+// eslint-disable-next-line no-restricted-imports -- 测试需直连 renderer 内部的纯行模型做 1 万节点测量；生产代码不受影响
 import {
   buildFileTreeRows,
   computeVirtualWindow,
@@ -36,7 +37,8 @@ it('1 万文件目录：分页聚合 + 行模型 + 虚拟窗口不阻塞', async
 
   const opened = await openWorkspace({ path: work });
   expect(opened.ok).toBe(true);
-  const root = (opened as { value: { roots: readonly WorkspaceRoot[] } }).value.roots[0]!;
+  const root = (opened as { value: { roots: readonly WorkspaceRoot[] } }).value.roots[0];
+  if (root === undefined) throw new Error('工作区根缺失');
 
   const readStart = performance.now();
   const entries: WorkspaceEntry[] = [];
@@ -76,6 +78,7 @@ it('1 万文件目录：分页聚合 + 行模型 + 虚拟窗口不阻塞', async
   expect(rows).toHaveLength(COUNT);
   // 只渲染可视窗口，不把 1 万行塞进 DOM
   expect(viewport.end - viewport.start).toBeLessThan(80);
+  // eslint-disable-next-line no-console -- 验收取证输出（1 万节点耗时基线），不进入应用结构化日志
   console.log(
     `[10k] pages=${pages} entries=${entries.length} readMs=${readMs.toFixed(1)} modelMs=${modelMs.toFixed(1)} visible=${viewport.end - viewport.start}`,
   );

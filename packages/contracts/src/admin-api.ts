@@ -446,13 +446,7 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     path: '/admin/updates/channels',
     request: AdminUpdateChannelCreateSchema,
     response: AdminUpdateChannelSchema,
-    errorCodes: [
-      'UNAUTHENTICATED',
-      'INVALID_REQUEST',
-      'SCOPE_DENIED',
-      'NOT_FOUND',
-      'SERVICE_BUSY',
-    ],
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED', 'NOT_FOUND', 'SERVICE_BUSY'],
   },
   {
     id: 'updateUpdateChannel',
@@ -476,13 +470,7 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     path: '/admin/updates/releases',
     request: AdminUpdateReleasePublishSchema,
     response: AdminUpdateReleaseSchema,
-    errorCodes: [
-      'UNAUTHENTICATED',
-      'INVALID_REQUEST',
-      'SCOPE_DENIED',
-      'NOT_FOUND',
-      'SERVICE_BUSY',
-    ],
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED', 'NOT_FOUND', 'SERVICE_BUSY'],
   },
   {
     id: 'yankUpdateRelease',

@@ -268,10 +268,7 @@ describe('模型循环 propose_patch 接进 diff 卡片', () => {
     expect(sha256Of(applied)).not.toBe(sha256Of(baseline));
 
     // 用户点「回滚」→ 逐字节还原
-    await turns.revertDiff(
-      { taskId: SESSION_ID, diffId, checkpointId, traceId: TRACE_ID },
-      signal,
-    );
+    await turns.revertDiff({ taskId: SESSION_ID, diffId, checkpointId, traceId: TRACE_ID }, signal);
     const reverted = await readFile(target, 'utf8');
     expect(reverted).toBe(baseline);
     expect(sha256Of(reverted)).toBe(sha256Of(baseline));

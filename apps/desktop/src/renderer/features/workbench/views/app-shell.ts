@@ -9,7 +9,7 @@ import { MarketController } from '../market/market-controller.js';
 import { readMarketBridge } from '../market/market-bridge.js';
 import { createMarketView } from '../market/market-view.js';
 import type { WorkbenchState } from '../types.js';
-import type { WorkspaceFilesController } from '../files/workspace-files-controller.js';
+import type { WorkspaceFilesController } from '../workspace-files-controller.js';
 import type { AccountView as AccountData } from '@aster/contracts';
 import { createAccountView } from './account-view.js';
 import type { PageHandlers } from './handlers.js';
@@ -148,12 +148,14 @@ export function createAppShell(options: AppShellOptions): AppShell {
     },
   });
 
+  // 先取出引用再判空：闭包内无法保留对 options.files 的收窄，非空断言会把"未接线"伪装成可用
+  const filesController = options.files;
   const handlers: PageHandlers = {
     onDraft: (value) => controller.setDraft(value),
     onSend: (fileRefs) => void controller.send(fileRefs),
-    ...(options.files === undefined
+    ...(filesController === undefined
       ? {}
-      : { mentionQuery: (prefix: string) => options.files!.queryMentions(prefix) }),
+      : { mentionQuery: (prefix: string) => filesController.queryMentions(prefix) }),
     onStop: () => void controller.stop(),
     onModel: (modelId) => controller.setModel(modelId),
     onMenu: (menu) => controller.toggleMenu(menu),

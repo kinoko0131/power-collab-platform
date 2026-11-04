@@ -21,8 +21,7 @@ import {
 
 function probeCapabilities(bridge: MarketBridge | null): MarketCapabilities {
   const has = (name: string): boolean =>
-    bridge !== null &&
-    typeof (bridge as unknown as Record<string, unknown>)[name] === 'function';
+    bridge !== null && typeof (bridge as unknown as Record<string, unknown>)[name] === 'function';
   return {
     detail: has('detail'),
     uninstall: has('uninstall'),
@@ -107,7 +106,9 @@ export class MarketController {
       // 选中项被卸载/移除后同步收起详情，避免保留过期清单
       detail: stillExists ? this.state.detail : null,
       confirmUninstallId:
-        this.state.confirmUninstallId !== null && stillExists ? this.state.confirmUninstallId : null,
+        this.state.confirmUninstallId !== null && stillExists
+          ? this.state.confirmUninstallId
+          : null,
     });
   }
 
@@ -271,7 +272,8 @@ export class MarketController {
   }
 
   async setEnabled(packageId: string, enabled: boolean): Promise<void> {
-    if (this.bridge === null || !this.state.capabilities.setEnabled || this.state.busy !== null) return;
+    if (this.bridge === null || !this.state.capabilities.setEnabled || this.state.busy !== null)
+      return;
     this.commit({
       ...this.state,
       busy: { action: 'toggle', packageId },

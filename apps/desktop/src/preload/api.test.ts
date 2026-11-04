@@ -520,14 +520,17 @@ describe('M1/M3 通道映射', () => {
 
     off();
     expect(detached).toBe(1);
-    holder.listener?.({ subscriptionId: 'sub-fs', workspaceId: WORKSPACE_ID, events: [], truncated: false });
+    holder.listener?.({
+      subscriptionId: 'sub-fs',
+      workspaceId: WORKSPACE_ID,
+      events: [],
+      truncated: false,
+    });
     expect(received).toEqual(['a.ts']);
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
-    const unsubscribed = calls.find(
-      (call) => call.channelName === 'aster.v1.fs.unsubscribeEvents',
-    );
+    const unsubscribed = calls.find((call) => call.channelName === 'aster.v1.fs.unsubscribeEvents');
     expect(unsubscribed?.request).toMatchObject({ subscriptionId: 'sub-fs' });
   });
 

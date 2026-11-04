@@ -8,7 +8,7 @@ import type { ComposerState, ModelOption, WorkbenchState } from '../types.js';
 import { activeTask } from '../machine.js';
 import { t } from '../i18n.js';
 import { createMentionMenu, type MentionMenu } from '../files/mention-menu.js';
-import type { MentionItem } from '../files/workspace-files-controller.js';
+import type { MentionItem } from '../workspace-files-controller.js';
 import { button, el, icon } from './primitives.js';
 
 export interface ComposerHandlers {

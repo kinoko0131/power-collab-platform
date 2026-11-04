@@ -71,9 +71,10 @@ export function upsertDescriptorRecord(
   const referenced = sorted.filter((item) => referencedIds.has(item.workspaceId));
   const unreferenced = sorted.filter((item) => !referencedIds.has(item.workspaceId));
   if (referenced.length >= MAX_PERSISTED_DESCRIPTORS) return referenced;
-  return [...referenced, ...unreferenced.slice(0, MAX_PERSISTED_DESCRIPTORS - referenced.length)].sort(
-    (left, right) => right.openedAt - left.openedAt,
-  );
+  return [
+    ...referenced,
+    ...unreferenced.slice(0, MAX_PERSISTED_DESCRIPTORS - referenced.length),
+  ].sort((left, right) => right.openedAt - left.openedAt);
 }
 
 export function createJsonWorkspaceDescriptorStore(filePath: string): WorkspaceDescriptorStore {

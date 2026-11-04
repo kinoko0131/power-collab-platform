@@ -29,8 +29,12 @@ describe('行号与语法高亮', () => {
     expect(tokens.map((token) => token.text).join('')).toBe(source);
     expect(tokens.some((token) => token.kind === 'keyword' && token.text === 'const')).toBe(true);
     expect(tokens.some((token) => token.kind === 'number' && token.text === '42')).toBe(true);
-    expect(tokens.some((token) => token.kind === 'string' && token.text.includes('Sam'))).toBe(true);
-    expect(tokens.some((token) => token.kind === 'comment' && token.text.includes('注释'))).toBe(true);
+    expect(tokens.some((token) => token.kind === 'string' && token.text.includes('Sam'))).toBe(
+      true,
+    );
+    expect(tokens.some((token) => token.kind === 'comment' && token.text.includes('注释'))).toBe(
+      true,
+    );
   });
 
   it('未知语言降级为纯文本而不是抛错', () => {

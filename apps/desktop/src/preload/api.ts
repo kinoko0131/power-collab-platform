@@ -606,7 +606,10 @@ export function createPreloadApi(
        * fs.events 订阅：先挂本地监听再向主进程注册，避免注册完成前的事件丢失。
        * 取消时先摘监听再解绑主进程 watcher，确保切换项目后旧项目不再推送。
        */
-      subscribeEvents(workspaceId: string, listener: (payload: FsEventsPayload) => void): () => void {
+      subscribeEvents(
+        workspaceId: string,
+        listener: (payload: FsEventsPayload) => void,
+      ): () => void {
         let disposed = false;
         const detach = events.subscribe(FS_EVENTS_CHANNEL, (payload: unknown) => {
           const parsed = FsEventsPayloadSchema.safeParse(payload);

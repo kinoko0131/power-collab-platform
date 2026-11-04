@@ -54,6 +54,7 @@ describe('fs 保存与冲突（真实磁盘）', () => {
     expect(await readFile(target, 'utf8')).toBe(next);
     expect(saved.sha256).toBe(sha256(next));
     expect(saved.sha256).not.toBe(sha256(before));
+    // eslint-disable-next-line no-console -- 验收取证输出（保存前后 sha256 对照），不进入应用结构化日志
     console.log(`[验收·保存] sha256 前=${sha256(before)} 后=${saved.sha256} 磁盘=${sha256(next)}`);
     await host.dispose();
   });
@@ -107,6 +108,7 @@ describe('fs 保存与冲突（真实磁盘）', () => {
     expect(code).toBe('ASTER-FS-CHANGED');
     expect(diskSha256).toBe(sha256('external edit\n'));
     expect(await readFile(target, 'utf8')).toBe('external edit\n');
+    // eslint-disable-next-line no-console -- 验收取证输出（外部改动冲突码与磁盘哈希），不进入应用结构化日志
     console.log(`[验收·冲突] code=${code} diskSha256=${diskSha256} 磁盘内容=external edit`);
     await host.dispose();
   });

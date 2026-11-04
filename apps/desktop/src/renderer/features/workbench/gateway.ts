@@ -636,55 +636,55 @@ export function createHostGateway(): AppGateway {
     },
     fs: {
       async readDir(workspaceId, path, cursor) {
-      const readDir = api()?.fs?.readDir;
-      if (readDir === undefined) return unreachable<DirectoryPageResult>();
-      try {
-        return unwrap<DirectoryPageResult>(
-          await readDir({
-            traceId: createTraceId(),
-            workspaceId,
-            path,
-            pageSize: 1000,
-            ...(cursor === undefined || cursor === null ? {} : { cursor }),
-          }),
-          '目录读取失败。',
-        );
-      } catch (error) {
-        return failFrom<DirectoryPageResult>(error, '目录读取失败。');
-      }
-    },
-    async readFile(workspaceId, path) {
-      const readFile = api()?.fs?.readFile;
-      if (readFile === undefined) return unreachable<OpenedTextFileResult>();
-      try {
-        return unwrap<OpenedTextFileResult>(
-          await readFile({ traceId: createTraceId(), workspaceId, path }),
-          '文件读取失败。',
-        );
-      } catch (error) {
-        return failFrom<OpenedTextFileResult>(error, '文件读取失败。');
-      }
-    },
-    async saveFile(workspaceId, path, content, options) {
-      const save = api()?.fs?.save;
-      if (save === undefined) return unreachable<SavedTextFileResult>();
-      try {
-        return unwrap<SavedTextFileResult>(
-          await save({
-            traceId: createTraceId(),
-            workspaceId,
-            path,
-            content,
-            ...(options?.expectedSha256 === undefined
-              ? {}
-              : { expectedSha256: options.expectedSha256 }),
-            ...(options?.overwrite === undefined ? {} : { overwrite: options.overwrite }),
-          }),
-          '保存失败，请稍后重试。',
-        );
-      } catch (error) {
-        return failFrom<SavedTextFileResult>(error, '保存失败，请稍后重试。');
-      }
+        const readDir = api()?.fs?.readDir;
+        if (readDir === undefined) return unreachable<DirectoryPageResult>();
+        try {
+          return unwrap<DirectoryPageResult>(
+            await readDir({
+              traceId: createTraceId(),
+              workspaceId,
+              path,
+              pageSize: 1000,
+              ...(cursor === undefined || cursor === null ? {} : { cursor }),
+            }),
+            '目录读取失败。',
+          );
+        } catch (error) {
+          return failFrom<DirectoryPageResult>(error, '目录读取失败。');
+        }
+      },
+      async readFile(workspaceId, path) {
+        const readFile = api()?.fs?.readFile;
+        if (readFile === undefined) return unreachable<OpenedTextFileResult>();
+        try {
+          return unwrap<OpenedTextFileResult>(
+            await readFile({ traceId: createTraceId(), workspaceId, path }),
+            '文件读取失败。',
+          );
+        } catch (error) {
+          return failFrom<OpenedTextFileResult>(error, '文件读取失败。');
+        }
+      },
+      async saveFile(workspaceId, path, content, options) {
+        const save = api()?.fs?.save;
+        if (save === undefined) return unreachable<SavedTextFileResult>();
+        try {
+          return unwrap<SavedTextFileResult>(
+            await save({
+              traceId: createTraceId(),
+              workspaceId,
+              path,
+              content,
+              ...(options?.expectedSha256 === undefined
+                ? {}
+                : { expectedSha256: options.expectedSha256 }),
+              ...(options?.overwrite === undefined ? {} : { overwrite: options.overwrite }),
+            }),
+            '保存失败，请稍后重试。',
+          );
+        } catch (error) {
+          return failFrom<SavedTextFileResult>(error, '保存失败，请稍后重试。');
+        }
       },
       subscribeEvents(workspaceId, listener) {
         const subscribe = api()?.fs?.subscribeEvents;
@@ -799,7 +799,14 @@ export function createHostGateway(): AppGateway {
         for (const listener of listened) listener({ type: 'turn.start', taskId: sessionId });
         // 让 task.created 先落地，再启动模型流，避免瞬时失败先于任务创建清掉 busy
         setTimeout(() => {
-          void streamTurn(sessionId, turnId, context.modelId, context.history, goal, context.fileRefs ?? []);
+          void streamTurn(
+            sessionId,
+            turnId,
+            context.modelId,
+            context.history,
+            goal,
+            context.fileRefs ?? [],
+          );
         }, 0);
         return { ok: true, value: { task } satisfies TaskStart };
       } catch (error) {

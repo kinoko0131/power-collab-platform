@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CheckpointStore, type MarketToolPort } from '@aster/agent-runtime';
-import { ExtensionHost, type AuditEvent } from '../../../../../packages/extension-host/src/index.js';
+import { ExtensionHost, type AuditEvent } from '@aster/extension-host';
 import { createTaskToolRuntime, type ToolPlanView } from './agent-tools.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -172,9 +172,9 @@ describe('Agent 回合内的市场工具', () => {
     expect(
       auditEvents.some((event) => event.action === 'market.invoke' && event.result === 'ok'),
     ).toBe(true);
-    expect(auditEvents.some((event) => event.action === 'market.install' && event.result === 'allow')).toBe(
-      true,
-    );
+    expect(
+      auditEvents.some((event) => event.action === 'market.install' && event.result === 'allow'),
+    ).toBe(true);
 
     const listed = await runtime.call({
       tool: 'market.list',

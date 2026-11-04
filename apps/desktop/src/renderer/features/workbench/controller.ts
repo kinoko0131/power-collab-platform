@@ -32,7 +32,7 @@ import type {
   UiPreferences,
   WorkbenchState,
 } from './types.js';
-import type { WorkspaceFilesController } from './files/workspace-files-controller.js';
+import type { WorkspaceFilesController } from './workspace-files-controller.js';
 
 export interface ControllerOptions {
   readonly now?: () => number;
@@ -304,10 +304,7 @@ export class WorkbenchController {
     if (projectId.length === 0) return;
     const project = this.state.projects.find((item) => item.projectId === projectId);
     if (project === undefined) {
-      this.failUnrestorable(
-        projectId,
-        '会话所属项目已不在列表中；请重新绑定项目路径后再试。',
-      );
+      this.failUnrestorable(projectId, '会话所属项目已不在列表中；请重新绑定项目路径后再试。');
       return;
     }
     // 本次已选择“仅浏览”：不重复弹窗；写操作会得到可见的 UNTRUSTED 失败
@@ -372,7 +369,11 @@ export class WorkbenchController {
       return;
     }
     const projectId = opened.value;
-    const name = path.split('/').filter((part) => part.length > 0).at(-1) ?? path;
+    const name =
+      path
+        .split('/')
+        .filter((part) => part.length > 0)
+        .at(-1) ?? path;
     this.commit({
       type: 'projects.loaded',
       projects: [
