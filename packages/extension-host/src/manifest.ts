@@ -102,6 +102,72 @@ export const SkillManifestSchema = z
 export type SkillManifest = z.infer<typeof SkillManifestSchema>;
 
 /**
+ * Template 包标识：`pc.template.<domain>.<name>`，与 skill 同一命名空间规则。
+ * 模板与 skill 同为数据资产，但清单契约不同（spec/26 §6、spec/47 §2.2）。
+ */
+export const TEMPLATE_ID_PATTERN = /^(?=.{3,64}$)pc\.template(?:\.(?=[a-z])[a-z0-9-]{1,62}){1,3}$/;
+
+/** 模板变量定义（spec/26 §6.2/§6.3）：类型闭集，字段显式声明，拒绝 passthrough */
+const TemplateVariableSchema = z
+  .object({
+    key: z.string().min(1),
+    label: LocalizedTextSchema,
+    type: z.enum(['text', 'number', 'date', 'enum', 'person', 'dept', 'org', 'bool', 'table']),
+    required: z.boolean(),
+    /** 默认值类型随 type 变化，只校验"存在"，不在此处做类型收窄 */
+    default: z.unknown().optional(),
+    placeholder: z.string().optional(),
+    help: z.string().max(100).optional(),
+    maxLength: z.number().int().positive().optional(),
+    pattern: z.string().optional(),
+    /** enum 与 table 的取值定义，资产里是字符串数组 */
+    options: z.array(z.string().min(1)).optional(),
+    columns: z.array(z.string().min(1)).optional(),
+    sensitive: z.boolean().optional(),
+  })
+  .strict();
+
+/**
+ * Template 安装层清单（spec/47 §2.2、spec/26 §2.3.1）。
+ * 与 skill 的差异：kind 固定 template，且 variables / renderEngine 必填。
+ */
+export const TemplateManifestSchema = z
+  .object({
+    schemaVersion: z.literal('1.0'),
+    kind: z.literal('template'),
+    id: z.string().regex(TEMPLATE_ID_PATTERN),
+    name: LocalizedTextSchema,
+    version: StrictSemverSchema,
+    publisher: z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      verified: z.boolean(),
+    }),
+    engine: z.object({ client: z.string().min(1) }),
+    integrity: z.object({
+      algorithm: z.literal('sha256'),
+      hash: z.string().regex(/^[0-9a-f]{64}$/),
+    }),
+    classification: z.enum(['L1', 'L2', 'L3', 'L4']),
+    owner: z.object({
+      deptId: z.string().min(1),
+      userId: z.string().min(1),
+      contact: z.string().min(1),
+    }),
+    review: z.object({ required: z.boolean() }),
+    summary: LocalizedTextSchema.optional(),
+    tags: z.array(z.string().min(1)).optional(),
+    license: z.string().min(1).optional(),
+    repository: z.string().min(1).optional(),
+    limits: z.record(z.unknown()).optional(),
+    variables: z.array(TemplateVariableSchema),
+    renderEngine: z.enum(['docx-v1', 'pptx-v1', 'xlsx-v1', 'md-v1', 'scaffold-v1']),
+  })
+  .strict();
+
+export type TemplateManifest = z.infer<typeof TemplateManifestSchema>;
+
+/**
  * signature.json：显式字段，禁止 passthrough（未知字段必须拒绝）。
  * manifestHash / signedAt 市场分发必填、私有离线可缺省；缺省不阻断验签，
  * 但缺省时签名载荷也不得凭空补键。

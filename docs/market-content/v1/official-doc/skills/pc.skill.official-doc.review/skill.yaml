@@ -27,7 +27,7 @@ tags:
   - 格式
   - 数字用法
 category: doc
-classification: internal
+classification: L2
 inputs:
   - name: document
     type: string

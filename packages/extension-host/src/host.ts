@@ -26,9 +26,11 @@ import path from 'node:path';
 import {
   PluginManifestSchema,
   SkillManifestSchema,
+  TemplateManifestSchema,
   type PluginManifest,
   type SignatureFile,
   type SkillManifest,
+  type TemplateManifest,
 } from './manifest.js';
 import {
   computeContentIntegrity,
@@ -101,12 +103,24 @@ export interface InstalledSkill {
   readonly manifest: SkillManifest;
 }
 
-export type InstalledPackage = InstalledPlugin | InstalledSkill;
+/** Template 同样是数据资产：只落盘 + 登记，不执行、不注册命令（spec/47 §2.1） */
+export interface InstalledTemplate {
+  readonly kind: 'template';
+  readonly packageId: string;
+  readonly version: string;
+  readonly installedAt: string;
+  readonly digest: string;
+  readonly keyId: string;
+  readonly manifest: TemplateManifest;
+}
 
-/** 按 `kind` 分支解析出的清单；plugin 沿用 packageId，skill 用 id */
+export type InstalledPackage = InstalledPlugin | InstalledSkill | InstalledTemplate;
+
+/** 按 `kind` 分支解析出的清单；plugin 沿用 packageId，skill/template 用 id */
 export type ParsedManifest =
   | { readonly kind: 'plugin'; readonly manifest: PluginManifest }
-  | { readonly kind: 'skill'; readonly manifest: SkillManifest };
+  | { readonly kind: 'skill'; readonly manifest: SkillManifest }
+  | { readonly kind: 'template'; readonly manifest: TemplateManifest };
 
 export interface InstalledSkillConfig {
   readonly key: string;
@@ -328,8 +342,8 @@ export class ExtensionHost {
   async install(sourceDir: string): Promise<InstallResult> {
     const parsed = await this.readManifest(sourceDir);
     const { manifest } = parsed;
-    // plugin 沿用 M1 的 packageId 字段；skill 按规范用点号分层 id
-    const packageId = parsed.kind === 'skill' ? parsed.manifest.id : parsed.manifest.packageId;
+    // plugin 沿用 M1 的 packageId 字段；skill/template 按规范用点号分层 id
+    const packageId = parsed.kind === 'plugin' ? parsed.manifest.packageId : parsed.manifest.id;
     const version = manifest.version;
 
     const [digest, integrity, manifestHash, signature] = await Promise.all([
@@ -424,7 +438,8 @@ export class ExtensionHost {
       return { ...existing, alreadyInstalled: true, auditEventId: repeat.eventId };
     }
 
-    const root = parsed.kind === 'skill' ? this.skillInstallRoot : this.installRoot;
+    // plugin 落插件根；skill/template 同为数据资产，落数据资产根
+    const root = parsed.kind === 'plugin' ? this.installRoot : this.skillInstallRoot;
     const target = path.join(root, packageId, version);
     await mkdir(target, { recursive: true });
     await cp(sourceDir, target, { recursive: true, force: true });
@@ -439,7 +454,9 @@ export class ExtensionHost {
     const installed: InstalledPackage =
       parsed.kind === 'skill'
         ? { kind: 'skill', ...base, manifest: parsed.manifest }
-        : { kind: 'plugin', ...base, manifest: parsed.manifest };
+        : parsed.kind === 'template'
+          ? { kind: 'template', ...base, manifest: parsed.manifest }
+          : { kind: 'plugin', ...base, manifest: parsed.manifest };
     const next: InstalledFile = {
       schemaVersion: 1,
       installed: [...current.installed, installed],
@@ -476,8 +493,8 @@ export class ExtensionHost {
         '插件未安装或已被卸载',
       );
     }
-    // skill 是数据资产：错用 invoke 必须给出独立错误码，不能伪装成"宿主启动被拒"
-    if (target.kind === 'skill') {
+    // skill/template 是数据资产：错用 invoke 必须给出独立错误码，不能伪装成"宿主启动被拒"
+    if (target.kind !== 'plugin') {
       await this.audit({
         action: 'market.invoke',
         result: 'deny',
@@ -671,6 +688,9 @@ export class ExtensionHost {
       if (parsed.kind === 'skill') {
         return { kind: 'skill', manifest: SkillManifestSchema.parse(parsed) };
       }
+      if (parsed.kind === 'template') {
+        return { kind: 'template', manifest: TemplateManifestSchema.parse(parsed) };
+      }
       // 兼容 M1 旧 plugin 清单：无 kind 字段，只有 entry/commands
       if (parsed.kind === undefined || parsed.kind === 'plugin') {
         return { kind: 'plugin', manifest: PluginManifestSchema.parse(parsed) };
@@ -710,7 +730,7 @@ export class ExtensionHost {
         schemaVersion: 1,
         installed: parsed.installed.map((item) => ({
           ...item,
-          kind: item.kind === 'skill' ? 'skill' : 'plugin',
+          kind: item.kind === 'skill' ? 'skill' : item.kind === 'template' ? 'template' : 'plugin',
         })) as readonly InstalledPackage[],
       };
     } catch {

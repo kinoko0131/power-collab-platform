@@ -27,7 +27,7 @@ tags:
   - 年报
   - 述职
 category: doc
-classification: internal
+classification: L2
 inputs:
   - name: period
     type: string

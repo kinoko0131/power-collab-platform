@@ -15,6 +15,15 @@ import { createHash, sign, verify } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { SignatureFileSchema, type SignatureFile } from './manifest.js';
+// 规范化实现只有一份：与打包器共用同一模块，避免两处各写一份后载荷漂移
+import {
+  buildSignaturePayload,
+  canonicalJson,
+  type SignaturePayload,
+} from './signature-payload.mjs';
+
+export { buildSignaturePayload, canonicalJson };
+export type { SignaturePayload };
 
 /**
  * 整包 digest：覆盖除 `signature.json` 外全部普通文件。
@@ -85,43 +94,6 @@ async function computeDigest(
 export async function readSignature(sourceDir: string): Promise<SignatureFile> {
   const raw = await readFile(path.join(sourceDir, 'signature.json'), 'utf8');
   return SignatureFileSchema.parse(JSON.parse(raw));
-}
-
-/**
- * 规范化 JSON：键按字典序递归排序、无空白，`undefined` 键省略。
- * 与 updater 的 `canonicalJson` 语义一致；此处独立实现，避免 packages 反向依赖 apps。
- */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
-  const body = keys
-    .filter((key) => record[key] !== undefined)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(',');
-  return `{${body}}`;
-}
-
-export interface SignaturePayload {
-  readonly schemaVersion: number;
-  readonly algorithm: 'ed25519';
-  readonly keyId: string;
-  readonly digest: string;
-  readonly manifestHash?: string;
-  readonly signedAt?: string;
-}
-
-/** 签名载荷：六字段固定集合，缺省键省略（不写空串/null） */
-export function buildSignaturePayload(payload: SignaturePayload): string {
-  return canonicalJson({
-    schemaVersion: payload.schemaVersion,
-    algorithm: payload.algorithm,
-    keyId: payload.keyId,
-    digest: payload.digest,
-    ...(payload.manifestHash === undefined ? {} : { manifestHash: payload.manifestHash }),
-    ...(payload.signedAt === undefined ? {} : { signedAt: payload.signedAt }),
-  });
 }
 
 /**

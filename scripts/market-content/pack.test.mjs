@@ -3,14 +3,16 @@
  *
  * 作者：Sam（@sam）
  *
- * 覆盖验收方要求的 7 条：
+ * 覆盖验收方要求的 9 条：
  *   1. 打包 → 验签通过；
  *   2. 改内容一行 → integrity.hash / signature.digest 两段报错，Ed25519 仍 PASS；
  *   3. 派生 variables.json 与 template.yaml 不一致 → PKG-003；
  *   4. 打包器不写 fixtures/（git status -- fixtures 为空）；
  *   5. 无 --trust-ring 且无 --self-trust → 非 0 退出；
  *   6. integrity.hash 带前缀 → 明确报错；
- *   7. 篡改 signature.json 的 digest 但不重签 → Ed25519 失败。
+ *   7. 篡改 signature.json 的 digest 但不重签 → Ed25519 失败；
+ *   8. classification 只接受 L1–L4，旧词 internal 与 L5 一律拒绝；
+ *   9. 内容层 summary 写成裸字符串 → 拒绝，并指明必须是双语对象。
  *
  * 夹具全部现场构造最小包，不依赖 docs/market-content 下的 26 条资产。
  */
@@ -34,7 +36,7 @@ function writeFile(file, content) {
   writeFileSync(file, content, 'utf8');
 }
 
-function skillAsset(root, id = 'pc.skill.demo.sample') {
+function skillAsset(root, id = 'pc.skill.demo.sample', options = {}) {
   const dir = path.join(root, id);
   writeFile(
     path.join(dir, 'market-item.json'),
@@ -48,7 +50,8 @@ function skillAsset(root, id = 'pc.skill.demo.sample') {
       'version: 1.0.0',
       'name:',
       '  zh-CN: 示例技能',
-      'classification: internal',
+      `classification: ${options.classification ?? 'L2'}`,
+      ...(options.summaryLine === undefined ? [] : [options.summaryLine]),
       'owner:',
       '  deptId: dept.demo',
       '  userId: u-1001',
@@ -208,5 +211,35 @@ test('7. 篡改 signature.json 的 digest 但不重签 → Ed25519 失败', () =
   assert.match(result.stdout, /Ed25519 验签失败/u);
   assert.match(result.stdout, /signature=ed25519 FAIL/u);
   assert.doesNotMatch(result.stdout, /INTEGRITY_MISMATCH/u);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('8. classification 只接受 L1–L4：旧词 internal 与 L5 均拒绝，合法值通过', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-'));
+  for (const classification of ['internal', 'L5', 'public']) {
+    const asset = skillAsset(root, `pc.skill.demo.bad.${classification}`, { classification });
+    const out = path.join(root, `out-${classification}`);
+    const result = run([asset, '--out', out, '--self-trust']);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /classification=.*非法：只允许 L1\/L2\/L3\/L4/u);
+  }
+  const valid = skillAsset(root, 'pc.skill.demo.good', { classification: 'L3' });
+  const out = path.join(root, 'out-good');
+  const packed = run([valid, '--out', out, '--self-trust', '--verify']);
+  assert.equal(packed.status, 0, packed.stdout + packed.stderr);
+  const manifest = JSON.parse(readFileSync(path.join(out, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.classification, 'L3');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('9. 内容层 summary 写成裸字符串 → 拒绝并指明双语对象', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-'));
+  const asset = skillAsset(root, 'pc.skill.demo.bad.summary', {
+    summaryLine: 'summary: 裸字符串不是双语对象',
+  });
+  const out = path.join(root, 'out');
+  const result = run([asset, '--out', out, '--self-trust']);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /summary 必须是 \{zh-CN, en-US\?\} 双语对象/u);
   rmSync(root, { recursive: true, force: true });
 });
