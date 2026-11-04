@@ -72,15 +72,6 @@ function mapCallbackFailure(error: unknown, signal: AbortSignal | undefined): Do
   return new DomainError('AUTH-2001');
 }
 
-function callbackToFailure(params: CallbackParams, expectedState: string): never {
-  if (!stateMatches(expectedState, params.state)) throw new DomainError('AUTH-2003');
-  if (params.error !== undefined) {
-    throw new DomainError(params.error === 'access_denied' ? 'AUTH-2005' : 'AUTH-2001');
-  }
-  // 正常回调不应进入本函数；作为兜底仍抛领域错误，避免返回半成品
-  throw new DomainError('AUTH-2001');
-}
-
 /** 独立的 abort 读取，避免 TS 对 readonly 属性的控制流窄化把第二次判断判成死代码 */
 function isAborted(signal?: AbortSignal): boolean {
   return signal?.aborted === true;
@@ -122,8 +113,9 @@ export class AuthService {
       } catch (error) {
         throw mapCallbackFailure(error, options.signal);
       }
-      if (!stateMatches(state, callback.state) || callback.error !== undefined) {
-        throw callbackToFailure(callback, state);
+      if (!stateMatches(state, callback.state)) throw new DomainError('AUTH-2003');
+      if (callback.error !== undefined) {
+        throw new DomainError(callback.error === 'access_denied' ? 'AUTH-2005' : 'AUTH-2001');
       }
       const code = callback.code;
       if (code === undefined || code === '') throw new DomainError('AUTH-2001');
