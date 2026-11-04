@@ -22,12 +22,14 @@ import {
 import type {
   AgentUiEvent,
   AppGateway,
+  ApprovalRequest,
   ChatMessage,
   DiffPreviewFile,
   FsEventsBatch,
   GatewayResult,
   ModelOption,
   ProjectSummary,
+  RiskLevel,
   SessionSummary,
   StepOutcome,
   TaskStart,
@@ -316,6 +318,52 @@ function previewFiles(value: unknown): DiffPreviewFile[] | null {
   return files;
 }
 
+/** 审批风险闭集：宿主给不出合法风险时不落 UI，避免显示无风险来源的审批卡 */
+const APPROVAL_RISKS: ReadonlySet<string> = new Set(['R0', 'R1', 'R2', 'R3']);
+
+/**
+ * approval.requested → ApprovalRequest。
+ * 只消费宿主真实字段；tool/callId/stepId 任一缺失即丢弃，不在渲染层补造审批对象。
+ */
+function approvalRequestOf(event: AgentPushEvent): ApprovalRequest | null {
+  const payload = event.payload;
+  const approvalId = payload['approvalId'];
+  const scopes = payload['scopes'];
+  const deadlineMs = payload['deadlineMs'];
+  const risk = payload['risk'];
+  const tool = payload['tool'];
+  const callId = payload['callId'];
+  const stepId = payload['stepId'];
+  if (typeof approvalId !== 'string' || approvalId.length === 0) return null;
+  if (typeof deadlineMs !== 'number' || !Number.isInteger(deadlineMs) || deadlineMs <= 0) {
+    return null;
+  }
+  if (!Array.isArray(scopes) || !scopes.every((scope) => scope === 'once' || scope === 'task')) {
+    return null;
+  }
+  if (typeof risk !== 'string' || !APPROVAL_RISKS.has(risk)) return null;
+  if (typeof tool !== 'string' || tool.length === 0) return null;
+  if (typeof callId !== 'string' || callId.length === 0) return null;
+  if (typeof stepId !== 'string' || stepId.length === 0) return null;
+  const preview = typeof payload['preview'] === 'string' ? payload['preview'] : '';
+  return {
+    approvalRequestId: approvalId,
+    taskId: event.sessionId,
+    stepId,
+    callId,
+    tool,
+    risk: risk as RiskLevel,
+    // 宿主下发的 preview 是唯一事实来源：作为摘要原样展示，不拼造命令/路径字段
+    summary: preview,
+    preview: {},
+    // 桌面端审批只由用户应答；企业策略在到达渲染层前已由宿主拒绝
+    policySource: 'user',
+    allowTaskScope: scopes.includes('task'),
+    askedAt: event.ts,
+    expiresAt: event.ts + deadlineMs,
+  };
+}
+
 /** 推送事件 → 界面事件。一个宿主事件可能同时结束重试行与回合。 */
 function toUiEvents(event: AgentPushEvent): AgentUiEvent[] {
   const taskId = event.sessionId;
@@ -380,8 +428,12 @@ function toUiEvents(event: AgentPushEvent): AgentUiEvent[] {
         },
       ];
     }
+    case 'approval.requested': {
+      const request = approvalRequestOf(event);
+      return request === null ? [] : [{ type: 'approval', taskId, request }];
+    }
     default:
-      // 其余推送（step.*/approval.*/terminal.*）尚无可达 UI 入口，按忽略处理。
+      // 其余推送（step.*/terminal.*）尚无可达 UI 入口，按忽略处理。
       // TODO(spec/54)：主进程计划线与上下文流水线落地后，在此补齐对应事件映射。
       return [];
   }
@@ -685,7 +737,7 @@ export function createHostGateway(): AppGateway {
       } catch (error) {
         return failFrom<SavedTextFileResult>(error, '保存失败，请稍后重试。');
       }
-      },
+    },
       subscribeEvents(workspaceId, listener) {
         const subscribe = api()?.fs?.subscribeEvents;
         // 预览网关没有 watcher：返回空取消函数，UI 仍可手动刷新

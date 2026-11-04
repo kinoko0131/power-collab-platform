@@ -382,6 +382,11 @@ export type AgentUiEvent =
     }
   /** 回合开始：busy 的唯一启动源（来自 agent.send 成功后宿主确认的 turnId） */
   | { readonly type: 'turn.start'; readonly taskId: string }
+  /**
+   * 工具审批请求：宿主 approval.requested 的原样投影。
+   * pendingApproval 的唯二入口之一是此处（另一处为 runStep 的 approval 停点）。
+   */
+  | { readonly type: 'approval'; readonly taskId: string; readonly request: ApprovalRequest }
   /** 回合被取消：终态为 cancelled，消息流追加一行“已停止” */
   | { readonly type: 'turn.cancelled'; readonly taskId: string }
   /** 回合失败：清 busy 并展示面向用户的错误 */

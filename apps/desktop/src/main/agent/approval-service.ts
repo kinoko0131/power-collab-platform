@@ -35,6 +35,28 @@ export interface ApprovalRequestSpec {
   readonly policy: 'always' | 'once' | 'never' | 'unknown';
   readonly scopes: readonly ApprovalScope[];
   readonly preview: string;
+  /** 审批针对的工具名；渲染层展示与审计回溯都依赖该事实 */
+  readonly tool?: string;
+  /** 计划步骤 ID；工具循环固定 step_01，预留给后续多步骤计划 */
+  readonly stepId?: string;
+}
+
+/** 审批结算审计记录：谁在何时对哪个调用做了何种决定，全部来自单一结算点。 */
+export interface ApprovalAuditRecord {
+  readonly event: 'agent.approval';
+  readonly approvalId: string;
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly traceId: string;
+  readonly callId: string;
+  readonly tool: string;
+  readonly stepId: string;
+  readonly risk: ApprovalRisk;
+  readonly decision: 'allowed' | 'denied';
+  readonly scope: ApprovalScope;
+  readonly reason: string;
+  readonly decidedBy: 'user' | 'timeout' | 'policy';
+  readonly decidedAt: number;
 }
 
 export interface ApprovalOutcome {
@@ -74,6 +96,8 @@ export interface ApprovalServiceOptions {
   readonly hasAnswerer: () => boolean;
   readonly schedule?: (callback: () => void, delayMs: number) => unknown;
   readonly cancel?: (handle: unknown) => void;
+  /** 审批结算审计出口；允许/拒绝都在同一处落记录，禁止静默跳过 */
+  readonly audit?: (record: ApprovalAuditRecord) => void;
 }
 
 interface PendingApproval {
@@ -101,6 +125,7 @@ export class ApprovalService implements ApprovalGateway {
   readonly #hasAnswerer: () => boolean;
   readonly #schedule: (callback: () => void, delayMs: number) => unknown;
   readonly #cancel: (handle: unknown) => void;
+  readonly #audit: ApprovalServiceOptions['audit'];
   readonly #pending = new Map<string, PendingApproval>();
 
   constructor(options: ApprovalServiceOptions) {
@@ -122,6 +147,7 @@ export class ApprovalService implements ApprovalGateway {
       ((handle) => {
         clearTimeout(handle as ReturnType<typeof setTimeout>);
       });
+    this.#audit = options.audit;
   }
 
   async ask(spec: ApprovalRequestSpec): Promise<ApprovalOutcome> {
@@ -140,6 +166,10 @@ export class ApprovalService implements ApprovalGateway {
           deadlineMs: this.#timeoutMs,
           risk: spec.risk,
           preview: truncatePreview(spec.preview),
+          // 渲染层据此构造审批卡与审计记录；缺失时由前端按不合法形状丢弃
+          tool: spec.tool,
+          callId: spec.callId,
+          stepId: spec.stepId,
         },
       };
       if (this.#emitRuntime !== undefined) {
@@ -293,6 +323,27 @@ export class ApprovalService implements ApprovalGateway {
     if (record.timer !== null) {
       this.#cancel(record.timer);
       record.timer = null;
+    }
+    // 审计与结算同点：允许/拒绝/超时/策略拒绝都留痕；审计异常不影响回合收口
+    try {
+      this.#audit?.({
+        event: 'agent.approval',
+        approvalId: record.spec.approvalId,
+        sessionId: record.spec.sessionId,
+        turnId: record.spec.turnId,
+        traceId: record.spec.traceId,
+        callId: record.spec.callId,
+        tool: record.spec.tool ?? 'unknown',
+        stepId: record.spec.stepId ?? 'unknown',
+        risk: record.spec.risk,
+        decision: outcome.decision,
+        scope: outcome.scope,
+        reason: outcome.reason,
+        decidedBy: outcome.decidedBy,
+        decidedAt: this.#now(),
+      });
+    } catch {
+      // 审计落盘失败不得把审批结果变成二次失败；调用方仍按原决定继续
     }
     // K2 事件清单没有 approval.decided：审批结果通过 agent.approve 的响应同步，
     // 这里只结算 Promise，不再额外推事件，避免发明 K2 不认识的事件名。

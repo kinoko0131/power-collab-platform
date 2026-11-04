@@ -26,6 +26,7 @@ import { AgentEventHub } from './agent/event-hub.js';
 import { createAutomationHost } from './host/automation-host.js';
 import { MarketEventHub } from './host/market-events.js';
 import { installAuditExportMenu } from './audit/menu.js';
+import { createChainedJsonlAuditSink } from './audit/local-audit.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { TerminalEventHub } from './terminal/terminal-events.js';
 import { TerminalService } from './terminal/terminal-service.js';
@@ -248,15 +249,18 @@ async function start(): Promise<void> {
   const marketEvents = new MarketEventHub();
 
   // 审批服务先于宿主创建：回合端口的 approval 停点需要注册等待
+  const userData = app.getPath('userData');
+  const approvalAuditFile = path.join(userData, 'agent', 'approval-audit.jsonl');
   const approvalService = new ApprovalService({
     emit: (input) => events.publish(input),
     emitRuntime: (name, input) => events.publishRuntime(name, input),
     hasAnswerer: () => events.hasSubscribers(),
+    // 审批结果（允许/拒绝）落哈希链，谁在何时对哪个调用做了什么可回溯
+    audit: createChainedJsonlAuditSink(approvalAuditFile),
   });
 
   // 宿主装配：workspace/fs 走真实库；model 走 M3 网关并把 text.delta 投影到事件中心。
   // 会话/回合端口在这里实例化并注入，运行期不再返回 SESSION/AGENT-UNAVAILABLE。
-  const userData = app.getPath('userData');
 
   // P7 二期：预览 guest 登记表 + 截图产物目录。截图必须真落盘，
   // 产物根放在 userData 下，与 agent-state 并存；任务视图只存 artifactId。
@@ -487,6 +491,7 @@ async function start(): Promise<void> {
     sources: [
       { label: 'market', path: path.join(userData, 'market', 'audit', 'market.jsonl') },
       { label: 'settings', path: path.join(settingsDir, 'settings-audit.jsonl') },
+      { label: 'agent-approval', path: approvalAuditFile },
     ],
     appVersion: app.getVersion(),
     getWindow: () => mainWindow,

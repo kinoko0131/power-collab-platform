@@ -950,6 +950,13 @@ export class WorkbenchController {
           });
         }
         break;
+      case 'approval':
+        // 工具审批只能落在当前会话：非活动会话的审批不抢占用户注意力，
+        // 由宿主 300s 超时按拒绝结算（fail-closed），不在此伪造决定。
+        if (this.state.activeTaskId === event.taskId) {
+          this.commit({ type: 'approval.requested', request: event.request });
+        }
+        break;
       case 'turn.start':
         this.commit({ type: 'busy', value: true });
         break;

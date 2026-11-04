@@ -169,6 +169,10 @@ export const AgentApprovalRequestedPayloadSchema = z.object({
   deadlineMs: z.number().int().positive(),
   risk: z.string().min(1).max(32).optional(),
   preview: z.string().max(512).optional(),
+  /** 审批针对的工具名与调用/步骤标识：渲染卡与审计回溯依赖 */
+  tool: z.string().min(1).max(128).optional(),
+  callId: z.string().min(1).max(128).optional(),
+  stepId: z.string().min(1).max(128).optional(),
 });
 
 /**

@@ -244,6 +244,8 @@ export function createToolLoop(options: ToolLoopOptions) {
           policy: descriptor.requiresApproval === 'policy' ? 'once' : descriptor.requiresApproval,
           scopes: ['once', 'task'] as readonly ApprovalScope[],
           preview: `${descriptor.name} ${JSON.stringify(input.call.arguments).slice(0, 400)}`,
+          tool: descriptor.name,
+          stepId: 'step_01',
         });
         approved = outcome.decision === 'allowed';
         approvalReason = outcome.reason;
