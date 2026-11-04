@@ -63,9 +63,7 @@ async function writePluginPackage(
     publisher: 'PowerCollab',
     summary: `生命周期回归 ${version}`,
     entry: 'main.js',
-    commands: [
-      { id: 'verify', title: 'verify', inputSchema: { type: 'object', properties: {} } },
-    ],
+    commands: [{ id: 'verify', title: 'verify', inputSchema: { type: 'object', properties: {} } }],
     integrity: { algorithm: 'sha256', hash },
   };
   await writeFile(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
@@ -77,7 +75,10 @@ async function writePluginPackage(
       path.join(dir, 'signature.json'),
       JSON.stringify(signedFile(digest, manifestHash)),
     );
-    await writeFile(path.join(dir, 'main.js'), 'module.exports = async () => ({ tampered: true });\n');
+    await writeFile(
+      path.join(dir, 'main.js'),
+      'module.exports = async () => ({ tampered: true });\n',
+    );
     return;
   }
   const digest = await computePackageDigest(dir);
@@ -104,9 +105,11 @@ function signedFile(digest: string, manifestHash: string): SignatureFile {
     digest,
     manifestHash,
     signedAt: SIGNED_AT,
-    signature: sign(null, Buffer.from(buildSignaturePayload(payload), 'utf8'), PRIVATE_PEM).toString(
-      'base64',
-    ),
+    signature: sign(
+      null,
+      Buffer.from(buildSignaturePayload(payload), 'utf8'),
+      PRIVATE_PEM,
+    ).toString('base64'),
   };
 }
 
@@ -142,9 +145,11 @@ describe('ExtensionHost 市场生命周期', () => {
     await writeFile(path.join(snapshotDir, 'file'), 'sample');
 
     await host.setEnabled(PACKAGE_ID, false);
-    await expect(host.invoke({ packageId: PACKAGE_ID, commandId: 'verify' })).rejects.toMatchObject({
-      code: EXTENSION_HOST_ERROR.DISABLED,
-    });
+    await expect(host.invoke({ packageId: PACKAGE_ID, commandId: 'verify' })).rejects.toMatchObject(
+      {
+        code: EXTENSION_HOST_ERROR.DISABLED,
+      },
+    );
 
     const result = await host.uninstall(PACKAGE_ID);
     expect(result.removedVersions).toEqual(['1.0.0']);
@@ -157,7 +162,10 @@ describe('ExtensionHost 市场生命周期', () => {
 
     const uninstallEvent = events.find((event) => event.action === 'market.uninstall');
     expect(uninstallEvent).toMatchObject({ result: 'allow', packageId: PACKAGE_ID });
-    expect(uninstallEvent?.details).toMatchObject({ removedVersions: ['1.0.0'], dataDirRemoved: true });
+    expect(uninstallEvent?.details).toMatchObject({
+      removedVersions: ['1.0.0'],
+      dataDirRemoved: true,
+    });
     expect(
       events.some(
         (event) =>
@@ -190,9 +198,9 @@ describe('ExtensionHost 市场生命周期', () => {
     ).resolves.toContain("'1.1.0'");
     // 用户配置不随更新迁移，原样留在数据目录
     await expect(readFile(configPath, 'utf8')).resolves.toBe('{"user":true}');
-    expect(events.some((event) => event.action === 'market.update' && event.result === 'allow')).toBe(
-      true,
-    );
+    expect(
+      events.some((event) => event.action === 'market.update' && event.result === 'allow'),
+    ).toBe(true);
   });
 
   it('更新失败时旧版本目录与记账逐字节不变', async () => {
@@ -206,7 +214,9 @@ describe('ExtensionHost 市场生命周期', () => {
     const oldManifestBytes = await readFile(
       path.join(root, 'plugins', PACKAGE_ID, '1.0.0', 'manifest.json'),
     );
-    const oldEntryBytes = await readFile(path.join(root, 'plugins', PACKAGE_ID, '1.0.0', 'main.js'));
+    const oldEntryBytes = await readFile(
+      path.join(root, 'plugins', PACKAGE_ID, '1.0.0', 'main.js'),
+    );
     const oldSignatureBytes = await readFile(
       path.join(root, 'plugins', PACKAGE_ID, '1.0.0', 'signature.json'),
     );
@@ -225,9 +235,9 @@ describe('ExtensionHost 市场生命周期', () => {
     expect(await readFile(path.join(root, 'plugins', PACKAGE_ID, '1.0.0', 'main.js'))).toEqual(
       oldEntryBytes,
     );
-    expect(await readFile(path.join(root, 'plugins', PACKAGE_ID, '1.0.0', 'signature.json'))).toEqual(
-      oldSignatureBytes,
-    );
+    expect(
+      await readFile(path.join(root, 'plugins', PACKAGE_ID, '1.0.0', 'signature.json')),
+    ).toEqual(oldSignatureBytes);
     expect(await readFile(path.join(root, 'plugins', 'installed.json'))).toEqual(oldInstalledBytes);
     await expect(stat(path.join(root, 'plugins', PACKAGE_ID, '2.0.0'))).rejects.toThrow();
     expect(host).toBeDefined();

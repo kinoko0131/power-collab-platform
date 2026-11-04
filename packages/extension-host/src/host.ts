@@ -1232,6 +1232,10 @@ export class ExtensionHost {
         ASTER_PLUGIN_LIB_ROOT: libRoot,
       },
       execArgv: [
+        // 注意：Node 22 的 permission model 没有网络维度（实测 --help 只有
+        // addons/child-process/fs-read/fs-write/wasi/worker，不存在 --allow-net/--deny-net）。
+        // 因此"子进程不能出网"不来自这里，而来自 sandbox-worker.cjs 第 3 节的全局摘除
+        // + 本 execArgv 里 --permission 对 child_process/worker_threads 的原生拒绝（@sam）
         '--permission',
         `--allow-fs-read=${libRoot}`,
         `--allow-fs-read=${workDir}`,
@@ -1614,6 +1618,27 @@ export class ExtensionHost {
   private onWorkerAudit(worker: SandboxWorker, message: Record<string, unknown>): void {
     const identity = this.workerIdentity(worker);
     const invokeId = typeof message['invokeId'] === 'string' ? message['invokeId'] : undefined;
+    const op = String(message['op'] ?? 'unknown').slice(0, 64);
+    /*
+     * `net-` 前缀的拒绝不是"一次失败的文件读取"：出网越权必须落 market.plugin.violation。
+     * 否则 §0 不可妥协项 #1（代码默认不出内网）的失败事件在审计里与文件读取同形，
+     * 永远统计不到分母（v1 安全审查 B-1）。这里只做**已有通道的分流**，不新增协议。
+     */
+    if (op.startsWith('net-')) {
+      const separator = op.indexOf(':');
+      void this.audit({
+        action: 'market.plugin.violation',
+        result: 'deny',
+        packageId: identity.packageId,
+        version: identity.version,
+        ...(invokeId === undefined || invokeId === '' ? {} : { invokeId }),
+        details: {
+          entry: (separator > 0 ? op.slice(0, separator) : op).slice(0, 64),
+          attempted: op.slice(0, 120),
+        },
+      });
+      return;
+    }
     void this.audit({
       action: 'market.file.read',
       result: message['result'] === 'ok' ? 'ok' : 'deny',
@@ -1621,7 +1646,7 @@ export class ExtensionHost {
       version: identity.version,
       ...(invokeId === undefined || invokeId === '' ? {} : { invokeId }),
       details: {
-        op: String(message['op'] ?? 'unknown').slice(0, 64),
+        op,
         bytes: Number.isInteger(message['bytes']) ? (message['bytes'] as number) : 0,
         reason: String(message['reason'] ?? 'prohibited').slice(0, 64),
       },

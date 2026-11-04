@@ -2,9 +2,12 @@
  * 插件子进程沙箱入口（M1）。
  *
  * 设计依据：docs/spec/47 §3.4.3.1 方案 A（v0.10，7f1c045）。
- * 三层：受限全局（process 代理 / require 拦截 / ESM 钩子）+ Node Permission Model
- * 静态放行 + 默认拒绝与 IPC 审计。**这不是 OS 级沙箱**：permission model 官方定位
+ * 四层：受限全局（process 代理 / require 拦截 / ESM 钩子）+ 网络全局摘除（fetch/WebSocket
+ * 在 Node 22 不经 require，模块白名单挡不住，见第 3 节与 v1 安全审查 B-1）+ Node Permission
+ * Model 静态放行 + 默认拒绝与 IPC 审计。**这不是 OS 级沙箱**：permission model 官方定位
  * 是安全带，不对抗恶意代码；真正的边界在兄弟进程，不在本文件的 JS 补丁上。
+ * 边界不覆盖的范围（如实登记，不当成已解决）：见第 3 节末尾 ADR 说明与
+ * reports/security/2026-11-04-v1安全审查.md 的整改注记。
  *
  * 作者：Sam（@sam）
  */
@@ -564,13 +567,145 @@ let currentInvokeId = null;
 let currentAuthorized = new Set();
 
 // ---------------------------------------------------------------------------
-// 3) 模块拦截：CJS + ESM 动态 import 共用同一张 normalize 表
+// 3) 网络面摘除：worker 内不存在任何直连出网能力（v1 安全审查 B-1）
+// ---------------------------------------------------------------------------
+
+/**
+ * 需要摘除的全局网络入口。Node 22 的 fetch/WebSocket 是 globalThis 上的**数据属性**
+ * （实测 writable+configurable=true），调用它们不经过 require/import，因此第 4 节的模块
+ * 白名单对它们完全无效——B-1 实测：与宿主同形的 execArgv 下 `typeof fetch === 'function'`
+ * 且真实拿到 `status=200`。EventSource / XMLHttpRequest 在本机 Node 22.23.2 本就不存在，
+ * 列进来只为"升级到存在它们的版本时仍然关闭"，不假装它们当前可被绕过。
+ */
+const NETWORK_GLOBALS = ['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest'];
+
+/**
+ * 网络/新 realm 类内置模块。默认路径已被"非白名单内置模块一律拒绝"覆盖，单列一张表有两个理由：
+ * 审计里要能一眼看出"这是出网越权"而不是泛化的 builtin；以及万一 PURE_BUILTINS 被误加进
+ * http/net，这条边界仍然独立成立。worker_threads / child_process 在这里出现的理由是
+ * "新 realm 会带着未被摘除的 fetch 重生"，属于同一条网络边界的组成部分。
+ */
+const NETWORK_BUILTINS = new Set([
+  'net',
+  'tls',
+  'http',
+  'https',
+  'http2',
+  'dgram',
+  'dns',
+  'child_process',
+  'worker_threads',
+  'cluster',
+  'wasi',
+]);
+
+/** 非内置但专司网络的客户端库：插件在 lib 内自带一份同样拒绝（更早、更明确的拒绝点） */
+const NETWORK_PACKAGES = new Set(['undici']);
+
+/**
+ * 网络尝试留痕：复用既有的单向审计通道（fsAudit），**不新增 worker→main 协议**。
+ * op 形如 `net-global:fetch:read`，main 侧按 `net-` 前缀把它分流到
+ * market.plugin.violation 而不是 market.file.read（见 host.ts onWorkerAudit）。
+ */
+function reportNetworkAttempt(entry, name, kind) {
+  reportAudit('deny', `${entry}:${name}:${kind}`, 0, 'networkDenied');
+}
+
+/**
+ * 把网络入口换成"读取即抛越权"的不可配置访问器。为什么不按最小修复建议直接 `delete`：
+ * 1. delete 之后属性重新可写，插件一句 `globalThis.fetch = myImpl` 就把边界恢复了；
+ *    configurable:false 实测让 delete / 赋值 / 重新 defineProperty 全部失效（严格模式抛、
+ *    非严格模式静默失败），同 realm 内**不可恢复**；
+ * 2. getter 抛 violation 让"试图用网络"这一步就落审计，插件即使把异常吞掉也抹不掉记录，
+ *    与代理面 syncApiUnsupported 的"拒绝必留痕"同一口径。
+ * 已知代价（如实写明）：对 fetch 做无保护特征探测（`typeof fetch`、`globalThis.fetch && ...`）
+ * 的第三方库会 fail closed 并留下越权行。在"本进程不存在网络能力"的前提下，
+ * 这比"静默返回 undefined 让库以为网络可用"更可审计，也更安全。
+ */
+function lockNetworkGlobal(name) {
+  try {
+    Object.defineProperty(globalThis, name, {
+      configurable: false,
+      enumerable: true,
+      get() {
+        reportNetworkAttempt('net-global', name, 'read');
+        throw violation('net-global', name);
+      },
+      set() {
+        reportNetworkAttempt('net-global', name, 'write');
+        throw violation('net-global', name);
+      },
+    });
+  } catch {
+    return false;
+  }
+  // 回读自证只查描述符，不触发 getter：避免启动期产生一条假的越权审计
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+  return (
+    descriptor !== undefined &&
+    descriptor.configurable === false &&
+    typeof descriptor.get === 'function'
+  );
+}
+
+const networkGlobalsLocked = NETWORK_GLOBALS.every((name) => lockNetworkGlobal(name));
+
+/**
+ * 启动期边界自证。上面这层只在**同一 realm**内成立：跨 realm（子进程 / worker 线程 / 原生
+ * addon）会拿到一个全新的 globalThis，fetch 又回来了，那一层只能靠 Node permission model 兜。
+ * 实测本机 Node 22.23.2 的两个坑，决定了这里能做什么、不能做什么：
+ *   1. `process.permission` 只有 has()，grant/deny 与 --allow-permission-modification 都不存在
+ *      → 无法在运行期收紧，只能校验；
+ *   2. has('ChildProcess') 在加了 --allow-child-process 之后**仍返回 false**（实测）→ 查询 API
+ *      不可信；而"真去 spawn 一次"作为探针本身就会产生副作用（漂移时我们已经起了进程）。
+ * 因此自证取"声明式 + 无副作用"的口径：本进程必须带 --permission 启动（fs/child/native 闸门
+ * 全部依赖它），且宿主 execArgv 里不得出现会打开新 realm 的 --allow-child-process /
+ * --allow-worker / --allow-addons / --allow-wasi（实测 fork 子进程能如实读到自己被传的 flags）。
+ * 任一不成立即判定"边界可被新 realm 绕过"：不发送 ready，直接拒绝启动本 worker，
+ * 宿主收敛为启动失败，第三方代码一行都不会被执行（fail closed，不带假边界继续跑）。
+ * 这一层被 permission flags 的实际行为兜住：无 --allow-worker 时 new Worker() 与
+ * child_process.spawnSync 均实测抛 ERR_ACCESS_DENIED（见本模块的回归用例）。
+ */
+const REALM_ENABLING_FLAGS = [
+  '--allow-child-process',
+  '--allow-worker',
+  '--allow-addons',
+  '--allow-wasi',
+];
+
+function realmBoundaryHolds() {
+  if (realProcess.permission === null || realProcess.permission === undefined) return false;
+  const flags = Array.isArray(realProcess.execArgv) ? realProcess.execArgv : [];
+  if (!flags.includes('--permission')) return false;
+  return !flags.some((flag) => REALM_ENABLING_FLAGS.includes(flag));
+}
+
+if (!networkGlobalsLocked || !realmBoundaryHolds()) {
+  throw new Error('插件沙箱网络边界无法建立，拒绝启动');
+}
+
+/**
+ * 为什么这里只是"拒绝"而没有一条 brokered network 通路：本包的既有能力代理只覆盖文件读取
+ * （type:'fs' → handleFsRequest → 按 invoke 授权集合 + 放行根判定），清单契约里也没有
+ * permissions 字段（manifest.ts PluginManifestSchema 无该项）。**新增网络能力属于跨进程
+ * 协议 + 插件权限模型，按 AGENTS.md §9.3 必须先立 ADR**，不得在一次安全修复里顺手发明协议。
+ * 因此本轮口径固定为"worker 内无网络"：插件要出网只能等 brokered capability 落地并由主进程
+ * 按内网白名单（apps/desktop 侧 egress 策略）判定；在此之前任何出网尝试都是越权且必然留痕。
+ */
+
+// ---------------------------------------------------------------------------
+// 4) 模块拦截：CJS + ESM 动态 import 共用同一张 normalize 表
 // ---------------------------------------------------------------------------
 
 const originalLoad = Module._load;
 
 Module._load = function guardedLoad(request, parent, isMain) {
   const normalized = normalize(request);
+  if (NETWORK_BUILTINS.has(normalized) || NETWORK_PACKAGES.has(normalized)) {
+    // 网络模块走独立 entry 名（net-module）：出网越权必须能在审计里被单独统计（B-1）
+    reportNetworkAttempt('net-module', normalized, 'require');
+    throw violation('net-module', request);
+  }
   if (FS_MODULES.has(normalized)) {
     // 每次 require('fs') 都返回新代理；方法内部再取当前 invokeId，缓存也不会失效
     return makeFsProxy();
@@ -621,6 +756,11 @@ if (typeof Module.registerHooks === 'function') {
   Module.registerHooks({
     resolve(specifier, context, nextResolve) {
       const normalized = normalize(specifier);
+      if (NETWORK_BUILTINS.has(normalized) || NETWORK_PACKAGES.has(normalized)) {
+        // 与 CJS 同一张网络表：动态 import 不得成为绕过摘除的第二条路
+        reportNetworkAttempt('net-module', normalized, 'import');
+        throw violation('net-module', specifier);
+      }
       if (FS_MODULES.has(normalized)) {
         return { url: FS_PROXY_URL, shortCircuit: true };
       }
@@ -657,7 +797,7 @@ for (const name of ['registerHooks', 'register']) {
 }
 
 // ---------------------------------------------------------------------------
-// 4) 调用循环：一次性初始化插件入口，之后复用模块缓存（D-09 池化）
+// 5) 调用循环：一次性初始化插件入口，之后复用模块缓存（D-09 池化）
 // ---------------------------------------------------------------------------
 
 function send(message) {
