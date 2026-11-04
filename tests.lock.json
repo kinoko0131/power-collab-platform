@@ -57,7 +57,7 @@
   "apps/desktop/src/main/services/settings/settings-service.test.ts": "a74514f877645f107b9d38494bf0c82b6055f232250e801680bceb24a9a24aac",
   "apps/desktop/src/main/services/shared/redaction.test.ts": "7016d4a59e48851e8feee1cdcfc3ab7b3e135dee5ea697b03f5ec5c29ddb229e",
   "apps/desktop/src/main/services/updater/download.test.ts": "ad6b22f618d1a970b5326b4bebae3dcf632ea33f12046ef5dc3b7f56baed271e",
-  "apps/desktop/src/main/services/updater/update-wiring.test.ts": "aa1f6fc08d7c1be0ca17fe7c65e99fb676c8ad87d44d43962b7f4ba64c39add3",
+  "apps/desktop/src/main/services/updater/update-wiring.test.ts": "85a937fb1b3ebaa31bf41ba58170d6b6f16566883df926f848720c2cf673c806",
   "apps/desktop/src/main/services/updater/updater-service.test.ts": "c4d51c52f594979f104376a78f3f8d96eaade96548b2f478eb3962895515784a",
   "apps/desktop/src/main/services/updater/updater-unit.test.ts": "f591bf024a002d6f585987779b7ea1db6e681173a1b59342344427bdbc0055b6",
   "apps/desktop/src/main/window.test.ts": "99345497d0a894436d5538a24248190dd38b1fc24a9afb72ec137a2e04a8c845",
