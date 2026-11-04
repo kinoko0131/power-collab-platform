@@ -15,7 +15,8 @@ import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
-import { resolveModelProfile } from './host/model-egress.js';
+import { ALLOWED_HOSTS_ENV, parseAllowlist, resolveModelProfile } from './host/model-egress.js';
+import { createModelSettingsHost, createUserEndpointStore } from './host/model-settings-host.js';
 import { createSettingsBridge } from './host/settings-bridge.js';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
@@ -226,18 +227,27 @@ async function start(): Promise<void> {
   }).catch((error: unknown) => {
     logger.warn('settings.legacy_migration_failed', { error: String(error) });
   });
+  // 自定义模型端点：与授权清单同目录；启动时预热内存快照，模型列表与校验读同一份
+  const userEndpoints = createUserEndpointStore({ dir: settingsDir, clock: { now: Date.now } });
+  await userEndpoints.prime().catch((error: unknown) => {
+    logger.warn('settings.user_endpoints_corrupt', { error: String(error) });
+  });
+  // 密钥仓库单实例：apiKeySettings 与自定义模型写入面共用同一加密后端
+  const secretStore = createSecretStore({
+    dir: settingsDir,
+    backend: secretBackend,
+    clock: { now: Date.now },
+  });
   const apiKeySettings: ApiKeySettings = createApiKeySettings({
     dir: settingsDir,
-    secrets: createSecretStore({
-      dir: settingsDir,
-      backend: secretBackend,
-      clock: { now: Date.now },
-    }),
+    secrets: secretStore,
     clock: { now: Date.now },
     // 仅作记录来源的元数据；后端不可用时 SecretStore 自身 fail-closed，不存在明文降级
     secretStorageMode: safeStorage.isEncryptionAvailable() ? 'system-keychain' : 'encrypted-file',
     // 生产构建不出现 apiKey 写入路径
     allowApiKey: modelProfile === 'dev',
+    // 选择校验源 = 预置 ∪ 用户自定义端点
+    userEndpointIds: async () => userEndpoints.list().map((record) => record.endpointId),
   });
   const settingsBridge = createSettingsBridge(apiKeySettings);
   // 预热快照，使同步的 model.list() 启动即可用（失败不阻塞启动，由 settings.get 暴露错误）
@@ -287,6 +297,8 @@ async function start(): Promise<void> {
     settings: settingsBridge.settings,
     model: {
       settings: settingsBridge.model,
+      // 用户自定义端点并入同一次 catalog 读取：列表与派发同源
+      userEndpoints: () => userEndpoints.list(),
       // M1：打包态 fail-closed，只允许内网/白名单私有端点；开发态放行官方云端
       profile: modelProfile,
       emit: (input) => {
@@ -299,6 +311,34 @@ async function start(): Promise<void> {
     ...(market === undefined ? {} : { market }),
   });
   hostAdapters = host;
+
+  // 账户只读端口：设置页许可判定与 account.get 共用同一次 /me 读取语义
+  const accountHost = createAccountHost({
+    adminBaseUrl,
+    currentSession: () => authRuntime?.sessions.currentSession() ?? null,
+  });
+  // 自定义模型写入面：save/remove 独立通道；许可 fail-closed（读取失败即 deny）
+  const modelSettings = createModelSettingsHost({
+    store: userEndpoints,
+    secrets: secretStore,
+    clock: { now: Date.now },
+    auditFile: path.join(settingsDir, 'settings-audit.jsonl'),
+    profile: modelProfile,
+    allowlist: new Set(parseAllowlist(process.env[ALLOWED_HOSTS_ENV])),
+    presetIds: async () =>
+      (await apiKeySettings.authorizedEndpoints())
+        .filter((record) => record.enabled)
+        .map((record) => record.endpointId),
+    currentSelection: async () => (await apiKeySettings.snapshot()).preferences.modelId ?? null,
+    // 回落写入走同一 settings.set 服务，避免两份偏好文件
+    selectModel: async (endpointId) => {
+      await apiKeySettings.set({ preferences: { modelId: endpointId } });
+    },
+    licenses: async () =>
+      (await accountHost({ traceId: 'model-license-check' }, new AbortController().signal))
+        .licenses,
+    verify: (draft, traceId, signal) => host.model.verify(draft, traceId, signal),
+  });
 
   const window = createMainWindow({
     preloadPath,
@@ -379,13 +419,10 @@ async function start(): Promise<void> {
       // 宿主适配器并入 K3 身份端口与 K8 更新端口：缺省对应通道保持 UNIMPLEMENTED
       host: {
         ...host,
+        // 自定义模型写入面：与 settings.set 分离的两条通道
+        model: { ...host.model, save: modelSettings.save, remove: modelSettings.remove },
         // 账户页只读：复用身份会话 token 调后台 /me，桌面端不提供写通道
-        account: {
-          get: createAccountHost({
-            adminBaseUrl,
-            currentSession: () => authRuntime?.sessions.currentSession() ?? null,
-          }),
-        },
+        account: { get: accountHost },
         ...(authRuntime === undefined ? {} : { auth: authRuntime.host }),
         ...(updater === null
           ? {}

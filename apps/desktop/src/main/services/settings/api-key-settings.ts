@@ -74,6 +74,12 @@ export interface SettingsServiceOptions {
   readonly secretStorageMode: 'system-keychain' | 'encrypted-file';
   /** 生产构建拒绝 apiKey 写入；由组合根按构建 profile 注入 */
   readonly allowApiKey: boolean;
+  /**
+   * 自定义模型端点 ID 来源（`user-endpoints.json` 的内存快照）。
+   * 与授权清单在同一次校验里合并，保证“设为当前”不出现假按钮；
+   * 不产生第二套授权判断——仍是这一处 `isAuthorized`。
+   */
+  readonly userEndpointIds?: () => Promise<readonly string[]>;
 }
 
 /** K3 设置服务（密钥只进 safeStorage）：授权端点清单 + 用户侧设置 */
@@ -301,10 +307,13 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
           throw new SettingsInvalidError('写入密钥必须指定 endpointId');
       }
 
-      // 授权端点清单只读：选择必须命中清单，否则拒绝
+      // 授权源 = 预置清单 ∪ 用户自定义端点；两处来源在同一次判定内合并
       const authorized = await loadAuthorized();
+      const userEndpointIds =
+        options.userEndpointIds === undefined ? [] : await options.userEndpointIds();
       const isAuthorized = (endpointId: string): boolean =>
-        authorized.some((record) => record.endpointId === endpointId && record.enabled);
+        authorized.some((record) => record.endpointId === endpointId && record.enabled) ||
+        userEndpointIds.includes(endpointId);
       if (input.endpointId !== undefined && !isAuthorized(input.endpointId)) {
         throw new SettingsInvalidError(`端点未授权：${input.endpointId}`);
       }

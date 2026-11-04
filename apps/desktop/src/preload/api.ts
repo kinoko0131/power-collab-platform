@@ -42,6 +42,8 @@ import {
   marketList,
   modelChat,
   modelList,
+  modelRemove,
+  modelSave,
   parseIpcResult,
   projectList,
   sessionCreate,
@@ -557,6 +559,26 @@ export function createPreloadApi(
           modelList.name,
           modelList,
           buildRequest(modelList, undefined, traceId),
+          traceId,
+        );
+      },
+      async save(input: InputOf<typeof modelSave>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          modelSave.name,
+          modelSave,
+          buildRequest(modelSave, input, traceId),
+          traceId,
+        );
+      },
+      async remove(input: InputOf<typeof modelRemove>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          modelRemove.name,
+          modelRemove,
+          buildRequest(modelRemove, input, traceId),
           traceId,
         );
       },

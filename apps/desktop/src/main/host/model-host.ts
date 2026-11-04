@@ -45,6 +45,7 @@ import {
   parseAllowlist,
   type ModelProfile,
 } from './model-egress.js';
+import type { UserEndpointView, VerifyDraft } from './model-settings-host.js';
 
 export type ModelChatRequest = z.infer<typeof modelChat.request>;
 
@@ -58,6 +59,8 @@ export interface ModelSettingsRecordView {
   readonly keyRef?: string;
   readonly contextWindowLimit?: number;
   readonly maxOutputTokens?: number;
+  /** 自定义模型的“完整 URL”开关；预置端点恒为缺省 */
+  readonly fullUrl?: boolean;
   readonly enabled: boolean;
 }
 
@@ -98,6 +101,11 @@ export interface ModelHostOptions {
   readonly retryRandom?: () => number;
   /** cancel 等待上限；超时按“已取消”返回并强制注销登记项（默认 5s） */
   readonly cancelTimeoutMs?: number;
+  /**
+   * 用户自定义端点（同步快照）：与设置记录合并进同一次 catalog 读取。
+   * 写入侧已保证 ID 不与预置冲突；这里仍做同源防御，避免两处来源漂移。
+   */
+  readonly userEndpoints?: () => readonly UserEndpointView[];
 }
 
 /** 断流失败的最小落库信息；文本为已累积的部分输出 */
@@ -123,6 +131,11 @@ export interface ModelHost {
   list(): Promise<ModelListResult>;
   /** 用户中断：按 sessionId+turnId 终止在飞流，并等待其退出后再返回已收文本 */
   cancel(sessionId: string, turnId: string): Promise<ModelCancelResult>;
+  /**
+   * 连通性测试：用草稿参数发一次真实请求，不写设置/密钥/审计。
+   * 与 chat 共用同一 transport 与同一出网策略；失败按模型域错误码抛出。
+   */
+  verify(draft: VerifyDraft, traceId: string, signal: AbortSignal): Promise<void>;
 }
 
 /** 在飞流登记项：cancel 通过它终止上游并读取已累积文本 */
@@ -196,6 +209,7 @@ function toEndpoint(record: ModelSettingsRecordView): EndpointConfig {
     maxOutputTokens: record.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
     // 预算值来自设置记录；缺省回落到网关的同一常量，避免多处魔数
     contextWindow: record.contextWindowLimit ?? DEFAULT_CONTEXT_WINDOW_TOKENS,
+    ...(record.fullUrl === true ? { fullUrl: true } : {}),
   };
 }
 
@@ -332,6 +346,13 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
     } catch {
       records = []; // 设置仓库不可读时退回内置项，避免打开应用就不可用
     }
+    const users = options.userEndpoints?.() ?? [];
+    if (users.length > 0) {
+      records = [
+        ...records,
+        ...users.filter((item) => !records.some((row) => row.endpointId === item.endpointId)),
+      ];
+    }
     const enabled = records.filter((record) => record.enabled).map(toEndpoint);
     // 出网策略在派发前先过滤：生产下公网端点既不进列表，也不进网关白名单
     const allowed: EndpointConfig[] = [];
@@ -414,6 +435,71 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
   const activeChats = new Map<string, ActiveChat>();
 
   return {
+    async verify(draft, traceId, signal) {
+      // 白名单与 chat 派发前同一判定：测试请求同样不得越界
+      const host = hostOf(draft.baseUrl);
+      if (host === null || !isHostAllowed(profile, host, allowlist)) {
+        throw createAppError('ASTER-MODEL-EGRESS-DENIED', traceId, {
+          channel: 'aster.v1.model.save',
+          ...(host !== null ? { host } : {}),
+          profile,
+        });
+      }
+      const url = draft.fullUrl
+        ? draft.baseUrl
+        : `${draft.baseUrl.replace(/\/+$/u, '')}/chat/completions`;
+      let response;
+      try {
+        response = await transport.open(
+          {
+            url,
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              accept: 'application/json',
+              authorization: `Bearer ${draft.apiKey}`,
+            },
+            body: {
+              model: draft.model,
+              messages: [{ role: 'user', content: 'ping' }],
+              max_tokens: Math.min(draft.maxOutputTokens, 64),
+              stream: false,
+            },
+          },
+          signal,
+        );
+      } catch (error) {
+        if (signal.aborted) {
+          throw createAppError('ASTER-MODEL-TIMEOUT', traceId, {
+            channel: 'aster.v1.model.save',
+            host,
+          });
+        }
+        throw createAppError('ASTER-MODEL-NETWORK', traceId, {
+          channel: 'aster.v1.model.save',
+          host,
+          reason: error instanceof Error ? error.name : 'unknown',
+        });
+      }
+      if (response.status >= 200 && response.status < 300) {
+        await response.text();
+        return;
+      }
+      const code =
+        response.status === 401 || response.status === 403
+          ? 'ASTER-MODEL-AUTH'
+          : response.status === 429
+            ? 'ASTER-MODEL-RATE-LIMIT'
+            : response.status >= 500
+              ? 'ASTER-MODEL-SERVER'
+              : 'ASTER-MODEL-BAD-REQUEST';
+      throw createAppError(code, traceId, {
+        channel: 'aster.v1.model.save',
+        host,
+        status: response.status,
+      });
+    },
+
     async list(): Promise<ModelListResult> {
       const { endpoints, defaultId } = await catalog();
       return {

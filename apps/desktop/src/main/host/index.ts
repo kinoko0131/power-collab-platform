@@ -74,7 +74,9 @@ export interface MarketAdapterOptions {
   readonly trustedKeys: Readonly<Record<string, string>>;
 }
 
-export interface HostAdapters extends HostServiceAdapters {
+export interface HostAdapters extends Omit<HostServiceAdapters, 'model'> {
+  /** 模型宿主：比 IPC 写入面多 expose `verify`（连通性测试复用同一 transport） */
+  readonly model: ModelHost;
   readonly sessions: SessionPort;
   readonly turns: AgentTurnPort;
   dispose(): Promise<void>;

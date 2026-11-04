@@ -37,6 +37,8 @@ import {
   fsWatch,
   modelChat,
   modelList,
+  modelRemove,
+  modelSave,
   marketInstall,
   marketInvoke,
   marketList,
@@ -146,6 +148,9 @@ export interface HostServiceAdapters {
   readonly model?: {
     readonly chat?: HostCall<z.infer<typeof modelChat.request>>;
     readonly list?: HostCall<z.infer<typeof modelList.request>>;
+    /** 自定义模型写入面：与 settings.set 分离，未装配时对应通道 UNIMPLEMENTED */
+    readonly save?: HostCall<z.infer<typeof modelSave.request>>;
+    readonly remove?: HostCall<z.infer<typeof modelRemove.request>>;
   };
   /** K8 更新服务适配器；未注入时四个更新通道返回 UNIMPLEMENTED */
   readonly update?: {
@@ -429,6 +434,8 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [settingsSet.name, bind(settingsSet, host, (h) => h.settings?.set)],
     [modelChat.name, bind(modelChat, host, (h) => h.model?.chat, 'ASTER-MODEL-UNAVAILABLE')],
     [modelList.name, bind(modelList, host, (h) => h.model?.list, 'ASTER-MODEL-UNAVAILABLE')],
+    [modelSave.name, bind(modelSave, host, (h) => h.model?.save)],
+    [modelRemove.name, bind(modelRemove, host, (h) => h.model?.remove)],
     [agentSend.name, handleAgentSend],
     [agentCancel.name, handleAgentCancel],
     [agentApprove.name, handleApprove],

@@ -63,6 +63,7 @@ export function toModelEndpoint(endpoint: EndpointConfig): ModelEndpoint {
     capabilities: DEFAULT_CAPABILITIES,
     dataClass: 'private',
     enabled: endpoint.enabled,
+    ...(endpoint.fullUrl === true ? { fullUrl: true } : {}),
   };
 }
 
