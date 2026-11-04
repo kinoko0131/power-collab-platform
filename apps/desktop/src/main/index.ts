@@ -10,6 +10,7 @@
 import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
 import {
   createTraceId,
+  FS_EVENTS_CHANNEL,
   type UpdateCheckRequest,
   type UpdateInstallRequest,
 } from '@aster/contracts';
@@ -313,6 +314,11 @@ async function start(): Promise<void> {
     },
     onStoreCorrupt: () => {
       logger.warn('workspace.store_corrupt', { code: 'ASTER-WORKSPACE-STORE-CORRUPT' });
+    },
+    // fs.events：订阅后由主进程主动推送（单窗口应用，直接发给当前窗口）
+    onFsEvent: (batch) => {
+      if (mainWindow === null || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send(FS_EVENTS_CHANNEL, batch);
     },
     ...(market === undefined ? {} : { market }),
   });

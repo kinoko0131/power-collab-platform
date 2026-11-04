@@ -46,6 +46,7 @@ import {
 } from './agent-turn-host.js';
 import type { PlanProposalPort } from './plan-proposal.js';
 import { buildTurnContext, DEFAULT_WINDOW_TOKENS } from './context-pipeline.js';
+import { expandFileRefs } from './file-ref-expander.js';
 import { createModelHost, type ModelHost, type ModelHostOptions } from './model-host.js';
 import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
 import { createSessionHost, type SessionPort } from './session-host.js';
@@ -61,6 +62,10 @@ export interface HostAdapterOptions {
   readonly model?: ModelHostOptions;
   readonly now?: () => number;
   readonly onWatchEvent?: WatchEventSink;
+  /** fs.events 推送出口（生产由 main 注入 webContents.send） */
+  readonly onFsEvent?: WatchEventSink;
+  /** fs.events 去抖窗口（默认 250ms） */
+  readonly fsDebounceMs?: number;
   readonly watchFactory?: WatchFactory;
   readonly onStoreCorrupt?: () => void;
   /** 测试可注入替身；生产使用 JSON 文件实现 */
@@ -176,6 +181,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     store,
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.onWatchEvent === undefined ? {} : { onWatchEvent: options.onWatchEvent }),
+    ...(options.onFsEvent === undefined ? {} : { onFsEvent: options.onFsEvent }),
+    ...(options.fsDebounceMs === undefined ? {} : { fsDebounceMs: options.fsDebounceMs }),
     ...(options.watchFactory === undefined ? {} : { watchFactory: options.watchFactory }),
     ...(options.onStoreCorrupt === undefined ? {} : { onStoreCorrupt: options.onStoreCorrupt }),
   });
@@ -243,6 +250,26 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     const projectId = sessions.find((item) => item.id === sessionId)?.projectId ?? null;
     if (projectId === null) return null;
     return workspaceHost.workspaceForProject(projectId);
+  };
+  /**
+   * `model.chat` 对外端口：先把 `file_ref` 展开为真实文件正文再交给模型宿主。
+   * 展开失败走 `ASTER-MODEL-BAD-REQUEST`，不把渲染层给的路径直接透传给上游。
+   */
+  const modelWithFileRefs: ModelHost = {
+    chat: async (request, signal) =>
+      modelHost.chat(
+        await expandFileRefs(request, {
+          resolveWorkspace: workspaceForSession,
+          activeWorkspace: () => workspaceHost.activeWorkspace(),
+        }),
+        signal,
+      ),
+    list: () => modelHost.list(),
+    cancel: (sessionId, turnId) => modelHost.cancel(sessionId, turnId),
+    verify: (draft, traceId, signal) => modelHost.verify(draft, traceId, signal),
+    ...(modelHost.contextWindow === undefined
+      ? {}
+      : { contextWindow: () => modelHost.contextWindow!() }),
   };
   const turns = createAgentTurnHost({
     store: agentStore,
@@ -313,7 +340,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     workspace: workspaceHost.workspace,
     fs: workspaceHost.fs,
     settings: settingsHost,
-    model: modelHost,
+    model: modelWithFileRefs,
     sessions,
     turns,
     async dispose() {

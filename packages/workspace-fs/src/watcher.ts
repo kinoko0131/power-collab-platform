@@ -65,7 +65,14 @@ const defaultWatchFactory: WatchFactory = (rootPath, recursive) => {
   const watcher = fsWatch(rootPath, { recursive, persistent: true });
   return {
     onAll(listener) {
-      watcher.on('all', listener);
+      // node:fs 的 FSWatcher 只有 change/rename/error，没有 chokidar 的 'all'；
+      // 这里统一适配成 (eventType, filename)，否则默认监听永远不会触发。
+      watcher.on('change', (eventType: 'rename' | 'change', filename: string | Buffer | null) => {
+        listener(eventType, filename);
+      });
+      watcher.on('error', () => {
+        // 监听错误不向上抛：UI 侧退化为手动刷新，避免主进程崩溃
+      });
     },
     close() {
       watcher.close();
