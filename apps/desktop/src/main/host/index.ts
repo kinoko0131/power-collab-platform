@@ -487,6 +487,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     ...(options.planProposal === undefined ? {} : { planProposal: options.planProposal }),
     modelDiffs,
     writePatch,
+    // 计划里的“打开/检查页面”步骤需要真实导航端口；缺省时该步骤显式失败
+    ...(options.previewToolPort === undefined ? {} : { preview: options.previewToolPort }),
   });
   // 延迟绑定：model-host 构造时回合端口还不存在，这里补上断流落库通路
   turnsRef.current = turns;

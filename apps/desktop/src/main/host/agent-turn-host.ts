@@ -31,6 +31,7 @@ import {
   hashFileOrNull,
   removeIfExists,
   validatePlan,
+  type PreviewToolPort,
   type TaskPlan,
 } from '@aster/agent-runtime';
 import { readTextFile, type WorkspaceRoot } from '@aster/workspace-fs';
@@ -198,6 +199,11 @@ export interface AgentTurnHostOptions {
   readonly modelDiffs?: ModelDiffRegistry;
   /** 整文件写入端口（由 agent-tools 的 ToolBus 实现）；缺省视为未接线 */
   readonly writePatch?: (input: WritePatchInput) => Promise<void>;
+  /**
+   * 内置预览端口：runStep 的“打开/检查页面”步骤需要真实导航，
+   * 缺省时该步骤明确失败（ASTER-AGENT-UNAVAILABLE），不留永远 NOT-EXECUTED 的步骤。
+   */
+  readonly preview?: PreviewToolPort;
   /**
    * 用户中断端口：先终止该回合在飞的模型流，再落库 cancelled。
    * 返回的文字是中断瞬间已收到的部分输出，只能以 truncated 语义保存。
@@ -772,6 +778,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     step: PlanStep,
     traceId: string,
     at: number,
+    extraActivities: readonly TaskView['activities'][number][] = [],
   ): Promise<StepOutcome> {
     const summary = step.acceptance !== '' ? step.acceptance : step.summary;
     const view: TaskView = {
@@ -789,6 +796,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
             },
       activities: [
         ...record.view.activities,
+        ...extraActivities,
         { id: `act_${createId()}`, kind: 'step', text: step.title, at, status: 'success' },
       ],
     };
@@ -806,6 +814,75 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       emit(TURN_ENDED, record, traceId, { finishReason: 'stop' });
     }
     return { kind: 'done', summary };
+  }
+
+  /** 计划里的页面地址：只有显式 http(s) 才走浏览器分支，其余保持文件/文本语义 */
+  function isHttpTarget(target: string): boolean {
+    if (!target.startsWith('http://') && !target.startsWith('https://')) return false;
+    try {
+      new URL(target);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * “打开/检查页面”步骤的真实执行点：由宿主预览端口直执 browser.navigate。
+   * 导航回执进入活动流，既满足 hasVisibleOutput 的 tool.success 判据，
+   * 也把真实落点地址留给用户/后续回合核对。
+   */
+  async function runPageStep(
+    record: TaskRecord,
+    step: PlanStep,
+    traceId: string,
+    at: number,
+  ): Promise<StepOutcome> {
+    if (options.preview === undefined) {
+      return failStep(
+        record,
+        step,
+        traceId,
+        {
+          code: 'ASTER-AGENT-UNAVAILABLE',
+          message: '预览端口未接线（preview.navigate）',
+          recoverAction: 'retry_step',
+        },
+        at,
+      );
+    }
+    let url: string;
+    try {
+      const navigated = await options.preview.navigate({
+        traceId,
+        sessionId: record.sessionId,
+        url: step.target,
+      });
+      url = navigated.url;
+    } catch (error) {
+      const appError = error as { code?: unknown; message?: unknown };
+      return failStep(
+        record,
+        step,
+        traceId,
+        {
+          code: typeof appError.code === 'string' ? appError.code : 'ASTER-INTERNAL',
+          message:
+            typeof appError.message === 'string' ? appError.message : '预览导航失败',
+          recoverAction: 'retry_step',
+        },
+        at,
+      );
+    }
+    return completeStep(record, step, traceId, at, [
+      {
+        id: `act_${createId()}`,
+        kind: 'tool',
+        text: `browser.navigate · ${url}`,
+        at,
+        status: 'success',
+      },
+    ]);
   }
 
   /** 把技能使用摘要渲染为活动流条目；成功与失败都可见，失败带错误码 */
@@ -1140,7 +1217,12 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       steps: plan.steps.map((step) => ({
         stepId: step.stepId,
         intent: step.title,
-        tools: step.gate === 'diff' ? ['fs.propose_patch'] : ['fs.read_file'],
+        tools:
+          step.gate === 'diff'
+            ? ['fs.propose_patch']
+            : isHttpTarget(step.target)
+              ? ['browser.navigate']
+              : ['fs.read_file'],
         targets: step.target === '' ? [] : [step.target],
         risk: step.risk,
         acceptance: step.acceptance,
@@ -1537,6 +1619,10 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       }
       if (step.gate === 'diff') {
         return proposeDiff(record, step, input.traceId, at);
+      }
+      // 页面地址步骤有真实执行点：直执预览导航，绝不落到“无产出即失败”
+      if (isHttpTarget(step.target)) {
+        return runPageStep(record, step, input.traceId, at);
       }
       // 判据只写在这一处：用户可见产出（助手文本 / 工具回执 / diff）任一即算有证据。
       // 纯文本回答没有 artifact，不能因此判失败；三者皆无才落 failed。

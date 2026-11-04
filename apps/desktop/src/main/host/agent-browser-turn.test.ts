@@ -11,15 +11,17 @@
  * 作者：Sam（@sam）
  */
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CheckpointStore, type PreviewToolPort } from '@aster/agent-runtime';
-import type { ModelChatResult } from '@aster/contracts';
+import type { ModelChatResult, TaskView } from '@aster/contracts';
 import type { WebContents } from 'electron';
 import { createPreviewService } from '../preview-service.js';
 import { createPreviewGuestRegistry, type PreviewGuestRegistry } from '../preview-guest.js';
+import { createAgentStateStore, type SessionRecord } from './agent-state-store.js';
+import { createAgentTurnHost } from './agent-turn-host.js';
 import { createTaskToolRuntime } from './agent-tools.js';
 import { createToolLoop, type ToolLoopTrace } from './tool-loop.js';
 import type { ModelChatRequest } from './model-host.js';
@@ -59,7 +61,8 @@ function createFakeGuest(id: number): {
   return {
     contents: contents as unknown as WebContents,
     emitConsole(level, message) {
-      for (const listener of listeners.get('console-message') ?? []) listener(level, message);
+      // 对齐 Electron 旧版 console-message 签名：(event, level, message)
+      for (const listener of listeners.get('console-message') ?? []) listener({}, level, message);
     },
     destroy() {
       for (const listener of listeners.get('destroyed') ?? []) listener();
@@ -154,14 +157,32 @@ async function makeRuntime(guests: PreviewGuestRegistry, preview: PreviewToolPor
 }
 
 describe('回合内浏览器工具', () => {
-  it('引擎注册了 browser.* 工具，并不含模型不可见的写盘执行器', async () => {
+  it('真实模型请求体的 tools 含 browser.*，且不含模型不可见的写盘执行器', async () => {
     const guests = createPreviewGuestRegistry({ now: NOW });
     const runtime = await makeRuntime(guests, makePreviewService(guests));
-    const names = runtime.listTools().map((descriptor) => descriptor.name);
-    expect(names).toContain('browser.navigate');
-    expect(names).toContain('browser.screenshot');
-    expect(names).toContain('browser.console');
-    expect(names).not.toContain('fs.write_file');
+    const loop = createToolLoop({
+      chat: makeScriptedChat(() => ({ name: '', args: {}, text: '无需工具。' })),
+      runtime,
+      now: NOW,
+    });
+    const outcome = await loop.run(
+      {
+        traceId: TRACE_ID,
+        sessionId: SESSION_ID,
+        turnId: TURN_ID,
+        messages: [{ role: 'user', content: [{ type: 'text', text: '你好' }] }],
+      },
+      new AbortController().signal,
+    );
+    // 审计口径：必须看模型实际收到的 request.tools，而不是执行层 listTools
+    const sentNames = (outcome.traces[0]?.request.tools ?? []).map((spec) => spec.name);
+    // 留一行原文，方便审计直接核对模型可见工具集合
+    console.log('[browser-turn] request.tools =', sentNames.join(','));
+    expect(sentNames).toContain('browser.navigate');
+    expect(sentNames).toContain('browser.screenshot');
+    expect(sentNames).toContain('browser.console');
+    expect(sentNames).not.toContain('fs.write_file');
+    expect(sentNames).not.toContain('fs.apply_patch');
   });
 
   it('合法导航成功，截图与控制台结果限容后回到模型回灌', async () => {
@@ -213,6 +234,10 @@ describe('回合内浏览器工具', () => {
     const consoleFeed = toolFeed(outcome.traces[3] as ToolLoopTrace, 'browser.console');
     expect(consoleFeed['status']).toBe('ok');
     expect(Array.isArray((consoleFeed['output'] as { entries: unknown[] }).entries)).toBe(true);
+
+    // 截图只写 preview artifact store（这里落 /tmp），工作区不得出现 png
+    const workspaceFiles = await readdir(root, { recursive: true });
+    expect(workspaceFiles.filter((file) => String(file).endsWith('.png'))).toHaveLength(0);
   });
 
   it('非法地址被 preview-policy 拒绝，回灌带 ASTER-PREVIEW-URL-REJECTED', async () => {
@@ -374,5 +399,132 @@ describe('计划生成的打开/检查页面分支', () => {
     expect(extractPreviewUrl('打开 data:text/html,x')).toBeNull();
     expect(extractPreviewUrl('打开 javascript:alert(1)')).toBeNull();
     expect(extractPreviewUrl('打开 /etc/passwd')).toBeNull();
+  });
+});
+
+describe('计划步骤的真实执行点', () => {
+  function emptyView(taskId: string): TaskView {
+    return {
+      taskId,
+      title: '页面步骤验收',
+      goal: '',
+      createdAt: 1,
+      updatedAt: 2,
+      runtimeStatus: 'executing',
+      plan: null,
+      messages: [],
+      activities: [],
+      approvals: [],
+      preauth: null,
+      diff: null,
+      diffAppliedAt: null,
+      diffRevertedAt: null,
+      terminal: null,
+      summary: null,
+      pendingApproval: null,
+    } as unknown as TaskView;
+  }
+
+  async function seedPageTask(caseRoot: string) {
+    const store = createAgentStateStore(path.join(caseRoot, 'agent-state'));
+    const taskId = 'task_page_step';
+    const sessions: SessionRecord[] = [
+      { id: SESSION_ID, name: '', createdAt: 1, updatedAt: 2, taskId },
+    ];
+    await store.writeSessions(sessions);
+    await store.writeTask({ sessionId: SESSION_ID, turnId: '', view: emptyView(taskId) });
+    return { store, taskId };
+  }
+
+  it('URL 步骤直执 browser.navigate，活动流可核验，截图/控制台证据受控', async () => {
+    const caseRoot = await mkdtemp(path.join(tmpdir(), 'aster-page-step-'));
+    try {
+      const { store, taskId } = await seedPageTask(caseRoot);
+      const guests = createPreviewGuestRegistry({ now: NOW });
+      const guest = createFakeGuest(11);
+      guests.register(guest.contents, SESSION_ID);
+      const preview = makePreviewService(guests);
+      const turns = createAgentTurnHost({
+        store,
+        checkpointRoot: path.join(caseRoot, 'checkpoints'),
+        preview,
+        now: NOW,
+      });
+      const signal = new AbortController().signal;
+
+      await turns.send(
+        {
+          sessionId: SESSION_ID,
+          content: '打开 https://example.com/ 并检查页面',
+          traceId: TRACE_ID,
+        },
+        signal,
+      );
+      const step = (await store.readTask(taskId))?.view.plan?.steps[0];
+      expect(step?.title).toBe('打开/检查页面');
+
+      const outcome = await turns.runStep(
+        { taskId, stepId: step?.stepId ?? '', traceId: TRACE_ID },
+        signal,
+      );
+      expect(outcome.kind).toBe('done');
+
+      const after = await store.readTask(taskId);
+      const toolLine = after?.view.activities.find((activity) => activity.kind === 'tool');
+      expect(toolLine?.text).toContain('browser.navigate');
+      expect(toolLine?.status).toBe('success');
+      expect(guest.contents.getURL()).toBe('https://example.com/');
+
+      // 截图产物真实存在，且摘要长度固定
+      const shot = await preview.screenshot({ traceId: TRACE_ID, sessionId: SESSION_ID });
+      expect(shot.sha256).toHaveLength(64);
+      expect(shot.bytes).toBeGreaterThan(0);
+
+      // 超长控制台文本被裁剪，读取条数受 limit 约束
+      guest.emitConsole(2, 'x'.repeat(5000));
+      const consoleRead = await preview.readConsole({
+        traceId: TRACE_ID,
+        sessionId: SESSION_ID,
+        limit: 5,
+      });
+      expect(consoleRead.entries.length).toBeLessThanOrEqual(5);
+      const last = consoleRead.entries.at(-1);
+      expect(last?.text.endsWith('…[truncated]')).toBe(true);
+      expect(Buffer.byteLength(last?.text ?? '', 'utf8')).toBeLessThan(4 * 1024 + 64);
+    } finally {
+      await rm(caseRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('预览端口未接线时 URL 步骤显式失败，不落成 NOT-EXECUTED', async () => {
+    const caseRoot = await mkdtemp(path.join(tmpdir(), 'aster-page-step-nopv-'));
+    try {
+      const { store, taskId } = await seedPageTask(caseRoot);
+      const turns = createAgentTurnHost({
+        store,
+        checkpointRoot: path.join(caseRoot, 'checkpoints'),
+        now: NOW,
+      });
+      const signal = new AbortController().signal;
+      await turns.send(
+        {
+          sessionId: SESSION_ID,
+          content: '打开 https://example.com/ 并检查页面',
+          traceId: TRACE_ID,
+        },
+        signal,
+      );
+      const step = (await store.readTask(taskId))?.view.plan?.steps[0];
+      const outcome = await turns.runStep(
+        { taskId, stepId: step?.stepId ?? '', traceId: TRACE_ID },
+        signal,
+      );
+      expect(outcome.kind).toBe('failed');
+      if (outcome.kind === 'failed') {
+        expect(outcome.error.code).toBe('ASTER-AGENT-UNAVAILABLE');
+      }
+    } finally {
+      await rm(caseRoot, { recursive: true, force: true });
+    }
   });
 });
