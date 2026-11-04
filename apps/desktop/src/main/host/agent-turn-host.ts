@@ -196,6 +196,100 @@ function applyHunks(baseline: string, hunks: DiffProposal['files'][number]['hunk
   output.push(...source.slice(cursor));
   return output.join('\n');
 }
+/**
+ * 模型返回的整文件内容出口校验（唯一判定点）。
+ * 校验顺序固定：剥离外层代码围栏 → 首行白名单 → 硬阈值；任一失败都不得构造 diff。
+ * 这里只做“是否像一份完整文件”的粗判，不做语义修复，避免猜着剥前缀造成误写。
+ */
+type PatchShape =
+  | { readonly ok: true; readonly content: string }
+  | { readonly ok: false; readonly reason: string };
+
+/** 代码行首关键字白名单：只用于判断首行是否像代码，不做语言解析 */
+const CODE_LINE_KEYWORDS = new Set(
+  [
+    'const let var function class interface type enum import export from return',
+    'if else for while do switch case default break continue try catch finally throw new',
+    'delete typeof instanceof in of async await yield def lambda pass raise with as',
+    'fn impl struct trait pub use mod package func go defer public private protected',
+    'static void namespace module declare abstract readonly override SELECT INSERT UPDATE',
+    'DELETE CREATE ALTER DROP WITH FROM WHERE BEGIN END echo cd sudo npm pnpm yarn git',
+    'node python pip curl bash sh docker kubectl make cargo',
+  ]
+    .join(' ')
+    .split(' '),
+);
+const COMMENT_PREFIX = /^(?:\/\/|#|\/\*|\*|<!--|--|;)/u;
+const PUNCTUATION_START = /^[)\]}>'"`~!@#$%^&*+\-=/\\|:,.;_0-9]/u;
+const CJK_START =
+  /^[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\uac00-\ud7af]/u;
+
+/** 首行是否像代码/注释/空行；像自然语言（尤其中文）一律判非代码 */
+function looksLikeCodeLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (trimmed === '') return true;
+  if (COMMENT_PREFIX.test(trimmed)) return true;
+  if (CJK_START.test(trimmed)) return false;
+  if (PUNCTUATION_START.test(trimmed)) return true;
+
+  const firstWord = trimmed.match(/^[A-Za-z_$][\w$]*/u)?.[0];
+  if (firstWord === undefined) return false;
+  if (CODE_LINE_KEYWORDS.has(firstWord)) return true;
+  // 标识符开头：只能接代码符号（不含引号，避免把 "Here's ..." 之类英文口语当代码）
+  const rest = trimmed.slice(firstWord.length).trimStart();
+  return rest === '' || /^[.(:=<>[\]!?{]/u.test(rest);
+}
+
+/**
+ * 剥离“整段被代码围栏包裹”的外壳；只接受首行开围栏、末个非空行闭围栏。
+ * 围栏出现在其它位置（解释性前后缀、未闭合）一律失败，不尝试局部删除。
+ */
+function stripWrappingFence(text: string): PatchShape {
+  const lines = text.split('\n');
+  const firstIndex = lines.findIndex((line) => line.trim() !== '');
+  if (firstIndex === -1) return { ok: true, content: text };
+  let lastIndex = lines.length - 1;
+  while (lastIndex >= 0 && (lines[lastIndex]?.trim() ?? '') === '') lastIndex -= 1;
+  const first = lines[firstIndex]?.trim() ?? '';
+
+  if (!first.startsWith('```')) {
+    return lines.some((line) => line.trim().startsWith('```'))
+      ? { ok: false, reason: 'fence_residual' }
+      : { ok: true, content: text };
+  }
+  // 首行开围栏但末行不是闭围栏（含“围栏 + 解释”混合）→ 拒绝
+  if (firstIndex === lastIndex || (lines[lastIndex]?.trim() ?? '') !== '```') {
+    return { ok: false, reason: 'unclosed_fence' };
+  }
+  const inner = lines.slice(firstIndex + 1, lastIndex);
+  if (inner.some((line) => line.trim().startsWith('```'))) {
+    return { ok: false, reason: 'fence_residual' };
+  }
+  // 保留原文本是否以换行结尾的语义；外层有尾随空行时补回
+  const trailingNewline = lastIndex < lines.length - 1 ? '\n' : '';
+  return { ok: true, content: inner.join('\n') + trailingNewline };
+}
+
+/** 出口校验：先围栏、再首行白名单、最后硬阈值（顺序即“前一条不过就停”） */
+function validatePatchContent(text: string, baseline: string): PatchShape {
+  const stripped = stripWrappingFence(text);
+  if (!stripped.ok) return stripped;
+
+  const firstLine = stripped.content.split('\n').find((line) => line.trim() !== '') ?? '';
+  if (!looksLikeCodeLine(firstLine)) {
+    return { ok: false, reason: 'prose_prefix' };
+  }
+  if (stripped.content.includes('\u0000')) {
+    return { ok: false, reason: 'nul_byte' };
+  }
+  if (!stripped.content.endsWith('\n')) {
+    return { ok: false, reason: 'missing_trailing_newline' };
+  }
+  if (baseline !== '' && stripped.content.split('\n').length > baseline.split('\n').length * 3) {
+    return { ok: false, reason: 'line_count_3x' };
+  }
+  return stripped;
+}
 
 /** 由基线/新内容构造一份真实的可应用 diff（整文件替换 hunk） */
 function buildProposal(input: {
@@ -572,33 +666,63 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       );
     }
 
-    let content: string;
-    try {
-      content = (
-        await options.proposePatch({
-          taskId: record.view.taskId,
-          stepId: step.stepId,
-          target: step.target,
-          baseline,
-          baselineSha256,
-        })
-      ).content;
-    } catch (error) {
+    // 模型文本的唯一校验出口：首轮出现非代码前缀时明确失败并只重试一次，
+    // 不做“猜着剥前缀”；两次都不合格则落 failed，绝不把原文当整文件写盘。
+    let content = '';
+    let shape: PatchShape | null = null;
+    let thrown: unknown = null;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      try {
+        content = (
+          await options.proposePatch({
+            taskId: record.view.taskId,
+            stepId: step.stepId,
+            target: step.target,
+            baseline,
+            baselineSha256,
+          })
+        ).content;
+        shape = validatePatchContent(content, baseline);
+      } catch (error) {
+        thrown = error;
+        shape = null;
+        break;
+      }
+      if (shape === null) break;
+      // 仅“非代码前缀”允许重试一次；围栏/硬阈值问题重试也不会改变结果
+      if (shape.ok || shape.reason !== 'prose_prefix' || attempt === 2) break;
+    }
+    if (shape === null) {
       // 保留执行体抛出的契约错误码：例如 K3 密钥未接线时为 ASTER-SECRET-UNAVAILABLE，
       // 不能把真实失败原因统一吞成 ASTER-AGENT-UNAVAILABLE。
-      const code = (error as { code?: unknown }).code;
+      const code = (thrown as { code?: unknown }).code;
       return failStep(
         record,
         step,
         traceId,
         {
           code: typeof code === 'string' ? code : 'ASTER-AGENT-UNAVAILABLE',
-          message: error instanceof Error ? error.message : '提案生成失败',
+          message: thrown instanceof Error ? thrown.message : '提案生成失败',
           recoverAction: 'retry_step',
         },
         at,
       );
     }
+    if (!shape.ok) {
+      return failStep(
+        record,
+        step,
+        traceId,
+        {
+          // 复用已登记的模型输出错误码，具体形状原因放在消息里便于诊断
+          code: 'ASTER-MODEL-TOOL-ARGS-INVALID',
+          message: `提案内容未通过出口校验（${shape.reason}）`,
+          recoverAction: 'retry_step',
+        },
+        at,
+      );
+    }
+    content = shape.content;
     if (content === baseline) {
       // spec/12 T10：空变更不得进入 reviewing_diff
       return failStep(
