@@ -58,6 +58,14 @@ import {
   settingsGet,
   settingsSet,
   skillsLoad,
+  TERMINAL_EXIT_CHANNEL,
+  TERMINAL_LINES_CHANNEL,
+  terminalCancel,
+  TerminalExitEventSchema,
+  TerminalLineEventSchema,
+  terminalRun,
+  terminalSubscribe,
+  terminalUnsubscribe,
   updateCheck,
   updateDownload,
   updateInstall,
@@ -81,6 +89,7 @@ import {
   type TaskView,
 } from '@aster/contracts';
 import type { z } from 'zod';
+import type { TerminalEvent } from '@aster/contracts';
 
 /** 由 preload 入口提供的真实 IPC 调用器；只接受已登记通道名 */
 export type PreloadInvoke = (channelName: string, request: unknown) => Promise<unknown>;
@@ -646,6 +655,86 @@ export function createPreloadApi(
           modelRemove.name,
           modelRemove,
           buildRequest(modelRemove, input, traceId),
+          traceId,
+        );
+      },
+    }),
+    terminal: Object.freeze({
+      async run(input: InputOf<typeof terminalRun>): Promise<IpcResult<{ terminalId: string }>> {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          terminalRun.name,
+          terminalRun,
+          buildRequest(terminalRun, input, traceId),
+          traceId,
+        );
+      },
+      async cancel(
+        input: InputOf<typeof terminalCancel>,
+      ): Promise<IpcResult<{ cancelled: boolean }>> {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          terminalCancel.name,
+          terminalCancel,
+          buildRequest(terminalCancel, input, traceId),
+          traceId,
+        );
+      },
+      /**
+       * 先建立本地监听再注册 main 订阅；取消时先摘本地监听再注销，
+       * 与 agent 事件订阅保持同一语义。
+       */
+      subscribe(listener: (event: TerminalEvent) => void): () => void {
+        let disposed = false;
+        const detachLines = events.subscribe(TERMINAL_LINES_CHANNEL, (payload: unknown) => {
+          const parsed = TerminalLineEventSchema.safeParse(payload);
+          if (parsed.success && !disposed) listener(parsed.data);
+        });
+        const detachExit = events.subscribe(TERMINAL_EXIT_CHANNEL, (payload: unknown) => {
+          const parsed = TerminalExitEventSchema.safeParse(payload);
+          if (parsed.success && !disposed) listener(parsed.data);
+        });
+
+        const subscribeTraceId = createTraceId();
+        const pending = invokeChecked(
+          invoke,
+          terminalSubscribe.name,
+          terminalSubscribe,
+          buildRequest(terminalSubscribe, undefined, subscribeTraceId),
+          subscribeTraceId,
+        );
+
+        return (): void => {
+          if (disposed) return;
+          disposed = true;
+          detachLines();
+          detachExit();
+          void pending.then((result) => {
+            if (!result.ok) return;
+            const traceId = createTraceId();
+            void invokeChecked(
+              invoke,
+              terminalUnsubscribe.name,
+              terminalUnsubscribe,
+              buildRequest(
+                terminalUnsubscribe,
+                { subscriptionId: result.value.subscriptionId },
+                traceId,
+              ),
+              traceId,
+            );
+          });
+        };
+      },
+      async unsubscribe(input: InputOf<typeof terminalUnsubscribe>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          terminalUnsubscribe.name,
+          terminalUnsubscribe,
+          buildRequest(terminalUnsubscribe, input, traceId),
           traceId,
         );
       },

@@ -148,6 +148,15 @@ export interface WorkspaceHost {
   /** 活动工作区的稳定 projectId（= workspace.open 返回的 workspaceId），无则 null */
   activeProjectId(): string | null;
   /**
+   * 终端等同步消费方：按 projectId 取本次运行内已打开（含重启后重开）的工作区视图。
+   * 只查内存，不触发重开；未打开返回 null，由调用方 fail-closed。
+   */
+  workspaceForProject(projectId: string): {
+    readonly root: WorkspaceRoot;
+    readonly readOnly: boolean;
+    readonly trustState: WorkspaceDescriptor['trustState'];
+  } | null;
+  /**
    * 重启恢复：按持久化根路径重开该项目的会话级工作区（restricted，写入 fail-closed）。
    * 路径不存在、ID 与记录不一致或未配置持久化时返回 null；绝不猜路径、绝不回落活动根。
    */
@@ -621,6 +630,13 @@ export function createWorkspaceHost(options: WorkspaceHostOptions): WorkspaceHos
     activeProjectId() {
       // 直接复用 open 的稳定 ID，避免 rootPath/realRootPath 差异导致两套哈希
       return latestDescriptor()?.workspaceId ?? null;
+    },
+
+    workspaceForProject(projectId) {
+      // 会话级根与重启重开的根都在 findDescriptor 覆盖范围内，保持同步零等待
+      const descriptor = findDescriptor(projectId);
+      if (descriptor === undefined) return null;
+      return workspaceView(descriptor);
     },
 
     async restoreProjectWorkspace(projectId) {

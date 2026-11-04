@@ -132,6 +132,19 @@ const MESSAGES = {
   'chat.truncated': '回复已中断',
   'chat.cancelled': '已取消',
 
+  /* P1 终端：只表达真实执行状态与动作，不解释内部通道 */
+  'terminal.title': '终端',
+  'terminal.close': '关闭终端',
+  'terminal.input': '命令',
+  'terminal.placeholder': '输入命令，例如 node -v',
+  'terminal.run': '运行',
+  'terminal.cancel': '取消',
+  'terminal.cancelling': '取消中…',
+  'terminal.cancel.none': '命令已结束，无需取消。',
+  'terminal.status.running': '运行中',
+  'terminal.status.cancelled': '已取消',
+  'terminal.status.exit': '已结束',
+
   'state.W-DRAFT': '草稿',
   'state.W-PLAN': '待批准',
   'state.W-RUN': '执行中',

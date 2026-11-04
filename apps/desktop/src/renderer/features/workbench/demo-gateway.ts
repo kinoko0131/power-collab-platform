@@ -384,6 +384,8 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
   return {
     available: true,
     source: 'demo',
+    // 预览适配器没有真实工作区：终端入口不显示，也不提供假执行
+    terminalAvailable: false,
     async listProjects() {
       return { ok: true, value: PROJECTS };
     },
@@ -427,6 +429,22 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
       return () => {
         listeners.delete(listener);
       };
+    },
+    async runTerminal() {
+      return {
+        ok: false,
+        error: {
+          code: 'ASTER-IPC-UNIMPLEMENTED',
+          message: '预览场景不提供终端执行。',
+          recoverAction: 'retry' as const,
+        },
+      };
+    },
+    async cancelTerminal() {
+      return { ok: true, value: { cancelled: false } };
+    },
+    subscribeTerminal() {
+      return () => undefined;
     },
     async startTask(goal, _context, at) {
       const taskId = `demo-task-${String(at)}`;

@@ -8,7 +8,14 @@
  *
  * 作者：Sam（@sam）
  */
-import { activeTask, createInitialState, currentStep, reduce } from './machine.js';
+import type { TerminalEvent, TerminalExitEvent } from '@aster/contracts';
+import {
+  TERMINAL_LINE_LIMIT,
+  activeTask,
+  createInitialState,
+  currentStep,
+  reduce,
+} from './machine.js';
 import type { WorkbenchAction } from './machine.js';
 import type {
   AgentUiEvent,
@@ -18,6 +25,8 @@ import type {
   PageId,
   StepOutcome,
   TaskView,
+  TerminalLine,
+  TerminalState,
   TrustPromptInput,
   UiError,
   UiPreferences,
@@ -83,6 +92,10 @@ export class WorkbenchController {
   private pumping = false;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 终端输出事件订阅：与 agent 事件订阅同构，销毁时一并摘除 */
+  private readonly unsubscribeTerminal: () => void;
+  /** taskId → 渲染层终端状态（按任务保存，切走再切回仍能看到输出） */
+  private readonly terminalStates = new Map<string, TerminalState>();
 
   constructor(gateway: AppGateway, options: ControllerOptions = {}) {
     this.gateway = gateway;
@@ -99,6 +112,7 @@ export class WorkbenchController {
       });
     }
     this.unsubscribe = gateway.subscribe((event) => this.applyEvent(event));
+    this.unsubscribeTerminal = gateway.subscribeTerminal((event) => this.applyTerminalEvent(event));
     if (options.autoTick === true) {
       this.ticker = setInterval(() => {
         this.tick(this.now());
@@ -117,6 +131,11 @@ export class WorkbenchController {
     return this.gateway.available;
   }
 
+  /** 只有网关真的接到终端通道时才暴露入口，避免空壳按钮 */
+  get terminalAvailable(): boolean {
+    return this.gateway.terminalAvailable === true;
+  }
+
   subscribe(listener: (state: WorkbenchState) => void): () => void {
     this.listeners.add(listener);
     return () => {
@@ -128,6 +147,7 @@ export class WorkbenchController {
     if (this.ticker !== null) clearInterval(this.ticker);
     if (this.toastTimer !== null) clearTimeout(this.toastTimer);
     this.unsubscribe();
+    this.unsubscribeTerminal();
     this.listeners.clear();
   }
 
@@ -639,6 +659,48 @@ export class WorkbenchController {
     return { ok: true, value: null };
   }
 
+  /**
+   * P1 终端：sessionId 取当前活动任务（本仓会话与任务同 ID）。
+   * 无任务时不伪造 terminalId，直接返回可读失败。
+   */
+  async runTerminal(command: string): Promise<GatewayResult<{ terminalId: string }>> {
+    const task = activeTask(this.state);
+    if (task === null) {
+      return {
+        ok: false,
+        error: {
+          code: 'ASTER-IPC-INVALID-ARGS',
+          message: '请先打开任务再运行命令。',
+          recoverAction: 'retry',
+        },
+      };
+    }
+    const result = await this.gateway.runTerminal(task.taskId, command);
+    if (!result.ok) return result;
+    // 真实 terminalId 落到界面状态：输出事件按 sessionId 追加，取消按钮用它
+    const initial: TerminalState = {
+      taskId: task.taskId,
+      command,
+      // 工作目录由主进程按会话解析，渲染层拿不到也不伪造
+      cwd: '',
+      running: true,
+      cancelledAt: null,
+      terminalId: result.value.terminalId,
+      lines: [{ seq: 1, stream: 'system', text: `$ ${command}`, at: this.now() }],
+    };
+    this.terminalStates.set(task.taskId, initial);
+    this.commit({ type: 'agent.terminal', taskId: task.taskId, terminal: initial });
+    return result;
+  }
+
+  cancelTerminal(terminalId: string): Promise<GatewayResult<{ cancelled: boolean }>> {
+    return this.gateway.cancelTerminal(terminalId);
+  }
+
+  subscribeTerminal(listener: (event: TerminalEvent) => void): () => void {
+    return this.gateway.subscribeTerminal(listener);
+  }
+
   setModel(modelId: string): void {
     this.commit({ type: 'composer.patch', patch: { modelId, openMenu: null } });
     this.persistModel(modelId);
@@ -762,6 +824,46 @@ export class WorkbenchController {
     if (action === 'refresh-projects') {
       await this.refreshProjects();
     }
+  }
+
+  /**
+   * 终端推送 → 任务状态。只更新本次界面发起过的 terminalId 对应的任务，
+   * 未知终端（例如重连后宿主遗留的进程）不猜测归属。
+   */
+  private applyTerminalEvent(event: TerminalEvent): void {
+    const previous = this.terminalStates.get(event.sessionId);
+    if (previous === undefined) return;
+    if (previous.terminalId !== undefined && previous.terminalId !== event.terminalId) return;
+    const at = this.now();
+    const line: TerminalLine =
+      event.type === 'terminal.lines'
+        ? {
+            seq: event.seq,
+            // 截断标记由主进程置位；用 system 流表达，避免被当成普通 stdout
+            stream: event.truncated ? 'system' : event.stream,
+            text: event.text,
+            at,
+            ...(event.truncated ? { truncated: true } : {}),
+          }
+        : {
+            seq: event.seq,
+            stream: 'system',
+            text: exitSummary(event),
+            at,
+            ...(event.truncated ? { truncated: true } : {}),
+          };
+    const next: TerminalState = {
+      ...previous,
+      lines: [...previous.lines, line].slice(-TERMINAL_LINE_LIMIT),
+      ...(event.type === 'terminal.exit'
+        ? {
+            running: false,
+            cancelledAt: event.cancelled ? at : previous.cancelledAt,
+          }
+        : {}),
+    };
+    this.terminalStates.set(event.sessionId, next);
+    this.commit({ type: 'agent.terminal', taskId: event.sessionId, terminal: next });
   }
 
   private applyEvent(event: AgentUiEvent): void {
@@ -943,6 +1045,17 @@ export class WorkbenchController {
   showError(error: UiError): void {
     this.commit({ type: 'error', error });
   }
+}
+
+/** 终端退出摘要：只陈述主进程给出的真实事实（退出码/信号/取消/超时/截断） */
+function exitSummary(event: TerminalExitEvent): string {
+  const parts: string[] = [];
+  if (event.cancelled) parts.push('已取消');
+  else if (event.timedOut) parts.push('已超时');
+  if (event.code !== null) parts.push(`退出码 ${String(event.code)}`);
+  else if (event.signal !== null) parts.push(`信号 ${event.signal}`);
+  if (event.truncated) parts.push('输出已截断');
+  return `进程结束：${parts.length === 0 ? '无退出信息' : parts.join(' · ')}`;
 }
 
 function readSavedModel(): string | null {

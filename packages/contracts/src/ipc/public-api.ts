@@ -24,6 +24,12 @@ import type { AppHealth, AppVersion } from './app.js';
 import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js';
 import type { marketInstall, marketInvoke, marketList } from './market.js';
 import type { skillsLoad } from './skills.js';
+import type {
+  TerminalEvent,
+  terminalCancel,
+  terminalRun,
+  terminalUnsubscribe,
+} from './terminal.js';
 import type { sessionCreate, sessionLoad, sessionRename, sessionUpdate } from './product.js';
 import type { StepOutcome, TaskView } from './task-view.js';
 import type {
@@ -181,6 +187,13 @@ export interface PreloadApi {
     save(input: RequestInput<typeof modelSave>): Promise<IpcResult<ModelSaveResult>>;
     /** 自定义模型删除；响应内给出回落端点 */
     remove(input: RequestInput<typeof modelRemove>): Promise<IpcResult<ModelRemoveResult>>;
+  };
+  /** P1 终端：执行/取消受工作区信任约束；输出走推送通道 */
+  readonly terminal: {
+    run(input: RequestInput<typeof terminalRun>): Promise<IpcResult<{ terminalId: string }>>;
+    cancel(input: RequestInput<typeof terminalCancel>): Promise<IpcResult<{ cancelled: boolean }>>;
+    subscribe(listener: (event: TerminalEvent) => void): () => void;
+    unsubscribe(input: RequestInput<typeof terminalUnsubscribe>): Promise<IpcResult<{ ok: true }>>;
   };
   readonly update: {
     check(input?: RequestInput<typeof updateCheck>): Promise<IpcResult<UpdateStatus>>;

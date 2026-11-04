@@ -30,4 +30,11 @@ export interface PageHandlers {
   readonly onRebindProject?: (() => void) | undefined;
   readonly onTrustWorkspace?: (() => void) | undefined;
   readonly onPage: (page: PageId) => void;
+  /** P1 终端：两个入口都在才渲染面板，避免出现没有真实执行的按钮 */
+  readonly onRunTerminal?:
+    | ((command: string) => Promise<GatewayResult<{ terminalId: string }>>)
+    | undefined;
+  readonly onCancelTerminal?:
+    | ((terminalId: string) => Promise<GatewayResult<{ cancelled: boolean }>>)
+    | undefined;
 }

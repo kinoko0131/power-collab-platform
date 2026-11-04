@@ -456,6 +456,25 @@ export class FakeGateway implements AppGateway {
     return ok(null);
   }
 
+  /** 假网关：返回可断言的固定 terminalId，测试可自行 emit 终端事件 */
+  async runTerminal(
+    _sessionId: string,
+    command: string,
+  ): Promise<GatewayResult<{ terminalId: string }>> {
+    this.terminalCommands.push(command);
+    return ok({ terminalId: 'term-test' });
+  }
+
+  async cancelTerminal(): Promise<GatewayResult<{ cancelled: boolean }>> {
+    return ok({ cancelled: true });
+  }
+
+  subscribeTerminal(): () => void {
+    return () => undefined;
+  }
+
+  readonly terminalCommands: string[] = [];
+
   get preauthWindow(): number {
     return PREAUTH_WINDOW_MS;
   }
