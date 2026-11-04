@@ -145,7 +145,7 @@ export class AuthService {
       const orgId =
         this.dependency.org.orgId ?? tokens.corpId ?? this.dependency.credentials.appKey;
       const orgName = this.dependency.org.orgName ?? tokens.corpId ?? '钉钉组织';
-      const orgSnapshot = await this.options.orgSync.fullSync({
+      const remote = await this.options.orgSync.fullSync({
         adapter: this.dependency.adapter,
         corpAccessToken,
         orgId,
@@ -154,7 +154,10 @@ export class AuthService {
         maxDepth: this.dependency.org.maxDepth,
         now: this.options.clock.now(),
       });
-      const deptPath = this.resolveDeptPath(orgSnapshot, user, orgName);
+      const dept = this.resolveDept(remote, user, orgName);
+      const deptPath = dept.path;
+      // 登录结果只带本人与所属部门路径；全量部门树/成员名单不进入会话快照
+      const orgSnapshot = this.scopeFrom(orgId, orgName, dept.deptId, deptPath, remote);
 
       // 取消可能发生在换取凭证/同步组织等前置 await 期间：建会话前先判定
       if (isAborted(options.signal)) throw new DomainError('AUTH-2005');
@@ -313,23 +316,58 @@ export class AuthService {
 
   /** 会话内最小快照：网关没有全量同步端点时的兜底，许可为空 */
   private minimalSnapshot(identity: GatewayIdentity): OrgSnapshot {
+    return this.minimalFrom(identity.orgId, identity.orgName, identity.deptId, identity.deptPath);
+  }
+
+  /**
+   * 桌面端只保留「本人 + 所属部门路径 + 许可」：
+   * 全量同步仅用于取回本组织的许可清单，部门树与成员名单不落盘也不进入登录结果。
+   */
+  private scopedSnapshot(identity: GatewayIdentity, source: OrgSnapshot | null): OrgSnapshot {
+    return this.scopeFrom(
+      identity.orgId,
+      identity.orgName,
+      identity.deptId,
+      identity.deptPath,
+      source,
+    );
+  }
+
+  /** 统一裁剪：只留一个部门路径与许可，其余字段沿用来源 */
+  private scopeFrom(
+    orgId: string,
+    orgName: string,
+    deptId: number,
+    deptPath: string,
+    source: OrgSnapshot | null,
+  ): OrgSnapshot {
+    const base = this.minimalFrom(orgId, orgName, deptId, deptPath);
+    if (source === null) return base;
     return {
-      orgId: identity.orgId,
-      orgName: identity.orgName,
+      ...base,
+      orgVersion: source.orgVersion,
+      syncedAt: source.syncedAt,
+      stale: source.stale,
+      licenses: source.licenses,
+    };
+  }
+
+  private minimalFrom(
+    orgId: string,
+    orgName: string,
+    deptId: number,
+    deptPath: string,
+  ): OrgSnapshot {
+    return {
+      orgId,
+      orgName,
       orgVersion: 'gateway',
       syncedAt: this.options.clock.now(),
       stale: false,
       cursor: null,
       licenses: [],
       departments: [
-        {
-          deptId: identity.deptId,
-          name: identity.deptPath,
-          parentId: 0,
-          path: identity.deptPath,
-          order: 0,
-          status: 'active',
-        },
+        { deptId, name: deptPath, parentId: 0, path: deptPath, order: 0, status: 'active' },
       ],
       members: [],
     };
@@ -348,15 +386,16 @@ export class AuthService {
     if (gateway === undefined) return this.minimalSnapshot(identity);
     if (preferCache) {
       const cached = await this.options.orgSync.snapshot();
-      if (cached !== null) return cached;
+      if (cached !== null) return this.scopedSnapshot(identity, cached);
     }
     try {
       const remote = await gateway.fullSync(identity.tokens.accessToken);
       if (remote === null) return this.minimalSnapshot(identity);
-      return await this.options.orgSync.applyRemote(remote);
+      // 全量响应只用来取许可；部门树/成员在这里被裁掉，绝不落盘
+      return await this.options.orgSync.applyRemote(this.scopedSnapshot(identity, remote));
     } catch (error) {
       const cached = await this.options.orgSync.snapshot();
-      if (cached !== null) return cached;
+      if (cached !== null) return this.scopedSnapshot(identity, cached);
       throw error;
     }
   }
@@ -465,7 +504,7 @@ export class AuthService {
       const orgId =
         this.dependency.org.orgId ?? tokens.corpId ?? this.dependency.credentials.appKey;
       const orgName = this.dependency.org.orgName ?? tokens.corpId ?? '钉钉组织';
-      const orgSnapshot =
+      const source =
         (await this.options.orgSync.snapshot()) ??
         (await this.options.orgSync.fullSync({
           adapter: this.dependency.adapter,
@@ -476,9 +515,16 @@ export class AuthService {
           maxDepth: this.dependency.org.maxDepth,
           now: this.options.clock.now(),
         }));
-      const deptPath = this.resolveDeptPath(orgSnapshot, user, orgName);
+      // 适配器恢复路径同样裁剪：只留本人所属部门，全量名单不出内存也不落盘
+      const dept = this.resolveDept(source, user, orgName);
+      const orgSnapshot = this.scopeFrom(orgId, orgName, dept.deptId, dept.path, source);
 
-      const session = await this.options.sessions.establish({ user, orgId, deptPath, tokens });
+      const session = await this.options.sessions.establish({
+        user,
+        orgId,
+        deptPath: dept.path,
+        tokens,
+      });
       this.options.sessions.recordSuccess();
       this.options.logger.log({
         level: 'info',
@@ -501,12 +547,17 @@ export class AuthService {
     }
   }
 
-  private resolveDeptPath(snapshot: OrgSnapshot, user: DirectoryUser, fallback: string): string {
+  /** 本人所属部门：优先取快照中命中的第一个部门，未命中时退回首个部门号与兜底路径 */
+  private resolveDept(
+    snapshot: OrgSnapshot,
+    user: DirectoryUser,
+    fallback: string,
+  ): { deptId: number; path: string } {
     for (const deptId of user.deptIds) {
       const department = snapshot.departments.find((item) => item.deptId === deptId);
-      if (department !== undefined) return department.path;
+      if (department !== undefined) return { deptId, path: department.path };
     }
-    return fallback;
+    return { deptId: user.deptIds[0] ?? 0, path: fallback };
   }
 
   async refresh(): Promise<TokenSet> {

@@ -12,6 +12,7 @@ export * from './ipc/app.js';
 export * from './ipc/agent.js';
 export * from './ipc/agent-ping-schema.js';
 export * from './ipc/auth.js';
+export * from './ipc/account.js';
 export * from './ipc/host.js';
 export * from './ipc/product.js';
 export * from './ipc/task-view.js';

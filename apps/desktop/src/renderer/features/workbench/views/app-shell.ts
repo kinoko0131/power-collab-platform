@@ -10,13 +10,15 @@ import { readMarketBridge } from '../market/market-bridge.js';
 import { createMarketView } from '../market/market-view.js';
 import { activeTask } from '../machine.js';
 import type { WorkbenchState } from '../types.js';
+import type { AccountView as AccountData } from '@aster/contracts';
+import { createAccountView } from './account-view.js';
 import { createDiffView } from './diff-view.js';
 import type { PageHandlers } from './handlers.js';
 import { createPalette } from './palette.js';
 import { createPanelPage, createWorkbenchPage, type PanelView } from './pages.js';
 import { el } from './primitives.js';
 import { createSidebar } from './sidebar.js';
-import type { SettingsForm, SettingsView, UiPreferences } from './settings-view.js';
+import type { ProbeResult, SettingsForm, SettingsView, UiPreferences } from './settings-view.js';
 import { createSettingsView } from './settings-view.js';
 import { createTerminalView } from './terminal-view.js';
 
@@ -31,6 +33,18 @@ export interface AppShellOptions {
     readonly onPreferences: (preferences: UiPreferences) => void;
   };
   readonly initialSettingsError: string | null;
+  /** 真实连通性探测；不提供时按钮会如实显示不可用 */
+  readonly probe?: (endpointId: string) => Promise<ProbeResult>;
+  /** 仅开发构建保留 apiKey 输入 */
+  readonly devBuild?: boolean;
+  /** 「申请接入」提示；不提供时使用内置说明 */
+  readonly onRequestAccess?: () => void;
+  /** 账户页只读数据与退出入口 */
+  readonly account: {
+    readonly load: () => Promise<import('../types.js').GatewayResult<AccountData>>;
+    readonly logout: () => Promise<import('../types.js').GatewayResult<{ ok: true }>>;
+    readonly onLoggedOut: () => void;
+  };
   /** 设置页「检查更新」入口；不提供时不渲染该卡片 */
   readonly onCheckUpdate?: () => void;
 }
@@ -133,10 +147,31 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onRevert: handlers.onRevertDiff,
   });
   const terminal = createTerminalView({ onCancel: handlers.onCancelTerminal });
+  // 插件市场走真实通道；先建控制器，设置页的能力状态要读它的真实快照
+  const marketController = new MarketController(readMarketBridge());
   const settingsView = createSettingsView(
     {
       onSave: options.settings.save,
       onPreferences: options.settings.onPreferences,
+      onProbe:
+        options.probe ?? (async () => ({ ok: false, message: t('settings.probe.unavailable') })),
+      capabilities: () => {
+        const market = marketController.getState();
+        if (!market.channelAvailable) {
+          return { available: false, pluginsInstalled: 0, skillsInstalled: 0 };
+        }
+        return {
+          available: true,
+          pluginsInstalled: market.items.filter((item) => item.kind === 'plugin' && item.installed)
+            .length,
+          skillsInstalled: market.items.filter((item) => item.kind === 'skill' && item.installed)
+            .length,
+        };
+      },
+      onOpenMarket: () => handlers.onPage('plugins'),
+      onRequestAccess:
+        options.onRequestAccess ?? (() => controller.notify(t('settings.requestAccess'))),
+      ...(options.devBuild === true ? { devBuild: true } : {}),
       ...(options.onCheckUpdate === undefined ? {} : { onCheckUpdate: options.onCheckUpdate }),
     },
     options.settings.form,
@@ -148,8 +183,11 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onRefresh: () => void controller.refreshProjects(),
     onSelectSession: (taskId: string) => void controller.selectSession(taskId),
   };
-  // 插件市场走真实通道；其余占位面板保持原状
-  const marketController = new MarketController(readMarketBridge());
+  const accountView = createAccountView({
+    load: options.account.load,
+    onLogout: options.account.logout,
+    onLoggedOut: options.account.onLoggedOut,
+  });
   const marketView = createMarketView({
     onRefresh: () => void marketController.load(),
     onSelect: (packageId) => marketController.select(packageId),
@@ -158,7 +196,10 @@ export function createAppShell(options: AppShellOptions): AppShell {
       void marketController.invoke(packageId, commandId, filePath);
     },
   });
-  marketController.subscribe((marketState) => marketView.update(marketState));
+  marketController.subscribe((marketState) => {
+    marketView.update(marketState);
+    settingsView.refreshCapabilities();
+  });
   marketView.update(marketController.getState());
   let marketLoaded = false;
 
@@ -177,6 +218,7 @@ export function createAppShell(options: AppShellOptions): AppShell {
     diff.element,
     terminal.element,
     settingsView.element,
+    accountView.element,
     marketView.element,
     automationPanel.element,
     templatePanel.element,
@@ -270,13 +312,14 @@ export function createAppShell(options: AppShellOptions): AppShell {
       diff.element.hidden = state.page !== 'diff';
       terminal.element.hidden = state.page !== 'terminal';
       settingsView.element.hidden = state.page !== 'settings';
+      accountView.element.hidden = state.page !== 'account';
       marketView.element.hidden = state.page !== 'plugins';
       for (const [page, panel] of Object.entries(panels)) {
         panel.element.hidden = state.page !== page;
       }
 
-      // 首次进入市场页才拉取；之后由刷新按钮与安装/调用回包驱动
-      if (state.page === 'plugins' && !marketLoaded) {
+      // 首次进入市场页或设置页才拉取（设置页要展示真实安装数）；之后由刷新按钮与回包驱动
+      if ((state.page === 'plugins' || state.page === 'settings') && !marketLoaded) {
         marketLoaded = true;
         void marketController.load();
       }
@@ -287,6 +330,9 @@ export function createAppShell(options: AppShellOptions): AppShell {
       if (state.page === 'terminal') terminal.update(task, state.now);
       if (state.page === 'settings') {
         settingsView.update({ toast: state.toast, error: state.error?.message ?? null });
+      }
+      if (state.page === 'account') {
+        accountView.update({ toast: state.toast, error: state.error?.message ?? null });
       }
       const panelKey = `${state.page}|${String(state.sessions.length)}|${String(state.tasks.length)}`;
       if (state.page in panels && panelKey !== lastPanelKey) {

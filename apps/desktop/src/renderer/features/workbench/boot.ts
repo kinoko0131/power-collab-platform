@@ -23,10 +23,14 @@ import { loadSettings, saveSettings } from './settings-client.js';
 import { applyPreferences, createAppShell, loadPreferences } from './views/app-shell.js';
 import {
   DEFAULT_SETTINGS_FORM,
+  type ProbeResult,
   type SettingsForm,
   type UiPreferences,
 } from './views/settings-view.js';
 import type { WorkbenchState } from './types.js';
+
+/** 构建期注入；声明在此避免渲染层依赖全局 d.ts 的包含顺序 */
+declare const __ASTER_DEV_BUILD__: boolean;
 
 export async function boot(root: HTMLElement): Promise<void> {
   const preferences: UiPreferences = loadPreferences();
@@ -123,6 +127,39 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
       },
     },
     initialSettingsError,
+    probe: probeEndpoint,
+    devBuild: typeof __ASTER_DEV_BUILD__ !== 'undefined' && __ASTER_DEV_BUILD__,
+    onRequestAccess: () => controller.notify(t('settings.requestAccess.detail')),
+    account: {
+      // 账户页只读；退出后回到登录门
+      load: async () => {
+        const result = await window.aster.v1.account.get();
+        return result.ok
+          ? result
+          : {
+              ok: false,
+              error: {
+                code: result.error.code,
+                message: result.error.message,
+                recoverAction: 'retry',
+              },
+            };
+      },
+      logout: async () => {
+        const result = await window.aster.v1.auth.logout();
+        return result.ok
+          ? result
+          : {
+              ok: false,
+              error: {
+                code: result.error.code,
+                message: result.error.message,
+                recoverAction: 'retry',
+              },
+            };
+      },
+      onLoggedOut: () => window.location.reload(),
+    },
     ...(updates.available
       ? {
           onCheckUpdate: () => {
@@ -147,6 +184,24 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
     document.documentElement.dataset['demo'] = '1';
     (window as unknown as { __k2?: unknown }).__k2 = { controller, shell };
   }
+}
+
+/**
+ * 模型连通性探测：向所选端点发起一次最小真实请求。
+ * 不做本地假判断；失败时把宿主错误码与原因原样交给界面。
+ */
+async function probeEndpoint(endpointId: string): Promise<ProbeResult> {
+  const preload = typeof window === 'undefined' ? null : window.aster?.v1;
+  if (preload === null || preload === undefined) {
+    return { ok: false, message: t('settings.probe.unavailable') };
+  }
+  const result = await preload.model.chat({
+    modelId: endpointId,
+    messages: [{ role: 'user', content: [{ type: 'text', text: 'ping' }] }],
+  });
+  return result.ok
+    ? { ok: true, message: t('settings.probe.ok') }
+    : { ok: false, message: `${result.error.code} · ${result.error.message}` };
 }
 
 /** W-RUN：有任务正在执行；更新浮层在此期间不弹，只在侧栏留静默标记 */

@@ -106,20 +106,23 @@ async function toOrgSummary(db: Queryable): Promise<OrgSummary | null> {
   };
 }
 
-export async function loadRequestSession(
+/**
+ * 按用户构建后台会话视图：Cookie 会话与桌面端 Bearer 会话共用同一套身份/许可读取，
+ * 避免两处拼装出不同的 user/org/licenses。
+ */
+export async function loadMemberSession(
   db: Queryable,
+  userId: string,
   sid: string,
-  now: string,
+  loginAt: string,
 ): Promise<RequestSession | null> {
-  const row = await findSession(db, sid, now);
-  if (!row) return null;
-  const member = await getMemberRow(db, row.userId);
+  const member = await getMemberRow(db, userId);
   const org = await toOrgSummary(db);
   if (!member || !org) return null;
   if (member.status !== 'active') return null;
 
-  const roles = await rolesOf(db, row.userId);
-  const licenses = (await licensesOf(db, row.userId, roles)).map(toLicenseItem);
+  const roles = await rolesOf(db, userId);
+  const licenses = (await licensesOf(db, userId, roles)).map(toLicenseItem);
   const user: CurrentUser = {
     userId: member.userId,
     personId: member.personId,
@@ -127,10 +130,20 @@ export async function loadRequestSession(
     title: member.title,
     primaryDeptId: member.primaryDeptId,
     primaryDeptName: member.primaryDeptName,
-    deptIds: await memberDeptIds(db, row.userId),
+    deptIds: await memberDeptIds(db, userId),
     roles,
   };
-  return { sid: row.sid, user, org, licenses, loginAt: row.createdAt };
+  return { sid, user, org, licenses, loginAt };
+}
+
+export async function loadRequestSession(
+  db: Queryable,
+  sid: string,
+  now: string,
+): Promise<RequestSession | null> {
+  const row = await findSession(db, sid, now);
+  if (!row) return null;
+  return loadMemberSession(db, row.userId, row.sid, row.createdAt);
 }
 
 export interface IssuedSession {

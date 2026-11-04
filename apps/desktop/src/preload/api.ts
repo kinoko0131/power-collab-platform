@@ -12,6 +12,7 @@
 import {
   AGENT_EVENTS_CHANNEL,
   AgentPushEventSchema,
+  accountGet,
   agentApplyDiff,
   agentApprove,
   agentCancel,
@@ -359,6 +360,12 @@ export function createPreloadApi(
           buildRequest(agentRevertDiff, input, traceId),
           traceId,
         );
+      },
+    }),
+    account: Object.freeze({
+      async get() {
+        const traceId = createTraceId();
+        return invokeChecked(invoke, accountGet.name, accountGet, { traceId }, traceId);
       },
     }),
     auth: Object.freeze({

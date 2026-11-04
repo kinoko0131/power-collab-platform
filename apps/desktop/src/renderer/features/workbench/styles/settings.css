@@ -185,74 +185,66 @@
   color: var(--pc-del);
 }
 
-.pc-switchrow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--pc-border-soft);
-  cursor: pointer;
+/* 已授权端点：纵向单选列表，不提供新增/编辑 */
+.pc-endpointlist {
+  gap: 8px;
+  padding: 8px 0;
 }
 
-.pc-switchrow:last-child {
-  border-bottom: 0;
+/* 账户页：只读信息 + 许可清单 */
+.pc-account {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--pc-bg);
 }
 
-.pc-switchrow > div {
+.pc-account .pc-page__title {
+  max-width: 760px;
+  margin: 24px auto 0;
+  padding: 0 28px;
+}
+
+.pc-account > .pc-settings__status {
+  max-width: 760px;
+  margin: 8px auto 0;
+  padding: 0 28px;
+}
+
+.pc-account > .pc-btn {
+  margin: 8px 28px 32px;
+}
+
+.pc-account__body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  gap: 10px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 4px 28px 24px;
 }
 
-.pc-switchrow strong {
-  font-size: 12.5px;
-  font-weight: 500;
+.pc-account__row,
+.pc-account__license {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
 }
 
-.pc-switchrow span {
-  font-size: 11.5px;
+.pc-account__label {
+  min-width: 88px;
   color: var(--pc-text-3);
 }
 
-/* 极简开关：34×18，矩形轨道 + 圆点，只用主色 */
-.pc-switch {
-  appearance: none;
-  position: relative;
-  width: 34px;
-  height: 18px;
-  flex: none;
-  border-radius: 9px;
-  background: var(--pc-border);
-  cursor: pointer;
-  transition: background var(--pc-duration) ease;
+.pc-account__licenses h3 {
+  margin: 18px 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
-.pc-switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-  transition: transform var(--pc-duration) ease;
-}
-
-.pc-switch:checked {
-  background: var(--pc-brand);
-}
-
-.pc-switch:checked::after {
-  transform: translateX(16px);
-}
-
-.pc-switch:focus-visible {
-  outline: 2px solid var(--pc-brand);
-  outline-offset: 2px;
+.pc-account__reason {
+  color: var(--pc-del);
 }
 
 @media (max-width: 760px) {

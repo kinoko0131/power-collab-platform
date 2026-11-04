@@ -18,7 +18,8 @@ export type PageId =
   | 'artifacts'
   | 'diff'
   | 'terminal'
-  | 'settings';
+  | 'settings'
+  | 'account';
 
 /** 六个界面状态：只做投影，禁止写入 tasks.status（spec/37 §3.1） */
 export type WorkState = 'W-DRAFT' | 'W-PLAN' | 'W-RUN' | 'W-GATE' | 'W-HOLD' | 'W-SETTLED';

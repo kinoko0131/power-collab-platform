@@ -1,5 +1,5 @@
 /**
- * 左侧栏：品牌态极简结构 —— 返回、新建任务、五项导航、工具区、项目区。
+ * 左侧栏：品牌态极简结构 —— 返回、新建任务、导航区、工具区、项目区。
  * 项目行单击选中、箭头展开会话；四个项目操作图标均有真实行为。
  * 作者：Sam（@sam）
  */
@@ -39,6 +39,8 @@ const TOOL_NAV: readonly { page: PageId; label: string; icon: IconName }[] = [
   { page: 'diff', label: t('nav.diff'), icon: 'diff' },
   { page: 'terminal', label: t('nav.terminal'), icon: 'terminal' },
   { page: 'settings', label: t('nav.settings'), icon: 'settings' },
+  // 账户固定在设置之后
+  { page: 'account', label: t('nav.account'), icon: 'user' },
 ];
 
 export function createSidebar(handlers: SidebarHandlers): SidebarView {

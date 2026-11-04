@@ -205,6 +205,7 @@ describe('preload API 防伪造 traceId', () => {
 });
 
 const NAMESPACES = [
+  'account',
   'agent',
   'app',
   'auth',
@@ -222,7 +223,7 @@ const NAMESPACES = [
 ] as const;
 
 describe('preload API 暴露面', () => {
-  it('只暴露 12 个白名单命名空间，方法与对象全部冻结', () => {
+  it('只暴露 13 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),
@@ -241,6 +242,7 @@ describe('preload API 暴露面', () => {
       'subscribeEvents',
       'unsubscribeEvents',
     ]);
+    expect(Object.keys(api.account)).toEqual(['get']);
     expect(Object.keys(api.auth).sort()).toEqual(['login', 'logout', 'me', 'startupState']);
     expect(Object.keys(api.project)).toEqual(['list']);
     expect(Object.keys(api.session).sort()).toEqual(['create', 'list', 'load', 'rename']);

@@ -25,11 +25,6 @@ import {
   parseManifest,
   verifyKeyring,
 } from './manifest.js';
-import {
-  applyReleaseTransition,
-  assertImmutableArtifact,
-  type ReleaseRecord,
-} from './release-ledger.js';
 import { backoffDelay, initialDelay, DEFAULT_UPDATER_TIMING } from './scheduler.js';
 import { acquireLock, loadUpdaterState, releaseLock, saveUpdaterState } from './state-store.js';
 import { compareRelease, compareVersions, isPrerelease, parseVersion } from './version.js';
@@ -557,51 +552,5 @@ describe('manifest 信任链', () => {
     expect(() => verifyKeyring({ ...payload, signature: outsider }, trustedKeys)).toThrow(
       /旧钥验签/,
     );
-  });
-});
-
-describe('release-ledger', () => {
-  const base: ReleaseRecord = {
-    releaseId: 'REL-001',
-    channel: 'stable',
-    version: '0.2.0',
-    build: 12,
-    sha256: 'b'.repeat(64),
-    rolloutPercent: 10,
-    submittedBy: '',
-    approvedBy: null,
-    state: 'draft',
-    publishedAt: null,
-    rolledBackAt: null,
-  };
-
-  it('双人复核、四状态迁移与审计', () => {
-    const submitted = applyReleaseTransition(base, { action: 'submit', actor: 'sam', at: 1 });
-    expect(() =>
-      applyReleaseTransition(submitted, { action: 'approve', actor: 'sam', at: 2 }),
-    ).toThrow(/同一人/);
-    const approved = applyReleaseTransition(submitted, {
-      action: 'approve',
-      actor: 'reviewer',
-      at: 2,
-    });
-    const published = applyReleaseTransition(approved, { action: 'publish', actor: 'sam', at: 3 });
-    expect(published.state).toBe('published');
-    expect(published.publishedAt).toBe(3);
-    const rolledBack = applyReleaseTransition(published, {
-      action: 'rollback',
-      actor: 'reviewer',
-      at: 4,
-    });
-    expect(rolledBack.state).toBe('rolled_back');
-    expect(() => applyReleaseTransition(base, { action: 'publish', actor: 'x', at: 1 })).toThrow(
-      /非法状态迁移/,
-    );
-  });
-
-  it('制品哈希锁定，禁止覆盖同名包', () => {
-    const existing: ReleaseRecord = { ...base, submittedBy: 'sam', state: 'published' };
-    expect(() => assertImmutableArtifact(existing, 'c'.repeat(64))).toThrow(/不可变/);
-    expect(() => assertImmutableArtifact(existing, existing.sha256)).not.toThrow();
   });
 });

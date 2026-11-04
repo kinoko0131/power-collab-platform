@@ -113,6 +113,10 @@ export interface PreloadApi {
     applyDiff(input: RequestInput<typeof agentApplyDiff>): Promise<IpcResult<{ ok: true }>>;
     revertDiff(input: RequestInput<typeof agentRevertDiff>): Promise<IpcResult<{ ok: true }>>;
   };
+  readonly account: {
+    /** 只读账户视图：身份/组织/部门/角色/许可，无写操作 */
+    get(): Promise<IpcResult<import('./account.js').AccountView>>;
+  };
   readonly auth: {
     /** 阻塞式登录；`login.cancel()` 中断进行中的设备码轮询 */
     login: {

@@ -20,6 +20,7 @@ import { createSettingsBridge } from './host/settings-bridge.js';
 import { AgentSupervisor } from './lifecycle/agent-supervisor.js';
 import { createUtilityAgentProcess } from './lifecycle/agent-process.js';
 import { createLogger } from './lifecycle/logger.js';
+import { createAccountHost } from './ipc/account-host.js';
 import { assembleAuth } from './ipc/auth-host.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
@@ -363,6 +364,13 @@ async function start(): Promise<void> {
       // 宿主适配器并入 K3 身份端口与 K8 更新端口：缺省对应通道保持 UNIMPLEMENTED
       host: {
         ...host,
+        // 账户页只读：复用身份会话 token 调后台 /me，桌面端不提供写通道
+        account: {
+          get: createAccountHost({
+            adminBaseUrl,
+            currentSession: () => authRuntime?.sessions.currentSession() ?? null,
+          }),
+        },
         ...(authRuntime === undefined ? {} : { auth: authRuntime.host }),
         ...(updater === null
           ? {}

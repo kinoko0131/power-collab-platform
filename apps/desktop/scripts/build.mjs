@@ -36,6 +36,10 @@ const rendererBuildOptions = {
   platform: 'browser',
   format: 'iife',
   target: 'es2022',
+  // 仅显式开发构建注入 apiKey 输入；默认生产构建为 false
+  define: {
+    __ASTER_DEV_BUILD__: JSON.stringify(process.env.ASTER_BUILD_PROFILE === 'development'),
+  },
 };
 
 const entries = [
