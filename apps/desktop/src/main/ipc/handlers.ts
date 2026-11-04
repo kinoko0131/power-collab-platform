@@ -41,6 +41,7 @@ import {
   modelSave,
   marketDetail,
   marketEvents,
+  marketDownload,
   marketInstall,
   marketInvoke,
   marketList,
@@ -176,6 +177,7 @@ export interface HostServiceAdapters {
     readonly uninstall?: HostCall<z.infer<typeof marketUninstall.request>>;
     readonly update?: HostCall<z.infer<typeof marketUpdate.request>>;
     readonly setEnabled?: HostCall<z.infer<typeof marketSetEnabled.request>>;
+    readonly download?: HostCall<z.infer<typeof marketDownload.request>>;
     /** skill 数据资产读取；由 main 内 selector 调用，renderer 只消费结果 */
     readonly loadSkill?: HostCall<z.infer<typeof skillsLoad.request>>;
   };
@@ -483,6 +485,7 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [marketUninstall.name, bind(marketUninstall, host, (h) => h.market?.uninstall)],
     [marketUpdate.name, bind(marketUpdate, host, (h) => h.market?.update)],
     [marketSetEnabled.name, bind(marketSetEnabled, host, (h) => h.market?.setEnabled)],
+    [marketDownload.name, bind(marketDownload, host, (h) => h.market?.download)],
     [marketEvents.name, handleMarketEvents],
     [skillsLoad.name, bind(skillsLoad, host, (h) => h.market?.loadSkill)],
   ]);

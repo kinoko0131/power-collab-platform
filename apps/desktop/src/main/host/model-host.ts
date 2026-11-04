@@ -22,7 +22,12 @@ import {
   type modelChat,
 } from '@aster/contracts';
 import { createTokenBudget, estimateMessageTokens, estimateTokens } from '@aster/agent-runtime';
-import { createHttpTransport, type ErrorClass, type Transport } from '@aster/model-provider';
+import {
+  createHttpTransport,
+  type ErrorClass,
+  type ToolCall,
+  type Transport,
+} from '@aster/model-provider';
 import type { z } from 'zod';
 import type { AgentEventInput } from '../agent/event-hub.js';
 import { streamChat } from '../services/model-gateway/gateway.js';
@@ -587,6 +592,9 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         model: endpoint.model,
         messages: outboundMessages,
         maxOutputTokens: endpoint.maxOutputTokens,
+        ...(request.tools !== undefined && request.tools.length > 0
+          ? { tools: request.tools as unknown[] }
+          : {}),
         metadata: {
           traceId: request.traceId,
           // 网关要求非空 sessionId；无会话时用 traceId 作为诊断标识
@@ -631,6 +639,8 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
       let text = '';
       let finishReason: ModelChatResult['finishReason'] = 'stop';
       let usage = { promptTokens: 0, completionTokens: 0 };
+      // 模型产生的工具调用按流式顺序累积；循环层据此执行并回灌（spec/57 §3）
+      const toolCalls: ToolCall[] = [];
       // 运行时侧重试：网关每次只尝试一次，attempt/退避/终止条件由这里统一决策（spec/14 §7.6）
       let attempt = 1;
       let receivedDeltas = 0;
@@ -729,6 +739,18 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
                   completionTokens:
                     typeof event['outputTokens'] === 'number' ? event['outputTokens'] : 0,
                 };
+              } else if (event.type === 'gateway.tool_call_done') {
+                const call = event['call'];
+                if (
+                  typeof call === 'object' &&
+                  call !== null &&
+                  typeof (call as { id?: unknown }).id === 'string' &&
+                  typeof (call as { name?: unknown }).name === 'string' &&
+                  typeof (call as { arguments?: unknown }).arguments === 'object' &&
+                  (call as { arguments?: unknown }).arguments !== null
+                ) {
+                  toolCalls.push(call as ToolCall);
+                }
               } else if (event.type === 'gateway.done') {
                 const reason = event['finishReason'];
                 if (
@@ -863,7 +885,13 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
         });
       }
 
-      return { text, finishReason, usage, modelId: endpoint.id };
+      return {
+        text,
+        finishReason,
+        usage,
+        modelId: endpoint.id,
+        ...(toolCalls.length === 0 ? {} : { toolCalls }),
+      };
     },
 
     async cancel(sessionId: string, turnId: string): Promise<ModelCancelResult> {

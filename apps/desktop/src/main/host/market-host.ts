@@ -10,6 +10,7 @@
 import {
   createAppError,
   marketDetail,
+  marketDownload,
   marketInstall,
   marketInvoke,
   marketList,
@@ -27,6 +28,11 @@ import {
   type InvokeResult,
   type LoadedSkill,
 } from '@aster/extension-host';
+import { randomUUID } from 'node:crypto';
+import { mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { downloadArtifact, unpackBundle } from './market-download.js';
 import type { z } from 'zod';
 
 export interface MarketHostOptions {
@@ -39,6 +45,8 @@ export interface MarketHostOptions {
   readonly timeoutMs?: number;
   /** 安装/更新/卸载/启停成功后回调，由主进程转成 market.events 推送 */
   readonly emitChange?: (event: MarketChangeDraft) => void;
+  /** 下载临时目录；缺省落到系统临时目录，安装完成后一定清理 */
+  readonly downloadRoot?: string;
 }
 
 /** 主进程内部变化草稿；eventId/at 由事件中心补齐，避免各调用点各自生成 */
@@ -56,6 +64,12 @@ interface RemoteMarketItem {
   readonly requiredLicense?: string | null;
   /** 网关条目类型；老网关可能省略，由调用端点补齐 */
   readonly kind?: 'plugin' | 'skill' | 'template';
+  /** 服务端目录下发的包体声明；下载地址只允许与该目录同域（spec/57 §6） */
+  readonly artifact?: {
+    readonly url: string;
+    readonly sha256: string;
+    readonly bytes?: number;
+  };
 }
 
 export interface MarketHost {
@@ -87,6 +101,10 @@ export interface MarketHost {
     input: z.infer<typeof marketSetEnabled.request>,
     signal: AbortSignal,
   ): Promise<z.infer<typeof marketSetEnabled.response>>;
+  download(
+    input: z.infer<typeof marketDownload.request>,
+    signal: AbortSignal,
+  ): Promise<z.infer<typeof marketDownload.response>>;
   /** skill 正文/元数据读取；main 内 selector 调用，renderer 只消费结果 */
   loadSkill(input: z.infer<typeof skillsLoad.request>, signal: AbortSignal): Promise<LoadedSkill>;
 }
@@ -151,12 +169,18 @@ function mapHostError(error: unknown, traceId: string): unknown {
   if (error instanceof ExtensionHostError) {
     return createAppError(error.code as ErrorCode, traceId);
   }
+  // 下载/解包层直接产出契约错误码（如 ASTER-MKT-INTEGRITY-MISMATCH），保留原码便于定位
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === 'string' && code.startsWith('ASTER-MKT-')) {
+    return createAppError(code as ErrorCode, traceId);
+  }
   return createAppError('ASTER-MKT-PLUGIN-ERROR', traceId);
 }
 
 export function createMarketHost(options: MarketHostOptions): MarketHost {
   const base = options.gatewayBaseUrl.replace(/\/+$/u, '');
   const timeoutMs = options.timeoutMs ?? 20_000;
+  const downloadRoot = options.downloadRoot ?? join(tmpdir(), 'aster-market-download');
 
   async function fetchItems(traceId: string, signal: AbortSignal): Promise<RemoteMarketItem[]> {
     const token = options.tokenProvider();
@@ -418,6 +442,99 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
         };
       } catch (error: unknown) {
         throw mapHostError(error, input.traceId);
+      }
+    },
+
+    /**
+     * 真实下载安装（spec/57 §6）：
+     * 1) 条目必须可见（与 install/invoke 同一许可口径）；
+     * 2) 下载地址只允许服务端目录同域；
+     * 3) 流式落盘 + sha256 校验 → 解包到临时目录；
+     * 4) 宿主验签通过后才 install/update，失败时旧版本逐字节不变；
+     * 5) 无论成败都清理临时目录。
+     */
+    async download(input, signal) {
+      if (signal.aborted) {
+        throw createAppError('ASTER-TIMEOUT', input.traceId);
+      }
+      const item = await requireEntitled(input.traceId, input.packageId, signal);
+      const artifact = item.artifact;
+      if (artifact === undefined) {
+        throw createAppError('ASTER-MKT-INSTALL-FAILED', input.traceId);
+      }
+      // 域名闸门：相对地址按目录基址解析，绝对地址必须同域同协议
+      let url: URL;
+      try {
+        url = new URL(artifact.url, `${base}/`);
+      } catch {
+        throw createAppError('ASTER-MKT-INSTALL-FAILED', input.traceId);
+      }
+      const baseUrl = new URL(`${base}/`);
+      if (
+        (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+        url.host !== baseUrl.host
+      ) {
+        throw createAppError('ASTER-MKT-INSTALL-FAILED', input.traceId);
+      }
+      if (!/^[0-9a-f]{64}$/iu.test(artifact.sha256)) {
+        throw createAppError('ASTER-MKT-INTEGRITY-MISMATCH', input.traceId);
+      }
+
+      const workDir = join(downloadRoot, `dl_${randomUUID()}`);
+      await mkdir(workDir, { recursive: true });
+      try {
+        const bundleFile = join(workDir, 'package.astpack');
+        const downloaded = await downloadArtifact({
+          url: url.toString(),
+          expectedSha256: artifact.sha256.toLowerCase(),
+          targetFile: bundleFile,
+          signal,
+          ...(typeof artifact.bytes === 'number' && artifact.bytes > 0
+            ? { maxBytes: artifact.bytes }
+            : {}),
+        });
+        const unpacked = join(workDir, 'unpacked');
+        await unpackBundle(bundleFile, unpacked);
+
+        const before = installedFor(await options.extensionHost.list(), input.packageId);
+        let auditEventId: string;
+        if (before === undefined) {
+          const installedResult = await options.extensionHost.install(unpacked);
+          if (installedResult.packageId !== input.packageId) {
+            throw createAppError('ASTER-MKT-INSTALL-FAILED', input.traceId);
+          }
+          auditEventId = installedResult.auditEventId;
+          emit({
+            type: 'installed',
+            packageId: installedResult.packageId,
+            version: installedResult.version,
+          });
+        } else {
+          // update 内部先对比版本：同版本不做任何落盘
+          const updated = await options.extensionHost.update(input.packageId, unpacked);
+          auditEventId = updated.auditEventId;
+          if (updated.updated) {
+            emit({ type: 'updated', packageId: updated.packageId, version: updated.toVersion });
+          }
+        }
+        const after = installedFor(await options.extensionHost.list(), input.packageId);
+        if (after === undefined) {
+          throw createAppError('ASTER-MKT-INSTALL-FAILED', input.traceId);
+        }
+        return {
+          packageId: after.packageId,
+          version: after.version,
+          digest: after.digest,
+          keyId: after.keyId,
+          artifactSha256: downloaded.sha256,
+          bytes: downloaded.bytes,
+          alreadyInstalled: before !== undefined && before.version === after.version,
+          auditEventId,
+        };
+      } catch (error: unknown) {
+        throw mapHostError(error, input.traceId);
+      } finally {
+        await rm(workDir, { recursive: true, force: true });
       }
     },
 

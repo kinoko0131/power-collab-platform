@@ -48,6 +48,8 @@ import {
 import type { PlanProposalPort } from './plan-proposal.js';
 import { buildTurnContext, DEFAULT_WINDOW_TOKENS } from './context-pipeline.js';
 import { createModelHost, type ModelHost, type ModelHostOptions } from './model-host.js';
+import { createToolLoop } from './tool-loop.js';
+import type { ApprovalGateway } from '../agent/approval-service.js';
 import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
 import { createSessionHost, type SessionPort } from './session-host.js';
 import type { SettingsPort } from './settings-host.js';
@@ -82,6 +84,8 @@ export interface HostAdapterOptions {
   readonly market?: MarketAdapterOptions;
   /** 市场状态变化出口；由主进程注入 MarketEventHub.publish */
   readonly onMarketChange?: (draft: MarketChangeDraft) => void;
+  /** 用户审批网关；注入后 R2 工具调用才有"批准"来源（缺失时按拒绝回灌） */
+  readonly approvals?: ApprovalGateway;
 }
 
 export interface MarketAdapterOptions {
@@ -316,12 +320,58 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
   // 市场端口只在这里落地：Agent 工具层不直接持有 ExtensionHost，许可与审计仍走 market-host
   marketPortRef = marketHost === undefined ? undefined : createMarketToolPort(marketHost);
 
+  /**
+   * 回合工具循环（spec/57 §3）。
+   * 每个回合现建任务级 ToolBus（不跨回合共享状态）；无工作区或无会话上下文时退化为纯文本。
+   */
+  const buildTurnRuntime = async (
+    sessionId: string,
+    turnId: string,
+  ): Promise<Awaited<ReturnType<typeof createTaskToolRuntime>> | null> => {
+    const workspace =
+      (await workspaceForSession(sessionId)) ?? workspaceHost.activeWorkspace();
+    if (workspace === null) return null;
+    const checkpoints = new CheckpointStore({
+      workspaceRoot: workspace.root.realRootPath,
+      checkpointRoot,
+      now,
+    });
+    return createTaskToolRuntime({
+      workspace: workspace.root,
+      checkpoints,
+      taskId: turnId,
+      sessionId,
+      now,
+      ...(marketPortRef === undefined ? {} : { market: marketPortRef }),
+    });
+  };
+
+  const modelWithTools: ModelHost = {
+    ...modelHost,
+    chat: async (input, signal) => {
+      // 纯文本回合（无 sessionId/turnId 或无可装配工具）不进入循环
+      if (input.sessionId === undefined || input.turnId === undefined) {
+        return modelHost.chat(input, signal);
+      }
+      const runtime = await buildTurnRuntime(input.sessionId, input.turnId);
+      if (runtime === null) return modelHost.chat(input, signal);
+      const loop = createToolLoop({
+        chat: (request, loopSignal) => modelHost.chat(request, loopSignal),
+        runtime,
+        ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
+        now,
+      });
+      const outcome = await loop.run(input, signal);
+      return outcome.result;
+    },
+  };
+
   const adapters = {
     project: { list: handleProjectList },
     workspace: workspaceHost.workspace,
     fs: workspaceHost.fs,
     settings: settingsHost,
-    model: modelHost,
+    model: modelWithTools,
     sessions,
     turns,
     async dispose() {

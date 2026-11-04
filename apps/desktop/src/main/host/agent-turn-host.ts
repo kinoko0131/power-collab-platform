@@ -898,7 +898,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       steps: plan.steps.map((step) => ({
         stepId: step.stepId,
         intent: step.title,
-        tools: step.gate === 'diff' ? ['fs.propose_patch', 'fs.write_file'] : ['fs.read_file'],
+        tools: step.gate === 'diff' ? ['fs.propose_patch'] : ['fs.read_file'],
         targets: step.target === '' ? [] : [step.target],
         risk: step.risk,
         acceptance: step.acceptance,
