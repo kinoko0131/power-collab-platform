@@ -258,9 +258,10 @@ describe('preload API 暴露面', () => {
     expect(Object.keys(api.settings).sort()).toEqual(['get', 'set']);
     expect(Object.keys(api.model).sort()).toEqual(['chat', 'list', 'remove', 'save']);
     expect(Object.keys(api.update).sort()).toEqual(['check', 'download', 'install', 'status']);
-    // 市场命名空间：三通道闭环 + 治理四通道 + 变化订阅；新增能力必须先在契约登记
+    // 市场命名空间：三通道闭环 + 治理四通道 + 下载 + 变化订阅；新增能力必须先在契约登记
     expect(Object.keys(api.market).sort()).toEqual([
       'detail',
+      'download',
       'events',
       'install',
       'invoke',

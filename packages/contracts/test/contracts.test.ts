@@ -35,6 +35,7 @@ import {
   isAgentEventName,
   isAppError,
   marketDetail,
+  marketDownload,
   marketEvents,
   marketInstall,
   marketInvoke,
@@ -166,6 +167,8 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello' };
     case marketSetEnabled.name:
       return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello', enabled: true };
+    case marketDownload.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello' };
     case marketEvents.name:
       return { traceId: VALID_TRACE_ID };
     case skillsLoad.name:
@@ -203,13 +206,14 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 52 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+  it('登记 53 条通道，名称、版本、超时、权限与错误码全部合法', () => {
     // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
     // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）
     // + 5（市场治理: market.detail/uninstall/update/setEnabled/events）
     // + 1（v1-userface account.get 只读账户）
-    // + 2（settings-model model.save/model.remove，与 settings.set 分离）= 52
-    expect(IPC_CHANNELS).toHaveLength(52);
+    // + 2（settings-model model.save/model.remove，与 settings.set 分离）
+    // + 1（market.download 真实下载安装）= 53
+    expect(IPC_CHANNELS).toHaveLength(53);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);

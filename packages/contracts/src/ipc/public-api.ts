@@ -25,6 +25,7 @@ import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js'
 import type {
   MarketChangeEvent,
   marketDetail,
+  marketDownload,
   marketEvents,
   marketInstall,
   marketInvoke,
@@ -194,6 +195,8 @@ export interface PreloadApi {
     setEnabled(
       input: Omit<RequestInput<typeof marketSetEnabled>, 'traceId'>,
     ): Promise<IpcResult<z.infer<typeof marketSetEnabled.response>>>;
+    /** 真实下载并安装：下载地址只能来自服务端目录，渲染层无法指定 url */
+    download(packageId: string): Promise<IpcResult<z.infer<typeof marketDownload.response>>>;
     /** 订阅安装/更新/卸载/启停变化；返回退订函数，页面不轮询 */
     events(listener: (event: MarketChangeEvent) => void): () => void;
   };

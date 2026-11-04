@@ -49,6 +49,7 @@ import {
   marketInvoke,
   marketList,
   marketSetEnabled,
+  marketDownload,
   marketUninstall,
   marketUpdate,
 } from './market.js';
@@ -112,6 +113,7 @@ export const IPC_CHANNELS = [
   marketUninstall,
   marketUpdate,
   marketSetEnabled,
+  marketDownload,
   marketEvents,
   skillsLoad,
 ] as const;

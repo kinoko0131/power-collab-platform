@@ -39,6 +39,7 @@ import {
   isAppError,
   MarketChangeEventSchema,
   marketDetail,
+  marketDownload,
   marketEvents,
   marketInstall,
   marketInvoke,
@@ -676,6 +677,16 @@ export function createPreloadApi(
           marketSetEnabled.name,
           marketSetEnabled,
           { ...input, traceId },
+          traceId,
+        );
+      },
+      async download(packageId: string) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          marketDownload.name,
+          marketDownload,
+          { traceId, packageId },
           traceId,
         );
       },

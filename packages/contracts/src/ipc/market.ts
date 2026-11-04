@@ -243,6 +243,35 @@ export const marketSetEnabled = defineIpcChannel({
 });
 
 /**
+ * 真实下载安装（spec/47 §6.4 + spec/57）：
+ * 只接受服务端目录下发的下载地址（请求体不含 url，避免渲染层诱导任意下载）；
+ * 主进程流式落盘 → sha256 校验 → 解包到临时目录 → 宿主验签后原子替换。
+ */
+export const marketDownload = defineIpcChannel({
+  name: 'aster.v1.market.download',
+  version: 1,
+  request: z.object({
+    traceId: TraceIdSchema,
+    packageId: z.string().min(1),
+  }),
+  response: z.object({
+    packageId: z.string().min(1),
+    version: z.string().min(1),
+    digest: z.string().min(1),
+    keyId: z.string().min(1),
+    /** 下载包体实算 sha256（与目录声明值比对通过后才安装） */
+    artifactSha256: z.string().min(1),
+    bytes: z.number().int().min(0),
+    alreadyInstalled: z.boolean(),
+    auditEventId: z.string().min(1),
+  }),
+  errorCodes: MARKET_ERRORS,
+  timeoutMs: 120_000,
+  permission: 'market.write',
+  idempotent: true,
+});
+
+/**
  * 市场变化推送（spec/47 §6.3：推送类通道，进度不单开通道）。
  * 请求体只用于建立订阅，响应给订阅 ID；事件体经同一通道名由主进程 send。
  */
