@@ -14,9 +14,7 @@ import type {
   AgentUiEvent,
   AppGateway,
   ApprovalScope,
-  AttachmentChip,
   PageId,
-  PermissionMode,
   StepOutcome,
   TaskView,
   UiError,
@@ -29,13 +27,10 @@ export interface ControllerOptions {
   readonly autoTick?: boolean;
   /** 模型切换持久化（本机偏好，非运行时真相） */
   readonly persistModel?: (modelId: string) => void;
-  /** 权限档持久化（本机偏好，reload 后恢复） */
-  readonly persistPermission?: (permission: PermissionMode) => void;
 }
 
 const TOAST_MS = 3_000;
 const MODEL_STORAGE_KEY = 'aster.ui.model';
-const PERMISSION_STORAGE_KEY = 'aster.ui.permission';
 
 export class WorkbenchController {
   private state: WorkbenchState;
@@ -55,13 +50,6 @@ export class WorkbenchController {
     if (savedModel !== null) {
       this.state = reduce(this.state, { type: 'composer.patch', patch: { modelId: savedModel } });
     }
-    const savedPermission = readSavedPermission();
-    if (savedPermission !== null) {
-      this.state = reduce(this.state, {
-        type: 'composer.patch',
-        patch: { permission: savedPermission },
-      });
-    }
     this.unsubscribe = gateway.subscribe((event) => this.applyEvent(event));
     if (options.autoTick === true) {
       this.ticker = setInterval(() => {
@@ -69,11 +57,9 @@ export class WorkbenchController {
       }, 1_000);
     }
     this.persistModel = options.persistModel ?? writeSavedModel;
-    this.persistPermission = options.persistPermission ?? writeSavedPermission;
   }
 
   private readonly persistModel: (modelId: string) => void;
-  private readonly persistPermission: (permission: PermissionMode) => void;
 
   getState(): WorkbenchState {
     return this.state;
@@ -386,11 +372,6 @@ export class WorkbenchController {
     this.commit({ type: 'terminal.cancelled', at: this.now() });
   }
 
-  setPermission(permission: PermissionMode): void {
-    this.commit({ type: 'composer.patch', patch: { permission, openMenu: null } });
-    this.persistPermission(permission);
-  }
-
   setModel(modelId: string): void {
     this.commit({ type: 'composer.patch', patch: { modelId, openMenu: null } });
     this.persistModel(modelId);
@@ -408,27 +389,6 @@ export class WorkbenchController {
     this.commit({ type: 'composer.patch', patch: { openMenu: null } });
   }
 
-  addAttachments(files: readonly File[]): void {
-    const chips: AttachmentChip[] = files.map((file, index) => ({
-      id: `${String(this.now())}-${String(index)}-${file.name}`,
-      name: file.name,
-      sizeBytes: file.size,
-    }));
-    this.commit({
-      type: 'composer.patch',
-      patch: { attachments: [...this.state.composer.attachments, ...chips] },
-    });
-  }
-
-  removeAttachment(id: string): void {
-    this.commit({
-      type: 'composer.patch',
-      patch: {
-        attachments: this.state.composer.attachments.filter((chip) => chip.id !== id),
-      },
-    });
-  }
-
   async pickWorkspace(): Promise<void> {
     const result = await this.gateway.pickFolder();
     if (!result.ok) {
@@ -436,7 +396,8 @@ export class WorkbenchController {
       return;
     }
     this.commit({ type: 'composer.patch', patch: { workspacePath: result.value, openMenu: null } });
-    this.commit({ type: 'toast', message: `工作区已切换：${result.value}` });
+    // 只记录了路径，尚未调用 workspace.open/create，不能给出“已切换”的成功反馈
+    this.commit({ type: 'toast', message: `已记录路径（尚未生效）：${result.value}` });
   }
 
   setPreferences(preferences: UiPreferences): void {
@@ -459,14 +420,6 @@ export class WorkbenchController {
     }
     if (action === 'open-settings') {
       this.setPage('settings');
-      return;
-    }
-    if (action === 'open-diff') {
-      this.setPage('diff');
-      return;
-    }
-    if (action === 'open-terminal') {
-      this.setPage('terminal');
       return;
     }
     if (action === 'cancel-turn') {
@@ -632,24 +585,6 @@ function readSavedModel(): string | null {
 function writeSavedModel(modelId: string): void {
   try {
     localStorage.setItem(MODEL_STORAGE_KEY, modelId);
-  } catch {
-    // 隐私模式忽略
-  }
-}
-
-function readSavedPermission(): PermissionMode | null {
-  try {
-    const saved = localStorage.getItem(PERMISSION_STORAGE_KEY);
-    if (saved === 'full' || saved === 'standard' || saved === 'readonly') return saved;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writeSavedPermission(permission: PermissionMode): void {
-  try {
-    localStorage.setItem(PERMISSION_STORAGE_KEY, permission);
   } catch {
     // 隐私模式忽略
   }

@@ -1,23 +1,20 @@
 /**
- * 输入器：参考稿的「上下文行 / 输入 / 分隔线 / 控件条」四段结构。
- * 所有控件都有真实行为；依赖宿主的动作在不可用时给出明确原因，不静默。
+ * 输入器：单张悬浮卡片，上半文本域、下半工具条，内部不留空隙。
+ * 只保留真实可用的控件（模型选择、语音提示、发送/停止）。
+ * 权限档位与附件在运行时没有真实生效路径，已移除，避免承诺做不到的事。
  * 作者：Sam（@sam）
  */
-import type { ComposerState, ModelOption, PermissionMode, WorkbenchState } from '../types.js';
+import type { ComposerState, ModelOption, WorkbenchState } from '../types.js';
 import { activeTask } from '../machine.js';
 import { t } from '../i18n.js';
-import { button, el, formatBytes, icon } from './primitives.js';
+import { button, el, icon } from './primitives.js';
 
 export interface ComposerHandlers {
   readonly onDraft: (value: string) => void;
   readonly onSend: () => void;
   readonly onStop: () => void;
-  readonly onAttach: (files: readonly File[]) => void;
-  readonly onRemoveAttachment: (id: string) => void;
-  readonly onPermission: (mode: PermissionMode) => void;
   readonly onModel: (modelId: string) => void;
   readonly onMenu: (menu: ComposerState['openMenu']) => void;
-  readonly onWorkspace: () => void;
   readonly onNotice: (message: string) => void;
 }
 
@@ -28,22 +25,6 @@ export interface ComposerView {
   focus(): void;
 }
 
-const STANDARD_PERMISSION: { id: PermissionMode; label: string; desc: string } = {
-  id: 'standard',
-  label: t('composer.permission.standard'),
-  desc: t('composer.permission.standard.desc'),
-};
-
-const PERMISSIONS: readonly { id: PermissionMode; label: string; desc: string }[] = [
-  { id: 'full', label: t('composer.permission.full'), desc: t('composer.permission.full.desc') },
-  STANDARD_PERMISSION,
-  {
-    id: 'readonly',
-    label: t('composer.permission.readonly'),
-    desc: t('composer.permission.readonly.desc'),
-  },
-];
-
 export function createComposer(handlers: ComposerHandlers): ComposerView {
   const element = el('form', {
     className: 'pc-prompt',
@@ -53,13 +34,6 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
     event.preventDefault();
     handlers.onSend();
   });
-
-  /* 附件 chip 行：位于输入区上方 */
-  const chips = el('div', {
-    className: 'pc-prompt__chips',
-    attrs: { 'aria-label': t('composer.attachments') },
-  });
-  chips.hidden = true;
 
   const input = el('textarea', {
     className: 'pc-prompt__input',
@@ -82,26 +56,9 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
     handlers.onSend();
   });
 
-  const divider = el('div', { className: 'pc-prompt__divider' });
-
   const bar = el('div', { className: 'pc-prompt__bar' });
-  const plus = el('button', {
-    className: 'pc-prompt__tool',
-    attrs: { type: 'button', 'aria-label': t('composer.attach'), title: t('composer.attach') },
-  });
-  plus.append(icon('plus', 'pc-icon'));
-  const fileInput = el('input', {
-    className: 'pc-sr-only',
-    attrs: { type: 'file', multiple: '', tabindex: '-1' },
-  });
-  fileInput.addEventListener('change', () => {
-    const files = fileInput.files === null ? [] : Array.from(fileInput.files);
-    if (files.length > 0) handlers.onAttach(files);
-    fileInput.value = '';
-  });
-  plus.addEventListener('click', () => fileInput.click());
 
-  /* 模型与权限合并为一个选择器：一个触发按钮、一张面板，两个分组一起展开 */
+  /* 模型选择：一个触发按钮、一张面板；不再合并权限档位（该档位没有真实读取方） */
   const optionsWrap = el('div', { className: 'pc-picker' });
   const optionsButton = el('button', {
     className: 'pc-picker__button',
@@ -109,7 +66,7 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
       type: 'button',
       'aria-haspopup': 'listbox',
       'aria-expanded': 'false',
-      'aria-label': t('composer.modelAndPermission'),
+      'aria-label': t('composer.model'),
     },
   });
   const optionsDot = el('span', {
@@ -117,28 +74,16 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
     attrs: { 'aria-hidden': 'true' },
   });
   const modelLabel = el('span', { className: 'pc-picker__label' });
-  const separator = el('span', { className: 'pc-picker__separator', text: '·' });
-  const permissionLabel = el('span', { className: 'pc-picker__label pc-picker__label--muted' });
-  optionsButton.append(
-    optionsDot,
-    modelLabel,
-    separator,
-    permissionLabel,
-    icon('chevron-down', 'pc-icon pc-icon--tiny'),
-  );
-  optionsButton.addEventListener('click', () => handlers.onMenu('permission'));
+  optionsButton.append(optionsDot, modelLabel, icon('chevron-down', 'pc-icon pc-icon--tiny'));
+  optionsButton.addEventListener('click', () => handlers.onMenu('model'));
 
   const optionsSheet = el('div', { className: 'pc-picker__sheet' });
   optionsSheet.hidden = true;
-  const permissionMenu = el('div', {
-    className: 'pc-popover pc-popover--permission',
-    attrs: { role: 'listbox', 'aria-label': t('composer.permission') },
-  });
   const modelMenu = el('div', {
     className: 'pc-popover pc-popover--model',
     attrs: { role: 'listbox', 'aria-label': t('composer.model') },
   });
-  optionsSheet.append(permissionMenu, modelMenu);
+  optionsSheet.append(modelMenu);
   optionsWrap.append(optionsButton, optionsSheet);
 
   const spacer = el('span', { className: 'pc-prompt__spacer' });
@@ -178,75 +123,14 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
   });
   notice.hidden = true;
 
-  bar.append(plus, optionsWrap, spacer, mic, send);
-  // 工作区已由项目选择决定，输入区不再保留第二行“选择工作区目录”提示
-  element.append(chips, input, divider, bar, notice);
-  element.append(fileInput);
+  bar.append(optionsWrap, spacer, mic, send);
+  // 文本域与工具条同在一张卡片内，没有分隔线与外部空隙
+  element.append(input, bar, notice);
 
   let lastDraft = '';
   let lastMenu: ComposerState['openMenu'] = null;
-  let lastAttachments = '';
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   let lastGated = false;
-
-  function renderChips(state: WorkbenchState): void {
-    const signature = state.composer.attachments.map((chip) => chip.id).join('|');
-    if (signature === lastAttachments) return;
-    lastAttachments = signature;
-    chips.replaceChildren();
-    if (state.composer.attachments.length === 0) {
-      chips.hidden = true;
-      return;
-    }
-    chips.hidden = false;
-    for (const chip of state.composer.attachments) {
-      const item = el('span', { className: 'pc-chip' });
-      const remove = el('button', {
-        className: 'pc-chip__remove',
-        attrs: {
-          type: 'button',
-          'aria-label': `${t('composer.attachment.remove')} ${chip.name}`,
-          title: t('composer.attachment.remove'),
-        },
-      });
-      remove.append(icon('close', 'pc-icon pc-icon--tiny'));
-      remove.addEventListener('click', () => handlers.onRemoveAttachment(chip.id));
-      item.append(
-        icon('file', 'pc-icon pc-icon--tiny'),
-        el('span', { className: 'pc-chip__name', text: chip.name }),
-        el('span', { className: 'pc-chip__size', text: formatBytes(chip.sizeBytes) }),
-        remove,
-      );
-      chips.append(item);
-    }
-  }
-
-  function renderPermission(state: WorkbenchState): void {
-    const active =
-      PERMISSIONS.find((item) => item.id === state.composer.permission) ?? STANDARD_PERMISSION;
-    permissionLabel.textContent = active.label;
-    permissionMenu.replaceChildren(
-      el('span', { className: 'pc-popover__caption', text: t('composer.permission') }),
-    );
-    for (const option of PERMISSIONS) {
-      const item = el('button', {
-        className: `pc-option${option.id === state.composer.permission ? ' pc-option--active' : ''}`,
-        attrs: {
-          type: 'button',
-          role: 'option',
-          'aria-selected': String(option.id === state.composer.permission),
-        },
-      });
-      const head = el('span', { className: 'pc-option__head' });
-      head.append(el('span', { className: 'pc-option__title', text: option.label }));
-      if (option.id === state.composer.permission) {
-        head.append(icon('check', 'pc-icon pc-icon--tiny'));
-      }
-      item.append(head, el('span', { className: 'pc-option__desc', text: option.desc }));
-      item.addEventListener('click', () => handlers.onPermission(option.id));
-      permissionMenu.append(item);
-    }
-  }
 
   function renderModels(models: readonly ModelOption[], selected: string): void {
     const current = models.find((model) => model.id === selected);
@@ -304,13 +188,11 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
       send.title = empty ? t('composer.send.blocked') : t('composer.send');
     }
 
-    renderChips(state);
-    renderPermission(state);
     renderModels(state.models, state.composer.modelId);
 
     if (state.composer.openMenu !== lastMenu) {
       lastMenu = state.composer.openMenu;
-      const open = state.composer.openMenu === 'permission' || state.composer.openMenu === 'model';
+      const open = state.composer.openMenu === 'model';
       optionsSheet.hidden = !open;
       optionsButton.setAttribute('aria-expanded', String(open));
     }
@@ -343,25 +225,7 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
   };
 }
 
-/** 工作区选择器：单击直接打开原生目录选择（不弹二级菜单） */
-export function workspaceRow(path: string | null, onPick: () => void): HTMLButtonElement {
-  const row = el('button', {
-    className: 'pc-workspace',
-    attrs: {
-      type: 'button',
-      'aria-label': t('empty.workspace.pick'),
-      title: t('empty.workspace.pick'),
-    },
-  });
-  row.append(
-    icon('folder', 'pc-icon pc-icon--tiny'),
-    el('span', { className: 'pc-workspace__label', text: path ?? t('empty.workspace') }),
-    icon('chevron-down', 'pc-icon pc-icon--tiny'),
-  );
-  row.addEventListener('click', onPick);
-  return row;
-}
-
+/** 工作区入口统一由左栏项目区承担，输入卡内不再重复一行路径选择 */
 export function quickActions(onPick: (prompt: string) => void): HTMLElement {
   const wrap = el('div', { className: 'pc-quick', attrs: { 'aria-label': t('empty.quick') } });
   const items: readonly { icon: Parameters<typeof icon>[0]; label: string; prompt: string }[] = [

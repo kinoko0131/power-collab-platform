@@ -23,7 +23,7 @@ import { toWorkState } from './machine.js';
 const PROJECTS: readonly ProjectSummary[] = [
   { projectId: 'grid-console', name: '电网调度中台', path: '/work/grid-console' },
   { projectId: 'distribution-tools', name: '配网巡检工具', path: '/work/distribution-tools' },
-  // 无会话的新项目：用于演示「我的产物」空状态（预览数据）
+  // 无会话项目：用于预览项目区的展开/收起状态
   { projectId: 'substation-config', name: '变电站配置中心', path: '/work/substation-config' },
 ];
 

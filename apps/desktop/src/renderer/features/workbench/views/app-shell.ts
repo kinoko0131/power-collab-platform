@@ -8,11 +8,9 @@ import type { WorkbenchController } from '../controller.js';
 import { MarketController } from '../market/market-controller.js';
 import { readMarketBridge } from '../market/market-bridge.js';
 import { createMarketView } from '../market/market-view.js';
-import { activeTask } from '../machine.js';
 import type { WorkbenchState } from '../types.js';
 import type { AccountView as AccountData } from '@aster/contracts';
 import { createAccountView } from './account-view.js';
-import { createDiffView } from './diff-view.js';
 import type { PageHandlers } from './handlers.js';
 import { createPalette } from './palette.js';
 import { createPanelPage, createWorkbenchPage, type PanelView } from './pages.js';
@@ -20,7 +18,6 @@ import { el } from './primitives.js';
 import { createSidebar } from './sidebar.js';
 import type { ProbeResult, SettingsForm, SettingsView, UiPreferences } from './settings-view.js';
 import { createSettingsView } from './settings-view.js';
-import { createTerminalView } from './terminal-view.js';
 
 export interface AppShellOptions {
   readonly controller: WorkbenchController;
@@ -76,10 +73,6 @@ export function createAppShell(options: AppShellOptions): AppShell {
       void controller.newTask();
       setTimeout(() => focusActiveInput(), 0);
     },
-    onBack: () => {
-      controller.setPage('workbench');
-      setTimeout(() => focusActiveInput(), 0);
-    },
     onPickProject: () => {
       void controller.pickWorkspace();
     },
@@ -111,12 +104,8 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onDraft: (value) => controller.setDraft(value),
     onSend: () => void controller.send(),
     onStop: () => void controller.stop(),
-    onAttach: (files) => controller.addAttachments(files),
-    onRemoveAttachment: (id) => controller.removeAttachment(id),
-    onPermission: (mode) => controller.setPermission(mode),
     onModel: (modelId) => controller.setModel(modelId),
     onMenu: (menu) => controller.toggleMenu(menu),
-    onWorkspace: () => void controller.pickWorkspace(),
     onQuick: (prompt) => {
       controller.setDraft(prompt);
       controller.setPage('workbench');
@@ -141,12 +130,6 @@ export function createAppShell(options: AppShellOptions): AppShell {
   };
 
   const workbench = createWorkbenchPage(handlers);
-  const diff = createDiffView({
-    onHunk: handlers.onHunk,
-    onApply: handlers.onApplyDiff,
-    onRevert: handlers.onRevertDiff,
-  });
-  const terminal = createTerminalView({ onCancel: handlers.onCancelTerminal });
   // 插件市场走真实通道；先建控制器，设置页的能力状态要读它的真实快照
   const marketController = new MarketController(readMarketBridge());
   const settingsView = createSettingsView(
@@ -205,24 +188,19 @@ export function createAppShell(options: AppShellOptions): AppShell {
 
   const automationPanel = createPanelPage('automations', panelHandlers);
   const templatePanel = createPanelPage('templates', panelHandlers);
-  const artifactPanel = createPanelPage('artifacts', panelHandlers);
-  const panels: Record<'automations' | 'templates' | 'artifacts', PanelView> = {
+  const panels: Record<'automations' | 'templates', PanelView> = {
     automations: automationPanel,
     templates: templatePanel,
-    artifacts: artifactPanel,
   };
 
   const main = el('div', { className: 'pc-app__main', attrs: { id: 'pc-main' } });
   main.append(
     workbench.element,
-    diff.element,
-    terminal.element,
     settingsView.element,
     accountView.element,
     marketView.element,
     automationPanel.element,
     templatePanel.element,
-    artifactPanel.element,
   );
 
   const toast = el('div', {
@@ -265,11 +243,6 @@ export function createAppShell(options: AppShellOptions): AppShell {
       void controller.send();
       return;
     }
-    if (meta && event.shiftKey && key === 'd') {
-      event.preventDefault();
-      controller.setPage('diff');
-      return;
-    }
     if (meta && event.key === '.') {
       event.preventDefault();
       void controller.cancelTerminal();
@@ -297,6 +270,11 @@ export function createAppShell(options: AppShellOptions): AppShell {
     settingsView.update({ toast: null, error: options.initialSettingsError });
   }
 
+  // 账户姓名只读一次并与账户页共享同一份结果，不新增通道
+  void options.account.load().then((result) => {
+    if (result.ok) sidebar.setAccount(result.value.name);
+  });
+
   let lastPanelKey = '';
   let paletteWasOpen = false;
 
@@ -309,8 +287,6 @@ export function createAppShell(options: AppShellOptions): AppShell {
 
       const showWorkbench = state.page === 'workbench' || state.page === 'chat';
       workbench.element.hidden = !showWorkbench;
-      diff.element.hidden = state.page !== 'diff';
-      terminal.element.hidden = state.page !== 'terminal';
       settingsView.element.hidden = state.page !== 'settings';
       accountView.element.hidden = state.page !== 'account';
       marketView.element.hidden = state.page !== 'plugins';
@@ -325,9 +301,6 @@ export function createAppShell(options: AppShellOptions): AppShell {
       }
 
       if (showWorkbench) workbench.update(state);
-      const task = activeTask(state);
-      if (state.page === 'diff') diff.update(task, state.now);
-      if (state.page === 'terminal') terminal.update(task, state.now);
       if (state.page === 'settings') {
         settingsView.update({ toast: state.toast, error: state.error?.message ?? null });
       }
@@ -335,10 +308,12 @@ export function createAppShell(options: AppShellOptions): AppShell {
         accountView.update({ toast: state.toast, error: state.error?.message ?? null });
       }
       const panelKey = `${state.page}|${String(state.sessions.length)}|${String(state.tasks.length)}`;
-      if (state.page in panels && panelKey !== lastPanelKey) {
+      if (
+        (state.page === 'automations' || state.page === 'templates') &&
+        panelKey !== lastPanelKey
+      ) {
         lastPanelKey = panelKey;
-        const page = state.page as 'automations' | 'templates' | 'artifacts';
-        panels[page].update(state);
+        panels[state.page].update(state);
       }
 
       palette.update(state.paletteOpen);

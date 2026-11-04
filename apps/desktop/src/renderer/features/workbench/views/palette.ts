@@ -26,8 +26,6 @@ export interface PaletteView {
 const ACTIONS: readonly PaletteAction[] = [
   { id: 'new-task', label: t('palette.newTask'), hint: '⌘N', icon: 'plus' },
   { id: 'open-settings', label: t('palette.settings'), hint: '⌘,', icon: 'settings' },
-  { id: 'open-diff', label: t('palette.diff'), hint: '', icon: 'diff' },
-  { id: 'open-terminal', label: t('palette.terminal'), hint: '', icon: 'terminal' },
   { id: 'cancel-turn', label: t('palette.cancel'), hint: '', icon: 'stop' },
   { id: 'refresh-projects', label: t('palette.refresh'), hint: '', icon: 'refresh' },
 ];

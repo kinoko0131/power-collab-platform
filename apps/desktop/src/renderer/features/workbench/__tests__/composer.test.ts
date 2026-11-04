@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 /// <reference lib="dom" />
 /**
- * 输入器交互：发送/停止、Enter/Shift+Enter、附件、权限、模型、麦克风、工作区、快捷胶囊。
+ * 输入器交互：发送/停止、Enter/Shift+Enter、模型、麦克风、工作区、快捷胶囊。
+ * 权限档位与附件没有真实生效路径，已移除，测试同时验证它们不再出现。
  * 作者：Sam（@sam）
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../machine.js';
-import { createComposer, quickActions, workspaceRow } from '../views/composer.js';
+import { createComposer, quickActions } from '../views/composer.js';
 import { NOW, makeApproval, makeState, makeTask } from './fixtures.js';
 
 const base = () => makeState(null, NOW);
@@ -20,12 +21,8 @@ function handlers() {
     onDraft: vi.fn(),
     onSend: vi.fn(),
     onStop: vi.fn(),
-    onAttach: vi.fn(),
-    onRemoveAttachment: vi.fn(),
-    onPermission: vi.fn(),
     onModel: vi.fn(),
     onMenu: vi.fn(),
-    onWorkspace: vi.fn(),
     onNotice: vi.fn(),
   };
 }
@@ -78,51 +75,17 @@ describe('Composer 基础交互', () => {
     expect(h.onStop).toHaveBeenCalledTimes(1);
   });
 
-  it('附件以 chip 展示并可单个移除', () => {
-    const h = handlers();
-    const view = createComposer(h);
-    mount(view.element);
-    const fileInput = view.element.querySelector<HTMLInputElement>('input[type=file]');
-    const file = new File(['hello'], 'adr.md', { type: 'text/markdown' });
-
-    Object.defineProperty(fileInput, 'files', { value: [file] });
-    fileInput?.dispatchEvent(new Event('change'));
-    expect(h.onAttach).toHaveBeenCalledWith([file]);
-
-    view.update({
-      ...base(),
-      composer: {
-        ...base().composer,
-        attachments: [{ id: 'a1', name: 'adr.md', sizeBytes: 5 }],
-      },
-    });
-    const remove = view.element.querySelector<HTMLButtonElement>('.pc-chip__remove');
-    expect(view.element.querySelectorAll('.pc-chip').length).toBe(1);
-    remove?.click();
-    expect(h.onRemoveAttachment).toHaveBeenCalledWith('a1');
-  });
-
-  it('权限下拉三档均带说明并可切换', () => {
+  it('不再提供附件与权限档位：输入器只有模型一个弹出层', () => {
     const h = handlers();
     const view = createComposer(h);
     mount(view.element);
     view.update(base());
 
-    const picker = view.element.querySelector<HTMLButtonElement>('.pc-picker__button');
-    picker?.click();
-    expect(h.onMenu).toHaveBeenCalledWith('permission');
-
-    view.update({ ...base(), composer: { ...base().composer, openMenu: 'permission' } });
-    const permissionMenu = view.element.querySelectorAll<HTMLElement>('.pc-popover')[0];
-    const options = Array.from(
-      permissionMenu?.querySelectorAll<HTMLButtonElement>('.pc-option') ?? [],
-    );
-    expect(options.length).toBe(3);
-    options.forEach((option) =>
-      expect(option.querySelector('.pc-option__desc')?.textContent).not.toBe(''),
-    );
-    options[2]?.click();
-    expect(h.onPermission).toHaveBeenCalledWith('readonly');
+    expect(view.element.querySelector('input[type=file]')).toBeNull();
+    expect(view.element.querySelector('.pc-chip')).toBeNull();
+    // 权限控件已删除，模型是唯一的 popover
+    expect(view.element.querySelectorAll('.pc-popover').length).toBe(1);
+    expect(view.element.querySelector('.pc-prompt__divider')).toBeNull();
   });
 
   it('模型下拉来自 state.models，切换后回调', () => {
@@ -139,7 +102,7 @@ describe('Composer 基础交互', () => {
     view.update(state);
     view.update({ ...state, composer: { ...state.composer, openMenu: 'model' } });
 
-    const modelMenu = view.element.querySelectorAll<HTMLElement>('.pc-popover')[1];
+    const modelMenu = view.element.querySelectorAll<HTMLElement>('.pc-popover')[0];
     const options = Array.from(modelMenu?.querySelectorAll<HTMLButtonElement>('.pc-option') ?? []);
     expect(options.length).toBe(2);
     options[1]?.click();
@@ -180,18 +143,6 @@ describe('Composer 基础交互', () => {
 describe('Composer 外围控件', () => {
   beforeEach(() => document.body.replaceChildren());
 
-  it('工作区选择器展示路径并触发选择', () => {
-    const onPick = vi.fn();
-    const row = workspaceRow(null, onPick);
-    mount(row);
-    expect(row.querySelector('.pc-workspace__label')?.textContent).toBe('本地');
-    row.click();
-    expect(onPick).toHaveBeenCalledTimes(1);
-
-    mount(workspaceRow('/work/grid-console', onPick));
-    expect(document.querySelector('.pc-workspace__label')?.textContent).toBe('/work/grid-console');
-  });
-
   it('快捷胶囊把提示词填入输入器而不是直接发送', () => {
     const onPick = vi.fn();
     const pills = quickActions(onPick);
@@ -203,7 +154,7 @@ describe('Composer 外围控件', () => {
     expect(onPick.mock.calls[0]?.[0]).toContain('梳理');
   });
 
-  it('初始状态提供三个模型与一个附件槽位', () => {
+  it('初始状态提供三个模型且没有附件槽位', () => {
     const state = createInitialState(NOW, true, 'demo');
     expect(state.models.length).toBeGreaterThan(0);
     expect(state.composer.attachments).toEqual([]);

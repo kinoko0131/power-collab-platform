@@ -222,7 +222,7 @@ export interface ComposerState {
   readonly attachments: readonly AttachmentChip[];
   readonly workspacePath: string | null;
   /** 当前展开的弹出层；同一时刻只允许一个 */
-  readonly openMenu: 'permission' | 'model' | 'workspace' | 'projectFilter' | null;
+  readonly openMenu: 'model' | 'workspace' | 'projectFilter' | null;
 }
 
 export interface PendingApproval {
