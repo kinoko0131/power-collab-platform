@@ -10,6 +10,8 @@ import { ADMIN_ENDPOINTS } from '@aster/contracts';
 import {
   ADMIN_PATHS,
   DECISION_PATH_TEMPLATE,
+  MEMBER_ROLES_PATH_TEMPLATE,
+  PACKAGE_DISABLE_PATH_TEMPLATE,
   UPDATE_CHANNEL_PATH_TEMPLATE,
   YANK_RELEASE_PATH_TEMPLATE,
   decisionPath,
@@ -36,6 +38,11 @@ const USED = [
   { id: 'updateReleases', method: 'GET', path: ADMIN_PATHS.updateReleases },
   { id: 'publishUpdateRelease', method: 'POST', path: ADMIN_PATHS.updateReleases },
   { id: 'yankUpdateRelease', method: 'POST', path: YANK_RELEASE_PATH_TEMPLATE },
+  { id: 'createMember', method: 'POST', path: ADMIN_PATHS.members },
+  { id: 'updateMemberRoles', method: 'POST', path: MEMBER_ROLES_PATH_TEMPLATE },
+  { id: 'createPackage', method: 'POST', path: ADMIN_PATHS.packages },
+  { id: 'disablePackage', method: 'POST', path: PACKAGE_DISABLE_PATH_TEMPLATE },
+  { id: 'addAuditNote', method: 'POST', path: ADMIN_PATHS.auditNote },
 ] as const;
 
 describe('前端端点与契约一致性', () => {
@@ -48,8 +55,8 @@ describe('前端端点与契约一致性', () => {
     }
   });
 
-  it('契约端点共 20 条，前端未使用的是数据面写入与桌面客户端清单端点', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(20);
+  it('契约端点共 25 条，前端未使用的是数据面写入与桌面客户端清单端点', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(25);
     // 逐条列出前端未使用的端点名，避免以后只改数字而漏掉新增端点
     const unused = ADMIN_ENDPOINTS.filter(
       (endpoint) => !USED.some((used) => used.id === endpoint.id),

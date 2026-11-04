@@ -84,6 +84,44 @@ describe('HttpAdminApi', () => {
     });
   });
 
+  it('E6 写路径逐一对齐 admin-server 路由（POST + JSON 体）', async () => {
+    calls.length = 0;
+    await api.createMember({ userId: 'u-new', name: '新成员', deptId: 'dept-it' });
+    expect(calls[0]?.url).toBe(`${BASE}/admin/members`);
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({ userId: 'u-new' });
+
+    calls.length = 0;
+    await api.assignMemberRoles('u 01', { roles: ['ADM-AUD'], reason: '内控需要' });
+    expect(calls[0]?.url).toBe(`${BASE}/admin/members/u%2001/roles`);
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+      roles: ['ADM-AUD'],
+      reason: '内控需要',
+    });
+
+    calls.length = 0;
+    await api.createPackage({
+      packageId: 'pc.new',
+      type: 'plugin',
+      displayNameZh: '新插件',
+      summaryZh: '摘要',
+      latestVersion: '1.0.0',
+      category: '安全',
+    });
+    expect(calls[0]?.url).toBe(`${BASE}/market/packages`);
+    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({ packageId: 'pc.new' });
+
+    calls.length = 0;
+    await api.disablePackage('pkg ocr');
+    expect(calls[0]?.url).toBe(`${BASE}/market/packages/pkg%20ocr/disable`);
+    expect(calls[0]?.init?.method).toBe('POST');
+
+    calls.length = 0;
+    await api.addAuditNote('Q4 复查批注内容');
+    expect(calls[0]?.url).toBe(`${BASE}/admin/audit/notes`);
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ note: 'Q4 复查批注内容' });
+  });
+
   it('导出改为 GET + 查询参数（不携带请求体），未认证审计事件仍走 POST', async () => {
     calls.length = 0;
     await api.logAuthEvent({ route: '/audit' });

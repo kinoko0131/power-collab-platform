@@ -48,7 +48,7 @@ describe('P0/P1 治理页面', () => {
     for (const word of FORBIDDEN) expect(text).not.toContain(word);
   });
 
-  it('成员页为只读，不出现启用/停用或角色分配写按钮', async () => {
+  it('成员页具备真实角色调整写入口（E6），不出现启用/停用按钮', async () => {
     const members = await api.listMembers({ limit: 100 });
     const departments = await api.getDepartments();
     const text = html(
@@ -59,10 +59,14 @@ describe('P0/P1 治理页面', () => {
         filters={{ q: '', deptId: '', role: '', status: '' }}
         onFilters={() => undefined}
         onReload={() => undefined}
+        onAssignRoles={async () => {
+          throw new Error('SSR 测试不触发写调用');
+        }}
       />,
     );
     expect(text).toContain('成员与角色');
-    expect(text).toContain('只读');
+    expect(text).toContain('角色调整');
+    expect(text).toContain('SCOPE_DENIED');
     expect(text).not.toContain('启用账号');
     expect(text).not.toContain('分配角色');
   });
@@ -77,7 +81,7 @@ describe('P0/P1 治理页面', () => {
     expect(cellCount).toBeGreaterThanOrEqual(98);
   });
 
-  it('插件市场只读展示版本、签名与可见范围', async () => {
+  it('插件市场展示版本、签名与可见范围，并具备真实下架写入口', async () => {
     const packages = await api.listPackages({ type: 'plugin', limit: 100 });
     const text = html(
       <PackageMarketView
@@ -87,11 +91,15 @@ describe('P0/P1 治理页面', () => {
         query={{ q: '', status: '', category: '' }}
         onQuery={() => undefined}
         onReload={() => undefined}
+        onDisable={async () => {
+          throw new Error('SSR 测试不触发写调用');
+        }}
       />,
     );
     expect(text).toContain('插件市场');
     expect(text).toContain('签名');
     expect(text).toContain('可见范围');
+    expect(text).toContain('下架');
     for (const word of FORBIDDEN) expect(text).not.toContain(word);
   });
 
@@ -105,6 +113,9 @@ describe('P0/P1 治理页面', () => {
         query={{ q: '', status: '', category: '' }}
         onQuery={() => undefined}
         onReload={() => undefined}
+        onDisable={async () => {
+          throw new Error('SSR 测试不触发写调用');
+        }}
       />,
     );
     expect(text).toContain('Skills 市场');
@@ -126,7 +137,7 @@ describe('P0/P1 治理页面', () => {
     expect(text).toContain('预览');
   });
 
-  it('审计页展示哈希链、筛选与导出入口', async () => {
+  it('审计页展示哈希链、筛选、导出与真实批注写入口', async () => {
     const page: AuditPageData = await api.listAudit({ limit: 100 });
     const text = html(
       <AuditView
@@ -139,11 +150,14 @@ describe('P0/P1 治理页面', () => {
         onReset={() => undefined}
         onReload={() => undefined}
         onExport={async () => ({ filename: 'x.csv', rowCount: 0, traceId: 'tr-x', csv: '' })}
+        onAddNote={async () => ({ ok: true, eventId: 'AUD-test' })}
       />,
     );
     expect(text).toContain('审计日志');
     expect(text).toContain('哈希链');
     expect(text).toContain('导出');
+    expect(text).toContain('记录批注');
+    expect(text).not.toContain('演练：篡改');
     for (const word of FORBIDDEN) expect(text).not.toContain(word);
   });
 });

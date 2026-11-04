@@ -32,10 +32,19 @@ function omitKey<T extends Record<string, unknown>, K extends keyof T>(
 }
 
 describe('/admin/* 接口清单', () => {
-  it('恰好 20 个接口：13 个治理/列表端点 + 6 个更新通道管理端点 + 1 个客户端清单端点', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(20);
+  it('恰好 25 个接口：13 个治理/列表端点 + 5 个 E6 写端点 + 6 个更新通道管理端点 + 1 个客户端清单端点', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(25);
     const keys = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
-    expect(new Set(keys).size).toBe(20);
+    expect(new Set(keys).size).toBe(25);
+  });
+
+  it('E6 后台三页写端点已登记（新建成员/调整角色/上架/下架/审计批注）', () => {
+    const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
+    expect(paths).toContain('POST /admin/members');
+    expect(paths).toContain('POST /admin/members/{userId}/roles');
+    expect(paths).toContain('POST /market/packages');
+    expect(paths).toContain('POST /market/packages/{packageId}/disable');
+    expect(paths).toContain('POST /admin/audit/notes');
   });
 
   it('每个接口都声明请求/响应 schema 与至少一个已登记错误码', () => {

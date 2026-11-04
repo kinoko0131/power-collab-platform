@@ -106,8 +106,8 @@ afterAll(async () => {
 });
 
 describe('契约对齐', () => {
-  it('20 条契约端点在服务端全部实现，method/path 逐字一致', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(20);
+  it('25 条契约端点在服务端全部实现，method/path 逐字一致', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(25);
     // 端点名逐条核对：新增市场审计写入端点必须真实存在，避免以后只改数字
     expect(
       ADMIN_ENDPOINTS.some(

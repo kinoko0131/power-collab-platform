@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * 页面容器交互用例（N-01 补测）。
+ * 页面容器交互用例（N-01 补测 + E6 写路径）。
  * 覆盖：许可审批（通过/拒绝/503 回滚/空态/错误态）、成员筛选、审计筛选与导出、
- * 市场与模板、工作台、登录页与外壳路由守卫。
+ * 市场与模板、工作台、登录页与外壳路由守卫；
+ * E6：成员角色调整 / 市场下架 / 审计批注三处真实写入口（与 httpApi 同形状，服务端为准）。
  * 作者：Sam（@sam）
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -331,5 +332,73 @@ describe('登录页与外壳', () => {
     spy.mockResolvedValue([]);
     fireEvent.click(screen.getByText('重试'));
     await screen.findAllByText('工作台');
+  });
+});
+
+describe('E6 页面写路径容器（真实读 + 真实写各一）', () => {
+  it('成员页：真实读列表 → 详情内调整角色并保存，写后读回含审计', async () => {
+    const api = new MockAdminApi();
+    renderWithApi(<MembersPage />, api);
+    await screen.findByText('成员与角色');
+    // 读：列表来自数据层真实查询
+    const liHui = screen.getByText('李慧');
+    expect(liHui).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '查看 李慧 的详情' }));
+    await screen.findByText('后台角色调整（真实写入服务端并留审计）');
+    const auditBox = screen.getByRole('checkbox', { name: /ADM-AUD/u });
+    if (!(auditBox as HTMLInputElement).checked) fireEvent.click(auditBox);
+    fireEvent.change(screen.getByLabelText('变更理由（≥5 字，写入审计）'), {
+      target: { value: '季度内控需要审计只读' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存角色变更' }));
+    await screen.findByText(/角色已更新/);
+
+    const members = await api.listMembers({ limit: 100, q: '李慧' });
+    expect(members.items[0]?.roles).toContain('ADM-AUD');
+    const audit = await api.listAudit({ limit: 100 });
+    expect(audit.items.some((event) => event.action === 'member.roles.update')).toBe(true);
+    expect(audit.chainValid).toBe(true);
+  });
+
+  it('市场页：真实读列表 → 详情内下架，写后状态与服务端一致并留审计', async () => {
+    const api = new MockAdminApi();
+    renderWithApi(<PackageMarketPage type="plugin" />, api);
+    await screen.findByText('插件市场');
+    const before = await api.listPackages({ type: 'plugin', limit: 100 });
+    const target = before.items.find((item) => item.status === 'published');
+    if (!target) throw new Error('mock 数据缺少已上架插件');
+
+    fireEvent.click(screen.getAllByRole('button', { name: '查看详情' })[0]!);
+    await screen.findByText('治理操作（真实写入服务端并留审计）');
+    fireEvent.click(screen.getByRole('button', { name: '下架（置为弃用）' }));
+    await screen.findByText(/已下架（状态：deprecated）/u);
+
+    const after = await api.listPackages({ type: 'plugin', limit: 100 });
+    expect(after.items.find((item) => item.packageId === target.packageId)?.status).toBe(
+      'deprecated',
+    );
+    const audit = await api.listAudit({ limit: 100 });
+    expect(audit.items.some((event) => event.action === 'market.package.disable')).toBe(true);
+  });
+
+  it('审计页：真实读链 → 记录批注写入同一哈希链', async () => {
+    const api = new MockAdminApi();
+    renderWithApi(<AuditPage />, api);
+    await screen.findByText('审计日志');
+    await screen.findByText('哈希链校验通过');
+
+    expect(screen.queryByText('演练：篡改一条（仅 Mock 开发）')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '记录批注' }));
+    await screen.findByText('记录审计批注');
+    fireEvent.change(screen.getByLabelText('批注内容'), {
+      target: { value: 'Q4 内控复查：与本单据关联工单 CHG-2231' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '写入批注' }));
+    await screen.findByText(/批注已写入审计链/);
+
+    const audit = await api.listAudit({ limit: 200 });
+    expect(audit.items.some((event) => event.action === 'audit.note')).toBe(true);
+    expect(audit.chainValid).toBe(true);
   });
 });
