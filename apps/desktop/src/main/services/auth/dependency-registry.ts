@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { isPackagedRun } from '../runtime-mode.js';
 import { DependencyError, isDependencyError } from './dependency-errors.js';
 import { loadIdentityProfile } from './fixture-profile.js';
 import { GATEWAY_BASE_URL_ENV } from './gateway-client.js';
@@ -202,10 +203,13 @@ export function resolveEnvName(explicitEnv: string | undefined, isPackaged: bool
 /** 读取 Electron 运行形态；不可判定（模块缺失/mock 替身/app 未就绪）由调用方按 fail-closed 处理 */
 async function detectPackagedState(): Promise<{ known: boolean; packaged: boolean }> {
   try {
-    const electron = (await import('electron')) as unknown as { app?: { isPackaged?: unknown } };
+    const electron = (await import('electron')) as unknown as {
+      app?: { isPackaged?: boolean };
+    };
     const value = electron.app?.isPackaged;
+    // 与组合根同一口径：直启时 app.isPackaged 也为 true，必须叠加 process.defaultApp
     return typeof value === 'boolean'
-      ? { known: true, packaged: value }
+      ? { known: true, packaged: isPackagedRun({ isPackaged: value }, process.defaultApp) }
       : { known: false, packaged: false };
   } catch {
     return { known: false, packaged: false };

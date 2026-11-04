@@ -24,6 +24,7 @@ import { createAccountHost } from './ipc/account-host.js';
 import { assembleAuth } from './ipc/auth-host.js';
 import { createIpcHandlers } from './ipc/handlers.js';
 import { registerIpcRouter } from './ipc/router.js';
+import { isPackagedRun } from './services/runtime-mode.js';
 import { createRevokeRetryHook } from './services/auth/index.js';
 import type { RevokeRetryHook } from './services/auth/index.js';
 import { applySessionSecurityPolicy, createAllowedUrlPrefixes } from './security.js';
@@ -158,10 +159,9 @@ async function start(): Promise<void> {
   const appRoot = app.getAppPath();
   // dist/main → 仓库根，仅开发态用于向上探测资源
   const repoRootFromDist = path.resolve(entryDir, '..', '..', '..', '..');
-  // 实测 Electron 在 `electron <script>` 直启时也会把 app.isPackaged 置 true（defaultApp 仍为 true），
-  // 若只看 app.isPackaged 会把开发态误判为打包态，身份装配随之 fail-closed。
-  // 打包产物 defaultApp 恒为 false，因此用两者合一判定，既保留生产 fail-closed 又不误伤 dev。
-  const packaged = app.isPackaged && process.defaultApp !== true;
+  // 运行形态唯一口径：直启（dev:desktop）时 app.isPackaged 也为 true，必须叠加 defaultApp。
+  // 身份、更新、模型档位三处共用此值，禁止各自再读 app.isPackaged。
+  const packaged = isPackagedRun(app, process.defaultApp);
   const configManifestPath = packaged
     ? path.join(appRoot, 'config', 'external-deps.manifest.json')
     : (firstExisting([
@@ -217,7 +217,7 @@ async function start(): Promise<void> {
   // K3 设置宿主接线：端点记录 + 应用偏好落盘，apiKey 只进 safeStorage（绝不写明文）
   const settingsDir = path.join(userData, 'settings');
   const secretBackend = createElectronSafeStorageBackend();
-  const modelProfile = resolveModelProfile(app.isPackaged);
+  const modelProfile = resolveModelProfile(packaged);
   // 一次性迁移：旧混合结构里的选择/keyRef 搬到 app-preferences.json，端点字段留在授权清单。
   // 失败不阻塞启动（设置损坏仍由 settings.get 暴露 ASTER-SETTINGS-STORE）
   await migrateLegacySettings({
@@ -238,6 +238,8 @@ async function start(): Promise<void> {
     secretStorageMode: safeStorage.isEncryptionAvailable() ? 'system-keychain' : 'encrypted-file',
     // 生产构建不出现 apiKey 写入路径
     allowApiKey: modelProfile === 'dev',
+    // 内置端点只在 dev/test 可见，其授权规则与存储写入开关同源
+    allowBuiltinEndpoints: modelProfile === 'dev',
   });
   const settingsBridge = createSettingsBridge(apiKeySettings);
   // 预热快照，使同步的 model.list() 启动即可用（失败不阻塞启动，由 settings.get 暴露错误）
@@ -318,7 +320,7 @@ async function start(): Promise<void> {
   // start() 只安排首次检查（30s±20%），不阻塞窗口加载与登录。
   const updaterConfigPath = resolveExternalDepsPath();
   // envName 由运行形态决定（打包态恒 production），清单按 modes[envName] 解析；违规即 fail-closed
-  const depEnvName = resolveEnvName(app.isPackaged, process.env['ASTER_ENV']);
+  const depEnvName = resolveEnvName(packaged, process.env['ASTER_ENV']);
   let updaterConfig: ReturnType<typeof loadUpdaterConfig> = null;
   try {
     updaterConfig =
