@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
+import { installAuditExportMenu } from './audit/menu.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { ALLOWED_HOSTS_ENV, parseAllowlist, resolveModelProfile } from './host/model-egress.js';
 import { createModelSettingsHost, createUserEndpointStore } from './host/model-settings-host.js';
@@ -354,6 +355,16 @@ async function start(): Promise<void> {
     allowedUrlPrefixes,
   });
   mainWindow = window;
+  // 桌面端唯一的审计导出入口：主进程菜单 + 本地哈希链校验，不新增 IPC 通道
+  installAuditExportMenu({
+    sources: [
+      { label: 'market', path: path.join(userData, 'market', 'audit', 'market.jsonl') },
+      { label: 'settings', path: path.join(settingsDir, 'settings-audit.jsonl') },
+    ],
+    appVersion: app.getVersion(),
+    getWindow: () => mainWindow,
+    warn: (message) => logger.warn('audit export', { message }),
+  });
   window.on('closed', () => {
     // 窗口销毁后不再有审批应答者，悬挂请求立即失败（fail-closed）
     approvalService.abortAll('window-closed');
