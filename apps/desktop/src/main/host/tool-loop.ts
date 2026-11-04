@@ -62,6 +62,22 @@ export interface ToolLoopTrace {
   readonly calls: ToolLoopCallTrace[];
 }
 
+export interface ToolLoopDiffProposal {
+  readonly traceId: string;
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly goal: string;
+  readonly diffId: string;
+  readonly checkpointId: string;
+  readonly path: string;
+  readonly baselineSha256: string;
+  readonly afterSha256: string;
+  readonly afterContent: string;
+  readonly unified: string;
+  readonly additions: number;
+  readonly deletions: number;
+}
+
 export interface ToolLoopOptions {
   /** 真实模型调用（宿主 model-host）；工具清单由本循环注入 */
   readonly chat: (request: ModelChatRequest, signal: AbortSignal) => Promise<ModelChatResult>;
@@ -74,6 +90,8 @@ export interface ToolLoopOptions {
   readonly approvalIdFactory?: () => string;
   /** 每轮结束回调（测试取证用；生产可接事件中心） */
   readonly onRound?: (trace: ToolLoopTrace) => void;
+  /** fs.propose_patch 成功后的真实提案回调：登记 + 推送 diff 卡片事件（不落盘） */
+  readonly onDiffProposed?: (proposal: ToolLoopDiffProposal) => void;
 }
 
 export interface ToolLoopResult {
@@ -113,6 +131,15 @@ function userGoalOf(messages: ModelChatRequest['messages']): string {
     if (text.length > 0) return text;
   }
   return '';
+}
+
+/** 回灌前剥离 afterContent（只在主进程内存里用于用户 apply，不进模型上下文） */
+function sanitizeProposeFeed(tool: string, result: ToolResult): ToolResult {
+  if (tool !== 'fs.propose_patch' || result.status !== 'ok') return result;
+  const output = result.output;
+  if (output === null || typeof output !== 'object') return result;
+  const { afterContent: _afterContent, ...rest } = output as Record<string, unknown>;
+  return { ...result, output: rest };
 }
 
 function capFeed(value: unknown): string {
@@ -250,8 +277,36 @@ export function createToolLoop(options: ToolLoopOptions) {
       approved: true,
       signal: input.signal,
     });
+
+    // 提议只在循环内登记 + 推送卡片事件；绝不在此落盘（落盘只由用户 applyDiff 触发）
+    if (
+      descriptor.name === 'fs.propose_patch' &&
+      result.status === 'ok' &&
+      input.request.sessionId !== undefined &&
+      input.request.turnId !== undefined
+    ) {
+      const output = result.output as Record<string, unknown> | null;
+      if (output !== null && typeof output === 'object') {
+        options.onDiffProposed?.({
+          traceId: input.request.traceId,
+          sessionId: input.request.sessionId,
+          turnId: input.request.turnId,
+          goal: userGoalOf(input.request.messages),
+          diffId: String(output['diffId'] ?? ''),
+          checkpointId: String(output['checkpointId'] ?? ''),
+          path: String(output['path'] ?? ''),
+          baselineSha256: String(output['baselineSha256'] ?? ''),
+          afterSha256: String(output['afterSha256'] ?? ''),
+          afterContent: String(output['afterContent'] ?? ''),
+          unified: String(output['diff'] ?? ''),
+          additions: Number(output['added'] ?? 0),
+          deletions: Number(output['removed'] ?? 0),
+        });
+      }
+    }
+
     return {
-      feed: capFeed(result),
+      feed: capFeed(sanitizeProposeFeed(descriptor.name, result)),
       trace: {
         round: input.round,
         callId: input.call.id,

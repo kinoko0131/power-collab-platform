@@ -49,6 +49,10 @@ import type { PlanProposalPort } from './plan-proposal.js';
 import { buildTurnContext, DEFAULT_WINDOW_TOKENS } from './context-pipeline.js';
 import { createModelHost, type ModelHost, type ModelHostOptions } from './model-host.js';
 import { createToolLoop } from './tool-loop.js';
+import {
+  createModelDiffRegistry,
+  publishModelDiffProposal,
+} from './model-diff-registry.js';
 import type { ApprovalGateway } from '../agent/approval-service.js';
 import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
 import { createSessionHost, type SessionPort } from './session-host.js';
@@ -207,6 +211,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     defaultProjectId: () => workspaceHost.activeProjectId(),
   });
   const checkpointRoot = options.checkpointRoot ?? join(baseDir, 'checkpoints');
+  // 模型循环提案登记：applyDiff/revertDiff 在任务记录缺失时按 diffId 回退查找
+  const modelDiffs = createModelDiffRegistry();
   /**
    * diff 落盘端口：每次 apply 构造任务级 ToolBus（生命周期 = 一次 apply 批次）。
    * 写盘统一走 fs.write_file：checkpoint 覆盖校验 + 一次性审批令牌 + 原子替换。
@@ -265,6 +271,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     // 装配根默认接线 model-gateway；测试/集成方可用 options.proposePatch 覆盖
     proposePatch: options.proposePatch ?? createModelProposePatch(modelHost, agentStore),
     ...(options.planProposal === undefined ? {} : { planProposal: options.planProposal }),
+    modelDiffs,
     writePatch,
   });
   // 延迟绑定：model-host 构造时回合端口还不存在，这里补上断流落库通路
@@ -360,6 +367,16 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
         runtime,
         ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
         now,
+        // 模型自主提议 → 登记提案 + 推送 tool.result（渲染层复用既有 diff 卡片）
+        onDiffProposed: (proposal) => {
+          publishModelDiffProposal(
+            { ...proposal, now: now() },
+            {
+              registry: modelDiffs,
+              ...(options.events === undefined ? {} : { events: options.events }),
+            },
+          );
+        },
       });
       const outcome = await loop.run(input, signal);
       return outcome.result;

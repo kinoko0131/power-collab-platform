@@ -114,6 +114,8 @@ async function executePropose(
         diff,
         ...lineSummary(file.text, after),
         applied: false,
+        // 完整应用后文本：只给用户确认后的原子写用；循环回灌前会被剥离，避免占用模型上下文
+        afterContent: after,
       },
       diffRef,
     };
