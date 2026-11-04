@@ -129,8 +129,20 @@ async function decide(ctx: RequestContext, requestId: string): Promise<HandlerRe
           grantedBy: session.user.userId,
         }
       : null;
+  // 仅批准时落用户级 allow 许可：/me 读取的是 license 而不是 grant
+  const license =
+    input.decision === 'allow'
+      ? {
+          licenseId: `lic-${requestId}`,
+          userId: row.applicantUserId,
+          resourceType: row.resourceType,
+          resourceId: row.resourceId,
+          label: row.resourceLabel,
+          reason: `审批通过：${reason}`,
+        }
+      : null;
 
-  await applyDecision(ctx.db, requestId, status, grant);
+  await applyDecision(ctx.db, requestId, status, grant, license);
 
   const auditEventId = await recordAudit(ctx.db, ctx.traceId, {
     actorId: session.user.userId,
@@ -143,7 +155,7 @@ async function decide(ctx: RequestContext, requestId: string): Promise<HandlerRe
     targetId: requestId,
     targetLabel: row.resourceLabel,
     result: input.decision,
-    detail: `${input.decision === 'allow' ? '批准' : '拒绝'}：${reason}${grant ? `；生效 grant=${grant.grantId}` : ''}`,
+    detail: `${input.decision === 'allow' ? '批准' : '拒绝'}：${reason}${license ? `；许可 ${license.licenseId} allow` : ''}`,
   });
 
   return {

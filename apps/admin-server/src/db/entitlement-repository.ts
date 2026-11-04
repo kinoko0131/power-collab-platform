@@ -125,6 +125,20 @@ export function toGrant(row: GrantRow): EntitlementGrant {
   };
 }
 
+/**
+ * 审批通过后写给桌面端 /me 的用户级许可。
+ * grant 只描述「这次申请被批准」，license 才是运行时实际读取的许可集合；
+ * 两者缺一就会出现「后台显示已批准、桌面仍拒绝」的割裂（P6 核实项）。
+ */
+export interface NewLicense {
+  readonly licenseId: string;
+  readonly userId: string;
+  readonly resourceType: string;
+  readonly resourceId: string;
+  readonly label: string;
+  readonly reason: string | null;
+}
+
 export interface NewGrant {
   readonly grantId: string;
   readonly requestId: string;
@@ -146,6 +160,7 @@ export async function applyDecision(
   requestId: string,
   status: EntitlementRequest['status'],
   grant: NewGrant | null,
+  license: NewLicense | null = null,
 ): Promise<void> {
   await withTransaction(pool, async (client) => {
     await execute(client, 'UPDATE entitlement_request SET status = $1 WHERE request_id = $2', [
@@ -171,6 +186,29 @@ export async function applyDecision(
         grant.grantedAt,
         grant.expiresAt,
         grant.grantedBy,
+      ] satisfies SqlParam[],
+    );
+    if (!license) return;
+    // 只替换同一主体的 allow 记录；用户级 deny 必须保留（deny 优先，spec/45 §4.5）
+    await execute(
+      client,
+      `DELETE FROM license
+         WHERE subject_type = 'user' AND subject_id = $1
+           AND resource_type = $2 AND resource_id = $3 AND effect = 'allow'`,
+      [license.userId, license.resourceType, license.resourceId] satisfies SqlParam[],
+    );
+    await execute(
+      client,
+      `INSERT INTO license (license_id, subject_type, subject_id, resource_type, resource_id,
+         label, effect, reason)
+       VALUES ($1, 'user', $2, $3, $4, $5, 'allow', $6)`,
+      [
+        license.licenseId,
+        license.userId,
+        license.resourceType,
+        license.resourceId,
+        license.label,
+        license.reason,
       ] satisfies SqlParam[],
     );
   });

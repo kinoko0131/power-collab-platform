@@ -225,6 +225,18 @@ const REQUESTS: readonly RequestSeed[] = [
     status: 'pending',
     requiredRole: 'ADM-ORG',
   },
+  {
+    // P6：自定义模型（BYO）申请。审批通过后会写入 license(model.custom/byo, allow)，
+    // 桌面端 /me 才能读到该项并解除「+ 添加模型」置灰（spec/53 §4）。
+    requestId: 'req-005',
+    applicantUserId: 'u-user',
+    resourceType: 'model.custom',
+    resourceId: 'byo',
+    resourceLabel: '自定义模型端点（BYO）',
+    reason: '需要接入部门自建的推理端点做图纸摘要',
+    status: 'pending',
+    requiredRole: 'ADM-DEPT',
+  },
 ];
 
 async function seedOrganization(db: Queryable): Promise<void> {
@@ -330,6 +342,17 @@ async function seedLicenses(db: Queryable): Promise<void> {
       '模板管理',
       'allow',
       '模板管理员授权',
+    ],
+    [
+      // deny 示例：同一资源同时存在 allow 时以 deny 为准（spec/45 §4.5）
+      'lic-user-ops-byo-deny',
+      'user',
+      'u-ops',
+      'model.custom',
+      'byo',
+      '自定义模型端点（BYO）',
+      'deny',
+      '生产运营岗暂不开放外部模型端点',
     ],
   ];
   for (const row of rows) {

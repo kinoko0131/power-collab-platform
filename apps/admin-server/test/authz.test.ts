@@ -279,6 +279,39 @@ describe('成功路径与数据可见性', () => {
     expect(grant?.['grantedBy']).toBe('u-dept');
   });
 
+  it('批准 model.custom 申请：license 落库，/me 与成员详情均可读', async () => {
+    const deptCookie = await cookieFor('u-dept');
+    const decided = await call('/admin/entitlements/req-005/decision', {
+      cookie: deptCookie,
+      method: 'POST',
+      body: decisionBody('u-dept', '王强', 'req-005'),
+    });
+    expect(decided.status).toBe(200);
+    expect(decided.json?.['status']).toBe('approved');
+
+    // 桌面端读取的是 /me.licenses；只写 grant 不写 license 时这里会是空的
+    const userCookie = await cookieFor('u-user');
+    const me = await call('/me', { cookie: userCookie });
+    expect(me.status).toBe(200);
+    const licenses = me.json?.['licenses'] as Array<Record<string, unknown>>;
+    const byo = licenses.find(
+      (item) => item['resourceType'] === 'model.custom' && item['resourceId'] === 'byo',
+    );
+    expect(byo?.['effect']).toBe('allow');
+
+    // 后台成员列表同样要能看到这条许可
+    const members = await call('/admin/members?q=%E5%91%A8%E6%B4%8B', { cookie: deptCookie });
+    expect(members.status).toBe(200);
+    const items = members.json?.['items'] as Array<Record<string, unknown>>;
+    const member = items.find((item) => item['userId'] === 'u-user');
+    const entitlements = member?.['entitlements'] as Array<Record<string, unknown>>;
+    expect(
+      entitlements.some(
+        (item) => item['resourceType'] === 'model.custom' && item['effect'] === 'allow',
+      ),
+    ).toBe(true);
+  });
+
   it('重复审批同一申请 → 400 INVALID_REQUEST', async () => {
     const cookie = await cookieFor('u-dept');
     const result = await call('/admin/entitlements/req-001/decision', {
