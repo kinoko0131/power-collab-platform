@@ -1,5 +1,5 @@
 /**
- * 页面装配：工作台（空状态 / 对话 + 任务面板）、只读面板。
+ * 页面装配：工作台（空状态 / 对话 + 右侧伴随面板）、只读面板。
  * 空状态与对话共用同一个主元素，避免两套输入器争抢焦点。
  * 作者：Sam（@sam）
  */
@@ -9,9 +9,7 @@ import { t } from '../i18n.js';
 import { createConversationView } from './conversation-view.js';
 import { createEmptyState } from './empty-state.js';
 import type { PageHandlers } from './handlers.js';
-import { logoMark } from './brand-mark.js';
 import { button, el, icon } from './primitives.js';
-import { createTaskPanel } from './task-panel-view.js';
 
 export interface WorkbenchPageView {
   readonly element: HTMLElement;
@@ -29,10 +27,9 @@ export function createWorkbenchPage(handlers: PageHandlers): WorkbenchPageView {
 
   const hero = createEmptyState(handlers);
   const conversation = createConversationView(handlers);
-  const taskPanel = createTaskPanel({ onRevoke: handlers.onRevokePreauth });
 
   const work = el('div', { className: 'pc-work' });
-  work.append(conversation.element, taskPanel.element);
+  work.append(conversation.element);
   element.append(hero.element, work);
 
   return {
@@ -43,12 +40,8 @@ export function createWorkbenchPage(handlers: PageHandlers): WorkbenchPageView {
       const hasTask = activeTask(state) !== null;
       hero.element.hidden = hasTask;
       work.hidden = !hasTask;
-      if (hasTask) {
-        conversation.update(state);
-        taskPanel.update(state);
-      } else {
-        hero.update(state);
-      }
+      if (hasTask) conversation.update(state);
+      else hero.update(state);
     },
     focus() {
       if (!work.hidden) conversation.focus();
@@ -93,7 +86,7 @@ const TEMPLATES: readonly { title: string; desc: string; prompt: string }[] = [
 ];
 
 export function createPanelPage(
-  page: Extract<PageId, 'plugins' | 'automations' | 'templates' | 'artifacts'>,
+  page: Extract<PageId, 'plugins' | 'automations' | 'templates'>,
   handlers: PanelHandlers,
 ): PanelView {
   const element = el('section', {
@@ -115,7 +108,7 @@ export function createPanelPage(
     onClick: handlers.onSettings,
   });
 
-  function update(state: WorkbenchState): void {
+  function update(): void {
     body.replaceChildren();
     if (page === 'templates') {
       const grid = el('div', { className: 'pc-panel__list' });
@@ -134,41 +127,6 @@ export function createPanelPage(
         grid.append(row);
       }
       body.append(grid);
-      return;
-    }
-
-    if (page === 'artifacts') {
-      // 产物按当前项目归属统计，避免把其他项目的已完成会话混入
-      const completed = state.sessions.filter(
-        (session) => session.state === 'W-SETTLED' && session.projectId === state.activeProjectId,
-      );
-      if (completed.length === 0) {
-        body.append(el('div', { className: 'pc-panel__empty' }));
-        const empty = body.querySelector('.pc-panel__empty');
-        if (empty !== null) {
-          empty.append(logoMark('pc-logo pc-logo--sm'), el('p', { text: '还没有已完成的产物。' }));
-        }
-        return;
-      }
-      const list = el('div', { className: 'pc-panel__list' });
-      for (const session of completed) {
-        const row = el('button', { className: 'pc-panel__row', attrs: { type: 'button' } });
-        row.append(
-          icon('file', 'pc-icon pc-icon--inline'),
-          el('span', { className: 'pc-panel__rowmain' }),
-        );
-        const main = row.querySelector('.pc-panel__rowmain');
-        if (main !== null) {
-          const project = state.projects.find((item) => item.projectId === session.projectId);
-          main.append(el('strong', { text: session.title }));
-          // A-02：副行只显示项目名称；查不到名称时整行不渲染
-          if (project !== undefined && project.name !== '')
-            main.append(el('span', { text: project.name }));
-        }
-        row.addEventListener('click', () => handlers.onSelectSession(session.taskId));
-        list.append(row);
-      }
-      body.append(list);
       return;
     }
 

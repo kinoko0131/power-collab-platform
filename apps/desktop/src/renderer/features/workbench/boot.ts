@@ -7,6 +7,7 @@
  * 作者：Sam（@sam）
  */
 import { AuthController } from '../auth/auth-controller.js';
+import type { AccountView } from '@aster/contracts';
 import { deriveAuthView } from '../auth/auth-model.js';
 import { mountAuthPreview } from '../auth/auth-preview.js';
 import { createAuthView } from '../auth/auth-view.js';
@@ -28,7 +29,7 @@ import {
   type SettingsForm,
   type UiPreferences,
 } from './views/settings-view.js';
-import type { WorkbenchState } from './types.js';
+import type { WorkbenchState, GatewayResult } from './types.js';
 
 /** 构建期注入；声明在此避免渲染层依赖全局 d.ts 的包含顺序 */
 declare const __ASTER_DEV_BUILD__: boolean;
@@ -114,6 +115,24 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
 
   const controller = new WorkbenchController(gateway, { autoTick: true });
   controller.setPreferences(preferences);
+  // 侧栏姓名与账户页共用同一个 account.get 结果：成功结果缓存，失败不缓存以便重试
+  let accountCache: GatewayResult<AccountView> | null = null;
+  const loadAccount = async (): Promise<GatewayResult<AccountView>> => {
+    if (accountCache !== null) return accountCache;
+    const result = await window.aster.v1.account.get();
+    const normalized: GatewayResult<AccountView> = result.ok
+      ? result
+      : {
+          ok: false,
+          error: {
+            code: result.error.code,
+            message: result.error.message,
+            recoverAction: 'retry',
+          },
+        };
+    if (normalized.ok) accountCache = normalized;
+    return normalized;
+  };
   const shell = createAppShell({
     controller,
     settings: {
@@ -132,19 +151,7 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
     onRequestAccess: () => controller.notify(t('settings.requestAccess.detail')),
     account: {
       // 账户页只读；退出后回到登录门
-      load: async () => {
-        const result = await window.aster.v1.account.get();
-        return result.ok
-          ? result
-          : {
-              ok: false,
-              error: {
-                code: result.error.code,
-                message: result.error.message,
-                recoverAction: 'retry',
-              },
-            };
-      },
+      load: loadAccount,
       logout: async () => {
         const result = await window.aster.v1.auth.logout();
         return result.ok

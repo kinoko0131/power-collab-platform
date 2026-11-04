@@ -71,8 +71,9 @@ export function createAccountView(handlers: AccountViewHandlers): AccountViewHan
   }
 
   function render(account: AccountView): void {
+    // 页标题直接显示当前登录人姓名；姓名缺失时回退到“账户”，不编造身份
+    title.textContent = account.name === '' ? t('account.title') : account.name;
     body.replaceChildren(
-      row(t('account.name'), account.name),
       row(t('account.titleField'), account.title || t('account.emptyValue')),
       row(t('account.org'), `${account.orgName}（${account.orgId}）`),
       row(t('account.dept'), account.deptPath || account.deptName),

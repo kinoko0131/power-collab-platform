@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /// <reference lib="dom" />
 /**
- * 左侧栏交互：新建任务、五项导航、项目区四个操作、项目展开与会话恢复。
+ * 左侧栏交互：新建任务、四项导航、项目区操作、底部用户态菜单、会话恢复。
+ * 「我的产物」没有真实数据源，入口必须保持隐藏；账户/设置收在用户菜单里。
  * 作者：Sam（@sam）
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,7 +47,6 @@ function handlers() {
   return {
     onPage: vi.fn(),
     onNewTask: vi.fn(),
-    onBack: vi.fn(),
     onPickProject: vi.fn(),
     onToggleFilter: vi.fn(),
     onFilter: vi.fn(),
@@ -65,7 +65,7 @@ const byLabel = (root: HTMLElement, label: string): HTMLButtonElement | null =>
 describe('Sidebar', () => {
   beforeEach(() => document.body.replaceChildren());
 
-  it('渲染五项主入口与新建任务快捷键', () => {
+  it('渲染四项主入口，我的产物与终端/变更不再占导航行', () => {
     const h = handlers();
     const view = createSidebar(h);
     document.body.append(view.element);
@@ -74,16 +74,16 @@ describe('Sidebar', () => {
     const navLabels = Array.from(view.element.querySelectorAll('.pc-navlist__item')).map((node) =>
       node.textContent?.trim(),
     );
-    expect(navLabels.slice(0, 5)).toEqual([
+    expect(navLabels).toEqual([
       t('nav.workbench'),
       t('nav.plugins'),
       t('nav.automations'),
       t('nav.templates'),
-      t('nav.artifacts'),
     ]);
 
     const newTask = view.element.querySelector<HTMLButtonElement>('.pc-newtask');
-    expect(newTask?.textContent).toContain('⌘N');
+    // 快捷键仍在 aria 中，但按钮里不再常驻 ⌘N 提示
+    expect(newTask?.textContent).not.toContain('⌘N');
     newTask?.click();
     expect(h.onNewTask).toHaveBeenCalledTimes(1);
   });
@@ -99,12 +99,61 @@ describe('Sidebar', () => {
     ).find((node) => node.textContent?.trim() === t('nav.plugins'));
     plugins?.click();
     expect(h.onPage).toHaveBeenCalledWith('plugins');
+  });
 
-    const settings = Array.from(
-      view.element.querySelectorAll<HTMLButtonElement>('.pc-navlist__item'),
-    ).find((node) => node.textContent?.trim() === t('nav.settings'));
-    settings?.click();
+  it('底部用户态显示姓名首字，菜单内可进账户与设置', () => {
+    const h = handlers();
+    const view = createSidebar(h);
+    document.body.append(view.element);
+    view.update(state());
+    view.setAccount('张三');
+
+    const trigger = view.element.querySelector<HTMLButtonElement>('.pc-usermenu__trigger');
+    expect(trigger?.querySelector('.pc-usermenu__initial')?.textContent).toBe('张');
+    expect(trigger?.querySelector('.pc-usermenu__name')?.textContent).toBe('张三');
+
+    trigger?.click();
+    const menu = view.element.querySelector<HTMLElement>('.pc-usermenu__menu');
+    expect(menu?.hidden).toBe(false);
+
+    const items = Array.from(menu?.querySelectorAll<HTMLButtonElement>('.pc-usermenu__item') ?? []);
+    items[0]?.click();
+    expect(h.onPage).toHaveBeenCalledWith('account');
+    expect(menu?.hidden).toBe(true);
+
+    trigger?.click();
+    items[1]?.click();
     expect(h.onPage).toHaveBeenCalledWith('settings');
+  });
+
+  it('用户菜单 Esc 关闭并把焦点还给触发按钮', () => {
+    const h = handlers();
+    const view = createSidebar(h);
+    document.body.append(view.element);
+    view.update(state());
+    view.setAccount('张三');
+
+    const trigger = view.element.querySelector<HTMLButtonElement>('.pc-usermenu__trigger');
+    trigger?.click();
+    const menu = view.element.querySelector<HTMLElement>('.pc-usermenu__menu');
+    expect(menu?.hidden).toBe(false);
+
+    menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(menu?.hidden).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('点击菜单外部关闭且不误触导航', () => {
+    const h = handlers();
+    const view = createSidebar(h);
+    document.body.append(view.element);
+    view.update(state());
+
+    const trigger = view.element.querySelector<HTMLButtonElement>('.pc-usermenu__trigger');
+    trigger?.click();
+    const menu = view.element.querySelector<HTMLElement>('.pc-usermenu__menu');
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(menu?.hidden).toBe(true);
   });
 
   it('项目区四个图标操作各自触发', () => {

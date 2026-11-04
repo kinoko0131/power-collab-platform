@@ -1,6 +1,9 @@
 /**
- * 左侧栏：品牌态极简结构 —— 返回、新建任务、导航区、工具区、项目区。
- * 项目行单击选中、箭头展开会话；四个项目操作图标均有真实行为。
+ * 左侧栏：新建任务、四项主导航、项目区与底部用户态。
+ * 「我的产物」没有真实数据源，入口已移除，不做空态页。
+ * 终端与变更审阅改为对话伴随视图，不再占独立导航行。
+ * 用户态把「账户 / 设置 / 命令面板」收进一个头像按钮的弹出菜单，
+ * 连接状态降级为头像角标，不再单占一行；点击外部或 Esc 关闭，Esc 后焦点回到触发按钮。
  * 作者：Sam（@sam）
  */
 import type { PageId, SessionSummary, WorkbenchState } from '../types.js';
@@ -10,7 +13,6 @@ import { el, icon, type IconName } from './primitives.js';
 export interface SidebarHandlers {
   readonly onPage: (page: PageId) => void;
   readonly onNewTask: () => void;
-  readonly onBack: () => void;
   readonly onPickProject: () => void;
   readonly onToggleFilter: () => void;
   readonly onFilter: (value: string) => void;
@@ -25,6 +27,8 @@ export interface SidebarHandlers {
 export interface SidebarView {
   readonly element: HTMLElement;
   update(state: WorkbenchState): void;
+  /** 当前登录人姓名；缺省时只显示头像，不填充“未登录用户”之类的假值 */
+  setAccount(name: string | null): void;
 }
 
 const PRIMARY_NAV: readonly { page: PageId; label: string; icon: IconName }[] = [
@@ -32,39 +36,23 @@ const PRIMARY_NAV: readonly { page: PageId; label: string; icon: IconName }[] = 
   { page: 'plugins', label: t('nav.plugins'), icon: 'plugin' },
   { page: 'automations', label: t('nav.automations'), icon: 'bolt' },
   { page: 'templates', label: t('nav.templates'), icon: 'template' },
-  { page: 'artifacts', label: t('nav.artifacts'), icon: 'box' },
-];
-
-const TOOL_NAV: readonly { page: PageId; label: string; icon: IconName }[] = [
-  { page: 'diff', label: t('nav.diff'), icon: 'diff' },
-  { page: 'terminal', label: t('nav.terminal'), icon: 'terminal' },
-  { page: 'settings', label: t('nav.settings'), icon: 'settings' },
-  // 账户固定在设置之后
-  { page: 'account', label: t('nav.account'), icon: 'user' },
 ];
 
 export function createSidebar(handlers: SidebarHandlers): SidebarView {
   const element = el('aside', { className: 'pc-sidebar', attrs: { 'aria-label': t('nav.aria') } });
 
   const top = el('div', { className: 'pc-sidebar__top' });
-  const back = el('button', {
-    className: 'pc-sidebar__back',
-    attrs: { type: 'button', 'aria-label': '返回工作台', title: '返回工作台' },
-  });
-  back.append(icon('back', 'pc-icon'));
-  back.addEventListener('click', handlers.onBack);
-
   const newTask = el('button', {
     className: 'pc-newtask',
     attrs: { type: 'button', 'aria-keyshortcuts': 'Meta+N' },
   });
+  // 快捷键仍可用，但不再在按钮里常驻第二层提示
   newTask.append(
     icon('plus', 'pc-icon pc-icon--inline'),
     el('span', { className: 'pc-newtask__label', text: t('sidebar.newTask') }),
-    el('span', { className: 'pc-newtask__key', text: t('sidebar.newTask.key') }),
   );
   newTask.addEventListener('click', handlers.onNewTask);
-  top.append(back, newTask);
+  top.append(newTask);
 
   const primaryNav = el('nav', { className: 'pc-navlist', attrs: { 'aria-label': t('nav.aria') } });
   const navButtons = new Map<PageId, HTMLButtonElement>();
@@ -72,16 +60,6 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
     const button = navRow(item.page, item.label, item.icon, handlers.onPage);
     navButtons.set(item.page, button);
     primaryNav.append(button);
-  }
-
-  const toolNav = el('nav', {
-    className: 'pc-navlist pc-navlist--tools',
-    attrs: { 'aria-label': t('nav.tools') },
-  });
-  for (const item of TOOL_NAV) {
-    const button = navRow(item.page, item.label, item.icon, handlers.onPage);
-    navButtons.set(item.page, button);
-    toolNav.append(button);
   }
 
   /* 项目区：标题 + 四个图标操作 */
@@ -118,16 +96,91 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
   const body = el('div', { className: 'pc-projects__body' });
   section.append(sectionHead, filterRow, body);
 
+  /* 底部用户态：头像（姓名首字）+ 姓名 + 连接状态点，点击展开二级菜单 */
   const footer = el('div', { className: 'pc-sidebar__foot' });
-  const statusDot = el('span', { className: 'pc-foot__dot', attrs: { 'aria-hidden': 'true' } });
-  const statusText = el('span', { className: 'pc-foot__text' });
-  const paletteButton = el('button', {
-    className: 'pc-foot__key',
-    attrs: { type: 'button', 'aria-label': '打开命令面板', title: '⌘K 命令面板' },
-    text: '⌘K',
+  const userMenu = el('div', { className: 'pc-usermenu' });
+  const trigger = el('button', {
+    className: 'pc-usermenu__trigger',
+    attrs: {
+      type: 'button',
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      title: t('sidebar.user.menu'),
+    },
   });
-  paletteButton.addEventListener('click', handlers.onPalette);
-  footer.append(statusDot, statusText, paletteButton);
+  const avatar = el('span', { className: 'pc-usermenu__avatar', attrs: { 'aria-hidden': 'true' } });
+  const avatarIcon = icon('user', 'pc-icon pc-icon--tiny');
+  const avatarText = el('span', { className: 'pc-usermenu__initial' });
+  avatarText.hidden = true;
+  const statusDot = el('span', { className: 'pc-usermenu__dot', attrs: { 'aria-hidden': 'true' } });
+  avatar.append(avatarIcon, avatarText, statusDot);
+  const nameLabel = el('span', { className: 'pc-usermenu__name' });
+  nameLabel.hidden = true;
+  trigger.append(avatar, nameLabel);
+
+  const menu = el('div', {
+    className: 'pc-usermenu__menu',
+    attrs: { role: 'menu', 'aria-label': t('sidebar.user.menu') },
+  });
+  menu.hidden = true;
+  const accountItem = menuItem('user', t('nav.account'), () => {
+    closeMenu();
+    handlers.onPage('account');
+    trigger.focus({ preventScroll: true });
+  });
+  const settingsItem = menuItem('settings', t('nav.settings'), () => {
+    closeMenu();
+    handlers.onPage('settings');
+    trigger.focus({ preventScroll: true });
+  });
+  const paletteItem = menuItem(
+    'search',
+    t('sidebar.palette'),
+    () => {
+      closeMenu();
+      handlers.onPalette();
+    },
+    '⌘K',
+  );
+  menu.append(accountItem, settingsItem, paletteItem);
+  userMenu.append(menu, trigger);
+  footer.append(userMenu);
+
+  let menuOpen = false;
+
+  function closeMenu(focusTrigger = false): void {
+    menuOpen = false;
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    userMenu.classList.remove('pc-usermenu--open');
+    if (focusTrigger) trigger.focus({ preventScroll: true });
+  }
+
+  function openMenu(): void {
+    menuOpen = true;
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    userMenu.classList.add('pc-usermenu--open');
+    accountItem.focus({ preventScroll: true });
+  }
+
+  trigger.addEventListener('click', () => {
+    if (menuOpen) closeMenu(true);
+    else openMenu();
+  });
+  userMenu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menuOpen) {
+      event.stopPropagation();
+      closeMenu(true);
+    }
+  });
+  // 点击外部关闭；不阻止事件继续冒泡，避免影响其他浮层
+  document.addEventListener('pointerdown', (event) => {
+    if (!menuOpen) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('.pc-usermenu') !== null) return;
+    closeMenu();
+  });
 
   /* 品牌行：产品名 + 版本标记，纯文字，不放 logo（侧栏不放标记，见 report §12.6） */
   const brandRow = el('div', { className: 'pc-brandrow' });
@@ -136,10 +189,30 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
     el('span', { className: 'pc-brandrow__badge', text: t('sidebar.brand.badge') }),
   );
 
-  element.append(brandRow, top, primaryNav, toolNav, section, footer);
+  element.append(brandRow, top, primaryNav, section, footer);
 
   let lastRenderKey = '';
   let lastPage: PageId | null = null;
+  let accountName: string | null = null;
+  let statusText = t('status.connection.offline');
+
+  function setAccount(name: string | null): void {
+    accountName = name;
+    const initial = name === null ? '' : (Array.from(name)[0] ?? '');
+    avatarText.textContent = initial;
+    avatarText.hidden = initial === '';
+    avatarIcon.style.display = initial === '' ? '' : 'none';
+    nameLabel.textContent = name ?? '';
+    nameLabel.hidden = name === null;
+    trigger.classList.toggle('pc-usermenu__trigger--named', name !== null);
+    applyTriggerLabel();
+  }
+
+  function applyTriggerLabel(): void {
+    const label = `${accountName ?? t('sidebar.user.menu')} · ${statusText}`;
+    trigger.setAttribute('aria-label', label);
+    trigger.title = label;
+  }
 
   function update(state: WorkbenchState): void {
     const filtered = filterProjects(state);
@@ -172,8 +245,14 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
         if (active) button.setAttribute('aria-current', 'page');
         else button.removeAttribute('aria-current');
       }
+      trigger.classList.toggle(
+        'pc-usermenu__trigger--active',
+        state.page === 'settings' || state.page === 'account',
+      );
     }
     element.classList.toggle('pc-sidebar--collapsed', state.projectsCollapsed);
+    // 没有项目时，四个图标没有对象可操作；只保留空态里的一个可点入口
+    tools.hidden = state.projects.length === 0;
     collapseTool.setAttribute(
       'aria-label',
       state.projectsCollapsed ? t('sidebar.projects.expand') : t('sidebar.projects.collapse'),
@@ -185,13 +264,15 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
     if (document.activeElement !== filterInput && filterInput.value !== state.projectFilter) {
       filterInput.value = state.projectFilter;
     }
-    statusText.textContent =
+    // 连接状态只用一个角标表达，完整语义进按钮的 aria-label / title
+    statusText =
       state.dataSource === 'demo'
         ? t('status.demo')
         : state.channelAvailable
           ? t('status.connection.ok')
           : t('status.connection.offline');
-    statusDot.className = `pc-foot__dot pc-foot__dot--${state.dataSource === 'demo' ? 'demo' : state.channelAvailable ? 'ok' : 'offline'}`;
+    statusDot.className = `pc-usermenu__dot pc-usermenu__dot--${state.dataSource === 'demo' ? 'demo' : state.channelAvailable ? 'ok' : 'offline'}`;
+    applyTriggerLabel();
   }
 
   function renderProjects(
@@ -200,11 +281,25 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
   ): void {
     body.replaceChildren();
     if (filtered.length === 0) {
-      const empty = el('p', { className: 'pc-projects__empty', text: t('sidebar.projects.empty') });
-      if (!state.channelAvailable && state.dataSource === 'host') {
-        empty.textContent = t('error.offline.body');
+      // 空态收成一行：能行动时给一个入口，不能行动时只留事实
+      if (state.projectFilter.trim() !== '') {
+        body.append(
+          el('p', { className: 'pc-projects__empty', text: t('sidebar.projects.noMatch') }),
+        );
+      } else if (!state.channelAvailable && state.dataSource === 'host') {
+        body.append(el('p', { className: 'pc-projects__empty', text: t('error.offline.body') }));
+      } else {
+        const pick = el('button', {
+          className: 'pc-projects__empty pc-projects__empty--action',
+          attrs: { type: 'button' },
+        });
+        pick.append(
+          icon('plus', 'pc-icon pc-icon--tiny'),
+          el('span', { text: t('sidebar.projects.emptyAction') }),
+        );
+        pick.addEventListener('click', handlers.onPickProject);
+        body.append(pick);
       }
-      body.append(empty);
       return;
     }
     for (const project of filtered) {
@@ -256,7 +351,27 @@ export function createSidebar(handlers: SidebarHandlers): SidebarView {
   return {
     element,
     update,
+    setAccount,
   };
+}
+
+function menuItem(
+  iconName: IconName,
+  label: string,
+  onClick: () => void,
+  key?: string,
+): HTMLButtonElement {
+  const item = el('button', {
+    className: 'pc-usermenu__item',
+    attrs: { type: 'button', role: 'menuitem' },
+  });
+  item.append(
+    icon(iconName, 'pc-icon pc-icon--inline'),
+    el('span', { className: 'pc-usermenu__label', text: label }),
+  );
+  if (key !== undefined) item.append(el('kbd', { className: 'pc-usermenu__key', text: key }));
+  item.addEventListener('click', onClick);
+  return item;
 }
 
 function filterProjects(state: WorkbenchState): readonly WorkbenchState['projects'][number][] {

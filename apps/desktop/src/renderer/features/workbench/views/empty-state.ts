@@ -29,18 +29,14 @@ export function createEmptyState(handlers: PageHandlers): EmptyStateView {
     onDraft: handlers.onDraft,
     onSend: handlers.onSend,
     onStop: handlers.onStop,
-    onAttach: handlers.onAttach,
-    onRemoveAttachment: handlers.onRemoveAttachment,
-    onPermission: handlers.onPermission,
     onModel: handlers.onModel,
     onMenu: handlers.onMenu,
-    onWorkspace: handlers.onWorkspace,
     onNotice: handlers.onNotice,
   });
 
   const quick = quickActions(handlers.onQuick);
 
-  // 工作区行已在 composer 卡片内，首屏不再重复一行
+  // 工作区入口只在左栏项目区出现，输入卡内不再重复路径选择
   stack.append(composer.element, quick);
   // 首屏唯一的品牌元素：28px 标记，位于标题上方，不与插画叠加
   element.append(logoMark('pc-logo pc-logo--sm pc-hero__brand'), title, stack);
