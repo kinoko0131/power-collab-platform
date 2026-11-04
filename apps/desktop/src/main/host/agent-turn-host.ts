@@ -5,8 +5,9 @@
  * - M2 的 worker 目前只支持 `ping`，计划生成未接通，因此本端口不伪造计划；
  *   `send` 只做真实的回合台账（持久化 user 消息 + 新 turnId），`runStep` 只推进
  *   **已存在**的计划步骤，缺计划时返回 ASTER-TASK-STATE-INVALID（真实状态错误）。
- * - `runStep` 的四个停点按 spec/12 §3.2 真实推进，并按 §6.2 发射运行时事件，
- *   再由事件中心投影到既有 11 类 M→R 事件（映射见 AgentEventHub.publishRuntime）。
+ * - `runStep` 只剩 diff 一个可执行停点（审批统一到 ToolBus 令牌）；非 gate 步骤
+ *   无 artifact/回执即失败，并按 §6.2 发射运行时事件，再由事件中心投影到既有
+ *   11 类 M→R 事件（映射见 AgentEventHub.publishRuntime）。
  * - diff 提案内容由 `proposePatch` 端口提供；装配根默认接线 model-gateway（缺 K3 密钥时
  *   返回 ASTER-SECRET-UNAVAILABLE），集成方可用 M2 的 `fs.propose_patch` 覆盖。
  * - applyDiff / revertDiff 基于 `packages/workspace-fs` 真实落盘与 checkpoint 回滚，
@@ -22,7 +23,6 @@ import {
   type DiffProposal,
   type ErrorCode,
   type StepOutcome,
-  type TaskApprovalRequest,
   type TaskView,
 } from '@aster/contracts';
 import {
@@ -32,8 +32,6 @@ import {
   removeIfExists,
 } from '@aster/agent-runtime';
 import { readTextFile, saveTextFile, type WorkspaceRoot } from '@aster/workspace-fs';
-import type { ApprovalGateway } from '../agent/approval-service.js';
-import { APPROVAL_TIMEOUT_MS } from '../agent/approval-service.js';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { assertFsOk } from './fs-errors.js';
 import type { AgentStateStore, TaskRecord } from './agent-state-store.js';
@@ -118,7 +116,6 @@ export interface ProposePatchPort {
 export interface AgentTurnHostOptions {
   readonly store: AgentStateStore;
   readonly events?: AgentEventHub;
-  readonly approvals?: ApprovalGateway;
   /** 当前工作区（diff/apply/revert 需要真实路径）；未打开时为 null */
   readonly workspace?: () => TurnWorkspace | null;
   /** checkpoint 存储目录（应用状态目录，不放进工作区） */
@@ -195,6 +192,100 @@ function applyHunks(baseline: string, hunks: DiffProposal['files'][number]['hunk
   }
   output.push(...source.slice(cursor));
   return output.join('\n');
+}
+/**
+ * 模型返回的整文件内容出口校验（唯一判定点）。
+ * 校验顺序固定：剥离外层代码围栏 → 首行白名单 → 硬阈值；任一失败都不得构造 diff。
+ * 这里只做“是否像一份完整文件”的粗判，不做语义修复，避免猜着剥前缀造成误写。
+ */
+type PatchShape =
+  | { readonly ok: true; readonly content: string }
+  | { readonly ok: false; readonly reason: string };
+
+/** 代码行首关键字白名单：只用于判断首行是否像代码，不做语言解析 */
+const CODE_LINE_KEYWORDS = new Set(
+  [
+    'const let var function class interface type enum import export from return',
+    'if else for while do switch case default break continue try catch finally throw new',
+    'delete typeof instanceof in of async await yield def lambda pass raise with as',
+    'fn impl struct trait pub use mod package func go defer public private protected',
+    'static void namespace module declare abstract readonly override SELECT INSERT UPDATE',
+    'DELETE CREATE ALTER DROP WITH FROM WHERE BEGIN END echo cd sudo npm pnpm yarn git',
+    'node python pip curl bash sh docker kubectl make cargo',
+  ]
+    .join(' ')
+    .split(' '),
+);
+const COMMENT_PREFIX = /^(?:\/\/|#|\/\*|\*|<!--|--|;)/u;
+const PUNCTUATION_START = /^[)\]}>'"`~!@#$%^&*+\-=/\\|:,.;_0-9]/u;
+const CJK_START =
+  /^[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\uac00-\ud7af]/u;
+
+/** 首行是否像代码/注释/空行；像自然语言（尤其中文）一律判非代码 */
+function looksLikeCodeLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (trimmed === '') return true;
+  if (COMMENT_PREFIX.test(trimmed)) return true;
+  if (CJK_START.test(trimmed)) return false;
+  if (PUNCTUATION_START.test(trimmed)) return true;
+
+  const firstWord = trimmed.match(/^[A-Za-z_$][\w$]*/u)?.[0];
+  if (firstWord === undefined) return false;
+  if (CODE_LINE_KEYWORDS.has(firstWord)) return true;
+  // 标识符开头：只能接代码符号（不含引号，避免把 "Here's ..." 之类英文口语当代码）
+  const rest = trimmed.slice(firstWord.length).trimStart();
+  return rest === '' || /^[.(:=<>[\]!?{]/u.test(rest);
+}
+
+/**
+ * 剥离“整段被代码围栏包裹”的外壳；只接受首行开围栏、末个非空行闭围栏。
+ * 围栏出现在其它位置（解释性前后缀、未闭合）一律失败，不尝试局部删除。
+ */
+function stripWrappingFence(text: string): PatchShape {
+  const lines = text.split('\n');
+  const firstIndex = lines.findIndex((line) => line.trim() !== '');
+  if (firstIndex === -1) return { ok: true, content: text };
+  let lastIndex = lines.length - 1;
+  while (lastIndex >= 0 && (lines[lastIndex]?.trim() ?? '') === '') lastIndex -= 1;
+  const first = lines[firstIndex]?.trim() ?? '';
+
+  if (!first.startsWith('```')) {
+    return lines.some((line) => line.trim().startsWith('```'))
+      ? { ok: false, reason: 'fence_residual' }
+      : { ok: true, content: text };
+  }
+  // 首行开围栏但末行不是闭围栏（含“围栏 + 解释”混合）→ 拒绝
+  if (firstIndex === lastIndex || (lines[lastIndex]?.trim() ?? '') !== '```') {
+    return { ok: false, reason: 'unclosed_fence' };
+  }
+  const inner = lines.slice(firstIndex + 1, lastIndex);
+  if (inner.some((line) => line.trim().startsWith('```'))) {
+    return { ok: false, reason: 'fence_residual' };
+  }
+  // 保留原文本是否以换行结尾的语义；外层有尾随空行时补回
+  const trailingNewline = lastIndex < lines.length - 1 ? '\n' : '';
+  return { ok: true, content: inner.join('\n') + trailingNewline };
+}
+
+/** 出口校验：先围栏、再首行白名单、最后硬阈值（顺序即“前一条不过就停”） */
+function validatePatchContent(text: string, baseline: string): PatchShape {
+  const stripped = stripWrappingFence(text);
+  if (!stripped.ok) return stripped;
+
+  const firstLine = stripped.content.split('\n').find((line) => line.trim() !== '') ?? '';
+  if (!looksLikeCodeLine(firstLine)) {
+    return { ok: false, reason: 'prose_prefix' };
+  }
+  if (stripped.content.includes('\u0000')) {
+    return { ok: false, reason: 'nul_byte' };
+  }
+  if (!stripped.content.endsWith('\n')) {
+    return { ok: false, reason: 'missing_trailing_newline' };
+  }
+  if (baseline !== '' && stripped.content.split('\n').length > baseline.split('\n').length * 3) {
+    return { ok: false, reason: 'line_count_3x' };
+  }
+  return stripped;
 }
 
 /** 由基线/新内容构造一份真实的可应用 diff（整文件替换 hunk） */
@@ -351,15 +442,19 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     return { kind: 'done', summary };
   }
 
-  /** 停点 failed：记录失败步骤并发射 step.failed，不伪造完成 */
+  /**
+   * 停点 failed：记录失败步骤并发射 step.failed，不伪造完成。
+   * terminal=true 用于“没有可核验产出”的确定性失败：任务与回合都落 failed，避免留在 executing。
+   */
   async function failStep(
     record: TaskRecord,
     step: PlanStep,
     traceId: string,
     error: { code: string; message: string; recoverAction: string },
     at: number,
+    terminal = false,
   ): Promise<StepOutcome> {
-    const view: TaskView = {
+    const failedView: TaskView = {
       ...record.view,
       updatedAt: at,
       plan:
@@ -376,114 +471,13 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         { id: `act_${createId()}`, kind: 'step', text: step.title, at, status: 'failed' },
       ],
     };
+    const view: TaskView = terminal
+      ? { ...failedView, runtimeStatus: 'failed', lastErrorCode: error.code }
+      : failedView;
     await persist({ ...record, view });
     emit(STEP_FAILED, record, traceId, { stepId: step.stepId, status: 'failed', error });
+    if (terminal) emit(TURN_ENDED, record, traceId, { finishReason: 'failed' });
     return { kind: 'failed', error };
-  }
-
-  /** 停点 approval：冻结步骤，注册审批等待，返回 request */
-  async function requestApproval(
-    record: TaskRecord,
-    step: PlanStep,
-    traceId: string,
-    at: number,
-  ): Promise<StepOutcome> {
-    if (options.approvals === undefined) {
-      return failStep(
-        record,
-        step,
-        traceId,
-        {
-          code: 'ASTER-INTERNAL',
-          message: '审批服务未装配',
-          recoverAction: 'contact_support',
-        },
-        at,
-      );
-    }
-    const approvalRequestId = `appr_${createId()}`;
-    const callId = `call_${createId()}`;
-    const request: TaskApprovalRequest = {
-      approvalRequestId,
-      taskId: record.view.taskId,
-      stepId: step.stepId,
-      callId,
-      tool: 'agent.step',
-      risk: step.risk,
-      summary: step.summary !== '' ? step.summary : step.title,
-      preview: step.target !== '' ? { paths: [step.target] } : {},
-      policySource: 'user',
-      allowTaskScope: step.risk !== 'R3',
-      askedAt: at,
-      expiresAt: at + APPROVAL_TIMEOUT_MS,
-    };
-    const view: TaskView = {
-      ...record.view,
-      updatedAt: at,
-      runtimeStatus: 'awaiting_tool_approval',
-      plan:
-        record.view.plan === null
-          ? null
-          : {
-              ...record.view.plan,
-              steps: record.view.plan.steps.map((candidate) =>
-                candidate.stepId === step.stepId ? { ...candidate, status: 'running' } : candidate,
-              ),
-            },
-      pendingApproval: { request, softReminder: false },
-    };
-    await persist({ ...record, view });
-
-    // 停点即发射点：ApprovalService 内部走 emitRuntime('tool.approval_required')，
-    // 事件中心投影为 approval.requested；结果不阻塞本通道响应。
-    void options.approvals
-      .ask({
-        approvalId: approvalRequestId,
-        sessionId: record.sessionId,
-        turnId: record.turnId,
-        traceId,
-        callId,
-        risk: step.risk,
-        policy: 'once',
-        scopes: step.risk === 'R3' ? ['once'] : ['once', 'task'],
-        preview: request.summary,
-      })
-      .then(async (outcome) => {
-        // 回合取消已释放 waiter：迟到的审批结果不得再写状态（取消优先级最高）
-        if (outcome.reason === 'task-cancelled') return;
-        const fresh = await options.store.readTask(record.view.taskId);
-        if (fresh === null) return;
-        const decidedAt = now();
-        const denied = outcome.decision === 'denied';
-        const next: TaskView = {
-          ...fresh.view,
-          updatedAt: decidedAt,
-          runtimeStatus: denied ? 'failed' : 'executing',
-          pendingApproval: null,
-          approvals: [
-            ...fresh.view.approvals,
-            {
-              approvalRequestId,
-              // IPC 审批入参是 approved/denied，视图记录面向用户是 allowed/denied
-              decision: denied ? 'denied' : 'allowed',
-              scope: outcome.scope,
-              reason:
-                outcome.decidedBy === 'user'
-                  ? 'user'
-                  : outcome.decidedBy === 'timeout'
-                    ? 'timeout'
-                    : 'policy',
-              at: decidedAt,
-            },
-          ],
-        };
-        await persist({ ...fresh, view: next });
-      })
-      .catch(() => {
-        // 结算/持久化失败不吞掉审批结果；审批侧已按 fail-closed 记录拒绝
-      });
-
-    return { kind: 'approval', request };
   }
 
   /** 停点 diff：真实读取基线、创建 checkpoint、生成提案并发射 diff.proposed */
@@ -572,33 +566,63 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       );
     }
 
-    let content: string;
-    try {
-      content = (
-        await options.proposePatch({
-          taskId: record.view.taskId,
-          stepId: step.stepId,
-          target: step.target,
-          baseline,
-          baselineSha256,
-        })
-      ).content;
-    } catch (error) {
+    // 模型文本的唯一校验出口：首轮出现非代码前缀时明确失败并只重试一次，
+    // 不做“猜着剥前缀”；两次都不合格则落 failed，绝不把原文当整文件写盘。
+    let content = '';
+    let shape: PatchShape | null = null;
+    let thrown: unknown = null;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      try {
+        content = (
+          await options.proposePatch({
+            taskId: record.view.taskId,
+            stepId: step.stepId,
+            target: step.target,
+            baseline,
+            baselineSha256,
+          })
+        ).content;
+        shape = validatePatchContent(content, baseline);
+      } catch (error) {
+        thrown = error;
+        shape = null;
+        break;
+      }
+      if (shape === null) break;
+      // 仅“非代码前缀”允许重试一次；围栏/硬阈值问题重试也不会改变结果
+      if (shape.ok || shape.reason !== 'prose_prefix' || attempt === 2) break;
+    }
+    if (shape === null) {
       // 保留执行体抛出的契约错误码：例如 K3 密钥未接线时为 ASTER-SECRET-UNAVAILABLE，
       // 不能把真实失败原因统一吞成 ASTER-AGENT-UNAVAILABLE。
-      const code = (error as { code?: unknown }).code;
+      const code = (thrown as { code?: unknown }).code;
       return failStep(
         record,
         step,
         traceId,
         {
           code: typeof code === 'string' ? code : 'ASTER-AGENT-UNAVAILABLE',
-          message: error instanceof Error ? error.message : '提案生成失败',
+          message: thrown instanceof Error ? thrown.message : '提案生成失败',
           recoverAction: 'retry_step',
         },
         at,
       );
     }
+    if (!shape.ok) {
+      return failStep(
+        record,
+        step,
+        traceId,
+        {
+          // 复用已登记的模型输出错误码，具体形状原因放在消息里便于诊断
+          code: 'ASTER-MODEL-TOOL-ARGS-INVALID',
+          message: `提案内容未通过出口校验（${shape.reason}）`,
+          recoverAction: 'retry_step',
+        },
+        at,
+      );
+    }
+    content = shape.content;
     if (content === baseline) {
       // spec/12 T10：空变更不得进入 reviewing_diff
       return failStep(
@@ -745,9 +769,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         return { cancelled: false };
       }
 
-      // 1) 先释放审批 waiter：避免取消后还挂到 300s，并阻止迟到结果写状态
-      options.approvals?.cancelTask?.(input.sessionId, input.turnId);
-      // 2) 真正终止在飞流并取回已收文本；失败也只影响取证，不应阻塞用户取消
+      // 1) 真正终止在飞流并取回已收文本；失败也只影响取证，不应阻塞用户取消
       let partial: {
         readonly cancelled: boolean;
         readonly text: string;
@@ -835,8 +857,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       }
       if (record === null || record.turnId !== input.turnId) return;
 
-      // 取消路径已落 cancelled + truncated；释放残留 waiter 后直接返回
-      options.approvals?.cancelTask?.(input.sessionId, input.turnId);
+      // 步骤级审批已移除，本端口不再持有审批 waiter；这里只处理断流落库
       if (record.view.runtimeStatus === 'cancelled' || record.view.runtimeStatus === 'failed') {
         return;
       }
@@ -918,12 +939,47 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       emit(STEP_STARTED, record, input.traceId, { stepId: step.stepId, title: step.title });
 
       if (step.gate === 'approval') {
-        return requestApproval(record, step, input.traceId, at);
+        // 步骤级审批已删除：审批只能在 ToolBus 执行工具时凭令牌完成。
+        // 计划里残留 approval gate 说明计划来自旧协议，必须显式失败而不是假装已审批。
+        return failStep(
+          record,
+          step,
+          input.traceId,
+          {
+            code: 'ASTER-TASK-STATE-INVALID',
+            message: '步骤级审批已移除；工具审批必须走 ToolBus 令牌',
+            recoverAction: 'fix_plan',
+          },
+          at,
+        );
       }
       if (step.gate === 'diff') {
         return proposeDiff(record, step, input.traceId, at);
       }
-      return completeStep(record, step, input.traceId, at);
+      // 判据只写在这一处：用户可见产出（助手文本 / 工具回执 / diff）任一即算有证据。
+      // 纯文本回答没有 artifact，不能因此判失败；三者皆无才落 failed。
+      const hasVisibleOutput =
+        record.view.messages.some(
+          (message) => message.role === 'assistant' && message.text.trim() !== '',
+        ) ||
+        record.view.activities.some(
+          (activity) => activity.kind === 'tool' && activity.status === 'success',
+        );
+      if (hasVisibleOutput) {
+        return completeStep(record, step, input.traceId, at);
+      }
+      return failStep(
+        record,
+        step,
+        input.traceId,
+        {
+          code: 'ASTER-NOT-EXECUTED',
+          message: '步骤没有任何用户可见产出（文本/artifact/回执）',
+          recoverAction: 'retry_step',
+        },
+        at,
+        true,
+      );
     },
 
     async applyDiff(input, signal) {

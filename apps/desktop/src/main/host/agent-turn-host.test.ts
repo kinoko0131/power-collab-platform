@@ -15,7 +15,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AGENT_EVENTS_CHANNEL, type AgentPushEvent } from '@aster/contracts';
 import type { AgentSupervisor } from '../lifecycle/agent-supervisor.js';
 import { ApprovalService } from '../agent/approval-service.js';
@@ -67,6 +67,12 @@ let load: ReturnType<typeof callHandler>;
 let runStep: ReturnType<typeof callHandler>;
 let applyDiff: ReturnType<typeof callHandler>;
 let revertDiff: ReturnType<typeof callHandler>;
+/** M2 提案替身：每个用例可替换，用于验证出口校验与重试 */
+let propose: (input: { baseline: string }) => Promise<{ content: string }>;
+
+const defaultPropose = async (input: { baseline: string }): Promise<{ content: string }> => ({
+  content: input.baseline.replace('hello', 'hello world'),
+});
 
 const SIGNAL = new AbortController().signal;
 
@@ -106,7 +112,7 @@ beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'aster-turn-e2e-'));
   workspaceDir = join(root, 'workspace');
   await mkdir(workspaceDir, { recursive: true });
-  await writeFile(join(workspaceDir, 'a.txt'), 'hello\n', 'utf8');
+  await writeFile(join(workspaceDir, 'a.ts'), "const hello = 'hello';\n", 'utf8');
 
   hub = new AgentEventHub({});
   recorder = createRecorder();
@@ -129,9 +135,8 @@ beforeAll(async () => {
     agentStore: store,
     checkpointRoot: join(root, 'checkpoints'),
     events: hub,
-    approvals,
     // 模拟 M2 fs.propose_patch 的真实产出（基线内容替换），不写死 StepOutcome
-    proposePatch: async ({ baseline }) => ({ content: baseline.replace('hello', 'hello world') }),
+    proposePatch: (input) => propose(input),
   });
   handlers = createIpcHandlers({
     version: '0.0.0-test',
@@ -173,38 +178,79 @@ afterAll(async () => {
   );
   await rm(root, { recursive: true, force: true });
 });
+beforeEach(async () => {
+  propose = defaultPropose;
+  await writeFile(join(workspaceDir, 'a.ts'), "const hello = 'hello';\n", 'utf8');
+});
 
 describe('T2：runStep 停点事件端到端', () => {
-  it('done 停点：step.completed 投影为 step.finished，seq 严格 +1，turn.done 唯一收尾', async () => {
+  it('只有助手文本、无 artifact 与工具调用 → 不判失败，回合正常收尾', async () => {
     const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
-    await seedPlan(created.sessionId, [
-      { stepId: 's1', gate: 'none', target: '' },
-      { stepId: 's2', gate: 'none', target: '' },
-    ]);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'none', target: '' }]);
+    // 模拟模型已输出可见文本：纯文本回答没有 artifact，不得因此判失败
+    const record = await store.readTask(created.sessionId);
+    if (record === null) throw new Error('任务不存在');
+    await store.writeTask({
+      ...record,
+      view: {
+        ...record.view,
+        messages: [
+          ...record.view.messages,
+          { id: 'msg_text_only', role: 'assistant' as const, text: '已经处理完成。', at: 1_000 },
+        ],
+      },
+    });
 
     const before = recorder.events.length;
-    await runStep({ traceId: TRACE_ID, taskId: created.sessionId, stepId: 's1' });
-    await flush();
-    await runStep({ traceId: TRACE_ID, taskId: created.sessionId, stepId: 's2' });
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string };
     await flush();
 
+    expect(outcome.kind).toBe('done');
     const slice = recorder.events.slice(before);
     expect(slice.map((event) => event.type)).toEqual([
-      'step.started',
-      'step.finished',
       'step.started',
       'step.finished',
       'task.settled',
       'turn.done',
     ]);
-    expect(slice.map((event) => event.seq)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(slice.filter((event) => event.type === 'turn.done')).toHaveLength(1);
+    expect(slice.at(-1)?.payload['finishReason']).toBe('stop');
 
     const view = await load({ traceId: TRACE_ID, taskId: created.sessionId });
     expect((view as { runtimeStatus: string }).runtimeStatus).toBe('completed');
   });
 
-  it('approval 停点：tool.approval_required 投影为 approval.requested，并可被 decide 结算', async () => {
+  it('既无文本、又无 artifact、又无回执 → step.finished 失败、任务 failed、turn.done 收尾', async () => {
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'none', target: '' }]);
+
+    const before = recorder.events.length;
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string; error: { code: string } };
+    await flush();
+
+    expect(outcome.kind).toBe('failed');
+    expect(outcome.error.code).toBe('ASTER-NOT-EXECUTED');
+    const slice = recorder.events.slice(before);
+    expect(slice.map((event) => event.type)).toEqual([
+      'step.started',
+      'step.finished',
+      'turn.done',
+    ]);
+    expect(slice.at(-1)?.payload['finishReason']).toBe('failed');
+
+    const view = await load({ traceId: TRACE_ID, taskId: created.sessionId });
+    expect((view as { runtimeStatus: string }).runtimeStatus).toBe('failed');
+    expect((view as { lastErrorCode?: string }).lastErrorCode).toBe('ASTER-NOT-EXECUTED');
+  });
+
+  it('步骤级审批已删除：gate=approval 显式失败，不再产生 approval.requested', async () => {
     const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
     await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'approval', target: '' }]);
 
@@ -213,31 +259,22 @@ describe('T2：runStep 停点事件端到端', () => {
       traceId: TRACE_ID,
       taskId: created.sessionId,
       stepId: 's1',
-    })) as { kind: string; request: { approvalRequestId: string } };
+    })) as { kind: string; error: { code: string } };
     await flush();
-    expect(outcome.kind).toBe('approval');
-    expect(recorder.events.slice(before).map((event) => event.type)).toEqual([
-      'step.started',
-      'approval.requested',
-    ]);
 
-    approvals.decide(
-      {
-        traceId: TRACE_ID,
-        approvalId: outcome.request.approvalRequestId,
-        decision: 'approved',
-        scope: 'once',
-      },
-      TRACE_ID,
-    );
-    await flush();
+    expect(outcome.kind).toBe('failed');
+    expect(outcome.error.code).toBe('ASTER-TASK-STATE-INVALID');
+    const slice = recorder.events.slice(before);
+    expect(slice.map((event) => event.type)).toEqual(['step.started', 'step.finished']);
+    expect(slice.some((event) => event.type === 'approval.requested')).toBe(false);
+
     const view = await load({ traceId: TRACE_ID, taskId: created.sessionId });
-    expect((view as { approvals: unknown[] }).approvals).toHaveLength(1);
+    expect((view as { approvals: unknown[] }).approvals).toHaveLength(0);
   });
 
   it('diff 停点：diff.proposed 投影为 tool.result；applyDiff 真实落盘、revertDiff 真实回滚', async () => {
     const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
-    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'a.txt' }]);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'a.ts' }]);
 
     const before = recorder.events.length;
     const outcome = (await runStep({
@@ -258,7 +295,13 @@ describe('T2：runStep 停点事件端到端', () => {
       checkpointId: outcome.diff.checkpointId,
     });
     await flush();
-    expect(await readFile(join(workspaceDir, 'a.txt'), 'utf8')).toBe('hello world\n');
+    expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe(
+      "const hello world = 'hello';\n",
+    );
+    const applied = (await load({ traceId: TRACE_ID, taskId: created.sessionId })) as {
+      runtimeStatus: string;
+    };
+    expect(applied.runtimeStatus).toBe('completed');
 
     await revertDiff({
       traceId: TRACE_ID,
@@ -267,7 +310,119 @@ describe('T2：runStep 停点事件端到端', () => {
       checkpointId: outcome.diff.checkpointId,
     });
     await flush();
-    expect(await readFile(join(workspaceDir, 'a.txt'), 'utf8')).toBe('hello\n');
+    expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe("const hello = 'hello';\n");
+  });
+
+  it('P0-1 出口校验：整段围栏被剥离，围栏文本不落盘', async () => {
+    propose = async () => ({ content: '```ts\nconst answer = 42;\n```\n' });
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'a.ts' }]);
+
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string; diff: { diffId: string; checkpointId: string } };
+    expect(outcome.kind).toBe('diff');
+
+    await applyDiff({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      diffId: outcome.diff.diffId,
+      checkpointId: outcome.diff.checkpointId,
+    });
+    await flush();
+    expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe('const answer = 42;\n');
+  });
+
+  it('P0-1 非代码前缀：判失败、只重试一次、不产生 diff 且原文不落盘', async () => {
+    let calls = 0;
+    propose = async () => {
+      calls += 1;
+      return { content: '以下是修改后的代码：\nhello world\n' };
+    };
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'a.ts' }]);
+
+    const before = recorder.events.length;
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string; error: { code: string; message: string } };
+    await flush();
+
+    expect(outcome.kind).toBe('failed');
+    expect(outcome.error.code).toBe('ASTER-MODEL-TOOL-ARGS-INVALID');
+    expect(outcome.error.message).toContain('prose_prefix');
+    expect(calls).toBe(2);
+    expect(recorder.events.slice(before).map((event) => event.type)).toEqual([
+      'step.started',
+      'step.finished',
+    ]);
+    expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe("const hello = 'hello';\n");
+  });
+
+  it('P0-1 非代码前缀：重试一次合格后采用第二次内容', async () => {
+    let calls = 0;
+    propose = async () => {
+      calls += 1;
+      return calls === 1
+        ? { content: '这里是修改后的文件：\nhello world\n' }
+        : { content: "const hello = 'hello world';\n" };
+    };
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'a.ts' }]);
+
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string; diff: { diffId: string; checkpointId: string } };
+    expect(outcome.kind).toBe('diff');
+    expect(calls).toBe(2);
+
+    await applyDiff({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      diffId: outcome.diff.diffId,
+      checkpointId: outcome.diff.checkpointId,
+    });
+    await flush();
+    expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe(
+      "const hello = 'hello world';\n",
+    );
+  });
+
+  it.each([
+    ['missing_trailing_newline', 'const value = 1;'],
+    ['nul_byte', 'const value = 1;\u0000\n'],
+    [
+      'line_count_3x',
+      'const a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\nconst e = 5;\nconst f = 6;\nconst g = 7;\n',
+    ],
+  ])('P0-1 硬阈值 %s：判失败且不落盘', async (reason, content) => {
+    let calls = 0;
+    propose = async () => {
+      calls += 1;
+      return { content };
+    };
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await seedPlan(created.sessionId, [{ stepId: 's1', gate: 'diff', target: 'a.ts' }]);
+
+    const outcome = (await runStep({
+      traceId: TRACE_ID,
+      taskId: created.sessionId,
+      stepId: 's1',
+    })) as { kind: string; error: { code: string; message: string } };
+    await flush();
+
+    expect(outcome.kind).toBe('failed');
+    expect(outcome.error.code).toBe('ASTER-MODEL-TOOL-ARGS-INVALID');
+    expect(outcome.error.message).toContain(reason);
+    // 硬阈值问题不重试
+    expect(calls).toBe(1);
+    expect(await readFile(join(workspaceDir, 'a.ts'), 'utf8')).toBe("const hello = 'hello';\n");
   });
 
   it('diff 停点默认执行体：装配根接线 model-gateway，缺 K3 密钥时返回 ASTER-SECRET-UNAVAILABLE', async () => {
@@ -310,7 +465,7 @@ describe('T2：runStep 停点事件端到端', () => {
               stepId: 's1',
               title: 's1',
               summary: 's1',
-              target: 'a.txt',
+              target: 'a.ts',
               risk: 'R1' as const,
               acceptance: 's1',
               status: 'pending' as const,

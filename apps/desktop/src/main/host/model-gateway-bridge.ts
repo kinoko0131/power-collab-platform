@@ -30,12 +30,15 @@ import type {
   ProviderRequestPort,
 } from '../services/model-gateway/types.js';
 
+/** 缺省上下文窗口；设置记录未提供 contextWindowLimit 时使用，保持单一来源 */
+export const DEFAULT_CONTEXT_WINDOW_TOKENS = 32_768;
+
 const DEFAULT_CAPABILITIES = {
   streaming: true,
   functionCalling: true,
   parallelToolCalls: false,
   toolChoice: 'auto',
-  contextWindow: 32_768,
+  contextWindow: DEFAULT_CONTEXT_WINDOW_TOKENS,
   maxOutputTokens: 8_192,
   vision: false,
   reasoningContent: false,
@@ -55,7 +58,7 @@ export function toModelEndpoint(endpoint: EndpointConfig): ModelEndpoint {
     authStyle: endpoint.authStyle,
     ...(endpoint.authHeaderName !== undefined ? { authHeaderName: endpoint.authHeaderName } : {}),
     maxTokensField: 'max_tokens',
-    contextWindow: DEFAULT_CAPABILITIES.contextWindow,
+    contextWindow: endpoint.contextWindow,
     maxOutputTokens: endpoint.maxOutputTokens,
     capabilities: DEFAULT_CAPABILITIES,
     dataClass: 'private',

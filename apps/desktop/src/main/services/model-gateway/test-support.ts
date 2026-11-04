@@ -29,6 +29,7 @@ export function endpointOf(overrides: Partial<EndpointConfig> = {}): EndpointCon
     keyRef: 'model.dep.deepseek.api_key',
     authStyle: 'bearer',
     enabled: true,
+    contextWindow: 64_000,
     maxOutputTokens: 8192,
     ...overrides,
   };

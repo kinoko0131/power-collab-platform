@@ -267,7 +267,6 @@ async function start(): Promise<void> {
     agentStateRoot: path.join(userData, 'agent-state'),
     checkpointRoot: path.join(userData, 'checkpoints'),
     events,
-    approvals: approvalService,
     // K3 端口：settings.get/set 走真实加密存储；模型侧解密取 Key（缺 Key → ASTER-SECRET-UNAVAILABLE）
     settings: settingsBridge.settings,
     model: {

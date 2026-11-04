@@ -1,14 +1,14 @@
 /**
  * C-2：主对话中断的端到端取证（真实装配根 + 真实 JSON 落盘）。
  *
- * 链路：会话创建 → turns.send → 审批停点（挂起未完成工具）→ 真实模型流 → 用户中断
+ * 链路：会话创建 → turns.send → 挂起未完成步骤/活动 → 真实模型流 → 用户中断
  * （turns.cancel）→ 终止上游流 → 落库 cancelled + cancelledAt → 半截消息保留并标 truncated。
  *
  * 断言口径：
  * 1. 事件序列以 text.delta 开头、以 error(ASTER-MODEL-CANCELLED) + turn.done(cancelled) 收尾；
  * 2. 中断后不再出现任何 text.delta（流真的停了，不是只改状态）；
  * 3. 持久化用 store.readTask 读盘校验，不依赖内存视图；
- * 4. 未完成的审批/步骤/活动不会残留为 running。
+ * 4. 未完成的步骤/活动不会残留为 running。
  *
  * 作者：Sam（@sam）
  */
@@ -18,7 +18,6 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AGENT_EVENTS_CHANNEL, type AgentPushEvent } from '@aster/contracts';
 import { type Transport } from '@aster/model-provider';
-import { ApprovalService } from '../agent/approval-service.js';
 import { AgentEventHub, type IpcEventSender } from '../agent/event-hub.js';
 import { createAgentStateStore, type AgentStateStore } from './agent-state-store.js';
 import { createHostAdapters, type HostAdapters } from './index.js';
@@ -116,7 +115,6 @@ let store: AgentStateStore;
 let host: HostAdapters;
 let hub: AgentEventHub;
 let recorder: ReturnType<typeof collectEvents>;
-let approvals: ApprovalService;
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'aster-chat-cancel-'));
@@ -124,14 +122,6 @@ beforeAll(() => {
   hub = new AgentEventHub({ now: () => 1_700_000_000_000 });
   recorder = collectEvents();
   hub.subscribe(recorder.sender);
-  approvals = new ApprovalService({
-    emit: (input) => hub.publish(input),
-    emitRuntime: (name, input) => hub.publishRuntime(name, input),
-    hasAnswerer: () => true,
-    // 不启动真实 300s 定时器：中断用例只关心状态落盘
-    schedule: () => 0,
-    cancel: () => undefined,
-  });
 
   let clock = 1_700_000_000_000;
   const now = (): number => {
@@ -146,7 +136,6 @@ beforeAll(() => {
     agentStore: store,
     checkpointRoot: join(root, 'checkpoints'),
     events: hub,
-    approvals,
     now,
     model: {
       settings: settingsStub(),
@@ -169,7 +158,7 @@ describe('C-2 用户中断主对话', () => {
     );
     const turnId = sent.turnId;
 
-    // 真实审批停点：制造“未完成的工具调用”与运行中步骤
+    // 直接构造“运行中步骤/活动”，不再依赖已移除的步骤级审批停点
     const recordBefore = await store.readTask(created.sessionId);
     if (recordBefore === null) throw new Error('任务未创建');
     await store.writeTask({
@@ -207,10 +196,6 @@ describe('C-2 用户中断主对话', () => {
         ],
       },
     });
-    await host.turns.runStep(
-      { traceId: TRACE_ID, taskId: created.sessionId, stepId: 's1' },
-      SIGNAL,
-    );
 
     const beforeChat = recorder.events.length;
     const chatFn = host.model?.chat;
@@ -283,22 +268,6 @@ describe('C-2 用户中断主对话', () => {
     expect(assistant[0]?.truncated).toBe(true);
     expect(assistant[0]?.streaming).toBe(false);
     expect(view.messages.filter((message) => message.role === 'user')).toHaveLength(1);
-
-    // 取消同时释放审批 waiter：迟到的批准必须被判为重放，而不是继续执行
-    const approvalId = recorder.events.find((event) => event.type === 'approval.requested')
-      ?.payload['approvalId'];
-    expect(typeof approvalId).toBe('string');
-    expect(() =>
-      approvals.decide(
-        {
-          traceId: TRACE_ID,
-          approvalId: approvalId as string,
-          decision: 'approved',
-          scope: 'once',
-        },
-        TRACE_ID,
-      ),
-    ).toThrow();
   });
 
   it('重复中断幂等：第二次返回 cancelled=false 且不重复写消息', async () => {
