@@ -245,7 +245,7 @@ describe('preload API 暴露面', () => {
     expect(Object.keys(api.account)).toEqual(['get']);
     expect(Object.keys(api.auth).sort()).toEqual(['login', 'logout', 'me', 'startupState']);
     expect(Object.keys(api.project)).toEqual(['list']);
-    expect(Object.keys(api.session).sort()).toEqual(['create', 'list', 'load', 'rename']);
+    expect(Object.keys(api.session).sort()).toEqual(['create', 'list', 'load', 'rename', 'update']);
     expect(Object.keys(api.workspace).sort()).toEqual([
       'create',
       'listRecent',
@@ -359,6 +359,10 @@ describe('M1/M3 通道映射', () => {
     ['aster.v1.session.load', (api) => api.session.load({ taskId: 'task-1' })],
     ['aster.v1.session.create', (api) => api.session.create({ name: '新会话' })],
     ['aster.v1.session.rename', (api) => api.session.rename({ sessionId: 's-1', name: '重命名' })],
+    [
+      'aster.v1.session.update',
+      (api) => api.session.update({ sessionId: 's-1', skillPackageIds: ['pc.skill.json'] }),
+    ],
     ['aster.v1.agent.send', (api) => api.agent.send({ sessionId: 's-1', content: '你好' })],
     ['aster.v1.agent.cancel', (api) => api.agent.cancel({ sessionId: 's-1', turnId: 't-1' })],
     [

@@ -50,6 +50,7 @@ import {
   sessionList,
   sessionLoad,
   sessionRename,
+  sessionUpdate,
   settingsGet,
   settingsSet,
   skillsLoad,
@@ -234,6 +235,16 @@ export function createPreloadApi(
           sessionRename.name,
           sessionRename,
           buildRequest(sessionRename, input, traceId),
+          traceId,
+        );
+      },
+      async update(input: InputOf<typeof sessionUpdate>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          sessionUpdate.name,
+          sessionUpdate,
+          buildRequest(sessionUpdate, input, traceId),
           traceId,
         );
       },
