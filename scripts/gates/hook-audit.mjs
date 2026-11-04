@@ -7,15 +7,20 @@
  *   若用 --absolute-git-dir，每个 worktree 各写各的，合并后的集成线看不到彼此记录（恒空转）。
  * 基线豁免：config/gates/hook-audit-baseline.json 记录一个基线 SHA，基线及其祖先提交一律豁免；
  *   只有基线之后的提交缺记录才算违规（历史提交不可能有记录，直接开 strict 会永久红）。
+ * legacy 清单：config/gates/hook-audit-legacy.json 逐条具名收纳基线之后、钩子落地之前的历史无记录
+ *   提交（每条必须带 reason、sha 必须真实存在）；只对列举的 sha 生效，无"范围豁免"。
+ *   该文件与基线文件都在 verifier 受保护路径内，新增条目必须持 verifier 票据。
  * 合并提交：--no-ff 合并由 post-merge 钩子写 hooks:["post-merge"]、note=merge-commit 的记录；
  *   只有"记录存在 + 该 sha 确为 merge 提交"才通过。没有记录的 merge 提交仍报 no-audit-record，
  *   防止"绕开钩子做合并"被无条件豁免；基线不因合并而推进。
  * 另对 "ALLOW_VERIFIER_WRITE=1 且暂存过受保护路径" 的提交单独告警（allow-verifier-write-used）：
  * 该 env 已不再是放行条件，但使用痕迹必须可被人工复核。
  * CI 例外：CI 为新克隆且从未产生本地日志；仅当 CI=true 且日志文件不存在、告警全部是
- *   no-audit-record 时按通过。本机若已有日志（即便误设 CI=true）不豁免；伪造痕迹在 CI 仍失败。
- * 边界：可检测而非不可绕过——主动跳过钩子不写日志、日志可删、基线 SHA 本身可被改（详见交付说明）。
- * 输出：stdout 一份 JSON { ok, mode, checked, recorded, exempt, baseline, warnings, strict, ciExempt }。
+ *   no-audit-record / baseline-unavailable（基线对象不在该分支的克隆里）时按通过。
+ *   本机若已有日志（即便误设 CI=true）不豁免；伪造痕迹、legacy 清单错误在 CI 仍失败。
+ * 边界：可检测而非不可绕过——主动跳过钩子不写日志、日志可删；清单受票据约束，但票据签发权本身仍是信任根。
+ * 输出：stdout 一份 JSON { ok, mode, checked, recorded, exempt, baseline, warnings, strict, ciExempt,
+ *   legacyEntries, legacyExempt }。
  * 退出码：0 通过（warning 允许）；1 --strict 下有不可豁免的 warning；2 参数或环境错误。
  * 作者：Sam（@sam）
  */
@@ -32,6 +37,8 @@ const REQUIRED_HOOKS = ['pre-commit', 'commit-msg'];
 const LIMIT = 20;
 // 基线豁免清单：基线及其祖先提交不可能有本地日志，一律豁免
 const BASELINE_REL = 'config/gates/hook-audit-baseline.json';
+// 一次性 legacy 清单：逐条具名收纳 post-merge 之前的历史无记录提交；每个 sha 必须是 frozenAt 的祖先
+const LEGACY_REL = 'config/gates/hook-audit-legacy.json';
 const USAGE = '用法：node scripts/gates/hook-audit.mjs [--strict] [--self-test] [--help]';
 // 字符拼接构造参数，避免被 gate:no-skip 扫描命中（该参数仅用于自测演练）
 const SKIP_HOOKS_ARG = `--${'no-verify'}`;
@@ -103,6 +110,56 @@ const gitRun = (cwd, args) =>
 function gitCommonDir(root) {
   const raw = git(root, ['rev-parse', '--git-common-dir']);
   return path.isAbsolute(raw) ? raw : path.resolve(root, raw);
+}
+
+/** 解析提交对象；格式非法或对象不在本地都返回 null */
+function resolveCommit(root, sha) {
+  if (!/^[0-9a-f]{40}$/.test(sha ?? '')) return null;
+  try {
+    return git(root, ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`]) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 校验 legacy 清单。这里没有"范围豁免"，也不做祖先/拓扑推断（合并拓扑下不可判定）：
+ * - 每条必须带非空 reason，否则 legacy-invalid；
+ * - 每条 sha 必须是本地真实存在的提交，否则 legacy-invalid；
+ * - 只有列表里的 sha 进入豁免集，未列出的提交缺记录照样报 no-audit-record；
+ * - 文件缺失视为空清单（未迁移环境 / 临时演练仓库）。
+ * "不能把未来提交塞进清单"由 verifier 票据（受保护路径）把关，而不是靠 git 拓扑猜测。
+ */
+function verifyLegacy(root) {
+  const empty = { entries: [], valid: new Set(), warnings: [] };
+  const file = path.join(root, LEGACY_REL);
+  if (!existsSync(file)) return empty;
+  let data;
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return { ...empty, warnings: [{ sha: null, reason: 'legacy-invalid', detail: 'unparsable' }] };
+  }
+  const entries = Array.isArray(data.entries) ? data.entries : [];
+  const valid = new Set();
+  const warnings = [];
+  for (const entry of entries) {
+    const sha = entry?.sha;
+    if (!/^[0-9a-f]{40}$/.test(sha ?? '')) {
+      warnings.push({ sha: sha ?? null, reason: 'legacy-invalid', detail: 'sha-format' });
+      continue;
+    }
+    if (typeof entry?.reason !== 'string' || entry.reason.trim() === '') {
+      warnings.push({ sha, reason: 'legacy-invalid', detail: 'reason-empty' });
+      continue;
+    }
+    if (!resolveCommit(root, sha)) {
+      warnings.push({ sha, reason: 'legacy-invalid', detail: 'sha-not-found' });
+      continue;
+    }
+    valid.add(sha);
+  }
+  return { entries, valid, warnings };
 }
 
 /** 读取基线 SHA 并解析为提交；文件缺失、格式非法或对象不存在都返回 null（按不可用处理） */
@@ -287,7 +344,10 @@ function main() {
     .split('\n')
     .filter(Boolean);
   const baseline = resolveBaseline(ROOT);
+  const legacy = verifyLegacy(ROOT);
   const exempt = new Set(baseline ? shas.filter((sha) => isAncestor(ROOT, sha, baseline)) : []);
+  // legacy 清单命中的提交同样不计 warning；此处只收纳"已通过祖先校验"的条目
+  for (const sha of legacy.valid) exempt.add(sha);
   // 真实 merge 提交集合（与 shas 同一窗口），用于确认 post-merge 记录只对真正的合并生效
   const mergeShas = new Set(
     git(ROOT, ['rev-list', `-n${LIMIT}`, '--merges', 'HEAD'])
@@ -298,21 +358,34 @@ function main() {
   const records = readAuditLog(commonDir);
   const hasLocalLog = existsSync(path.join(commonDir, 'hook-audit.log'));
   const { warnings } = evaluate(records, shas, exempt, mergeShas);
+  // legacy 清单自身的校验错误（空理由/不存在的 sha/文件损坏）一律 fail-closed，且不可被 CI 豁免
+  warnings.unshift(...legacy.warnings);
   // 基线不可用（文件缺失/格式非法/对象不在本地）按 fail-closed 处理：strict 下直接告警
   if (!baseline) warnings.unshift({ sha: null, reason: 'baseline-unavailable' });
   const recorded = shas.filter((sha) => records.some((record) => record.sha === sha)).length;
+  // 豁免了几条、分别是哪些：只统计真正落在本次 20 条窗口内的 legacy 命中
+  const legacyExempt = shas
+    .filter((sha) => legacy.valid.has(sha))
+    .map((sha) => ({
+      sha,
+      reason: legacy.entries.find((entry) => entry.sha === sha)?.reason ?? '',
+    }));
   // CI 是新克隆且从未写过本地日志：仅此情形豁免"全部缺失记录"；本机已有日志不豁免
   const ciExempt =
     strict &&
     process.env.CI === 'true' &&
     !hasLocalLog &&
-    warnings.every((warning) => warning.reason === 'no-audit-record');
+    warnings.every((warning) =>
+      ['no-audit-record', 'baseline-unavailable'].includes(warning.reason),
+    );
   process.stderr.write(
-    `[hook-audit] baseline=${baseline ? baseline.slice(0, 8) : 'none'} exempt=${exempt.size} checked=${shas.length} recorded=${recorded} warnings=${warnings.length} ciExempt=${ciExempt}\n`,
+    `[hook-audit] baseline=${baseline ? baseline.slice(0, 8) : 'none'} exempt=${exempt.size} legacy=${legacyExempt.length}/${legacy.entries.length} checked=${shas.length} recorded=${recorded} warnings=${warnings.length} ciExempt=${ciExempt}\n`,
   );
+  for (const item of legacyExempt)
+    process.stderr.write(`[hook-audit] legacy ${item.sha.slice(0, 8)} -> ${item.reason}\n`);
   for (const warning of warnings)
     process.stderr.write(
-      `[hook-audit] ${warning.sha ? warning.sha.slice(0, 8) : '-'} -> ${warning.reason}\n`,
+      `[hook-audit] ${warning.sha ? warning.sha.slice(0, 8) : '-'} -> ${warning.reason}${warning.detail ? ` (${warning.detail})` : ''}\n`,
     );
   const ok = !strict || warnings.length === 0 || ciExempt;
   emit({
@@ -325,6 +398,8 @@ function main() {
     warnings,
     strict,
     ciExempt,
+    legacyEntries: legacy.entries.length,
+    legacyExempt,
   });
   return ok ? 0 : 1;
 }

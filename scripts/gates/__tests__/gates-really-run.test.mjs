@@ -1,12 +1,15 @@
 /**
  * 门禁"真的在跑"回归测试（作者：Sam / @sam）
  *
- * 覆盖 5 类场景，全部在系统临时目录内建仓，不触碰真实仓库：
+ * 覆盖 7 类场景，全部在系统临时目录内建仓，不触碰真实仓库：
  * 1) 两个 worktree 各提交一次，hook-audit 在共享日志里同时看到两条记录；
  * 2) 基线之后有记录 → strict 通过；基线之后无记录 → strict 退出 1；
  * 3) 基线之前（含基线自身）的无记录提交 → 豁免通过；
  * 4) gate:ipc-ledger / gate:bridge-shape 确实在 g0 链与 CI 中执行（package.json + manifest + ci.yml 交叉断言）；
- * 5) 临时副本里删掉一条契约通道 → gate:ipc-ledger 退出 1。
+ *    基线停在 5b828ac、legacy 清单逐条带理由、两个配置文件都在受保护路径内；
+ * 5) 合并语义：有 post-merge 记录通过；删钩子后 --no-ff → 红；--ff-only 不写记录；
+ * 6) legacy 清单语义：只豁免列举的 sha，未列举仍红；空 reason / 不存在的 sha → legacy-invalid；
+ * 7) 临时副本里删掉一条契约通道 → gate:ipc-ledger 退出 1。
  *
  * 说明：源文件里不写"跳过钩子"的参数名（用字符拼接），避免被 gate:no-skip 自命中。
  */
@@ -17,9 +20,12 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { isProtectedPath } from '../verifier-ticket.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const AUDIT_REL = 'scripts/gates/hook-audit.mjs';
+// 基线必须停在 5b828ac：legacy 清单只做逐条具名豁免，不允许用"前推基线"的方式洗白
+const FROZEN_BASELINE = '5b828ac56da54f204fb55789ed6979d420252394';
 // 跳过钩子的参数用拼接构造，防止 gate:no-skip 把本测试自身判成绕过
 const SKIP_HOOKS_ARG = `--${'no-verify'}`;
 
@@ -63,6 +69,10 @@ function createRepo() {
   for (const file of ['hook-audit.mjs', 'verifier-ticket.mjs']) {
     cpSync(path.join(REPO_ROOT, `scripts/gates/${file}`), path.join(dir, `scripts/gates/${file}`));
   }
+  // 基线注册提交会写入受保护路径（hook-audit-baseline.json），真实 verifier 会拒绝；
+  // 因此先用"恒放行"的占位校验器完成 bootstrap，注册完成后再换回真实校验器并提交。
+  const realVerifier = readFileSync(path.join(dir, 'scripts/gates/verifier-ticket.mjs'), 'utf8');
+  writeFileSync(path.join(dir, 'scripts/gates/verifier-ticket.mjs'), 'process.exit(0);\n');
   for (const hook of ['pre-commit', 'commit-msg', 'post-commit', 'post-merge']) {
     cpSync(
       path.join(REPO_ROOT, `scripts/git-hooks/${hook}`),
@@ -87,6 +97,11 @@ function createRepo() {
   git(dir, ['add', 'config/gates/hook-audit-baseline.json']);
   const registered = git(dir, ['commit', '-m', 'chore(gates): register hook-audit baseline']);
   assert.equal(registered.ok, true, registered.out);
+  // 恢复真实票据校验器；这次提交本身不涉及受保护路径，钩子照常执行并留下记录
+  writeFileSync(path.join(dir, 'scripts/gates/verifier-ticket.mjs'), realVerifier);
+  git(dir, ['add', 'scripts/gates/verifier-ticket.mjs']);
+  const restored = git(dir, ['commit', '-m', 'chore(gates): restore real verifier ticket check']);
+  assert.equal(restored.ok, true, restored.out);
   return { dir, baselineSha };
 }
 
@@ -230,9 +245,40 @@ test('4) 两条门禁确实在 g0 链与 CI 中执行', () => {
     encoding: 'utf8',
   });
   assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+
+  // 基线不允许前推：值必须停在 5b828ac（legacy 只做逐条具名豁免，不回挪基线边界）
+  const baseline = JSON.parse(
+    readFileSync(path.join(REPO_ROOT, 'config/gates/hook-audit-baseline.json'), 'utf8'),
+  );
+  assert.equal(baseline.baselineSha, FROZEN_BASELINE, '基线必须停在 5b828ac，不得前推洗白');
+
+  // legacy 清单：5 条具名历史提交，每条都必须带非空 reason；validatedAt 只作说明
+  const legacy = JSON.parse(
+    readFileSync(path.join(REPO_ROOT, 'config/gates/hook-audit-legacy.json'), 'utf8'),
+  );
+  assert.ok(Array.isArray(legacy.entries), 'legacy 清单必须有 entries');
+  assert.equal(legacy.entries.length, 5, 'legacy 清单应恰好覆盖 5 条历史告警');
+  for (const entry of legacy.entries) {
+    assert.ok(/^[0-9a-f]{40}$/.test(entry.sha), `legacy sha 非法：${entry.sha}`);
+    assert.ok(typeof entry.reason === 'string' && entry.reason.trim(), `${entry.sha} 缺少 reason`);
+  }
+  assert.ok(legacy.validatedAt, 'legacy 清单应记录核对时的集成线 HEAD');
+  assert.ok(
+    typeof legacy.note === 'string' && legacy.note.includes('不参与判定'),
+    'note 必须写明 validatedAt 不参与判定',
+  );
+
+  // 两个文件都必须在受保护路径内：改基线/改清单都要持 verifier 票据
+  for (const rel of [
+    'config/gates/hook-audit-baseline.json',
+    'config/gates/hook-audit-legacy.json',
+  ]) {
+    assert.equal(isProtectedPath(rel), true, `${rel} 必须纳入受保护路径，改它须持票据`);
+  }
 });
 
-test('6) --no-ff 合并有 post-merge 记录→通过；删钩子→红；--ff-only→不写记录仍通过', () => {
+test('5) --no-ff 合并有 post-merge 记录→通过；删钩子→红；--ff-only→不写记录仍通过', () => {
+  // 迁移后的基线结构与临时仓库一致：基线停在历史提交，其后的 merge 必须有记录才通过
   // A. 正常 --no-ff：post-merge 写记录，strict 通过
   const passRepo = createRepo();
   try {
@@ -310,7 +356,79 @@ test('6) --no-ff 合并有 post-merge 记录→通过；删钩子→红；--ff-o
   }
 });
 
-test('5) 临时副本删掉一条契约通道 → gate:ipc-ledger 退出 1', () => {
+test('6) legacy 清单：只豁免列举的 sha；未列举仍红；空 reason / 不存在的 sha → legacy-invalid', () => {
+  const { dir } = createRepo();
+  const legacyPath = path.join(dir, 'config/gates/hook-audit-legacy.json');
+  const writeLegacy = (entries) =>
+    writeFileSync(
+      legacyPath,
+      `${JSON.stringify(
+        {
+          schemaVersion: 1,
+          validatedAt: '82509e56da77129259de6eb11c06a94f5a77c188',
+          note: 'validatedAt 仅作说明，不参与判定',
+          entries,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  try {
+    // 两条真正无记录的提交（完全绕开钩子）
+    const a = writeCommit(dir, 'legacy-a.txt', 'a\n', 'chore: legacy a', { skipHooks: true });
+    const b = writeCommit(dir, 'legacy-b.txt', 'b\n', 'chore: legacy b', { skipHooks: true });
+
+    // 空清单：没有任何"范围豁免"，两条都必须红
+    writeLegacy([]);
+    const emptyList = audit(dir, ['--strict']);
+    assert.equal(emptyList.status, 1, '空清单不得豁免任何提交');
+    assert.ok(emptyList.payload.warnings.some((item) => item.sha === a));
+    assert.ok(emptyList.payload.warnings.some((item) => item.sha === b));
+
+    // 只列 a：a 豁免，b 仍然红（证明"只对列举到的 sha 生效"）
+    writeLegacy([{ sha: a, reason: 'legacy 回溯：钩子落地前提交' }]);
+    const one = audit(dir, ['--strict']);
+    assert.equal(one.status, 1);
+    assert.deepEqual(
+      one.payload.warnings.filter((item) => [a, b].includes(item.sha)).map((item) => item.sha),
+      [b],
+    );
+    assert.deepEqual(
+      one.payload.legacyExempt.map((item) => item.sha),
+      [a],
+    );
+    assert.equal(one.payload.legacyEntries, 1);
+
+    // 两条都列举：strict 通过，输出能看出豁免了几条、分别是哪些
+    writeLegacy([
+      { sha: a, reason: 'legacy 回溯：钩子落地前提交' },
+      { sha: b, reason: 'legacy 回溯：钩子落地前提交' },
+    ]);
+    const both = audit(dir, ['--strict']);
+    assert.equal(both.status, 0, both.stderr);
+    assert.equal(both.payload.warnings.length, 0);
+    assert.deepEqual(both.payload.legacyExempt.map((item) => item.sha).sort(), [a, b].sort());
+
+    // 空 reason → legacy-invalid，strict 红
+    writeLegacy([{ sha: a, reason: '  ' }]);
+    const emptyReason = audit(dir, ['--strict']);
+    assert.equal(emptyReason.status, 1, '空 reason 必须 fail-closed');
+    assert.equal(emptyReason.payload.warnings[0].reason, 'legacy-invalid');
+    assert.equal(emptyReason.payload.warnings[0].detail, 'reason-empty');
+
+    // 不存在的提交 → legacy-invalid（防"写一个假 sha 占位"）
+    const ghost = 'f'.repeat(40);
+    writeLegacy([{ sha: ghost, reason: '伪造条目' }]);
+    const notFound = audit(dir, ['--strict']);
+    assert.equal(notFound.status, 1);
+    assert.equal(notFound.payload.warnings[0].reason, 'legacy-invalid');
+    assert.equal(notFound.payload.warnings[0].detail, 'sha-not-found');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('7) 临时副本删掉一条契约通道 → gate:ipc-ledger 退出 1', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ipc-ledger-drift-'));
   try {
     for (const rel of ['packages/contracts/src', 'apps/desktop/src/preload']) {

@@ -70,6 +70,10 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@v4
+        with:
+          # hook-audit 需要解析 baselineSha 与 legacy 清单里的历史提交；
+          # 默认浅克隆（depth=1）会让这些对象缺失，导致 strict 误报。
+          fetch-depth: 0
 
       - name: setup-node
         uses: actions/setup-node@v4
