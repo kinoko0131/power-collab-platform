@@ -564,6 +564,9 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       taskId: turnId,
       sessionId,
       now,
+      // 回合内浏览器工具与 IPC preview.* 共用同一份预览端口：
+      // 注入后 browser.navigate/screenshot/console 才真正注册进本回合 ToolBus。
+      ...(options.previewToolPort === undefined ? {} : { preview: options.previewToolPort }),
       ...(marketPortRef === undefined ? {} : { market: marketPortRef }),
     });
   };
