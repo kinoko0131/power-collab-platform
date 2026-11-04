@@ -2,16 +2,16 @@
  * Agent 回合端口（K1 真实实现）。
  *
  * 依赖边界（如实标注，不把“接口已就绪”当完成）：
- * - M2 的 worker 目前只支持 `ping`，计划生成未接通，因此本端口不伪造计划；
- *   `send` 只做真实的回合台账（持久化 user 消息 + 新 turnId），`runStep` 只推进
- *   **已存在**的计划步骤，缺计划时返回 ASTER-TASK-STATE-INVALID（真实状态错误）。
+ * - `send` 由计划端口（缺省确定性计划器）产出计划并落库，`runStep` 消费同一份计划；
+ *   无计划的历史数据在首次 runStep 时就地补齐（spec/54 §6.1）。
  * - `runStep` 只剩 diff 一个可执行停点（审批统一到 ToolBus 令牌）；非 gate 步骤
  *   无 artifact/回执即失败，并按 §6.2 发射运行时事件，再由事件中心投影到既有
  *   11 类 M→R 事件（映射见 AgentEventHub.publishRuntime）。
  * - diff 提案内容由 `proposePatch` 端口提供；装配根默认接线 model-gateway（缺 K3 密钥时
  *   返回 ASTER-SECRET-UNAVAILABLE），集成方可用 M2 的 `fs.propose_patch` 覆盖。
- * - applyDiff / revertDiff 基于 `packages/workspace-fs` 真实落盘与 checkpoint 回滚，
- *   写前校验工作区信任态、只读态与基线哈希。
+ * - applyDiff 经 `writePatch` 端口落盘（生产实现是 ToolBus 的 fs.write_file：
+ *   checkpoint 校验 + 一次性审批令牌 + 临时文件原子替换）；revertDiff 由 checkpoint
+ *   快照恢复并校验字节一致。
  *
  * 作者：Sam（@sam）
  */
@@ -30,11 +30,18 @@ import {
   CheckpointStore,
   hashFileOrNull,
   removeIfExists,
+  validatePlan,
+  type TaskPlan,
 } from '@aster/agent-runtime';
-import { readTextFile, saveTextFile, type WorkspaceRoot } from '@aster/workspace-fs';
+import { readTextFile, type WorkspaceRoot } from '@aster/workspace-fs';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { assertFsOk } from './fs-errors.js';
 import type { AgentStateStore, TaskRecord } from './agent-state-store.js';
+import {
+  createInstructionPlan,
+  type PlanProposalInput,
+  type PlanProposalPort,
+} from './plan-proposal.js';
 
 export interface AgentSendInput {
   readonly sessionId: string;
@@ -107,10 +114,30 @@ export interface ProposePatchInput {
   readonly target: string;
   readonly baseline: string;
   readonly baselineSha256: string | null;
+  /** 会话与指令：主进程据此组装上下文（缺省时退回仅目标文件的最小提示） */
+  readonly sessionId?: string;
+  readonly instruction?: string;
 }
 
 export interface ProposePatchPort {
   (input: ProposePatchInput): Promise<{ readonly content: string }>;
+}
+
+/** apply 的落盘端口：由 agent-tools 的 ToolBus 实现（审批 + checkpoint + 原子替换） */
+export interface WritePatchInput {
+  readonly workspace: TurnWorkspace;
+  /** checkpoint 存储目录：与回合内提案使用同一份快照，保证回滚可寻址 */
+  readonly checkpointRoot: string;
+  readonly taskId: string;
+  readonly sessionId: string;
+  readonly traceId: string;
+  readonly plan: NonNullable<TaskView['plan']>;
+  readonly stepId: string;
+  readonly path: string;
+  readonly content: string;
+  readonly baselineSha256: string | null;
+  readonly checkpointId: string;
+  readonly signal: AbortSignal;
 }
 
 export interface AgentTurnHostOptions {
@@ -118,10 +145,19 @@ export interface AgentTurnHostOptions {
   readonly events?: AgentEventHub;
   /** 当前工作区（diff/apply/revert 需要真实路径）；未打开时为 null */
   readonly workspace?: () => TurnWorkspace | null;
+  /**
+   * 会话级工作区解析：优先按会话 projectId 取根；
+   * 返回 null（无 projectId 或该 ID 在本进程未打开）时回落到 workspace()。
+   */
+  readonly workspaceForSession?: (sessionId: string) => Promise<TurnWorkspace | null>;
   /** checkpoint 存储目录（应用状态目录，不放进工作区） */
   readonly checkpointRoot: string;
   /** M2 提案生产者；未接线时 diff 停点返回 ASTER-AGENT-UNAVAILABLE */
   readonly proposePatch?: ProposePatchPort;
+  /** 计划生产者；缺省使用确定性计划器（spec/54 §6.1） */
+  readonly planProposal?: PlanProposalPort;
+  /** 整文件写入端口（由 agent-tools 的 ToolBus 实现）；缺省视为未接线 */
+  readonly writePatch?: (input: WritePatchInput) => Promise<void>;
   /**
    * 用户中断端口：先终止该回合在飞的模型流，再落库 cancelled。
    * 返回的文字是中断瞬间已收到的部分输出，只能以 truncated 语义保存。
@@ -139,6 +175,7 @@ type PlanStep = NonNullable<TaskView['plan']>['steps'][number];
 const STEP_STARTED: AgentEventName = 'step.started';
 const STEP_COMPLETED: AgentEventName = 'step.completed';
 const STEP_FAILED: AgentEventName = 'step.failed';
+const PLAN_READY: AgentEventName = 'plan.ready';
 const DIFF_PROPOSED: AgentEventName = 'diff.proposed';
 const DIFF_APPLIED: AgentEventName = 'diff.applied';
 const CHECKPOINT_RESTORED: AgentEventName = 'checkpoint.restored';
@@ -378,9 +415,17 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     await options.store.writeTask(record);
   }
 
-  /** 工作区写前门禁：未打开 / 只读 / 未信任都必须 fail-closed */
-  function requireWorkspace(traceId: string, channel: string): TurnWorkspace {
-    const current = options.workspace?.() ?? null;
+  /**
+   * 工作区写前门禁：会话根优先，其次活动根；未打开 / 只读 / 未信任都必须 fail-closed。
+   * 回落只发生在“projectId 缺失或该 ID 在本进程未打开”，已解析到根后绝不换根。
+   */
+  async function requireWorkspace(
+    sessionId: string,
+    traceId: string,
+    channel: string,
+  ): Promise<TurnWorkspace> {
+    const preferred = (await options.workspaceForSession?.(sessionId)) ?? null;
+    const current = preferred ?? options.workspace?.() ?? null;
     if (current === null) {
       throw createAppError('ASTER-AGENT-UNAVAILABLE', traceId, {
         channel,
@@ -502,7 +547,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     }
     let workspace: TurnWorkspace;
     try {
-      workspace = requireWorkspace(traceId, 'aster.v1.agent.runStep');
+      workspace = await requireWorkspace(record.sessionId, traceId, 'aster.v1.agent.runStep');
     } catch (error) {
       const appError = error as { code?: string };
       return failStep(
@@ -568,6 +613,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
 
     // 模型文本的唯一校验出口：首轮出现非代码前缀时明确失败并只重试一次，
     // 不做“猜着剥前缀”；两次都不合格则落 failed，绝不把原文当整文件写盘。
+    const instruction =
+      [...record.view.messages].reverse().find((message) => message.role === 'user')?.text ?? '';
     let content = '';
     let shape: PatchShape | null = null;
     let thrown: unknown = null;
@@ -580,6 +627,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
             target: step.target,
             baseline,
             baselineSha256,
+            sessionId: record.sessionId,
+            instruction,
           })
         ).content;
         shape = validatePatchContent(content, baseline);
@@ -705,9 +754,128 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         status: file.status,
         additions: file.additions,
         deletions: file.deletions,
+        before: baseline,
+        after: content,
       })),
+      stats: statsOf(diff),
+      unified: unifiedOf(diff),
     });
     return { kind: 'diff', diff };
+  }
+
+  /** 视图计划 → 运行时计划，仅用于复用 validatePlan 的 T02 守卫 */
+  function runtimePlanOf(plan: NonNullable<TaskView['plan']>): TaskPlan {
+    return {
+      planId: plan.planId,
+      taskId: plan.taskId,
+      version: 1,
+      goal: plan.goal,
+      approved: true,
+      steps: plan.steps.map((step) => ({
+        stepId: step.stepId,
+        intent: step.title,
+        tools: step.gate === 'diff' ? ['fs.propose_patch', 'fs.write_file'] : ['fs.read_file'],
+        targets: step.target === '' ? [] : [step.target],
+        risk: step.risk,
+        acceptance: step.acceptance,
+      })),
+    };
+  }
+
+  /** 产出计划并复用既有 validatePlan；缺省为确定性计划器，可被 planProposal 端口替换 */
+  async function buildPlan(
+    taskId: string,
+    sessionId: string,
+    instruction: string,
+    traceId: string,
+    channel: string,
+    at: number,
+  ): Promise<NonNullable<TaskView['plan']>> {
+    const sessionWorkspace = (await options.workspaceForSession?.(sessionId)) ?? null;
+    const proposalInput: PlanProposalInput = {
+      taskId,
+      sessionId,
+      instruction,
+      workspaceRoot:
+        sessionWorkspace?.root.realRootPath ?? options.workspace?.()?.root.realRootPath ?? null,
+    };
+    const proposal =
+      options.planProposal === undefined
+        ? createInstructionPlan(proposalInput)
+        : await options.planProposal(proposalInput);
+    const plan: NonNullable<TaskView['plan']> = {
+      planId: `plan_${createId()}`,
+      taskId,
+      goal: proposal.goal,
+      riskSummary: proposal.riskSummary,
+      steps: proposal.steps.map((step, index) => ({
+        stepId: `step_${String(index + 1).padStart(2, '0')}`,
+        title: step.title,
+        summary: step.summary,
+        target: step.target,
+        risk: step.risk,
+        acceptance: step.acceptance,
+        status: 'pending',
+        gate: step.gate,
+      })),
+      createdAt: at,
+    };
+    const problems = validatePlan(runtimePlanOf(plan));
+    if (problems.length > 0) {
+      throw createAppError('ASTER-PLAN-INVALID', traceId, {
+        channel,
+        problems: problems.join(','),
+      });
+    }
+    return plan;
+  }
+
+  function planPayload(plan: NonNullable<TaskView['plan']>): Record<string, unknown> {
+    return {
+      planId: plan.planId,
+      taskId: plan.taskId,
+      goal: plan.goal,
+      riskSummary: plan.riskSummary,
+      steps: plan.steps.map((step) => ({
+        stepId: step.stepId,
+        title: step.title,
+        gate: step.gate,
+        target: step.target,
+        risk: step.risk,
+        acceptance: step.acceptance,
+      })),
+    };
+  }
+
+  /** unified diff 文本：渲染层可直接做只读预览，不再依赖本地补丁桩 */
+  function unifiedOf(diff: DiffProposal): string {
+    return diff.files
+      .map((file) => {
+        const header = `--- a/${file.path}\n+++ b/${file.path}\n`;
+        const body = file.hunks
+          .map(
+            (hunk) =>
+              `${hunk.header}\n${hunk.lines
+                .map((line) => {
+                  const prefix = line.kind === 'add' ? '+' : line.kind === 'del' ? '-' : ' ';
+                  return `${prefix}${line.text}`;
+                })
+                .join('\n')}`,
+          )
+          .join('\n');
+        return header + body;
+      })
+      .join('\n');
+  }
+
+  function statsOf(diff: DiffProposal): Record<string, number> {
+    let additions = 0;
+    let deletions = 0;
+    for (const file of diff.files) {
+      additions += file.additions;
+      deletions += file.deletions;
+    }
+    return { files: diff.files.length, additions, deletions };
   }
 
   return {
@@ -733,16 +901,29 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       const record = await readRecord(session.taskId, input.traceId, 'aster.v1.agent.send');
       const at = now();
       const turnId = `turn_${createId()}`;
+      // 计划来源必须是真的：send 落库用户消息后立即产出计划，runStep 才有步骤可消费
+      const plan = await buildPlan(
+        record.view.taskId,
+        record.sessionId,
+        input.content,
+        input.traceId,
+        'aster.v1.agent.send',
+        at,
+      );
       const view: TaskView = {
         ...record.view,
         updatedAt: at,
-        runtimeStatus: 'planning',
+        // 本阶段无计划审批 UI：计划视为已批准，直接进入 executing（spec/54 §6.1）
+        runtimeStatus: 'executing',
+        plan,
         messages: [
           ...record.view.messages,
           { id: `msg_${createId()}`, role: 'user', text: input.content, at },
         ],
       };
-      await persist({ sessionId: record.sessionId, turnId, view });
+      const next: TaskRecord = { sessionId: record.sessionId, turnId, view };
+      await persist(next);
+      emit(PLAN_READY, next, input.traceId, planPayload(plan));
       return { turnId };
     },
 
@@ -907,8 +1088,34 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
 
     async runStep(input, signal) {
       signal.throwIfAborted();
-      const record = await readRecord(input.taskId, input.traceId, 'aster.v1.agent.runStep');
-      const view = record.view;
+      let record = await readRecord(input.taskId, input.traceId, 'aster.v1.agent.runStep');
+      let view = record.view;
+      if (view.plan === null) {
+        // 兼容历史数据：有用户消息但缺计划时就地补计划，只有从未发送过消息才算真缺
+        const lastUser = [...view.messages].reverse().find((message) => message.role === 'user');
+        if (
+          lastUser === undefined ||
+          (view.runtimeStatus !== 'created' && view.runtimeStatus !== 'planning')
+        ) {
+          throw createAppError('ASTER-TASK-STATE-INVALID', input.traceId, {
+            channel: 'aster.v1.agent.runStep',
+            reason: 'plan_missing',
+          });
+        }
+        const at = now();
+        const plan = await buildPlan(
+          record.view.taskId,
+          record.sessionId,
+          lastUser.text,
+          input.traceId,
+          'aster.v1.agent.runStep',
+          at,
+        );
+        view = { ...view, updatedAt: at, runtimeStatus: 'executing', plan };
+        record = { ...record, view };
+        await persist(record);
+        emit(PLAN_READY, record, input.traceId, planPayload(plan));
+      }
       if (view.runtimeStatus !== 'executing') {
         throw createAppError('ASTER-TASK-STATE-INVALID', input.traceId, {
           channel: 'aster.v1.agent.runStep',
@@ -916,13 +1123,14 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
           status: view.runtimeStatus,
         });
       }
-      if (view.plan === null) {
+      const plan = view.plan;
+      if (plan === null) {
         throw createAppError('ASTER-TASK-STATE-INVALID', input.traceId, {
           channel: 'aster.v1.agent.runStep',
           reason: 'plan_missing',
         });
       }
-      const step = view.plan.steps.find((candidate) => candidate.stepId === input.stepId);
+      const step = plan.steps.find((candidate) => candidate.stepId === input.stepId);
       if (step === undefined) {
         throw createAppError('ASTER-PLAN-STEP-NOT-FOUND', input.traceId, {
           channel: 'aster.v1.agent.runStep',
@@ -998,7 +1206,11 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
           reason: 'checkpoint_mismatch',
         });
       }
-      const workspace = requireWorkspace(input.traceId, 'aster.v1.agent.applyDiff');
+      const workspace = await requireWorkspace(
+        record.sessionId,
+        input.traceId,
+        'aster.v1.agent.applyDiff',
+      );
       const checkpointStore = new CheckpointStore({
         workspaceRoot: workspace.root.realRootPath,
         checkpointRoot: options.checkpointRoot,
@@ -1048,6 +1260,33 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         expectations.push({ file, baselineSha256: baseline.sha256, absolutePath, baselineContent });
       }
 
+      // 写盘必须经 ToolBus：fs.write_file 会再验 checkpoint 覆盖与基线，并做原子替换
+      const writePatch = options.writePatch;
+      if (writePatch === undefined) {
+        throw createAppError('ASTER-AGENT-UNAVAILABLE', input.traceId, {
+          channel: 'aster.v1.agent.applyDiff',
+          reason: 'write_patch_unwired',
+        });
+      }
+      const plan = record.view.plan;
+      if (plan === null) {
+        throw createAppError('ASTER-TASK-STATE-INVALID', input.traceId, {
+          channel: 'aster.v1.agent.applyDiff',
+          reason: 'plan_missing',
+        });
+      }
+      const firstPath = diff.files[0]?.path ?? '';
+      const diffStep =
+        plan.steps.find((step) => step.gate === 'diff' && step.target === firstPath) ??
+        plan.steps[0];
+      const stepId = diffStep?.stepId;
+      if (stepId === undefined) {
+        throw createAppError('ASTER-PLAN-STEP-NOT-FOUND', input.traceId, {
+          channel: 'aster.v1.agent.applyDiff',
+          path: firstPath,
+        });
+      }
+
       try {
         for (const item of expectations) {
           if (item.file.status === 'deleted') {
@@ -1055,15 +1294,20 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
             continue;
           }
           const content = applyHunks(item.baselineContent, item.file.hunks);
-          const saved = await saveTextFile({
-            root: workspace.root,
-            relativePath: item.file.path,
+          await writePatch({
+            workspace,
+            checkpointRoot: options.checkpointRoot,
+            taskId: input.taskId,
+            sessionId: record.sessionId,
+            traceId: input.traceId,
+            plan,
+            stepId,
+            path: item.file.path,
             content,
-            ...(item.baselineSha256 === null
-              ? { overwrite: true }
-              : { expectedSha256: item.baselineSha256 }),
+            baselineSha256: item.baselineSha256,
+            checkpointId: input.checkpointId,
+            signal,
           });
-          assertFsOk(saved, input.traceId, 'aster.v1.agent.applyDiff');
         }
       } catch (error) {
         // 全有或全无：任一文件失败即回滚到提案基线
@@ -1072,7 +1316,6 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       }
 
       const at = now();
-      const firstPath = diff.files[0]?.path ?? '';
       const appliedSteps =
         record.view.plan === null
           ? []
@@ -1093,9 +1336,13 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       const next: TaskView = completed ? { ...view, runtimeStatus: 'completed' } : view;
       await persist({ ...record, view: next });
       emit(DIFF_APPLIED, record, input.traceId, {
+        toolName: 'fs.write_file',
+        status: 'success',
         diffId: diff.diffId,
         checkpointId: diff.checkpointId,
         files: diff.files.map((file) => file.path),
+        stats: statsOf(diff),
+        unified: unifiedOf(diff),
       });
       if (completed) {
         emit(TASK_COMPLETED, record, input.traceId, {
@@ -1123,7 +1370,11 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
           reason: 'checkpoint_mismatch',
         });
       }
-      const workspace = requireWorkspace(input.traceId, 'aster.v1.agent.revertDiff');
+      const workspace = await requireWorkspace(
+        record.sessionId,
+        input.traceId,
+        'aster.v1.agent.revertDiff',
+      );
       const checkpointStore = new CheckpointStore({
         workspaceRoot: workspace.root.realRootPath,
         checkpointRoot: options.checkpointRoot,

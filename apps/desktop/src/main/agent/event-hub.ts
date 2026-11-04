@@ -30,9 +30,12 @@ import type { Logger } from '../lifecycle/logger.js';
  * 运行时事件名本身不直接下发给 renderer，避免发明前端不认识的事件名。
  */
 const RUNTIME_TO_PUSH: Partial<Record<AgentEventName, AgentPushEventName>> = {
+  'plan.ready': 'plan.proposed',
   'step.started': 'step.started',
   'step.completed': 'step.finished',
   'step.failed': 'step.finished',
+  'tool.started': 'tool.call',
+  'tool.result': 'tool.result',
   'tool.approval_required': 'approval.requested',
   'diff.proposed': 'tool.result',
   'diff.applied': 'tool.result',
