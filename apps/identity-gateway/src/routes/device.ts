@@ -30,6 +30,7 @@ import { issueAccessToken } from '../tokens.js';
 import {
   renderCallbackSuccess,
   renderConfirmPage,
+  renderProceedPage,
   renderStatusPage,
   renderVerifyForm,
 } from '../pages.js';
@@ -128,6 +129,9 @@ export const deviceTokenHandler: RouteHandler = async (ctx, req, res, meta) => {
   });
   sendJson(res, 200, {
     status: 'authorized',
+    // 服务端会话主键随授权一并下发（/auth/refresh 与 /auth/session 同口径）：
+    // 桌面端应以此为主会话标识，替代本地随机 sess-*，使「同一会话」两侧可对齐（E1-05 缺口）
+    sessionId: session.sessionId,
     tokens: {
       accessToken: access.token,
       refreshToken: session.refreshToken,
@@ -200,6 +204,47 @@ export const verifyConfirmHandler: RouteHandler = async (ctx, req, res, meta) =>
     const raw = await readUserCode(ctx, req);
     const target = await findByUserCode(ctx.pool, raw, ctx.clock.now());
     await registerVerifyAttempt(ctx.pool, target.transactionId);
+    if (target.expired) {
+      sendHtml(res, 410, renderStatusPage('核对码已过期', '请回到应用重新发起登录。'));
+      return;
+    }
+    if (target.status !== 'pending') {
+      sendHtml(res, 409, renderStatusPage('该核对码已处理', '请回到应用查看登录结果。'));
+      return;
+    }
+    // 不做跨源 302：页面 CSP form-action 'self' 会拦停表单提交链中的跨源重定向
+    // （E1 取证：浏览器腿 net::ERR_ABORTED）。改为同源 200 中间页，由文档自身导航续接授权腿。
+    sendHtml(res, 200, renderProceedPage(target.userCode));
+    return;
+  } catch (error) {
+    if (error instanceof GatewayError) {
+      sendHtml(res, error.status, renderStatusPage('无法继续登录', error.message));
+      return;
+    }
+    throw error;
+  }
+};
+
+/**
+ * 授权延续端点（GET，同源）：由跳转中间页的 meta refresh / 链接触发的**文档导航**，
+ * 不属于表单提交链，因此可以合法 302 到钉钉授权端点；state/CSRF 保护不经过这里，
+ * 仍由此前 /confirm 绑定的 oauthState 与回调侧 consumeOAuthState 一次性消费保证。
+ * 每次进入都重新校验核对码的时效与状态，杜绝「过期码经跳转链继续授权」。
+ */
+export const verifyProceedHandler: RouteHandler = async (ctx, req, res, meta) => {
+  await consumeRateLimit(ctx.pool, {
+    bucket: `verify:${meta.ip}`,
+    limit: LIMITS.verifyPerTenMinutes,
+    windowMs: 10 * 60_000,
+    now: ctx.clock.now(),
+  });
+  const raw = meta.query.get('user_code');
+  if (raw === null || raw.trim() === '') {
+    sendHtml(res, 400, renderStatusPage('核对码缺失', '请回到应用重新发起登录。'));
+    return;
+  }
+  try {
+    const target = await findByUserCode(ctx.pool, raw, ctx.clock.now());
     if (target.expired) {
       sendHtml(res, 410, renderStatusPage('核对码已过期', '请回到应用重新发起登录。'));
       return;

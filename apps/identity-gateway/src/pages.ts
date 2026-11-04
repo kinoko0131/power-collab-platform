@@ -72,6 +72,28 @@ export function renderConfirmPage(userCode: string): string {
   );
 }
 
+/**
+ * 「跳转中」中间页：确认 POST 的同源 200 响应，绝不携带跨源 Location。
+ *
+ * 为什么存在：页面 CSP 为 form-action 'self'，Chromium 会检查表单提交的整个重定向链，
+ * 确认 POST 若直接 302 到钉钉授权端点（跨源）会被 net::ERR_ABORTED 拦停（E1 取证缺陷）。
+ * 这里把跨源跳转从「表单提交链」移到「文档自身导航」：meta refresh 与普通链接导航
+ * 都不属于表单提交链（CSP 的 navigate-to 未标准化、浏览器不据此拦截表单链之外的导航），
+ * 因此 form-action 'self' 原样保留，不放宽任何策略。目标路径为同源相对路径，
+ * 授权 URL（含一次性 oauth state）由服务端在 /proceed 端点内重新构造，绝不出现在本页。
+ */
+export function renderProceedPage(userCode: string): string {
+  const proceedHref = `/auth/device/verify/proceed?user_code=${encodeURIComponent(userCode)}`;
+  return page(
+    '正在跳转钉钉',
+    `<meta http-equiv="refresh" content="0;url=${proceedHref}">
+     <h1>正在跳转钉钉…</h1>
+     <p>授权跳转由本页发起，目标地址来自服务端同源的确认延续端点。</p>
+     <div class="row"><a class="primary" href="${proceedHref}"
+        style="flex:1;text-align:center;padding:11px 14px;border-radius:10px;background:#1d66d1;color:#fff;text-decoration:none">继续前往钉钉授权</a></div>`,
+  );
+}
+
 export function renderStatusPage(title: string, message: string): string {
   return page(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`);
 }

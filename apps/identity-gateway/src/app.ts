@@ -25,6 +25,7 @@ import {
   verifyConfirmHandler,
   verifyDenyHandler,
   verifyPageHandler,
+  verifyProceedHandler,
 } from './routes/device.js';
 import { logoutHandler, refreshHandler, sessionHandler } from './routes/session.js';
 import { marketPluginsHandler, marketSkillsHandler, orgSyncHandler } from './routes/catalog.js';
@@ -53,6 +54,8 @@ const ROUTES: readonly Route[] = [
   { method: 'POST', path: '/auth/device/token', handler: deviceTokenHandler },
   { method: 'GET', path: '/auth/device/verify', handler: verifyPageHandler },
   { method: 'POST', path: '/auth/device/verify/confirm', handler: verifyConfirmHandler },
+  // 确认后的同源跳转端点：跨源 302 只能由它发起，不能挂在表单提交链上（CSP form-action 'self'）
+  { method: 'GET', path: '/auth/device/verify/proceed', handler: verifyProceedHandler },
   { method: 'POST', path: '/auth/device/verify/deny', handler: verifyDenyHandler },
   { method: 'GET', path: '/auth/dingtalk/callback', handler: dingtalkCallbackHandler },
   { method: 'POST', path: '/auth/refresh', handler: refreshHandler },
