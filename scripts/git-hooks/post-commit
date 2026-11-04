@@ -23,6 +23,13 @@ branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
 ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 head_tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"
 
+# 幂等写入：同一 sha 已有记录时不再追加兜底条目（hooks=[] + no-pre-commit-trace）。
+# 场景：git rebase --exec 'git commit --amend --no-edit' 会重跑钩子，真实记录与空壳记录并存
+# 会破坏日志可读性。只做"已存在则跳过"，绝不覆盖已有记录——那条可能是真实证据。
+has_record() {
+  [ -f "$log" ] && grep -qF "\"sha\":\"$sha\"" "$log"
+}
+
 # 合并提交识别：git merge --no-ff 被 commit-msg 中止后改用 git commit 收尾时，
 # post-merge 不会被调用（那条路径只走普通提交钩子）。这里用 HEAD^2 判定真实合并，
 # 给记录补 note=merge-commit，使"一次过 merge"与"手工 commit 收尾"两条路径语义一致。
@@ -60,14 +67,19 @@ elif [ -f "$audit_dir/aborted.json" ]; then
     printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"trace-tree-mismatch","pendingTree":"%s","headTree":"%s"}\n' \
       "$sha" "$ts" "$branch" "$aborted_tree" "$head_tree" >> "$log"
   else
-    printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
-      "$sha" "$ts" "$branch" >> "$log"
+    # 空壳兜底同样幂等：已有同 sha 记录时不再追加
+    if ! has_record; then
+      printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
+        "$sha" "$ts" "$branch" >> "$log"
+    fi
   fi
   rm -f "$audit_dir/aborted.json" "$audit_dir/commit-msg"
 else
-  # 无任何痕迹：可能跳过了钩子或钩子未启用，保留可检测信号
-  printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
-    "$sha" "$ts" "$branch" >> "$log"
+  # 无任何痕迹：可能跳过了钩子或钩子未启用，保留可检测信号（同 sha 已有记录则跳过）
+  if ! has_record; then
+    printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":[],"note":"no-pre-commit-trace"}\n' \
+      "$sha" "$ts" "$branch" >> "$log"
+  fi
 fi
 
 exit 0

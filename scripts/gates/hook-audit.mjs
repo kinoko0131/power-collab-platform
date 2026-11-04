@@ -18,6 +18,8 @@
  *   基线不因合并而推进。
  * 另对 "ALLOW_VERIFIER_WRITE=1 且暂存过受保护路径" 的提交单独告警（allow-verifier-write-used）：
  * 该 env 已不再是放行条件，但使用痕迹必须可被人工复核。
+ * 多条记录：同一 sha 可能因 rebase 重跑钩子等留下多条记录；判定按"证据最强的一条"（带钩子的优先），
+ *   空壳条目（hooks=[]）不得覆盖真实记录；env 使用痕迹对任一记录都告警。
  * CI 例外：CI 为新克隆且从未产生本地日志；仅当 CI=true 且日志文件不存在、告警全部是
  *   no-audit-record / baseline-unavailable（基线对象不在该分支的克隆里）时按通过。
  *   本机若已有日志（即便误设 CI=true）不豁免；伪造痕迹、legacy 清单错误在 CI 仍失败。
@@ -64,31 +66,66 @@ function readAuditLog(gitDir) {
   return records;
 }
 
+/** 合法 merge 留痕（post-merge 路径）：仅对真实 merge 提交有效 */
+function isMergeRecord(record, sha, mergeShas) {
+  const hooks = Array.isArray(record.hooks) ? record.hooks : [];
+  return (
+    record.note === 'merge-commit' &&
+    hooks.length === 1 &&
+    hooks[0] === 'post-merge' &&
+    mergeShas.has(sha)
+  );
+}
+
+/** 同一 sha 有多条记录时挑"证据最强"的一条参与判定。
+ *  评分 = 命中的必需钩子数，合法 merge 记录等同满分；空壳记录（hooks=[]）得 0 分，
+ *  因此永远无法覆盖真实记录。同分取最后写入的一条（贴合日志时间顺序）。
+ *  旧实现用 Map 直接覆盖，「真实记录在前、空壳记录在后」时会把真实证据盖掉。 */
+function pickStrongest(candidates, sha, mergeShas) {
+  let best = candidates[0];
+  let bestScore = -1;
+  for (const record of candidates) {
+    const hooks = Array.isArray(record.hooks) ? record.hooks : [];
+    const score = isMergeRecord(record, sha, mergeShas)
+      ? REQUIRED_HOOKS.length
+      : REQUIRED_HOOKS.filter((hook) => hooks.includes(hook)).length;
+    if (score >= bestScore) {
+      best = record;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 /** 纯函数：按提交 sha 列表评估审计记录；exempt 内的 sha（基线及祖先）整条跳过。
  *  mergeShas 为真实的 merge 提交集合：post-merge 记录仅对其中 sha 有效，
- *  非 merge 提交即便伪造 post-merge 记录也按 hooks-missing 报红。 */
+ *  非 merge 提交即便伪造 post-merge 记录也按 hooks-missing 报红。
+ *  同一 sha 多条记录时先挑证据最强的一条，避免空壳记录覆盖真实记录。 */
 function evaluate(records, shas, exempt = new Set(), mergeShas = new Set()) {
-  const bySha = new Map(records.filter((r) => r?.sha).map((r) => [r.sha, r]));
+  // 先按 sha 分组（保留全部记录，供"任一非空即通过"与 env 痕迹聚合使用）
+  const bySha = new Map();
+  for (const record of records) {
+    if (!record?.sha) continue;
+    const list = bySha.get(record.sha);
+    if (list) list.push(record);
+    else bySha.set(record.sha, [record]);
+  }
   const warnings = [];
   for (const sha of shas) {
     if (exempt.has(sha)) continue;
-    const record = bySha.get(sha);
-    if (!record) {
+    const candidates = bySha.get(sha) ?? [];
+    if (candidates.length === 0) {
       warnings.push({ sha, reason: 'no-audit-record' });
       continue;
     }
+    const record = pickStrongest(candidates, sha, mergeShas);
     const hooks = Array.isArray(record.hooks) ? record.hooks : [];
     // 合法合并留痕有两条路径，语义等价，均判通过：
     // a) 一次过 git merge：post-merge 写 hooks:["post-merge"] + note=merge-commit；
     // b) merge 被 commit-msg 中止后 git commit 收尾：普通钩子记录 + post-commit 补写的
     //    note=merge-commit（同样经过 pre-commit/commit-msg，验证强度不低于 a）。
     // 未标 note 的历史记录（如 400ee1a6）只要钩子齐全也放行；没有任何记录的 merge 仍报红。
-    const mergeRecord =
-      record.note === 'merge-commit' &&
-      hooks.length === 1 &&
-      hooks[0] === 'post-merge' &&
-      mergeShas.has(sha);
-    if (!mergeRecord) {
+    if (!isMergeRecord(record, sha, mergeShas)) {
       if (hooks.length === 0) {
         const knownNote = ['no-pre-commit-trace', 'trace-tree-mismatch'].includes(record.note);
         warnings.push({ sha, reason: knownNote ? record.note : 'no-hooks' });
@@ -99,11 +136,15 @@ function evaluate(records, shas, exempt = new Set(), mergeShas = new Set()) {
     }
     // ALLOW_VERIFIER_WRITE 已不再是放行条件，但"用了 env 且改了受保护路径"的提交
     // 仍需单独告警：即便票据合法，也要求人工复核这次变更是验收方主动操作。
-    if (record.allowVerifierWrite === true && Number(record.protectedCount) > 0) {
+    // 该痕迹对同一 sha 的任一条记录都要告警，不能被挑选逻辑或空壳记录掩盖。
+    const verifierUse = candidates.find(
+      (item) => item.allowVerifierWrite === true && Number(item.protectedCount) > 0,
+    );
+    if (verifierUse) {
       warnings.push({
         sha,
         reason: 'allow-verifier-write-used',
-        protectedCount: Number(record.protectedCount),
+        protectedCount: Number(verifierUse.protectedCount),
       });
     }
   }
@@ -293,6 +334,26 @@ function selfTest() {
     [{ sha: 'd4', hooks: [...REQUIRED_HOOKS], allowVerifierWrite: true, protectedCount: 2 }],
     ['d4'],
   ).warnings;
+  // 同 sha 多条记录：空壳条目无论写在真实记录之前还是之后，都不得覆盖真实记录
+  const duplicateShellLast = evaluate(
+    [
+      { sha: 'f6', hooks: [...REQUIRED_HOOKS], tree: 't' },
+      { sha: 'f6', hooks: [], note: 'no-pre-commit-trace' },
+    ],
+    ['f6'],
+  ).warnings;
+  const duplicateShellFirst = evaluate(
+    [
+      { sha: 'f6', hooks: [], note: 'no-pre-commit-trace' },
+      { sha: 'f6', hooks: [...REQUIRED_HOOKS], tree: 't' },
+    ],
+    ['f6'],
+  ).warnings;
+  // 反向：只有空壳记录时仍然报红（放宽仅限"存在真实记录"）
+  const shellOnly = evaluate(
+    [{ sha: 'f6', hooks: [], note: 'no-pre-commit-trace' }],
+    ['f6'],
+  ).warnings;
   const drill = forgeDrill();
   const ok =
     positive === 0 &&
@@ -308,6 +369,10 @@ function selfTest() {
     mergeForged[0].reason === 'hooks-missing' &&
     envUsed.length === 1 &&
     envUsed[0].reason === 'allow-verifier-write-used' &&
+    duplicateShellLast.length === 0 &&
+    duplicateShellFirst.length === 0 &&
+    shellOnly.length === 1 &&
+    shellOnly[0].reason === 'no-pre-commit-trace' &&
     drill.step1Blocked &&
     Array.isArray(drill.normal.hooks) &&
     drill.normal.hooks.length === REQUIRED_HOOKS.length &&
@@ -329,6 +394,9 @@ function selfTest() {
     mergeTrace: mergeOk.length,
     forgedMergeTrace: mergeForged[0]?.reason,
     envTrace: envUsed[0]?.reason,
+    duplicateShellLast: duplicateShellLast.length,
+    duplicateShellFirst: duplicateShellFirst.length,
+    shellOnlyTrace: shellOnly[0]?.reason,
     forgeDrill: drill,
   };
 }
