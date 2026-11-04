@@ -9,9 +9,11 @@
  * 作者：Sam（@sam）
  */
 import { mkdtempSync } from 'node:fs';
+import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CheckpointStore, sha256Text } from '@aster/agent-runtime';
 import { AGENT_EVENTS_CHANNEL, type AgentPushEvent } from '@aster/contracts';
@@ -19,6 +21,9 @@ import { AgentEventHub } from '../agent/event-hub.js';
 import { createAgentStateStore } from '../host/agent-state-store.js';
 import { createTaskToolRuntime, type ToolPlanView } from '../host/agent-tools.js';
 import { createHostAdapters, type HostAdapters } from '../host/index.js';
+import { createSessionHost } from '../host/session-host.js';
+
+const runFile = promisify(execFile);
 
 const TRACE_ID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
 const SIGNAL = new AbortController().signal;
@@ -317,7 +322,7 @@ describe('回合闭环：plan → diff → apply → revert', () => {
         after: "const hello = 'hello world';\n",
       },
     ]);
-    expect(payload['stats']).toEqual({ files: 1, additions: 2, deletions: 2 });
+    expect(payload['stats']).toEqual({ files: 1, additions: 1, deletions: 1 });
     expect(payload['unified']).toContain("-const hello = 'hello';");
     expect(payload['unified']).toContain("+const hello = 'hello world';");
 
@@ -393,5 +398,118 @@ describe('回合闭环：plan → diff → apply → revert', () => {
     // 模拟重启：新进程用同一目录重建存储
     const reopened = await createAgentStateStore(stateDir).readSessions();
     expect(reopened.find((item) => item.id === created.sessionId)?.projectId).toBe(projectId);
+  });
+
+  it('session.list 回传 projectId：显式值与落库一致，重建存储后仍一致', async () => {
+    const created = await host.sessions.create(
+      { traceId: TRACE_ID, projectId: 'proj_list_scope' },
+      SIGNAL,
+    );
+    const listed = await host.sessions.list(SIGNAL);
+    expect(listed.sessions.find((item) => item.id === created.sessionId)?.projectId).toBe(
+      'proj_list_scope',
+    );
+
+    // 全新存储实例读同一目录，证明值来自落盘而不是进程内存
+    const reopened = createSessionHost({ store: createAgentStateStore(stateDir) });
+    const again = await reopened.list(SIGNAL);
+    expect(again.sessions.find((item) => item.id === created.sessionId)?.projectId).toBe(
+      'proj_list_scope',
+    );
+  });
+});
+
+describe('多块 diff：最小 hunk 且 unified 可被标准 patch 解析', () => {
+  const BASE = `${Array.from({ length: 14 }, (_, index) => `line_${index + 1}`).join('\n')}\n`;
+  const NEXT = `${Array.from({ length: 14 }, (_, index) =>
+    index === 1 ? 'line_2 changed' : index === 12 ? 'line_13 changed' : `line_${index + 1}`,
+  ).join('\n')}\n`;
+  let workspaceDir: string;
+  let host: HostAdapters;
+  let recorder: { events: AgentPushEvent[] };
+
+  beforeAll(async () => {
+    workspaceDir = join(root, 'minimal-hunks', 'workspace');
+    await mkdir(workspaceDir, { recursive: true });
+    await writeFile(join(workspaceDir, 'm.txt'), BASE, 'utf8');
+    const hub = new AgentEventHub({});
+    recorder = { events: [] };
+    hub.subscribe({
+      send: (channel, payload) => {
+        if (channel === AGENT_EVENTS_CHANNEL) recorder.events.push(payload as AgentPushEvent);
+      },
+      isDestroyed: () => false,
+    });
+    host = createHostAdapters({
+      recentStorePath: join(root, 'minimal-hunks', 'recent-projects.json'),
+      agentStateRoot: join(root, 'minimal-hunks', 'agent-state'),
+      checkpointRoot: join(root, 'minimal-hunks', 'checkpoints'),
+      events: hub,
+      proposePatch: async () => ({ content: NEXT }),
+    });
+    const workspaceApi = host.workspace;
+    if (workspaceApi?.open === undefined || workspaceApi.setTrust === undefined) {
+      throw new Error('workspace 适配器未装配');
+    }
+    const opened = (await workspaceApi.open({ traceId: TRACE_ID, path: workspaceDir }, SIGNAL)) as {
+      workspaceId: string;
+    };
+    await workspaceApi.setTrust(
+      { traceId: TRACE_ID, workspaceId: opened.workspaceId, trust: 'trusted' },
+      SIGNAL,
+    );
+  });
+
+  it('两块改动 = +2/−2、两个 hunk；patch --dry-run 解析通过，apply 后磁盘为预期内容', async () => {
+    const created = await host.sessions.create({ traceId: TRACE_ID }, SIGNAL);
+    await host.turns.send(
+      { traceId: TRACE_ID, sessionId: created.sessionId, content: '更新 m.txt' },
+      SIGNAL,
+    );
+    const outcome = (await host.turns.runStep(
+      { traceId: TRACE_ID, taskId: created.sessionId, stepId: 'step_01' },
+      SIGNAL,
+    )) as {
+      kind: string;
+      diff?: {
+        diffId: string;
+        checkpointId: string;
+        files: readonly {
+          additions: number;
+          deletions: number;
+          hunks: readonly unknown[];
+        }[];
+      };
+    };
+    expect(outcome.kind).toBe('diff');
+    const diff = outcome.diff;
+    if (diff === undefined) throw new Error('diff 缺失');
+    const file = diff.files[0];
+    if (file === undefined) throw new Error('diff 文件缺失');
+    expect(file.additions).toBe(2);
+    expect(file.deletions).toBe(2);
+    expect(file.hunks).toHaveLength(2);
+
+    const payload = recorder.events.filter((event) => event.type === 'tool.result').at(-1)
+      ?.payload as Record<string, unknown>;
+    expect(payload['stats']).toEqual({ files: 1, additions: 2, deletions: 2 });
+    const unified = payload['unified'];
+    if (typeof unified !== 'string') throw new Error('unified 缺失');
+
+    // 交给系统 patch 解析（不是自己解析自己的返回值），dry-run 成功才说明 hunk 头与上下文合法
+    const patchFile = join(root, 'minimal-hunks', 'm.patch');
+    await writeFile(patchFile, `${unified}\n`, 'utf8');
+    await runFile('patch', ['--dry-run', '-p1', '-f', '-i', patchFile], { cwd: workspaceDir });
+
+    await host.turns.applyDiff(
+      {
+        traceId: TRACE_ID,
+        taskId: created.sessionId,
+        diffId: diff.diffId,
+        checkpointId: diff.checkpointId,
+      },
+      SIGNAL,
+    );
+    expect(await readFile(join(workspaceDir, 'm.txt'), 'utf8')).toBe(NEXT);
   });
 });

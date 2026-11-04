@@ -119,11 +119,15 @@ main/index.ts
 { "toolName": "fs.propose_patch", "status": "success",
   "diffId": "diff_...", "checkpointId": "ckpt_...",
   "files": [{ "path": "a.ts", "status": "modified",
-              "additions": 2, "deletions": 2,
+              "additions": 1, "deletions": 1,
               "before": "旧内容全文", "after": "新内容全文" }],
-  "stats": { "files": 1, "additions": 2, "deletions": 2 },
+  "stats": { "files": 1, "additions": 1, "deletions": 1 },
   "unified": "--- a/a.ts\n+++ b/a.ts\n@@ -1,2 +1,2 @@\n..." }
 ```
+
+`files[].additions/deletions` 与 `stats` 按**行级最小差异**统计：只改一行即 `1/1`，
+不再把整文件全删全加（多块改动按 3 行上下文切成多个标准 hunk）。`before/after` 仍是
+全文快照，供回滚与界面预览使用。
 
 `tool.result`（`diff.applied` 投影）：同一字段集，`toolName` 为 `fs.write_file`，
 `files` 只带路径字符串数组（避免重复传输全文），`stats`/`unified`/`diffId`/`checkpointId` 均保留。
@@ -160,6 +164,8 @@ main/index.ts
   - 无活动工作区时落库为 `projectId: null`，**不写空串**；
 - 该字段存入主进程会话记录（`SessionRecord.projectId`），重启后从 JSON 台账读回；
   主进程据此判断项目归属，渲染层无需再自行推断；
+- `session.list` 的 `SessionSummary` 同样回传 `projectId`（显式 `null` 表示无归属），
+  渲染层以主进程回传值展示项目归属，缺失时才按当前选中项目回落（字段级扩展，通道数不变）；
 - **会话级根解析**（`requireWorkspace`，apply/propose/revert 共用）：
   1. 优先按会话 `projectId` 查本进程 descriptor（`workspaceForProject`）；
   2. `projectId` 为 `null`、或该 ID 在本进程未打开（如重启后仅恢复了台账）→ 回落
@@ -180,6 +186,10 @@ main/index.ts
   工作区（断言磁盘字节，不是 mock 返回值）→ `revertDiff` 后 `Buffer.equals` 与原文一致；
 - 会话级根：同一进程打开 A、B 两个工作区（活动根为 B），A 会话 apply 后 A 文件变更、
   B 文件不变；B 会话 apply 后 B 变更、A 保持，证明不串台；
+- 最小 hunk：只改一行的用例 `stats = {additions: 1, deletions: 1}`；两块改动得到两个
+  hunk（+2/−2），`unified` 交给系统 `patch --dry-run -p1` 解析通过后再 apply 落盘；
+- 会话归属：`session.create` 带 `projectId` 后，`session.list` 返回同值；用全新存储实例
+  读同一目录仍一致，证明来自落盘；
 - 门禁：`test:unit`、`test:contract`、`typecheck`、改动文件 eslint/prettier 均 exit 0。
 
 未做项与风险：
@@ -190,7 +200,7 @@ main/index.ts
    按 §8 规则回落到活动根。若要求“重启后仍严格锁定项目根”，需新增按路径重开 descriptor
    的批次（不在本阶段）；
 3. **契约字段**：`session.create` 已加可选 `projectId`（字段级扩展，ledger 仍 47/47/0）；
-   `SessionSummary` 暂未回传该字段，渲染层要展示项目归属需另起契约批次；
+   `session.list` 的 `SessionSummary` 已回传同一字段（`null` 表示无归属），通道数不变；
 4. **事件持久化**：ToolBus 的 `EventJournal` 使用内存 sink，进程退出即丢失；SQLite sink 待 K3；
 5. **工具循环**：本阶段模型只产出「整文件内容」，由出口校验转成 diff；真正的多工具调用
    循环属于 M3-T01，本阶段不伪造。

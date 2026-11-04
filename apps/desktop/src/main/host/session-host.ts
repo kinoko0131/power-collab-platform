@@ -131,6 +131,7 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
             name: record.name,
             createdAt: record.createdAt,
             updatedAt: record.updatedAt,
+            projectId: record.projectId ?? null,
           })),
       };
     },

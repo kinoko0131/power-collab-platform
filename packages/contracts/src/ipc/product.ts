@@ -38,6 +38,8 @@ export const SessionSummarySchema = z.object({
   name: z.string().min(1).max(128),
   createdAt: z.number().int().min(0),
   updatedAt: z.number().int().min(0),
+  // 项目归属：显式 null 表示无活动工作区；旧台账缺该字段时允许缺省（字段级扩展）
+  projectId: z.string().min(1).max(128).nullable().optional(),
 });
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;
 

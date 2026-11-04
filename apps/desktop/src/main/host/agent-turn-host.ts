@@ -325,7 +325,147 @@ function validatePatchContent(text: string, baseline: string): PatchShape {
   return stripped;
 }
 
-/** 由基线/新内容构造一份真实的可应用 diff（整文件替换 hunk） */
+/** unified diff 的上下文行数（与 git 默认一致） */
+const HUNK_CONTEXT_LINES = 3;
+/** 中间段 LCS 的规模上限：超过即降级为整段替换，避免大文件占用 O(n×m) 内存 */
+const LCS_CELL_LIMIT = 4_000_000;
+
+type LineOp = {
+  readonly kind: 'context' | 'add' | 'del';
+  readonly oldLine: number | null;
+  readonly newLine: number | null;
+  readonly text: string;
+};
+
+/** LCS 长度表：只服务最小行差异，行数乘积受 LCS_CELL_LIMIT 约束 */
+function lcsTable(oldMid: readonly string[], newMid: readonly string[]): Uint32Array {
+  const width = newMid.length + 1;
+  const table = new Uint32Array((oldMid.length + 1) * width);
+  for (let i = oldMid.length - 1; i >= 0; i -= 1) {
+    for (let j = newMid.length - 1; j >= 0; j -= 1) {
+      const down = table[(i + 1) * width + j] ?? 0;
+      const right = table[i * width + j + 1] ?? 0;
+      table[i * width + j] =
+        oldMid[i] === newMid[j] ? (table[(i + 1) * width + j + 1] ?? 0) + 1 : Math.max(down, right);
+    }
+  }
+  return table;
+}
+
+/**
+ * 行级最小差异：先裁公共前后缀，再对中间段做 LCS。
+ * 只改一行时输出 1 删 1 加，不再整文件全删全加。
+ */
+function minimalLineOps(baseline: readonly string[], content: readonly string[]): LineOp[] {
+  let prefix = 0;
+  while (
+    prefix < baseline.length &&
+    prefix < content.length &&
+    baseline[prefix] === content[prefix]
+  ) {
+    prefix += 1;
+  }
+  let suffix = 0;
+  while (
+    suffix < baseline.length - prefix &&
+    suffix < content.length - prefix &&
+    baseline[baseline.length - 1 - suffix] === content[content.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  const ops: LineOp[] = [];
+  for (let index = 0; index < prefix; index += 1) {
+    ops.push({ kind: 'context', oldLine: index, newLine: index, text: baseline[index] ?? '' });
+  }
+  const oldMid = baseline.slice(prefix, baseline.length - suffix);
+  const newMid = content.slice(prefix, content.length - suffix);
+  const table = oldMid.length * newMid.length <= LCS_CELL_LIMIT ? lcsTable(oldMid, newMid) : null;
+  if (table === null) {
+    oldMid.forEach((text, index) =>
+      ops.push({ kind: 'del', oldLine: prefix + index, newLine: null, text }),
+    );
+    newMid.forEach((text, index) =>
+      ops.push({ kind: 'add', oldLine: null, newLine: prefix + index, text }),
+    );
+  } else {
+    const width = newMid.length + 1;
+    let i = 0;
+    let j = 0;
+    while (i < oldMid.length || j < newMid.length) {
+      if (i < oldMid.length && j < newMid.length && oldMid[i] === newMid[j]) {
+        ops.push({
+          kind: 'context',
+          oldLine: prefix + i,
+          newLine: prefix + j,
+          text: oldMid[i] ?? '',
+        });
+        i += 1;
+        j += 1;
+        continue;
+      }
+      // 平分时优先删除，保持 "- 在 + 前" 的常规 unified 顺序
+      const down = table[(i + 1) * width + j] ?? 0;
+      const right = table[i * width + j + 1] ?? 0;
+      if (j >= newMid.length || (i < oldMid.length && down >= right)) {
+        ops.push({ kind: 'del', oldLine: prefix + i, newLine: null, text: oldMid[i] ?? '' });
+        i += 1;
+      } else {
+        ops.push({ kind: 'add', oldLine: null, newLine: prefix + j, text: newMid[j] ?? '' });
+        j += 1;
+      }
+    }
+  }
+  for (let index = 0; index < suffix; index += 1) {
+    const oldIndex = baseline.length - suffix + index;
+    const newIndex = content.length - suffix + index;
+    ops.push({
+      kind: 'context',
+      oldLine: oldIndex,
+      newLine: newIndex,
+      text: baseline[oldIndex] ?? '',
+    });
+  }
+  return ops;
+}
+
+/** 把行操作按 3 行上下文切成标准 unified hunk（改动块间距 ≤6 行时合并） */
+function hunksOf(ops: readonly LineOp[], diffId: string): DiffProposal['files'][number]['hunks'] {
+  const changed = ops.flatMap((op, index) => (op.kind === 'context' ? [] : [index]));
+  if (changed.length === 0) return [];
+  const ranges: { start: number; end: number }[] = [];
+  for (const index of changed) {
+    const last = ranges.at(-1);
+    if (last !== undefined && index - last.end - 1 <= HUNK_CONTEXT_LINES * 2) {
+      last.end = index;
+    } else {
+      ranges.push({ start: index, end: index });
+    }
+  }
+  return ranges.map((range, hunkIndex) => {
+    const from = Math.max(0, range.start - HUNK_CONTEXT_LINES);
+    const to = Math.min(ops.length - 1, range.end + HUNK_CONTEXT_LINES);
+    const lines = ops.slice(from, to + 1);
+    let oldCount = 0;
+    let newCount = 0;
+    for (const line of lines) {
+      if (line.kind !== 'add') oldCount += 1;
+      if (line.kind !== 'del') newCount += 1;
+    }
+    const oldBefore = ops.slice(0, from).filter((line) => line.kind !== 'add').length;
+    const newBefore = ops.slice(0, from).filter((line) => line.kind !== 'del').length;
+    return {
+      hunkId: `hunk_${diffId}_${hunkIndex + 1}`,
+      // 计数为 0 时标准写法是 "起点=已消费行数"，不能加 1
+      header: `@@ -${oldCount === 0 ? oldBefore : oldBefore + 1},${oldCount} +${
+        newCount === 0 ? newBefore : newBefore + 1
+      },${newCount} @@`,
+      lines: [...lines],
+      decision: 'pending' as const,
+    };
+  });
+}
+
+/** 由基线/新内容构造一份真实的最小 hunk diff（before/after 仍保留全文） */
 function buildProposal(input: {
   readonly diffId: string;
   readonly taskId: string;
@@ -338,20 +478,9 @@ function buildProposal(input: {
 }): DiffProposal {
   const oldLines = input.baseline === '' ? [] : input.baseline.split('\n');
   const newLines = input.content === '' ? [] : input.content.split('\n');
-  const lines = [
-    ...oldLines.map((text, index) => ({
-      kind: 'del' as const,
-      oldLine: index,
-      newLine: null,
-      text,
-    })),
-    ...newLines.map((text, index) => ({
-      kind: 'add' as const,
-      oldLine: null,
-      newLine: index,
-      text,
-    })),
-  ];
+  const ops = minimalLineOps(oldLines, newLines);
+  const additions = ops.filter((line) => line.kind === 'add').length;
+  const deletions = ops.filter((line) => line.kind === 'del').length;
   return {
     diffId: input.diffId,
     taskId: input.taskId,
@@ -361,17 +490,10 @@ function buildProposal(input: {
       {
         path: input.target,
         status: input.baselineSha256 === null ? 'added' : 'modified',
-        additions: newLines.length,
-        deletions: oldLines.length,
+        additions,
+        deletions,
         binary: false,
-        hunks: [
-          {
-            hunkId: `hunk_${input.diffId}`,
-            header: `@@ -1,${oldLines.length} +1,${newLines.length} @@`,
-            lines,
-            decision: 'pending',
-          },
-        ],
+        hunks: hunksOf(ops, input.diffId),
       },
     ],
   };
