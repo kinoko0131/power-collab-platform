@@ -3,7 +3,7 @@
  *
  * 作者：Sam（@sam）
  *
- * 覆盖验收方要求的 9 条：
+ * 覆盖验收方要求的 13 条：
  *   1. 打包 → 验签通过；
  *   2. 改内容一行 → integrity.hash / signature.digest 两段报错，Ed25519 仍 PASS；
  *   3. 派生 variables.json 与 template.yaml 不一致 → PKG-003；
@@ -12,17 +12,29 @@
  *   6. integrity.hash 带前缀 → 明确报错；
  *   7. 篡改 signature.json 的 digest 但不重签 → Ed25519 失败；
  *   8. classification 只接受 L1–L4，旧词 internal 与 L5 一律拒绝；
- *   9. 内容层 summary 写成裸字符串 → 拒绝，并指明必须是双语对象。
+ *   9. 内容层 summary 写成裸字符串 → 拒绝，并指明必须是双语对象；
+ *  10. 打包产物用 signature.ts 的规范化实现验签通过（回归"多一个换行"事故）；
+ *  11. docs/market-content/v1 的 26 个资产默认打包 → host.ts 验签 → 登记 26/26；
+ *  12. manifest.summary 写成裸字符串的包 → 安装拒绝且错误可读；
+ *  13. manifest.classification=internal 的包 → 安装拒绝且错误可读。
  *
- * 夹具全部现场构造最小包，不依赖 docs/market-content 下的 26 条资产。
+ * 1–9 的夹具现场构造，不依赖 v1 资产；10–13 走真实资产与宿主安装路径。
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PACK = path.join(ROOT, 'scripts', 'market-content', 'pack.mjs');
@@ -34,6 +46,60 @@ function run(args, cwd = ROOT) {
 function writeFile(file, content) {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, content, 'utf8');
+}
+
+// ---- 宿主侧回归（10–13）：把 extension-host 现场打成 ESM bundle，直接走真实 install ----
+const PACK_KEY_ID = 'pc-market-pack-test';
+const PACK_KEY_DIR = path.join(os.tmpdir(), 'pc-market-pack-keys');
+
+function packPublicPem() {
+  return readFileSync(path.join(PACK_KEY_DIR, 'ed25519.pub'), 'utf8');
+}
+
+/** extension-host 源码没有预编译产物，用仓库已有的 esbuild 现场 bundle（与 verify:m1 同路径） */
+let hostModulePromise;
+async function loadHostModule() {
+  if (hostModulePromise === undefined) {
+    hostModulePromise = (async () => {
+      const work = mkdtempSync(path.join(os.tmpdir(), 'pc-host-bundle-'));
+      const outfile = path.join(work, 'extension-host.mjs');
+      const bundled = spawnSync(
+        path.join(ROOT, 'apps', 'desktop', 'node_modules', '.bin', 'esbuild'),
+        [
+          'packages/extension-host/src/index.ts',
+          '--bundle',
+          '--platform=node',
+          '--format=esm',
+          `--outfile=${outfile}`,
+          '--log-level=error',
+        ],
+        { cwd: ROOT, encoding: 'utf8' },
+      );
+      assert.equal(bundled.status, 0, bundled.stderr);
+      return import(pathToFileURL(outfile).href);
+    })();
+  }
+  return hostModulePromise;
+}
+
+function collectAssets(dir, found = []) {
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) collectAssets(full, found);
+    else if (name === 'market-item.json') found.push(path.dirname(full));
+  }
+  return found.sort();
+}
+
+function installHost(ExtensionHost, trustedKeys) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'pc-install-'));
+  const host = new ExtensionHost({
+    installRoot: path.join(root, 'plugins'),
+    skillInstallRoot: path.join(root, 'skills'),
+    allowedFileRoots: [],
+    trustedKeys,
+  });
+  return { host, root };
 }
 
 function skillAsset(root, id = 'pc.skill.demo.sample', options = {}) {
@@ -242,4 +308,89 @@ test('9. 内容层 summary 写成裸字符串 → 拒绝并指明双语对象', 
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /summary 必须是 \{zh-CN, en-US\?\} 双语对象/u);
   rmSync(root, { recursive: true, force: true });
+});
+
+test('10. 打包产物用 signature.ts 的规范化实现验签通过', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-'));
+  const asset = skillAsset(root, 'pc.skill.demo.sig');
+  const out = path.join(root, 'out');
+  const packed = run([asset, '--out', out, '--self-trust', '--verify']);
+  assert.equal(packed.status, 0, packed.stdout + packed.stderr);
+
+  const { readSignature, verifyPackageSignature } = await loadHostModule();
+  const signature = await readSignature(out);
+  // 旧实现把载荷多拼一个 "\n"：此断言在旧实现上会失败，正是本次事故的回归锚点
+  assert.equal(verifyPackageSignature(signature, { [PACK_KEY_ID]: packPublicPem() }), true);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('11. 26 个内容资产：默认打包 → 验签 → 安装 26/26', async () => {
+  const assets = collectAssets(path.join(ROOT, 'docs', 'market-content', 'v1'));
+  assert.equal(assets.length, 26);
+  const outRoot = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-all-'));
+  const packedDirs = [];
+  for (const [index, asset] of assets.entries()) {
+    const out = path.join(outRoot, `pkg-${index}`);
+    const packed = run([asset, '--out', out, '--self-trust', '--verify']);
+    assert.equal(packed.status, 0, `${asset}\n${packed.stdout}${packed.stderr}`);
+    packedDirs.push(out);
+  }
+
+  const trustedKeys = { [PACK_KEY_ID]: packPublicPem() };
+  const { readSignature, verifyPackageSignature, ExtensionHost } = await loadHostModule();
+  for (const dir of packedDirs) {
+    assert.equal(verifyPackageSignature(await readSignature(dir), trustedKeys), true, dir);
+  }
+
+  const { host, root } = installHost(ExtensionHost, trustedKeys);
+  const failures = [];
+  for (const dir of packedDirs) {
+    try {
+      await host.install(dir);
+    } catch (error) {
+      failures.push(`${path.basename(dir)}: ${error.message}`);
+    }
+  }
+  assert.deepEqual(failures, []);
+  assert.equal((await host.list()).length, 26);
+  rmSync(root, { recursive: true, force: true });
+  rmSync(outRoot, { recursive: true, force: true });
+});
+
+test('12. manifest.summary 裸字符串 → 安装拒绝且错误可读', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-'));
+  const asset = skillAsset(root, 'pc.skill.demo.bad.manifest');
+  const out = path.join(root, 'out');
+  assert.equal(run([asset, '--out', out, '--self-trust']).status, 0);
+  const manifestFile = path.join(out, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  manifest.summary = '裸字符串不是双语对象';
+  writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+
+  const { ExtensionHost } = await loadHostModule();
+  const { host, root: installRoot } = installHost(ExtensionHost, {
+    [PACK_KEY_ID]: packPublicPem(),
+  });
+  await assert.rejects(host.install(out), /summary/u);
+  rmSync(root, { recursive: true, force: true });
+  rmSync(installRoot, { recursive: true, force: true });
+});
+
+test('13. manifest.classification=internal → 安装拒绝且错误可读', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'pc-pack-'));
+  const asset = skillAsset(root, 'pc.skill.demo.bad.class');
+  const out = path.join(root, 'out');
+  assert.equal(run([asset, '--out', out, '--self-trust']).status, 0);
+  const manifestFile = path.join(out, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  manifest.classification = 'internal';
+  writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+
+  const { ExtensionHost } = await loadHostModule();
+  const { host, root: installRoot } = installHost(ExtensionHost, {
+    [PACK_KEY_ID]: packPublicPem(),
+  });
+  await assert.rejects(host.install(out), /classification/u);
+  rmSync(root, { recursive: true, force: true });
+  rmSync(installRoot, { recursive: true, force: true });
 });
