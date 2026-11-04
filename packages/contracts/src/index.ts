@@ -7,6 +7,7 @@ export * from './errors.js';
 export * from './events.js';
 export * from './result.js';
 export * from './ids.js';
+export * from './tool-descriptor-policy.js';
 export * from './ipc/channel.js';
 export * from './ipc/app.js';
 export * from './ipc/agent.js';

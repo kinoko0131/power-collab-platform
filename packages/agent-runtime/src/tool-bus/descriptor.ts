@@ -20,7 +20,17 @@ export type SideEffect = 'none' | 'fs.read' | 'fs.write' | 'process' | 'network'
 
 export interface ToolDescriptor {
   readonly name: string;
-  readonly domain: 'fs' | 'search' | 'term' | 'todo' | 'web' | 'ui' | 'git' | 'test' | 'mcp' | 'market';
+  readonly domain:
+    | 'fs'
+    | 'search'
+    | 'term'
+    | 'todo'
+    | 'web'
+    | 'ui'
+    | 'git'
+    | 'test'
+    | 'mcp'
+    | 'market';
   readonly version: string;
   readonly description: string;
   readonly sideEffects: readonly SideEffect[];

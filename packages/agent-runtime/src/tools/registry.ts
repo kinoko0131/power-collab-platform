@@ -4,6 +4,7 @@
  *
  * 作者：Sam（@sam）
  */
+import { validateToolDescriptorPolicy, type ErrorCode } from '@aster/contracts';
 import { AgentRuntimeError } from '../errors.js';
 import {
   assertDescriptor,
@@ -47,6 +48,32 @@ export const FIRST_BATCH_EXECUTORS: readonly ToolExecutor<ToolContext>[] = [
   askUserTool,
 ];
 
+/**
+ * 描述符「风险×副作用×审批」自洽在注册边界的机器校验（AGENTS §7 红线 3）。
+ * 不自洽即拒绝注册（宁可启动失败），具体违例码放进 details 供上层区分排查；
+ * 码清单与 contracts 登记一字不差，禁止在这里悄悄放行新形态。
+ */
+const POLICY_REJECT_CODES: readonly ErrorCode[] = [
+  'ASTER-TOOL-DESC-APPROVAL-INCOHERENT',
+  'ASTER-TOOL-DESC-EGRESS-OPTOUT',
+];
+
+function assertDescriptorPolicyCoherence(descriptor: ToolDescriptor): void {
+  const violation = validateToolDescriptorPolicy(descriptor, `registry.${descriptor.name}`);
+  if (violation === null) return;
+  if (!POLICY_REJECT_CODES.includes(violation.code)) {
+    throw new AgentRuntimeError('ASTER-INTERNAL', {
+      reason: 'policy_code_unregistered',
+      tool: descriptor.name,
+    });
+  }
+  throw new AgentRuntimeError('ASTER-INTERNAL', {
+    reason: 'tool_descriptor_policy_violation',
+    policyCode: violation.code,
+    tool: descriptor.name,
+  });
+}
+
 export class StaticToolRegistry implements ToolRegistry<ToolContext> {
   private readonly tools: ReadonlyMap<string, ToolExecutor<ToolContext>>;
 
@@ -61,6 +88,7 @@ export class StaticToolRegistry implements ToolRegistry<ToolContext> {
     const map = new Map<string, ToolExecutor<ToolContext>>();
     for (const executor of executors) {
       assertDescriptor(executor.descriptor);
+      assertDescriptorPolicyCoherence(executor.descriptor);
       if (!allowedNames.includes(executor.descriptor.name)) {
         throw new AgentRuntimeError('ASTER-INTERNAL', {
           reason: 'tool_not_allowed',

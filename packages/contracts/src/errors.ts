@@ -78,6 +78,9 @@ const TOOL_ERROR_CODES = [
   'ASTER-APPROVAL-EXPIRED',
   'ASTER-APPROVAL-REPLAY',
   'ASTER-ASK-EXPIRED',
+  // v1 安全审查：描述符声明层自洽门禁（AGENTS §7 红线 3 / §8 自检清单）
+  'ASTER-TOOL-DESC-APPROVAL-INCOHERENT',
+  'ASTER-TOOL-DESC-EGRESS-OPTOUT',
 ] as const;
 
 /** 工作区生命周期（M1） */
@@ -410,6 +413,21 @@ const TOOL_ERROR_META = [
   ['ASTER-APPROVAL-EXPIRED', '审批已过期', false, ['manual_takeover'], false],
   ['ASTER-APPROVAL-REPLAY', '审批令牌被重放', false, ['manual_takeover'], true],
   ['ASTER-ASK-EXPIRED', '向用户追问的等待窗口已过', true, ['retry'], false],
+  // 描述符声明不自洽属于编码期缺陷：注册即拒绝，不可重试，只能改描述符本身
+  [
+    'ASTER-TOOL-DESC-APPROVAL-INCOHERENT',
+    '工具描述符的风险/副作用与审批策略不自洽，注册被拒',
+    false,
+    ['manual_takeover', 'copy_diagnostics'],
+    true,
+  ],
+  [
+    'ASTER-TOOL-DESC-EGRESS-OPTOUT',
+    '非幂等出网工具未声明每次审批，疑似绕过出网策略，注册被拒',
+    false,
+    ['manual_takeover', 'copy_diagnostics'],
+    true,
+  ],
 ] as const satisfies readonly ErrorMetaRow[];
 
 const WORKSPACE_ERROR_META = [
@@ -694,13 +712,7 @@ const AUTOMATION_ERROR_META = [
 
 /** P7 二期：预览面板缺失 = 会话没有打开预览，不是“未实现” */
 const PREVIEW_ERROR_META = [
-  [
-    'ASTER-PREVIEW-NO-PANEL',
-    '当前会话没有打开预览面板',
-    false,
-    ['manual_takeover'],
-    false,
-  ],
+  ['ASTER-PREVIEW-NO-PANEL', '当前会话没有打开预览面板', false, ['manual_takeover'], false],
   [
     'ASTER-PREVIEW-URL-REJECTED',
     '预览地址不被允许（仅支持 http/https）',

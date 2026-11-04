@@ -12,7 +12,12 @@
  */
 import { readOptionalString, readString } from '../fs/paths.js';
 import { AgentRuntimeError } from '../errors.js';
-import { assertDescriptor, type ToolDescriptor, type ToolExecutor, type ToolRegistry } from '../tool-bus/descriptor.js';
+import {
+  assertDescriptor,
+  type ToolDescriptor,
+  type ToolExecutor,
+  type ToolRegistry,
+} from '../tool-bus/descriptor.js';
 import type { ToolContext } from './context.js';
 
 export interface MarketInstalledItem {
@@ -54,8 +59,10 @@ export const MARKET_LIST_DESCRIPTOR: ToolDescriptor = {
   version: '1.0.0',
   description: '列出当前组织可见的市场条目与本地已安装状态',
   sideEffects: ['network'],
-  risk: 'R0',
-  requiresApproval: 'never',
+  // 自洽规则（contracts/tool-descriptor-policy）：network 副作用禁止 never；
+  // 升到 policy 需配套提险到 R1（tool-bus 的 approval_without_risk 守卫不允许 R0+审批）
+  risk: 'R1',
+  requiresApproval: 'policy',
   requiresCheckpoint: false,
   timeoutMs: 10_000,
   maxOutputBytes: 65_536,
@@ -114,7 +121,10 @@ function toRuntimeError(error: unknown): AgentRuntimeError {
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code: unknown }).code)
       : 'ASTER-INTERNAL';
-  return new AgentRuntimeError('ASTER-INTERNAL', { reason: 'market_call_failed', marketCode: code });
+  return new AgentRuntimeError('ASTER-INTERNAL', {
+    reason: 'market_call_failed',
+    marketCode: code,
+  });
 }
 
 const listTool: ToolExecutor<ToolContext> = {
@@ -160,9 +170,7 @@ const invokeTool: ToolExecutor<ToolContext> = {
       const called = await requirePort(context).invoke({
         packageId,
         commandId,
-        ...(filePath === undefined || filePath.trim() === ''
-          ? {}
-          : { files: { file: filePath } }),
+        ...(filePath === undefined || filePath.trim() === '' ? {} : { files: { file: filePath } }),
       });
       return {
         result: {

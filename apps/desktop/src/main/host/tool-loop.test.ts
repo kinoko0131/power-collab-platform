@@ -6,8 +6,9 @@
  * → 真实示例包 examples/m1-market/plugins/hello-world。
  *
  * 剧本（模型自主选择，不是测试直接调用工具）：
- * market.list → market.install（用户拒绝，回灌结构化错误）→ market.install（用户批准，成功）
- * → market.invoke（产出 greeting）→ 收敛文本。
+ * market.list（network 副作用 ⇒ 需 policy 审批，用户批准）
+ * → market.install（用户拒绝，回灌结构化错误）→ market.install（用户批准，成功）
+ * → market.invoke（用户批准，产出 greeting）→ 收敛文本。
  *
  * 作者：Sam（@sam）
  */
@@ -19,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CheckpointStore, type MarketToolPort } from '@aster/agent-runtime';
-import { ExtensionHost, type AuditEvent } from '../../../../../packages/extension-host/src/index.js';
+import { ExtensionHost, type AuditEvent } from '@aster/extension-host';
 import { createMarketHost, type MarketHost } from './market-host.js';
 import { createModelHost, type ModelChatRequest } from './model-host.js';
 import { createToolLoop, type ToolLoopTrace } from './tool-loop.js';
@@ -44,7 +45,9 @@ function scriptFor(requestBody: Record<string, unknown>): {
   const messages = Array.isArray(requestBody['messages']) ? requestBody['messages'] : [];
   const toolMessages = messages.filter(
     (message): message is { role: string } =>
-      typeof message === 'object' && message !== null && (message as { role?: unknown }).role === 'tool',
+      typeof message === 'object' &&
+      message !== null &&
+      (message as { role?: unknown }).role === 'tool',
   ).length;
   if (toolMessages === 0) return { name: 'market.list', args: {} };
   if (toolMessages === 1) return { name: 'market.install', args: { packageId: PACKAGE_ID } };
@@ -146,7 +149,9 @@ beforeAll(async () => {
         const frames: string[] = [];
         if (frame.name === '') {
           frames.push(
-            sse({ choices: [{ index: 0, delta: { content: frame.text ?? '' }, finish_reason: null }] }),
+            sse({
+              choices: [{ index: 0, delta: { content: frame.text ?? '' }, finish_reason: null }],
+            }),
             sse({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }),
           );
         } else {
@@ -253,10 +258,12 @@ describe('回合工具选择循环', () => {
       market: makeMarketPort(),
     });
 
-    // 审批剧本：安装第一次拒绝、重试批准；调用市场命令同样需要批准
-    const decisions: ('approved' | 'denied')[] = ['denied', 'approved', 'approved'];
+    // 审批剧本：market.list 带 network 副作用，契约自洽后必须走 policy 审批且本轮放行；
+    // 安装第一次拒绝、重试批准；调用市场命令同样需要批准
+    const decisions: ('approved' | 'denied')[] = ['approved', 'denied', 'approved', 'approved'];
     const approvalEvents: string[] = [];
     let approvals: ApprovalService;
+    // eslint-disable-next-line prefer-const -- emit 回调自引用实例：构造参数里就要用到 approvals，声明必须先于初始化
     approvals = new ApprovalService({
       emit: (input) => {
         if (input.type !== 'approval.requested') return;
@@ -369,6 +376,13 @@ describe('回合工具选择循环', () => {
     expect(deniedIndex).toBeGreaterThan(0);
     expect(installOkIndex).toBeGreaterThan(deniedIndex);
     expect(traces[deniedIndex]?.calls[0]?.tool).toBe('market.install');
+    // market.list 声明了 network 副作用，契约自洽后 never 形态被废除：
+    // 首条调用必须带 requiresApproval='policy' 且经用户批准才真正出网执行
+    const listCall = traces[0]?.calls[0];
+    expect(listCall?.tool).toBe('market.list');
+    expect(listCall?.requiresApproval).toBe('policy');
+    expect(listCall?.approved).toBe(true);
+    expect(listCall?.status).toBe('ok');
 
     // 4) 批准后安装成功，随后调用产出真实结果
     expect(traces.flatMap((trace) => trace.calls).some((call) => call.status === 'ok')).toBe(true);
@@ -385,13 +399,15 @@ describe('回合工具选择循环', () => {
       (event) => event.action === 'market.invoke' && event.result === 'ok',
     );
     expect(invokeAudit).toBeDefined();
-    expect(approvalEvents.length).toBeGreaterThanOrEqual(2);
+    // 四次审批停点：list（policy 批准）→ install（拒绝）→ install（重试批准）→ invoke（批准）
+    expect(approvalEvents.length).toBeGreaterThanOrEqual(4);
+    expect(approvalEvents[0]).toContain('market.list');
   });
 
   it('模型只能提出补丁：磁盘 sha256 不变、产出 diff/checkpoint；直接写盘工具不可见且被拒', async () => {
     const workspaceDir = await realpath(root);
     const target = path.join(workspaceDir, 'guarded.ts');
-    const baseline = "export const answer = 41;\n";
+    const baseline = 'export const answer = 41;\n';
     await writeFile(target, baseline, 'utf8');
     const beforeSha = sha256Of(baseline);
     const startIndex = requestBodies.length;
