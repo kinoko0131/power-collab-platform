@@ -147,6 +147,13 @@ export function createAppShell(options: AppShellOptions): AppShell {
       void controller.refreshProjects();
     },
     onPage: (page) => controller.setPage(page),
+    // P1 终端：只有网关真的接到终端通道才暴露入口，否则整块不渲染
+    ...(controller.terminalAvailable
+      ? {
+          onRunTerminal: (command: string) => controller.runTerminal(command),
+          onCancelTerminal: (terminalId: string) => controller.cancelTerminal(terminalId),
+        }
+      : {}),
   };
 
   const workbench = createWorkbenchPage(handlers);

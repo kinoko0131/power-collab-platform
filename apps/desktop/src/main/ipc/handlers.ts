@@ -50,6 +50,10 @@ import {
   settingsGet,
   settingsSet,
   skillsLoad,
+  terminalCancel,
+  terminalRun,
+  terminalSubscribe,
+  terminalUnsubscribe,
   updateCheck,
   updateDownload,
   updateInstall,
@@ -140,6 +144,15 @@ export interface HostServiceAdapters {
     readonly save?: HostCall<z.infer<typeof fsSave.request>>;
     readonly watch?: HostCall<z.infer<typeof fsWatch.request>>;
     readonly unwatch?: HostCall<z.infer<typeof fsUnwatch.request>>;
+  };
+  /** P1 终端：run/cancel 走终端服务；hub 负责输出订阅（缺省时执行通道 UNIMPLEMENTED） */
+  readonly terminal?: {
+    readonly run?: HostCall<z.infer<typeof terminalRun.request>>;
+    readonly cancel?: HostCall<z.infer<typeof terminalCancel.request>>;
+    readonly events?: {
+      subscribe(sender: IpcEventSender): string;
+      unsubscribe(subscriptionId: string): void;
+    };
   };
   readonly settings?: {
     readonly get?: HostCall<z.infer<typeof settingsGet.request>>;
@@ -399,6 +412,24 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     return { ok: true };
   };
 
+  const handleTerminalSubscribe: IpcChannelHandler = async (rawRequest, context) => {
+    const request = terminalSubscribe.request.parse(rawRequest);
+    if (context.sender === undefined || deps.host?.terminal?.events === undefined) {
+      throw createAppError('ASTER-IPC-UNIMPLEMENTED', request.traceId, {
+        channel: terminalSubscribe.name,
+      });
+    }
+    return {
+      subscriptionId: deps.host.terminal.events.subscribe(context.sender),
+    };
+  };
+
+  const handleTerminalUnsubscribe: IpcChannelHandler = async (rawRequest) => {
+    const request = terminalUnsubscribe.request.parse(rawRequest);
+    deps.host?.terminal?.events?.unsubscribe(request.subscriptionId);
+    return { ok: true };
+  };
+
   // 顺序与 IPC_CHANNELS 一致。
   // 注释不得写进 Map 条目之间，否则 gate:ipc-ledger 会把注释并进相邻条目而漏判。
   // 模型通道缺端口 = M3 网关未装配，必须与“通道未实现”区分；该码在两通道契约中已声明。
@@ -453,5 +484,9 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [marketInstall.name, bind(marketInstall, host, (h) => h.market?.install)],
     [marketInvoke.name, bind(marketInvoke, host, (h) => h.market?.invoke)],
     [skillsLoad.name, bind(skillsLoad, host, (h) => h.market?.loadSkill)],
+    [terminalRun.name, bind(terminalRun, host, (h) => h.terminal?.run)],
+    [terminalCancel.name, bind(terminalCancel, host, (h) => h.terminal?.cancel)],
+    [terminalSubscribe.name, handleTerminalSubscribe],
+    [terminalUnsubscribe.name, handleTerminalUnsubscribe],
   ]);
 }

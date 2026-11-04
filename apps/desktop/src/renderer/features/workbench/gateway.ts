@@ -10,7 +10,7 @@
  *
  * 作者：Sam（@sam）
  */
-import { PlanSchema, type AgentPushEvent } from '@aster/contracts';
+import { PlanSchema, type AgentPushEvent, type TerminalEvent } from '@aster/contracts';
 import type {
   AgentUiEvent,
   AppGateway,
@@ -91,6 +91,16 @@ interface AsterV1Bridge {
       readonly diffId: string;
       readonly checkpointId: string;
     }): Promise<unknown>;
+  };
+  /** P1 终端：只透传白名单命令；事件订阅由 preload 校验后再下发 */
+  readonly terminal?: {
+    run?(input: {
+      readonly sessionId: string;
+      readonly command: string;
+      readonly args?: readonly string[];
+    }): Promise<unknown>;
+    cancel?(input: { readonly terminalId: string }): Promise<unknown>;
+    subscribe?(handler: (event: TerminalEvent) => void): () => void;
   };
 }
 
@@ -390,9 +400,15 @@ export function createHostGateway(): AppGateway {
     }
   };
 
+  const bridge = api();
   return {
-    available: api() !== null,
+    available: bridge !== null,
     source: 'host',
+    // 三个真实通道齐备才算接通：缺一个就隐藏终端入口，避免空壳
+    terminalAvailable:
+      bridge?.terminal?.run !== undefined &&
+      bridge?.terminal?.cancel !== undefined &&
+      bridge?.terminal?.subscribe !== undefined,
     async listProjects() {
       const list = api()?.project?.list;
       if (list === undefined) return unreachable<readonly ProjectSummary[]>();
@@ -515,6 +531,45 @@ export function createHostGateway(): AppGateway {
       } catch (error) {
         return failFrom<null>(error, '目录信任设置失败。');
       }
+    },
+    async runTerminal(sessionId, command) {
+      const run = api()?.terminal?.run;
+      if (run === undefined) return unreachable<{ terminalId: string }>();
+      try {
+        const tokens = tokenizeCommand(command);
+        const executable = tokens[0];
+        if (executable === undefined) {
+          return {
+            ok: false,
+            error: {
+              code: 'ASTER-IPC-INVALID-ARGS',
+              message: '请输入命令。',
+              recoverAction: 'retry',
+            },
+          };
+        }
+        // 渲染层不解析 shell：只做空白/引号切分，命令与参数原样交给主进程白名单
+        return unwrap<{ terminalId: string }>(
+          await run({ sessionId, command: executable, args: tokens.slice(1) }),
+          '终端启动失败。',
+        );
+      } catch (error) {
+        return failFrom<{ terminalId: string }>(error, '终端启动失败。');
+      }
+    },
+    async cancelTerminal(terminalId) {
+      const cancel = api()?.terminal?.cancel;
+      if (cancel === undefined) return unreachable<{ cancelled: boolean }>();
+      try {
+        return unwrap<{ cancelled: boolean }>(await cancel({ terminalId }), '终止命令失败。');
+      } catch (error) {
+        return failFrom<{ cancelled: boolean }>(error, '终止命令失败。');
+      }
+    },
+    subscribeTerminal(listener) {
+      const subscribe = api()?.terminal?.subscribe;
+      // preload 未接终端时保持空订阅，界面据此隐藏入口
+      return subscribe === undefined ? () => undefined : subscribe(listener);
     },
     async listModels() {
       const list = api()?.model?.list;
@@ -687,4 +742,46 @@ export function createHostGateway(): AppGateway {
       }
     },
   };
+}
+
+/**
+ * 终端输入切分：支持成对单/双引号与反斜杠转义，不做变量展开、管道或重定向。
+ * 这与主进程「不过 shell」的安全边界一致。
+ */
+function tokenizeCommand(input: string): string[] {
+  const tokens: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | null = null;
+  let escaped = false;
+  for (const char of input) {
+    if (escaped) {
+      current += char;
+      escaped = false;
+      continue;
+    }
+    if (char === '\\' && quote !== "'") {
+      escaped = true;
+      continue;
+    }
+    if (quote !== null) {
+      if (char === quote) quote = null;
+      else current += char;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (/\s/.test(char)) {
+      if (current.length > 0) {
+        tokens.push(current);
+        current = '';
+      }
+      continue;
+    }
+    current += char;
+  }
+  if (escaped) current += '\\';
+  if (current.length > 0) tokens.push(current);
+  return tokens;
 }

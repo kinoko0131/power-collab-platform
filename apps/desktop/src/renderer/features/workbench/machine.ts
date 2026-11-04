@@ -41,7 +41,8 @@ export const APPROVAL_SOFT_REMIND_MS = 90_000;
 /** 任务级预授权有效期（D-37-02 / spec/37 v0.2，自批准时刻起算） */
 export const PREAUTH_WINDOW_MS = 30 * 60 * 1000;
 
-const TERMINAL_LINE_LIMIT = 500;
+/** 渲染层终端行上限：超出后只保留最近 500 行，避免长命令撑爆状态 */
+export const TERMINAL_LINE_LIMIT = 500;
 
 export type WorkbenchAction =
   | { readonly type: 'page'; readonly page: WorkbenchState['page'] }

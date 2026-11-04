@@ -44,6 +44,7 @@ import {
 } from './host.js';
 import { marketInstall, marketInvoke, marketList } from './market.js';
 import { skillsLoad } from './skills.js';
+import { terminalCancel, terminalRun, terminalSubscribe, terminalUnsubscribe } from './terminal.js';
 import { updateCheck, updateDownload, updateInstall, updateStatus } from './update.js';
 
 /**
@@ -100,6 +101,10 @@ export const IPC_CHANNELS = [
   marketInstall,
   marketInvoke,
   skillsLoad,
+  terminalRun,
+  terminalCancel,
+  terminalSubscribe,
+  terminalUnsubscribe,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

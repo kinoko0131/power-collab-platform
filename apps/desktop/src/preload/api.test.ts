@@ -218,12 +218,14 @@ const NAMESPACES = [
   'settings',
   // v0.13：skill 正文/元数据的唯一读取面，仅 load 一个方法
   'skills',
+  // P1 终端：run / cancel / subscribe / unsubscribe，输出只能经绑定事件推送
+  'terminal',
   'update',
   'workspace',
 ] as const;
 
 describe('preload API 暴露面', () => {
-  it('只暴露 13 个白名单命名空间，方法与对象全部冻结', () => {
+  it('只暴露 14 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),
@@ -262,6 +264,8 @@ describe('preload API 暴露面', () => {
     expect(Object.keys(api.market).sort()).toEqual(['install', 'invoke', 'list']);
     // skill 通道只允许 load，不得把选择逻辑下放到 renderer
     expect(Object.keys(api.skills).sort()).toEqual(['load']);
+    // 终端不暴露任何执行细节（pid/路径/进程组），只有四个受控入口
+    expect(Object.keys(api.terminal).sort()).toEqual(['cancel', 'run', 'subscribe', 'unsubscribe']);
 
     expect(Object.isFrozen(api)).toBe(true);
     // 每层命名空间都必须冻结，防止渲染进程替换方法绕过白名单

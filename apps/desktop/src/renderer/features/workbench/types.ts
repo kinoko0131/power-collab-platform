@@ -8,6 +8,7 @@
  *
  * 作者：Sam（@sam）
  */
+import type { TerminalEvent } from '@aster/contracts';
 
 export type PageId =
   | 'workbench'
@@ -199,6 +200,8 @@ export interface TerminalState {
   readonly running: boolean;
   readonly cancelledAt: number | null;
   readonly lines: readonly TerminalLine[];
+  /** 主进程下发的真实终端 ID：取消命令必须带上它；历史/预览数据可以为空 */
+  readonly terminalId?: string | null;
 }
 
 export interface TerminalLine {
@@ -206,6 +209,8 @@ export interface TerminalLine {
   readonly stream: 'stdout' | 'stderr' | 'system';
   readonly text: string;
   readonly at: number;
+  /** 该行之后输出已被上限截断（主进程置位） */
+  readonly truncated?: boolean;
 }
 
 export interface SessionSummary {
@@ -415,4 +420,10 @@ export interface AppGateway {
     checkpointId: string,
     now: number,
   ): Promise<GatewayResult<null>>;
+  /** P1 终端：sessionId 即 taskId，工作目录由主进程按会话解析 */
+  runTerminal(sessionId: string, command: string): Promise<GatewayResult<{ terminalId: string }>>;
+  cancelTerminal(terminalId: string): Promise<GatewayResult<{ cancelled: boolean }>>;
+  subscribeTerminal(listener: (event: TerminalEvent) => void): () => void;
+  /** 网关是否真的接到终端通道；false 时不渲染任何终端按钮 */
+  readonly terminalAvailable?: boolean;
 }

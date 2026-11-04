@@ -36,6 +36,9 @@ export const IPC_PERMISSIONS = [
   'session.write',
   'agent.write',
   'agent.approve',
+  // P1 终端：读取事件与执行命令分离，执行需显式权限
+  'terminal.read',
+  'terminal.execute',
   // K8 客户端更新：检查只读，下载/安装需写权限
   'update.read',
   'update.write',

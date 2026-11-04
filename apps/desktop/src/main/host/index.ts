@@ -99,6 +99,12 @@ export interface HostAdapters extends Omit<HostServiceAdapters, 'model'> {
   readonly model: ModelHost;
   readonly sessions: SessionPort;
   readonly turns: AgentTurnPort;
+  /** 项目 ID → 已打开工作区（终端命令的工作目录与信任度来源） */
+  workspaceForProject(projectId: string): {
+    readonly root: { readonly rootPath: string; readonly realRootPath: string };
+    readonly readOnly: boolean;
+    readonly trustState: 'trusted' | 'restricted';
+  } | null;
   dispose(): Promise<void>;
 }
 
@@ -316,6 +322,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     model: modelHost,
     sessions,
     turns,
+    /** P1 终端：按 projectId 解析已打开工作区的根与信任度，渲染层不能指定路径 */
+    workspaceForProject: workspaceHost.workspaceForProject,
     async dispose() {
       // 同时回收工作区 watcher 与插件沙箱 worker 池，避免宿主进程退不掉
       await Promise.all([workspaceHost.dispose(), marketExtensionHost?.dispose()]);

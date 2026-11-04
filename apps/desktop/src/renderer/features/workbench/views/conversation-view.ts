@@ -13,6 +13,7 @@ import { createPlanCard } from './plan-card.js';
 import type { PageHandlers } from './handlers.js';
 import { button, el, formatTime, icon, skeleton, stateBadge } from './primitives.js';
 import { createTaskPanel } from './task-panel-view.js';
+import { createTerminalPanel } from './terminal-panel.js';
 
 export interface ConversationView {
   readonly element: HTMLElement;
@@ -39,6 +40,27 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     icon('panel', 'pc-icon pc-icon--inline'),
     el('span', { text: t('panel.open') }),
   );
+  // P1 终端：只有网关真实接通（两个回调都在）时才创建入口与面板
+  const terminal =
+    handlers.onRunTerminal !== undefined && handlers.onCancelTerminal !== undefined
+      ? createTerminalPanel({
+          onRun: handlers.onRunTerminal,
+          onCancel: handlers.onCancelTerminal,
+        })
+      : null;
+  const terminalToggle = el('button', {
+    className: 'pc-chat__panelbtn',
+    attrs: { type: 'button', 'aria-label': t('terminal.title'), title: t('terminal.title') },
+  });
+  terminalToggle.append(
+    icon('terminal', 'pc-icon pc-icon--inline'),
+    el('span', { text: t('terminal.title') }),
+  );
+  terminalToggle.hidden = true;
+  if (terminal !== null) {
+    terminalToggle.addEventListener('click', () => terminal.setOpen(!terminal.isOpen()));
+    headActions.append(terminalToggle);
+  }
   headActions.append(panelToggle);
   head.append(headMain, headActions);
 
@@ -81,7 +103,10 @@ export function createConversationView(handlers: PageHandlers): ConversationView
   panelToggle.hidden = true;
 
   const col = el('div', { className: 'pc-chat__col' });
-  col.append(scroll, composerWrap);
+  col.append(scroll);
+  // 终端挂在对话列底部（输入器上方），跟随当前会话
+  if (terminal !== null) col.append(terminal.element);
+  col.append(composerWrap);
   const body = el('div', { className: 'pc-chat__body' });
   body.append(col, panel.element);
 
@@ -121,6 +146,8 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     if (!hasTask) panel.element.hidden = true;
     else panel.element.hidden = !panel.isOpen();
     panelToggle.hidden = !hasTask || panel.isOpen();
+    terminal?.update(state);
+    terminalToggle.hidden = !hasTask || (terminal?.isOpen() ?? true);
     composer.update(state);
     panel.update(state);
     approvalCard.update(state);

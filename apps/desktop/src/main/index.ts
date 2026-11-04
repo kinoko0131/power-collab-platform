@@ -10,6 +10,8 @@
 import { app, dialog, powerMonitor, safeStorage, shell, type BrowserWindow } from 'electron';
 import {
   createTraceId,
+  type TerminalCancelRequest,
+  type TerminalRunRequest,
   type UpdateCheckRequest,
   type UpdateInstallRequest,
 } from '@aster/contracts';
@@ -19,6 +21,8 @@ import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
+import { TerminalEventHub } from './terminal/terminal-events.js';
+import { TerminalService } from './terminal/terminal-service.js';
 import { ALLOWED_HOSTS_ENV, parseAllowlist, resolveModelProfile } from './host/model-egress.js';
 import { createModelSettingsHost, createUserEndpointStore } from './host/model-settings-host.js';
 import { createSettingsBridge } from './host/settings-bridge.js';
@@ -70,6 +74,7 @@ let supervisor: AgentSupervisor | null = null;
 let revokeHook: RevokeRetryHook | null = null;
 let hostAdapters: HostAdapters | null = null;
 let updaterService: UpdateService | null = null;
+let terminalService: TerminalService | null = null;
 let stopPromise: Promise<void> | null = null;
 let quitAllowed = false;
 
@@ -91,6 +96,8 @@ function firstExisting(candidates: readonly string[]): string | undefined {
 function registerQuitHandlers(): void {
   app.on('before-quit', () => {
     updaterService?.stop();
+    // 终端子进程按进程组回收，避免退出后残留
+    terminalService?.dispose();
     if (stopPromise !== null) {
       return;
     }
@@ -318,6 +325,27 @@ async function start(): Promise<void> {
   });
   hostAdapters = host;
 
+  // P1 终端：会话 → 项目 → 已打开工作区；restricted/只读在服务层直接拒绝
+  const terminalEvents = new TerminalEventHub();
+  const terminals = new TerminalService({
+    resolveProjectId: async (sessionId) => {
+      const listed = await host.sessions.list(AbortSignal.timeout(2_000));
+      const session = listed.sessions.find((entry) => entry.id === sessionId);
+      return session?.projectId ?? null;
+    },
+    workspaceForProject: (projectId) => {
+      const info = host.workspaceForProject(projectId);
+      if (info === null) return null;
+      return {
+        rootPath: info.root.realRootPath,
+        readOnly: info.readOnly,
+        trustState: info.trustState,
+      };
+    },
+    emit: (event) => terminalEvents.publish(event),
+  });
+  terminalService = terminals;
+
   // 账户只读端口：设置页许可判定与 account.get 共用同一次 /me 读取语义
   const accountHost = createAccountHost({
     adminBaseUrl,
@@ -429,6 +457,12 @@ async function start(): Promise<void> {
         model: { ...host.model, save: modelSettings.save, remove: modelSettings.remove },
         // 账户页只读：复用身份会话 token 调后台 /me，桌面端不提供写通道
         account: { get: accountHost },
+        // P1 终端：执行与事件订阅都由主进程真实服务提供
+        terminal: {
+          run: (request: TerminalRunRequest) => terminals.run(request),
+          cancel: async (request: TerminalCancelRequest) => terminals.cancel(request.terminalId),
+          events: terminalEvents,
+        },
         ...(authRuntime === undefined ? {} : { auth: authRuntime.host }),
         ...(updater === null
           ? {}
