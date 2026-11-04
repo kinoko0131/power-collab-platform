@@ -3,7 +3,9 @@
  *
  * 信任边界：
  * - 签名覆盖除 signature 外的整个清单规范化 JSON（键排序、无空白）；
- * - sequence 必须严格大于该通道已见序号，<= 一律拒绝（防"旧而签名有效"的重放）；
+ * - sequence 必须不小于该通道已见序号；更小的序号一律拒绝（防"旧而签名有效"的重放）。
+ *   同序号仅接受同一份签名指纹（同一已接受清单的复查），内容不同的同序号视为重放；
+ *   旧状态缺少指纹时放行一次并补写，避免升级后同序号更新被永久误杀。
  * - 不把时间戳纳入判定（AUTH-2011 已证明时钟偏移会误杀）；
  * - 唯一允许降级的情形是清单携带同链签名的 rollback 指令。
  *
@@ -45,6 +47,8 @@ export interface EvaluationContext {
   readonly currentVersion: string;
   readonly currentBuild: number;
   readonly lastSequence: number;
+  /** 上一次已接受清单的签名指纹；旧状态文件可能没有（undefined） */
+  readonly lastSignature?: string;
 }
 
 export interface EvaluatedManifest {
@@ -258,10 +262,23 @@ export function evaluateManifest(
   const manifest = parseManifest(raw);
   verifyManifestSignature(manifest, keys);
 
-  if (manifest.sequence <= context.lastSequence) {
+  if (manifest.sequence < context.lastSequence) {
     throw new UpdaterError(
       'ASTER-UPD-MANIFEST-STALE',
-      `清单序号 ${manifest.sequence} 不大于已见 ${context.lastSequence}，拒绝重放`,
+      `清单序号 ${manifest.sequence} 小于已见 ${context.lastSequence}，拒绝重放`,
+    );
+  }
+  // 同序号只放行“同一份已接受清单”的复查：
+  // - 已记录指纹且不一致 → 发布方复用旧序号的重放/回滚，拒绝；
+  // - 旧状态没有指纹 → 签名已验证，同序号不会带来旧版本，放行一次并在调用方补写指纹。
+  if (
+    manifest.sequence === context.lastSequence &&
+    context.lastSignature !== undefined &&
+    context.lastSignature !== manifest.signature
+  ) {
+    throw new UpdaterError(
+      'ASTER-UPD-MANIFEST-STALE',
+      `清单序号 ${manifest.sequence} 与已见相同但签名不同，拒绝重放`,
     );
   }
   if (manifest.channel !== context.expectedChannel) {

@@ -1,7 +1,7 @@
 /**
  * 更新状态持久化（spec/29 §11.6 / §11.10）。
  *
- * 只存版本、构建号、序号、ETag、包路径与崩溃计数，不存任何用户数据。
+ * 只存版本、构建号、序号、清单签名指纹、ETag、包路径与崩溃计数，不存任何用户数据。
  * 写入采用 tmp + rename，避免启动失败时留下半个 JSON。
  *
  * 作者：Sam（@sam）
@@ -27,6 +27,13 @@ export interface PendingInstall {
 
 export interface PersistedUpdaterState {
   readonly lastSequenceByChannel: Record<string, number>;
+  /**
+   * 每个通道“已接受清单”的签名指纹。
+   * 防重放只按序号下界判定时，同序号复查会被误杀；有了指纹才能区分
+   * “同一份已接受的清单”与“同序号但内容不同的重放”。
+   * 旧状态文件没有该字段，按 undefined 兼容。
+   */
+  readonly lastSignatureByChannel?: Record<string, string>;
   readonly etagByChannel: Record<string, string>;
   readonly pendingInstall: PendingInstall | null;
   readonly bootAttempts: number;
@@ -35,6 +42,7 @@ export interface PersistedUpdaterState {
 
 export const EMPTY_UPDATER_STATE: PersistedUpdaterState = {
   lastSequenceByChannel: {},
+  lastSignatureByChannel: {},
   etagByChannel: {},
   pendingInstall: null,
   bootAttempts: 0,
@@ -96,6 +104,7 @@ export function loadUpdaterState(
         : null;
     return {
       lastSequenceByChannel: numberMap(source['lastSequenceByChannel']),
+      lastSignatureByChannel: stringMap(source['lastSignatureByChannel']),
       etagByChannel: stringMap(source['etagByChannel']),
       pendingInstall,
       bootAttempts:
