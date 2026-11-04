@@ -464,7 +464,7 @@ describe('manifest 信任链', () => {
       arch: 'arm64',
       currentVersion: '0.1.0',
       currentBuild: 10,
-      lastSequence: 1,
+      lastSequence: 2,
     };
     expect(() => evaluateManifest(makeManifest({ keyId: 'other' }), trustedKeys, base)).toThrow(
       /未受信任/,
@@ -481,6 +481,23 @@ describe('manifest 信任链', () => {
     expect(() =>
       evaluateManifest(makeManifest({ version: '0.3.0-beta.1' }), trustedKeys, base),
     ).toThrow(/预发布/);
+  });
+
+  it('同序号同签名允许复查；同序号不同签名仍按重放拒绝', () => {
+    const accepted = makeManifest({ sequence: 12 });
+    const context = {
+      expectedChannel: 'stable' as const,
+      platform: 'darwin',
+      arch: 'arm64',
+      currentVersion: '0.1.0',
+      currentBuild: 10,
+      lastSequence: 12,
+      lastSignature: String(accepted['signature']),
+    };
+    expect(() => evaluateManifest(accepted, trustedKeys, context)).not.toThrow();
+    // 同序号换内容（重新签名）属于发布方复用序号，按重放拒绝
+    const reused = makeManifest({ sequence: 12, notes: '另一个内容' });
+    expect(() => evaluateManifest(reused, trustedKeys, context)).toThrow(/拒绝重放/);
   });
 
   it('降级被拒；显式签名回滚指令是唯一例外', () => {

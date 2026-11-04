@@ -74,12 +74,13 @@ export function isHostAllowed(
   return allowlist.has(host);
 }
 
-/** 主进程按打包态判定 profile；显式环境变量可覆盖（仅用于运维排障） */
-export function resolveModelProfile(
-  isPackaged: boolean,
-  env: NodeJS.ProcessEnv = process.env,
-): ModelProfile {
-  const override = env['ASTER_MODEL_PROFILE']?.trim().toLowerCase();
-  if (override === 'production' || override === 'dev') return override;
-  return isPackaged ? 'production' : 'dev';
+/**
+ * 主进程按“是否真正打包运行”判定 profile。
+ *
+ * 不保留 `ASTER_MODEL_PROFILE` 环境变量兜底：它会绕过唯一运行形态判定，
+ * 使身份/更新仍按生产解析而模型按 dev 放行，恰好复活验收暴露的档位分裂。
+ * 运维排障不得改变安全边界；需要 dev 行为时用 `pnpm dev:desktop` 直启。
+ */
+export function resolveModelProfile(isPackagedRun: boolean): ModelProfile {
+  return isPackagedRun ? 'production' : 'dev';
 }

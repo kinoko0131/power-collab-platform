@@ -105,6 +105,12 @@ export class UpdateService {
   private inFlightCheck: Promise<UpdateStatus> | null = null;
   private artifactPath: string | null = null;
   private lastProgressPercent = -1;
+  /**
+   * 本次启动内已主动提示过的清单（channel#sequence）。
+   * 只做“同一进程内不抖动”的节流；不持久化，因此“提示过但没安装”的版本
+   * 在下一次启动仍会再次提示，直到真正安装/升级为止。
+   */
+  private readonly promptedThisLaunch = new Set<string>();
 
   constructor(deps: UpdateServiceDeps) {
     this.deps = deps;
@@ -249,7 +255,7 @@ export class UpdateService {
         artifactPath: targetPath,
         expectedSize: update.sizeBytes,
         expectedSha256: update.sha256,
-        headers: this.requestHeaders(),
+        headers: this.requestHeaders(true),
         ...(this.deps.fetchImpl === undefined ? {} : { fetchImpl: this.deps.fetchImpl }),
         ...(this.deps.downloadIdleTimeoutMs === undefined
           ? {}
@@ -356,13 +362,25 @@ export class UpdateService {
     const priorState = this.status.state;
     this.status = { ...this.status, state: 'checking', lastError: null };
     try {
-      const response = await (this.deps.fetchImpl ?? fetch)(
-        `${this.deps.baseUrl.replace(/\/$/, '')}/${this.status.channel}/manifest.json`,
-        {
-          headers: this.requestHeaders(),
-          signal: AbortSignal.timeout(manual ? 10_000 : 20_000),
-        },
-      );
+      const url = `${this.deps.baseUrl.replace(/\/$/, '')}/${this.status.channel}/manifest.json`;
+      const signal = AbortSignal.timeout(manual ? 10_000 : 20_000);
+      let response = await (this.deps.fetchImpl ?? fetch)(url, {
+        headers: this.requestHeaders(true),
+        signal,
+      });
+      if (
+        response.status === 304 &&
+        this.status.update === null &&
+        this.persisted.pendingInstall === null
+      ) {
+        // 304 表示内容未变，但跨启动时内存里没有上次的清单摘要。
+        // 未安装且本次启动尚未提示过时，拿一次完整清单把提示恢复出来；
+        // 同一进程内 status.update 已存在则继续走 304，不额外请求。
+        response = await (this.deps.fetchImpl ?? fetch)(url, {
+          headers: this.requestHeaders(false),
+          signal,
+        });
+      }
       if (response.status === 304) {
         // 内容未变化：不重置 available/required，只更新检查时间
         this.failures = 0;
@@ -386,6 +404,9 @@ export class UpdateService {
         currentVersion: this.deps.currentVersion,
         currentBuild: this.deps.currentBuild,
         lastSequence,
+        ...(this.persisted.lastSignatureByChannel?.[this.status.channel] === undefined
+          ? {}
+          : { lastSignature: this.persisted.lastSignatureByChannel[this.status.channel] }),
       });
 
       const etag = response.headers.get('etag');
@@ -394,6 +415,10 @@ export class UpdateService {
         lastSequenceByChannel: {
           ...this.persisted.lastSequenceByChannel,
           [this.status.channel]: evaluated.manifest.sequence,
+        },
+        lastSignatureByChannel: {
+          ...(this.persisted.lastSignatureByChannel ?? {}),
+          [this.status.channel]: evaluated.manifest.signature,
         },
         etagByChannel:
           etag === null
@@ -554,7 +579,7 @@ export class UpdateService {
     this.timer.unref?.();
   }
 
-  private requestHeaders(): Record<string, string> {
+  private requestHeaders(includeEtag: boolean): Record<string, string> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'X-Aster-Version': this.deps.currentVersion,
@@ -563,7 +588,7 @@ export class UpdateService {
       // 只带设备哈希前 8 位，不带任何身份、路径或序列号
       'X-Aster-Device': deviceHashPrefix(this.deps.deviceId),
     };
-    const etag = this.persisted.etagByChannel[this.status.channel];
+    const etag = includeEtag ? this.persisted.etagByChannel[this.status.channel] : undefined;
     if (etag !== undefined) {
       headers['If-None-Match'] = etag;
     }
@@ -575,9 +600,31 @@ export class UpdateService {
     return !work.dirty && IDLE_WORK_STATES.has(work.state);
   }
 
+  /**
+   * 提示节流语义（配合 lastSequence 的“防重放”职责，二者不混用）：
+   * - 同一 channel#sequence 在本次启动内最多主动提示一次，避免周期检查反复抖动；
+   * - 不持久化“已提示”，因此提示过但未安装的版本，下次启动会再次提示；
+   * - 同一版本已下载待重启（pendingInstall）后不再提示，避免“已装还催”。
+   * lastSequence 只负责拒绝更旧/同序号不同签名的重放，不再充当“用户已看过”状态。
+   */
+  private claimPrompt(sequence: number): boolean {
+    if (
+      this.persisted.pendingInstall !== null &&
+      this.persisted.pendingInstall.toVersion === this.status.update?.version
+    ) {
+      return false;
+    }
+    const key = `${this.status.channel}#${sequence}`;
+    if (this.promptedThisLaunch.has(key)) {
+      return false;
+    }
+    this.promptedThisLaunch.add(key);
+    return true;
+  }
+
   private emitAvailable(): void {
     const update = this.status.update;
-    if (update === null) {
+    if (update === null || !this.claimPrompt(update.sequence)) {
       return;
     }
     this.deps.emit?.({

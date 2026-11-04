@@ -83,6 +83,11 @@ function lastErrorCode(status: UpdateStatus): string | null {
   return status.lastError?.code ?? null;
 }
 
+/** 统计主动提示次数，用于断言去重语义 */
+function availableCount(events: readonly UpdateEvent[]): number {
+  return events.filter((event) => event.name === 'update.available').length;
+}
+
 describe('K8 行为 1：正常链路', () => {
   it('检查→下载→校验→安装（handoff）→新版本启动为最新', async () => {
     const server = await startServer('stable-normal');
@@ -372,7 +377,7 @@ describe('D：sequence 防重放与 ETag', () => {
     const workDir = mkdtempSync(join(tmpdir(), 'updater-int-'));
     cleanup.push(() => rmSync(workDir, { recursive: true, force: true }));
     saveUpdaterState(join(workDir, 'updater-state.json'), {
-      lastSequenceByChannel: { stable: 12 },
+      lastSequenceByChannel: { stable: 13 },
       etagByChannel: {},
       pendingInstall: null,
       bootAttempts: 0,
@@ -391,6 +396,41 @@ describe('D：sequence 防重放与 ETag', () => {
     const second = await service.check();
     expect(second.state).toBe('available');
     expect(second.lastError).toBeNull();
+  });
+});
+
+describe('D2：提示去重语义', () => {
+  it('同一 sequence 未安装：本次启动只提示一次，下次启动再次提示', async () => {
+    const server = await startServer('stable-normal');
+    const workDir = mkdtempSync(join(tmpdir(), 'updater-dedupe-'));
+    cleanup.push(() => rmSync(workDir, { recursive: true, force: true }));
+
+    const first = makeService(server, { workDir });
+    await first.service.check();
+    expect(availableCount(first.events)).toBe(1);
+    // 同一启动内周期复查：不重复弹层
+    await first.service.check();
+    expect(availableCount(first.events)).toBe(1);
+
+    // 新进程（重启后）仍然拿到同一 sequence：未安装就必须再次提示
+    const second = makeService(server, { workDir });
+    const status = await second.service.check();
+    expect(status.state).toBe('available');
+    expect(status.update?.sequence).toBe(12);
+    expect(availableCount(second.events)).toBe(1);
+  });
+
+  it('同一 sequence 已下载待重启：不再提示', async () => {
+    const server = await startServer('stable-normal');
+    const { service, events } = makeService(server);
+    await service.check();
+    expect(availableCount(events)).toBe(1);
+
+    await service.download();
+    await service.install();
+    const status = await service.check();
+    expect(status.state).toBe('restart-required');
+    expect(availableCount(events)).toBe(1);
   });
 });
 

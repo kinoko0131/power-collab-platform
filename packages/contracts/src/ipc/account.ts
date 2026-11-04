@@ -17,6 +17,7 @@ const ACCOUNT_ERRORS = [
   'AUTH-2006',
   'AUTH-2002',
   'ASTER-ACCOUNT-UNCONFIGURED',
+  'ASTER-ACCOUNT-UPSTREAM-UNAVAILABLE',
 ] as const;
 
 export const AccountLicenseSchema = z.object({

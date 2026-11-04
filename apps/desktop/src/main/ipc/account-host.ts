@@ -44,13 +44,25 @@ export function createAccountHost(options: AccountHostOptions): AccountGetHost {
         signal: timedSignal(signal, 8_000),
       });
     } catch (error) {
-      const timeout = error instanceof Error && error.name === 'TimeoutError';
-      throw createAppError(timeout ? 'ASTER-TIMEOUT' : 'ASTER-INTERNAL', request.traceId, {
-        channel: 'aster.v1.account.get',
-      });
+      // 超时/网络不可达要给出可重试诊断，而不是笼统的“应用内部错误”；
+      // 仅 fetch 网络层失败（undici 抛 TypeError）映射为 AUTH-2002，其余（含主动取消）保持内部错误。
+      if (error instanceof Error && error.name === 'TimeoutError') {
+        throw createAppError('ASTER-TIMEOUT', request.traceId, { channel: 'aster.v1.account.get' });
+      }
+      if (error instanceof TypeError) {
+        throw createAppError('AUTH-2002', request.traceId, { channel: 'aster.v1.account.get' });
+      }
+      throw createAppError('ASTER-INTERNAL', request.traceId, { channel: 'aster.v1.account.get' });
     }
 
     if (response.status === 401) throw createAppError('AUTH-2006', request.traceId);
+    // 5xx 是上游故障（可重试），与“未配置地址”彻底区分；4xx 仍视为契约/内部异常
+    if (response.status >= 500) {
+      throw createAppError('ASTER-ACCOUNT-UPSTREAM-UNAVAILABLE', request.traceId, {
+        channel: 'aster.v1.account.get',
+        status: response.status,
+      });
+    }
     if (!response.ok) {
       throw createAppError('ASTER-INTERNAL', request.traceId, {
         channel: 'aster.v1.account.get',
