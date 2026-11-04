@@ -1,0 +1,50 @@
+/**
+ * MarketEventHub 推送面：订阅、退订、窗口销毁清理。
+ * 作者：Sam（@sam）
+ */
+import { describe, expect, it } from 'vitest';
+import { MarketEventHub } from './market-events.js';
+
+function sender(): { events: unknown[]; destroyed: boolean; send: (channel: string, payload: unknown) => void; isDestroyed: () => boolean } {
+  const events: unknown[] = [];
+  const target = {
+    events,
+    destroyed: false,
+    send: (_channel: string, payload: unknown) => {
+      events.push(payload);
+    },
+    isDestroyed: () => target.destroyed,
+  };
+  return target;
+}
+
+describe('MarketEventHub', () => {
+  it('订阅后收到带 eventId/at 的变化事件，退订即停止', () => {
+    const hub = new MarketEventHub({ now: () => 42 });
+    const target = sender();
+    const subscriptionId = hub.subscribe(target);
+
+    hub.publish({ type: 'uninstalled', packageId: 'pc.plugin.hello', version: '1.0.0' });
+    expect(target.events).toHaveLength(1);
+    expect(target.events[0]).toMatchObject({
+      type: 'uninstalled',
+      packageId: 'pc.plugin.hello',
+      version: '1.0.0',
+      at: 42,
+    });
+    expect((target.events[0] as { eventId: string }).eventId.length).toBeGreaterThan(0);
+
+    expect(hub.unsubscribe(subscriptionId)).toBe(true);
+    hub.publish({ type: 'enabled', packageId: 'pc.plugin.hello', version: '1.0.0' });
+    expect(target.events).toHaveLength(1);
+  });
+
+  it('窗口销毁后自动摘除，不再发送', () => {
+    const hub = new MarketEventHub();
+    const target = sender();
+    hub.subscribe(target);
+    target.destroyed = true;
+    hub.publish({ type: 'installed', packageId: 'pc.plugin.hello', version: '1.0.0' });
+    expect(target.events).toHaveLength(0);
+  });
+});

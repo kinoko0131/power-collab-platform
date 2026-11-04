@@ -39,8 +39,8 @@ function runLedger(): { status: number; result: LedgerResult } {
 }
 
 describe('ipc-ledger 与契约事实源一致', () => {
-  it('通道基线固定为 47 条（新增通道必须同步账本三侧）', () => {
-    expect(IPC_CHANNELS).toHaveLength(47);
+  it('通道基线固定为 52 条（新增通道必须同步账本三侧）', () => {
+    expect(IPC_CHANNELS).toHaveLength(52);
   });
 
   it('账本已登记数 == IPC_CHANNELS 实际条数，且名称集合一致', () => {

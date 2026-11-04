@@ -259,6 +259,72 @@
   word-break: break-all;
 }
 
+/* 详情抽屉：列表行选中后从右侧展开；字段只来自 market.detail */
+.pc-market__drawerhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-market__close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+.pc-market__manage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pc-market__toggle[aria-pressed='true'],
+.pc-market__toggle {
+  min-width: 56px;
+}
+
+.pc-market__danger {
+  border-color: var(--pc-danger);
+  background: transparent;
+  color: var(--pc-danger);
+}
+
+.pc-market__danger:hover:not(:disabled) {
+  background: var(--pc-danger);
+  color: #fff;
+}
+
+.pc-market__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--pc-danger);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-bg);
+}
+
+.pc-market__confirm p {
+  margin: 0;
+  color: var(--pc-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pc-market__confirmrow {
+  display: flex;
+  gap: 8px;
+}
+
+.pc-market__muted {
+  margin: 0;
+  color: var(--pc-text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .pc-market__empty {
   display: flex;
   flex-direction: column;

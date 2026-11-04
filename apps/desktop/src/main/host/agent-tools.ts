@@ -16,6 +16,7 @@ import {
   assertDescriptor,
   applyPatchTool,
   createMemoryEventSink,
+  createMarketTools,
   InMemoryTodoStore,
   listDirTool,
   readFileTool,
@@ -29,6 +30,7 @@ import {
   DEFAULT_MAX_READ_BYTES,
   type CheckpointPort,
   type CommandRunner,
+  type MarketToolPort,
   type TaskPlan,
   type TaskRecord,
   type ToolContext,
@@ -207,6 +209,8 @@ export interface CreateToolRuntimeOptions {
   readonly taskId: string;
   readonly sessionId: string;
   readonly now: () => number;
+  /** 市场端口；缺省时不注册 market.* 工具（无能力的工具不出现） */
+  readonly market?: MarketToolPort;
 }
 
 export interface ToolCallInput {
@@ -257,6 +261,7 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
     listDirTool,
     createWriteFileTool(options.workspace),
     applyPatchTool,
+    ...(options.market === undefined ? [] : createMarketTools()),
   ];
   const registry: ToolRegistry<ToolContext> = {
     get: (name) => tools.find((tool) => tool.descriptor.name === name),
@@ -277,6 +282,7 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
       commands: unavailableCommands,
       todos: emptyTodos,
       askUser: undefined,
+      ...(options.market === undefined ? {} : { market: options.market }),
       now: options.now,
     }),
     now: options.now,
@@ -301,6 +307,8 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
     const callId = nextCallId();
     // 参数哈希绑定审批令牌，避免「批准 A 却执行 B」
     const argsHash = sha256Text(JSON.stringify(input.args));
+    // 令牌风险必须与工具描述符一致：R2 的市场工具不能被 R1 令牌降级执行
+    const descriptor = tools.find((tool) => tool.descriptor.name === input.tool)?.descriptor;
     const token =
       input.approved === true
         ? approvals.issue(
@@ -309,7 +317,7 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
               callId,
               tool: input.tool,
               argsHash,
-              risk: input.tool === 'fs.read_file' || input.tool === 'fs.list_dir' ? 'R0' : 'R1',
+              risk: descriptor?.risk ?? 'R1',
             },
             'once',
           ).token

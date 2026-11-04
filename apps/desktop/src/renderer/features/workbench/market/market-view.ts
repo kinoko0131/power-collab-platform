@@ -11,6 +11,7 @@ import { t } from '../i18n.js';
 import { button, el, icon, skeleton } from '../views/primitives.js';
 import {
   failureText,
+  hasUpdate,
   licenseLabel,
   selectedItem,
   type MarketItem,
@@ -22,6 +23,14 @@ export interface MarketViewHandlers {
   readonly onSelect: (packageId: string) => void;
   readonly onInstall: (packageId: string) => void;
   readonly onInvoke: (packageId: string, commandId: string, filePath: string) => void;
+  readonly onCloseDetail: () => void;
+  readonly onRetryDetail: () => void;
+  /** 卸载分两步：第一次只进确认态，确认后才真调 market.uninstall */
+  readonly onRequestUninstall: (packageId: string) => void;
+  readonly onConfirmUninstall: (packageId: string) => void;
+  readonly onCancelUninstall: () => void;
+  readonly onUpdate: (packageId: string) => void;
+  readonly onToggleEnabled: (packageId: string, enabled: boolean) => void;
 }
 
 export interface MarketViewElement {
@@ -108,7 +117,7 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
     const list = el('div', { className: 'pc-market__list' });
     listNode = list;
 
-    const detail = el('section', { className: 'pc-market__detail' });
+    const detail = el('aside', { className: 'pc-market__detail pc-market__drawer' });
     detailNode = detail;
     const current = selectedItem(state);
     if (current !== null) detail.append(...detailNodes(current, state));
@@ -263,37 +272,167 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
   }
 
   function detailNodes(item: MarketItem, state: MarketState): HTMLElement[] {
-    const nodes: HTMLElement[] = [el('h2', { className: 'pc-market__name', text: item.name })];
+    const nodes: HTMLElement[] = [];
 
+    const head = el('div', { className: 'pc-market__drawerhead' });
+    head.append(el('h2', { className: 'pc-market__name', text: item.name }));
+    const close = button('', {
+      variant: 'ghost',
+      iconOnly: true,
+      ariaLabel: t('market.closeDetail'),
+      title: t('market.closeDetail'),
+      className: 'pc-market__close',
+      onClick: () => handlers.onCloseDetail(),
+    });
+    close.append(icon('close'));
+    head.append(close);
+    nodes.push(head);
+
+    // 基础事实只读列表回包；更细的清单字段全部来自 market.detail
+    const detail =
+      state.detail !== null && state.detail.packageId === item.packageId ? state.detail : null;
     const facts = el('dl', { className: 'pc-market__facts' });
     appendFact(facts, t('market.version'), item.version);
-    // 已安装版本与市场版本一致时不重复；只有落后/超前才值得占一行
-    if (
-      item.installed &&
-      item.installedVersion !== null &&
-      item.installedVersion !== item.version
-    ) {
+    if (item.installed && item.installedVersion !== null && item.installedVersion !== item.version) {
       appendFact(facts, t('market.installedVersion'), item.installedVersion);
     }
     const license = licenseLabel(item.requiredLicense);
     if (license !== null) appendFact(facts, t('market.license'), license);
+    if (detail !== null) {
+      if (detail.publisher !== null) appendFact(facts, t('market.publisher'), detail.publisher);
+      appendFact(
+        facts,
+        t('market.source'),
+        detail.source === 'local' ? t('market.source.local') : t('market.source.gateway'),
+      );
+      if (detail.digest !== null) appendFact(facts, t('market.digest'), detail.digest);
+      if (detail.keyId !== null) appendFact(facts, t('market.keyId'), detail.keyId);
+      appendFact(
+        facts,
+        t('market.permissions'),
+        detail.permissions.length === 0
+          ? t('market.permissionNone')
+          : detail.permissions.join(' · '),
+      );
+    }
     nodes.push(facts);
+
+    if (state.detailLoading) {
+      nodes.push(skeleton(2, t('market.detailLoading')));
+      return nodes;
+    }
+    if (state.detailError !== null) {
+      nodes.push(errorLine(failureText(state.detailError)));
+      nodes.push(
+        button(t('market.retry'), { size: 'sm', onClick: () => handlers.onRetryDetail() }),
+      );
+      return nodes;
+    }
+    if (detail === null && state.capabilities.detail) {
+      nodes.push(el('p', { className: 'pc-market__muted', text: t('market.detailUnavailable') }));
+      return nodes;
+    }
 
     const installError = state.installErrors[item.packageId];
     if (!item.installed) {
       const installing = state.installingId === item.packageId;
-      const install = button(installing ? t('market.installing') : t('market.install'), {
-        variant: 'primary',
-        disabled: installing,
-        onClick: () => handlers.onInstall(item.packageId),
-      });
-      nodes.push(install);
+      nodes.push(
+        button(installing ? t('market.installing') : t('market.install'), {
+          variant: 'primary',
+          disabled: installing,
+          onClick: () => handlers.onInstall(item.packageId),
+        }),
+        el('p', { className: 'pc-market__muted', text: t('market.notInstalledHint') }),
+      );
       if (installError !== undefined) nodes.push(errorLine(failureText(installError)));
       return nodes;
     }
 
-    const commands = item.commands ?? [];
-    if (commands.length === 0) return nodes;
+    if (detail === null) return nodes;
+
+    const busy = state.busy;
+    const busyHere = busy !== null && busy.packageId === item.packageId;
+    const management = el('div', { className: 'pc-market__manage' });
+
+    // 启停开关：状态值只取 market.detail.enabled，不根据列表猜测
+    if (state.capabilities.setEnabled) {
+      const next = !detail.enabled;
+      management.append(
+        button(
+          next
+            ? busyHere && busy?.action === 'toggle'
+              ? t('market.enabling')
+              : t('market.enable')
+            : t('market.disable'),
+          {
+            size: 'sm',
+            className: 'pc-market__toggle',
+            disabled: busy !== null,
+            ariaLabel: next ? t('market.enable') : t('market.disable'),
+            onClick: () => handlers.onToggleEnabled(item.packageId, next),
+          },
+        ),
+      );
+    }
+
+    // 有新版才出更新按钮；版本比较只看列表回包的两个版本字段
+    if (state.capabilities.update && hasUpdate(item)) {
+      management.append(
+        button(busyHere && busy?.action === 'update' ? t('market.updating') : t('market.update'), {
+          size: 'sm',
+          variant: 'primary',
+          disabled: busy !== null,
+          onClick: () => handlers.onUpdate(item.packageId),
+        }),
+      );
+    }
+
+    // 卸载：通道存在且详情确认已安装时才可用；执行前必须二次确认
+    if (state.capabilities.uninstall) {
+      management.append(
+        button(busyHere && busy?.action === 'uninstall' ? t('market.uninstalling') : t('market.uninstall'), {
+          size: 'sm',
+          className: 'pc-market__danger',
+          disabled: busy !== null,
+          ...(busy === null ? {} : { title: t('market.busyHint') }),
+          onClick: () => handlers.onRequestUninstall(item.packageId),
+        }),
+      );
+    }
+    if (state.capabilities.setEnabled || state.capabilities.update || state.capabilities.uninstall) {
+      nodes.push(management);
+    }
+
+    if (state.confirmUninstallId === item.packageId) {
+      const confirm = el('div', { className: 'pc-market__confirm' });
+      confirm.append(el('p', { text: t('market.uninstallConfirm') }));
+      const row = el('div', { className: 'pc-market__confirmrow' });
+      row.append(
+        button(t('market.uninstallConfirmButton'), {
+          size: 'sm',
+          className: 'pc-market__danger',
+          onClick: () => handlers.onConfirmUninstall(item.packageId),
+        }),
+        button(t('market.uninstallCancel'), {
+          size: 'sm',
+          variant: 'ghost',
+          onClick: () => handlers.onCancelUninstall(),
+        }),
+      );
+      confirm.append(row);
+      nodes.push(confirm);
+    }
+
+    if (state.actionError !== null) nodes.push(errorLine(failureText(state.actionError)));
+    if (!detail.enabled) {
+      nodes.push(el('p', { className: 'pc-market__muted', text: t('market.disabledNotice') }));
+    }
+
+    const commands = detail.commands.filter((command) => command.visible);
+    if (commands.length === 0) {
+      nodes.push(el('p', { className: 'pc-market__muted', text: t('market.noCommands') }));
+      return nodes;
+    }
 
     if (formPackageId !== item.packageId) {
       formPackageId = item.packageId;
@@ -339,7 +478,8 @@ export function createMarketView(handlers: MarketViewHandlers): MarketViewElemen
     nodes.push(
       button(state.invoking ? t('market.invoking') : t('market.invoke'), {
         variant: 'primary',
-        disabled: state.invoking,
+        disabled: state.invoking || !detail.enabled,
+        ...(!detail.enabled ? { title: t('market.disabledNotice') } : {}),
         onClick: () => handlers.onInvoke(item.packageId, commandId, filePath),
       }),
     );

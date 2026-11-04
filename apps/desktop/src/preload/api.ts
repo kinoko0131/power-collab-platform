@@ -37,9 +37,15 @@ import {
   fsUnwatch,
   fsWatch,
   isAppError,
+  MarketChangeEventSchema,
+  marketDetail,
+  marketEvents,
   marketInstall,
   marketInvoke,
   marketList,
+  marketSetEnabled,
+  marketUninstall,
+  marketUpdate,
   modelChat,
   modelList,
   modelRemove,
@@ -70,6 +76,7 @@ import {
   type AppHealth,
   type AppVersion,
   type IpcResult,
+  type MarketChangeEvent,
   type PreloadApi,
   type StepOutcome,
   type TaskView,
@@ -631,6 +638,70 @@ export function createPreloadApi(
           { ...input, traceId },
           traceId,
         );
+      },
+      async detail(packageId: string) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          marketDetail.name,
+          marketDetail,
+          { traceId, packageId },
+          traceId,
+        );
+      },
+      async uninstall(packageId: string) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          marketUninstall.name,
+          marketUninstall,
+          { traceId, packageId },
+          traceId,
+        );
+      },
+      async update(packageId: string) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          marketUpdate.name,
+          marketUpdate,
+          { traceId, packageId },
+          traceId,
+        );
+      },
+      async setEnabled(input: Omit<InputOf<typeof marketSetEnabled>, 'traceId'>) {
+        const traceId = createTraceId();
+        return invokeChecked(
+          invoke,
+          marketSetEnabled.name,
+          marketSetEnabled,
+          { ...input, traceId },
+          traceId,
+        );
+      },
+      /**
+       * 订阅市场变化（对应通道 aster.v1.market.events）。
+       * 推送与订阅共用同一通道名：invoke 建立订阅，send 下发事件；页面据此刷新，不轮询。
+       */
+      events(listener: (event: MarketChangeEvent) => void): () => void {
+        let disposed = false;
+        const detach = events.subscribe(marketEvents.name, (payload: unknown) => {
+          const parsed = MarketChangeEventSchema.safeParse(payload);
+          if (parsed.success && !disposed) listener(parsed.data);
+        });
+        const traceId = createTraceId();
+        void invokeChecked(
+          invoke,
+          marketEvents.name,
+          marketEvents,
+          buildRequest(marketEvents, undefined, traceId),
+          traceId,
+        );
+        return (): void => {
+          if (disposed) return;
+          disposed = true;
+          detach();
+        };
       },
     }),
     // 主 Agent selector 的唯一读取面；renderer 仅消费返回结果

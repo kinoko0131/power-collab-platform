@@ -9,10 +9,15 @@
  */
 import {
   createAppError,
+  marketDetail,
   marketInstall,
   marketInvoke,
   marketList,
+  marketSetEnabled,
+  marketUninstall,
+  marketUpdate,
   type ErrorCode,
+  type MarketDetailCommandSchema,
   type skillsLoad,
 } from '@aster/contracts';
 import {
@@ -32,6 +37,15 @@ export interface MarketHostOptions {
   /** M1 安装源：本地目录型插件包；真实市场下载链路留到后续里程碑 */
   readonly catalogSourceDir: string;
   readonly timeoutMs?: number;
+  /** 安装/更新/卸载/启停成功后回调，由主进程转成 market.events 推送 */
+  readonly emitChange?: (event: MarketChangeDraft) => void;
+}
+
+/** 主进程内部变化草稿；eventId/at 由事件中心补齐，避免各调用点各自生成 */
+export interface MarketChangeDraft {
+  readonly type: 'installed' | 'updated' | 'uninstalled' | 'enabled' | 'disabled';
+  readonly packageId: string;
+  readonly version: string | null;
 }
 
 interface RemoteMarketItem {
@@ -57,8 +71,79 @@ export interface MarketHost {
     input: z.infer<typeof marketInvoke.request>,
     signal: AbortSignal,
   ): Promise<z.infer<typeof marketInvoke.response>>;
+  detail(
+    input: z.infer<typeof marketDetail.request>,
+    signal: AbortSignal,
+  ): Promise<z.infer<typeof marketDetail.response>>;
+  uninstall(
+    input: z.infer<typeof marketUninstall.request>,
+    signal: AbortSignal,
+  ): Promise<z.infer<typeof marketUninstall.response>>;
+  update(
+    input: z.infer<typeof marketUpdate.request>,
+    signal: AbortSignal,
+  ): Promise<z.infer<typeof marketUpdate.response>>;
+  setEnabled(
+    input: z.infer<typeof marketSetEnabled.request>,
+    signal: AbortSignal,
+  ): Promise<z.infer<typeof marketSetEnabled.response>>;
   /** skill 正文/元数据读取；main 内 selector 调用，renderer 只消费结果 */
   loadSkill(input: z.infer<typeof skillsLoad.request>, signal: AbortSignal): Promise<LoadedSkill>;
+}
+
+/**
+ * 权限标签由命令 inputSchema 推导：最小清单没有独立 permissions 字段，
+ * 这里只如实标出"命令需要用户选文件"这一项，不臆造未声明的能力。
+ */
+function declaredPermissions(pkg: InstalledPackage): string[] {
+  if (pkg.kind !== 'plugin') return [];
+  const caps = new Set<string>();
+  for (const command of pkg.manifest.commands) {
+    for (const property of Object.values(command.inputSchema.properties)) {
+      const type = (property as { type?: unknown } | null)?.type;
+      if (type === 'file') caps.add('file.read');
+    }
+  }
+  return [...caps];
+}
+
+function publisherNameOf(pkg: InstalledPackage): string | null {
+  if (pkg.kind === 'plugin') return pkg.manifest.publisher;
+  return pkg.manifest.publisher.name ?? null;
+}
+
+/** skill/template 的 name/summary 是本地化对象；优先中文，缺失回退英文 */
+function localizedText(text: { 'zh-CN': string; 'en-US'?: string | undefined }): string {
+  return text['zh-CN'] !== '' ? text['zh-CN'] : text['en-US'] ?? '';
+}
+
+function displayNameOf(pkg: InstalledPackage | undefined, fallback: string): string {
+  if (pkg === undefined) return fallback;
+  return pkg.kind === 'plugin' ? pkg.manifest.name : localizedText(pkg.manifest.name);
+}
+
+function summaryOf(pkg: InstalledPackage | undefined, remoteSummary: string | undefined): string {
+  if (remoteSummary !== undefined) return remoteSummary;
+  if (pkg === undefined) return '';
+  if (pkg.manifest.summary === undefined) return '';
+  return pkg.kind === 'plugin'
+    ? pkg.manifest.summary
+    : localizedText(pkg.manifest.summary);
+}
+
+function detailCommandsOf(
+  pkg: InstalledPackage | undefined,
+  visible: boolean,
+): z.infer<typeof MarketDetailCommandSchema>[] {
+  if (pkg === undefined || pkg.kind !== 'plugin') return [];
+  return pkg.manifest.commands.map((command) => ({
+    id: command.id,
+    title: command.title,
+    ...(command.description === undefined ? {} : { description: command.description }),
+    exposure: 'detail' as const,
+    visible,
+    inputSchema: command.inputSchema as Record<string, unknown>,
+  }));
 }
 
 /** extension-host 错误码与契约域的映射；未知错误一律归到调用失败 */
@@ -137,6 +222,15 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
     return installed.find((item) => item.packageId === packageId);
   }
 
+  /** 推送失败不得影响主流程：调用点只关心落盘是否成功 */
+  function emit(event: MarketChangeDraft): void {
+    try {
+      options.emitChange?.(event);
+    } catch {
+      // 事件中心异常不改变安装/卸载/更新/启停的结果
+    }
+  }
+
   return {
     async list(input, signal) {
       const [remote, installed] = await Promise.all([
@@ -173,6 +267,10 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
         const result = await options.extensionHost.install(options.catalogSourceDir);
         if (result.packageId !== input.packageId) {
           throw createAppError('ASTER-MKT-INSTALL-FAILED', input.traceId);
+        }
+        // 首次安装成功才推送；重复安装（alreadyInstalled）不改变任何状态
+        if (!result.alreadyInstalled) {
+          emit({ type: 'installed', packageId: result.packageId, version: result.version });
         }
         return {
           packageId: result.packageId,
@@ -213,6 +311,110 @@ export function createMarketHost(options: MarketHostOptions): MarketHost {
                 },
           auditEventId: result.auditEventId,
           durationMs: result.durationMs,
+        };
+      } catch (error: unknown) {
+        throw mapHostError(error, input.traceId);
+      }
+    },
+
+    async detail(input, signal) {
+      if (signal.aborted) {
+        throw createAppError('ASTER-TIMEOUT', input.traceId);
+      }
+      const installed = await options.extensionHost.list();
+      const local = installedFor(installed, input.packageId);
+      // 已安装条目即使网关不可达也必须能看详情：清单是本地验签落盘证据，不依赖远端
+      let remote: RemoteMarketItem | undefined;
+      try {
+        remote = (await fetchItems(input.traceId, signal)).find((item) => item.id === input.packageId);
+      } catch (error: unknown) {
+        if (local === undefined) throw error;
+      }
+      if (local === undefined && remote === undefined) {
+        // 未安装且目录不可见：与安装/调用同一口径，按无许可处理
+        throw createAppError('ASTER-MKT-NOT-ENTITLED', input.traceId);
+      }
+      const enabled = local === undefined ? false : await options.extensionHost.isEnabled(local.packageId);
+      return {
+        packageId: input.packageId,
+        kind: (local?.kind ?? remote?.kind ?? 'plugin') as 'plugin' | 'skill' | 'template',
+        name: displayNameOf(local, remote?.name ?? input.packageId),
+        version: local?.version ?? remote?.version ?? '0.0.0',
+        summary: summaryOf(local, remote?.summary),
+        publisher: local === undefined ? null : publisherNameOf(local),
+        installed: local !== undefined,
+        installedVersion: local?.version ?? null,
+        enabled,
+        source: local === undefined ? 'gateway' : 'local',
+        digest: local?.digest ?? null,
+        keyId: local?.keyId ?? null,
+        integrityHash: local?.manifest.integrity.hash ?? null,
+        entry: local !== undefined && local.kind === 'plugin' ? local.manifest.entry : null,
+        permissions: local === undefined ? [] : declaredPermissions(local),
+        commands: detailCommandsOf(local, enabled),
+      };
+    },
+
+    async uninstall(input, signal) {
+      if (signal.aborted) {
+        throw createAppError('ASTER-TIMEOUT', input.traceId);
+      }
+      try {
+        const result = await options.extensionHost.uninstall(input.packageId);
+        emit({
+          type: 'uninstalled',
+          packageId: result.packageId,
+          version: result.removedVersions[0] ?? null,
+        });
+        return {
+          packageId: result.packageId,
+          removedVersions: [...result.removedVersions],
+          auditEventId: result.auditEventId,
+        };
+      } catch (error: unknown) {
+        throw mapHostError(error, input.traceId);
+      }
+    },
+
+    async update(input, signal) {
+      if (signal.aborted) {
+        throw createAppError('ASTER-TIMEOUT', input.traceId);
+      }
+      // 更新同样要求当前许可：无许可不得借"更新"继续使用
+      await requireEntitled(input.traceId, input.packageId, signal);
+      try {
+        const result = await options.extensionHost.update(input.packageId, options.catalogSourceDir);
+        if (result.updated) {
+          emit({ type: 'updated', packageId: result.packageId, version: result.toVersion });
+        }
+        return {
+          packageId: result.packageId,
+          fromVersion: result.fromVersion,
+          toVersion: result.toVersion,
+          updated: result.updated,
+          auditEventId: result.auditEventId,
+        };
+      } catch (error: unknown) {
+        throw mapHostError(error, input.traceId);
+      }
+    },
+
+    async setEnabled(input, signal) {
+      if (signal.aborted) {
+        throw createAppError('ASTER-TIMEOUT', input.traceId);
+      }
+      try {
+        const result = await options.extensionHost.setEnabled(input.packageId, input.enabled);
+        const installed = await options.extensionHost.list();
+        emit({
+          type: input.enabled ? 'enabled' : 'disabled',
+          packageId: result.packageId,
+          version: installedFor(installed, input.packageId)?.version ?? null,
+        });
+        return {
+          packageId: result.packageId,
+          enabled: result.enabled,
+          auditEventId: result.auditEventId,
         };
       } catch (error: unknown) {
         throw mapHostError(error, input.traceId);

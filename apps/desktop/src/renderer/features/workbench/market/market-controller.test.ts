@@ -2,7 +2,7 @@
  * 市场控制器：只验状态推进与错误透传，不碰宿主实现。
  * 作者：Sam（@sam）
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAppError, type ErrorCode, type IpcResult } from '@aster/contracts';
 import type { MarketBridge } from './market-bridge.js';
 import { MarketController } from './market-controller.js';
@@ -158,6 +158,152 @@ describe('插件市场控制器', () => {
     expect(failureText(state.error ?? { code: '', message: '' })).toBe(
       'ASTER-IPC-UNIMPLEMENTED · 宿主未提供市场通道',
     );
+  });
+});
+
+describe('市场管理动作（详情/卸载/更新/启停）', () => {
+  const detail = {
+    packageId: 'pc.plugin.hello',
+    kind: 'plugin' as const,
+    name: '示例插件',
+    version: '1.0.0',
+    summary: '把一个文本文件读成摘要。',
+    publisher: 'PowerCollab',
+    installed: true,
+    installedVersion: '1.0.0',
+    enabled: true,
+    source: 'local' as const,
+    digest: 'sha256:abc',
+    keyId: 'k1',
+    integrityHash: 'a'.repeat(64),
+    entry: 'main.js',
+    permissions: ['file.read'],
+    commands: [{ id: 'greet', title: '打招呼', exposure: 'detail' as const, visible: true }],
+  };
+
+  it('详情只来自 market.detail；缺通道时不发请求也不再显示管理按钮能力', async () => {
+    const withoutDetail = new MarketController(
+      bridgeWith(async () => ok({ items: [{ ...hello, installed: true }] })),
+    );
+    await withoutDetail.load();
+    expect(withoutDetail.getState().capabilities).toMatchObject({
+      detail: false,
+      uninstall: false,
+      update: false,
+      setEnabled: false,
+    });
+    withoutDetail.select('pc.plugin.hello');
+    expect(withoutDetail.getState().detail).toBeNull();
+
+    let detailCalls = 0;
+    const withDetail = new MarketController({
+      list: async () => ok({ items: [{ ...hello, installed: true, installedVersion: '1.0.0' }] }),
+      install: async () => fail('ASTER-MKT-NOT-ENTITLED'),
+      invoke: async () => fail('ASTER-MKT-PLUGIN-ERROR'),
+      detail: async () => {
+        detailCalls += 1;
+        return ok(detail);
+      },
+      uninstall: async () => ok({ packageId: 'pc.plugin.hello', removedVersions: ['1.0.0'], auditEventId: 'a' }),
+      update: async () =>
+        ok({
+          packageId: 'pc.plugin.hello',
+          fromVersion: '1.0.0',
+          toVersion: '1.1.0',
+          updated: true,
+          auditEventId: 'a',
+        }),
+      setEnabled: async () =>
+        ok({ packageId: 'pc.plugin.hello', enabled: false, auditEventId: 'a' }),
+    } as unknown as MarketBridge);
+    await withDetail.load();
+    withDetail.select('pc.plugin.hello');
+    await vi.waitFor(() => expect(detailCalls).toBe(1));
+    expect(withDetail.getState().detail).toMatchObject({ packageId: 'pc.plugin.hello', enabled: true });
+    expect(withDetail.getState().capabilities.uninstall).toBe(true);
+  });
+
+  it('卸载必须二次确认，确认前不调用 market.uninstall', async () => {
+    let uninstallCalls = 0;
+    const controller = new MarketController({
+      list: async () => ok({ items: [{ ...hello, installed: true, installedVersion: '1.0.0' }] }),
+      install: async () => fail('ASTER-MKT-NOT-ENTITLED'),
+      invoke: async () => fail('ASTER-MKT-PLUGIN-ERROR'),
+      detail: async () => ok(detail),
+      uninstall: async () => {
+        uninstallCalls += 1;
+        return ok({ packageId: 'pc.plugin.hello', removedVersions: ['1.0.0'], auditEventId: 'a' });
+      },
+    } as unknown as MarketBridge);
+    await controller.load();
+    controller.requestUninstall('pc.plugin.hello');
+    expect(controller.getState().confirmUninstallId).toBe('pc.plugin.hello');
+    expect(uninstallCalls).toBe(0);
+
+    await controller.confirmUninstall('pc.plugin.hello');
+    expect(uninstallCalls).toBe(1);
+    expect(controller.getState().confirmUninstallId).toBeNull();
+  });
+
+  it('只有市场版本更高时才真正调 market.update', async () => {
+    let updateCalls = 0;
+    let marketVersion = '1.0.0';
+    const controller = new MarketController({
+      list: async () =>
+        ok({ items: [{ ...hello, version: marketVersion, installed: true, installedVersion: '1.0.0' }] }),
+      install: async () => fail('ASTER-MKT-NOT-ENTITLED'),
+      invoke: async () => fail('ASTER-MKT-PLUGIN-ERROR'),
+      detail: async () => ok(detail),
+      update: async () => {
+        updateCalls += 1;
+        return ok({
+          packageId: 'pc.plugin.hello',
+          fromVersion: '1.0.0',
+          toVersion: marketVersion,
+          updated: true,
+          auditEventId: 'a',
+        });
+      },
+    } as unknown as MarketBridge);
+    await controller.load();
+    await controller.update('pc.plugin.hello');
+    expect(updateCalls).toBe(0);
+
+    marketVersion = '1.1.0';
+    await controller.load();
+    await controller.update('pc.plugin.hello');
+    expect(updateCalls).toBe(1);
+  });
+
+  it('market.events 推送后自动刷新列表，无需用户点击', async () => {
+    let listener: ((event: unknown) => void) | null = null;
+    let listCalls = 0;
+    const controller = new MarketController({
+      list: async () => {
+        listCalls += 1;
+        return ok({ items: [hello] });
+      },
+      install: async () => fail('ASTER-MKT-NOT-ENTITLED'),
+      invoke: async () => fail('ASTER-MKT-PLUGIN-ERROR'),
+      events: (next: (event: unknown) => void) => {
+        listener = next;
+        return () => {
+          listener = null;
+        };
+      },
+    } as unknown as MarketBridge);
+    await controller.load();
+    expect(listCalls).toBe(1);
+
+    (listener as ((event: unknown) => void) | null)?.({
+      eventId: 'evt-1',
+      type: 'installed',
+      packageId: 'pc.plugin.hello',
+      version: '1.0.0',
+      at: 1,
+    });
+    await vi.waitFor(() => expect(listCalls).toBe(2));
+    controller.dispose();
   });
 });
 

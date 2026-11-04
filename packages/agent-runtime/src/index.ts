@@ -46,6 +46,7 @@ export * from './tools/apply-patch.js';
 export * from './tools/run-command.js';
 export * from './tools/todo-write.js';
 export * from './tools/ask-user.js';
+export * from './tools/market.js';
 export * from './tools/registry.js';
 export * from './context/types.js';
 export * from './context/tokens.js';

@@ -5,6 +5,7 @@
  * 作者：Sam（@sam）
  */
 import type { CheckpointPort } from '../checkpoint/types.js';
+import type { MarketToolPort } from './market.js';
 
 export type TodoStatus = 'pending' | 'in_progress' | 'completed';
 
@@ -68,5 +69,7 @@ export interface ToolContext {
   readonly commands: CommandRunner;
   readonly todos: TodoStore;
   readonly askUser: AskPort | undefined;
+  /** 市场端口；未装配时 market.* 工具显式失败，不伪造结果 */
+  readonly market?: MarketToolPort;
   readonly now: () => number;
 }

@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
+import { MarketEventHub } from './host/market-events.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { ALLOWED_HOSTS_ENV, parseAllowlist, resolveModelProfile } from './host/model-egress.js';
 import { createModelSettingsHost, createUserEndpointStore } from './host/model-settings-host.js';
@@ -207,6 +208,8 @@ async function start(): Promise<void> {
 
   // 事件中心：唯一的 M→R 投影出口；审批与模型增量都通过它推送
   const events = new AgentEventHub({ logger });
+  // 市场变化缓存式推送：安装/更新/卸载/启停完成后立即通知页面，renderer 不轮询
+  const marketEvents = new MarketEventHub();
 
   // 审批服务先于宿主创建：回合端口的 approval 停点需要注册等待
   const approvalService = new ApprovalService({
@@ -299,6 +302,8 @@ async function start(): Promise<void> {
     agentStateRoot: path.join(userData, 'agent-state'),
     checkpointRoot: path.join(userData, 'checkpoints'),
     events,
+    // 市场状态变化经此进入 market.events 推送面
+    onMarketChange: (draft) => marketEvents.publish(draft),
     // K3 端口：settings.get/set 走真实加密存储；模型侧解密取 Key（缺 Key → ASTER-SECRET-UNAVAILABLE）
     settings: settingsBridge.settings,
     model: {
@@ -422,6 +427,8 @@ async function start(): Promise<void> {
       buildId,
       startedAt,
       agent: agentSupervisor,
+      // 市场变化订阅：与 agent 事件中心平行的独立推送面
+      marketEvents,
       // 宿主适配器并入 K3 身份端口与 K8 更新端口：缺省对应通道保持 UNIMPLEMENTED
       host: {
         ...host,

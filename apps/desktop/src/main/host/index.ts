@@ -18,6 +18,7 @@ import {
   AgentRuntimeError,
   CheckpointStore,
   RUNTIME_ERROR_CODES,
+  type MarketToolPort,
   type RuntimeErrorCode,
 } from '@aster/agent-runtime';
 import { refreshRecentProjectAvailability, type WatchFactory } from '@aster/workspace-fs';
@@ -35,7 +36,7 @@ import type { HostServiceAdapters } from '../ipc/handlers.js';
 import type { AgentEventHub } from '../agent/event-hub.js';
 import { createAgentStateStore, type AgentStateStore } from './agent-state-store.js';
 import { createTaskToolRuntime } from './agent-tools.js';
-import { createMarketHost, type MarketHost } from './market-host.js';
+import { createMarketHost, type MarketChangeDraft, type MarketHost } from './market-host.js';
 import { createMarketAuditSink } from './market-audit.js';
 import { ExtensionHost } from '@aster/extension-host';
 import {
@@ -77,8 +78,10 @@ export interface HostAdapterOptions {
   readonly planProposal?: PlanProposalPort;
   /** 测试可注入状态存储；生产使用真实 JSON 存储 */
   readonly agentStore?: AgentStateStore;
-  /** M1 市场端口的装配参数；未配置时市场三条通道保持 UNIMPLEMENTED */
+  /** M1 市场端口的装配参数；未配置时市场通道保持 UNIMPLEMENTED */
   readonly market?: MarketAdapterOptions;
+  /** 市场状态变化出口；由主进程注入 MarketEventHub.publish */
+  readonly onMarketChange?: (draft: MarketChangeDraft) => void;
 }
 
 export interface MarketAdapterOptions {
@@ -204,6 +207,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
    * diff 落盘端口：每次 apply 构造任务级 ToolBus（生命周期 = 一次 apply 批次）。
    * 写盘统一走 fs.write_file：checkpoint 覆盖校验 + 一次性审批令牌 + 原子替换。
    */
+  let marketPortRef: MarketToolPort | undefined;
   const writePatch = async (input: WritePatchInput): Promise<void> => {
     const checkpoints = new CheckpointStore({
       workspaceRoot: input.workspace.root.realRootPath,
@@ -216,6 +220,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       taskId: input.taskId,
       sessionId: input.sessionId,
       now,
+      ...(marketPortRef === undefined ? {} : { market: marketPortRef }),
     });
     const result = await runtime.writeFile({
       path: input.path,
@@ -306,7 +311,10 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
           tokenProvider: options.market.tokenProvider,
           catalogSourceDir: options.market.catalogSourceDir,
           extensionHost: marketExtensionHost,
+          ...(options.onMarketChange === undefined ? {} : { emitChange: options.onMarketChange }),
         });
+  // 市场端口只在这里落地：Agent 工具层不直接持有 ExtensionHost，许可与审计仍走 market-host
+  marketPortRef = marketHost === undefined ? undefined : createMarketToolPort(marketHost);
 
   const adapters = {
     project: { list: handleProjectList },
@@ -323,4 +331,48 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
   };
   // exactOptionalPropertyTypes 下不能把 market: undefined 塞进可选字段，分两支返回
   return marketHost === undefined ? adapters : { ...adapters, market: marketHost };
+}
+
+/**
+ * 把 MarketHost 收窄成 Agent 工具可用的端口。
+ * Agent 只能"安装/调用/列出"，拿不到包目录与审计句柄；许可校验仍在 market-host 内。
+ */
+function createMarketToolPort(host: MarketHost): MarketToolPort {
+  // 工具调用不共享取消信号；超时由宿主内部 AbortSignal.timeout 兜底
+  const signal = new AbortController().signal;
+  return {
+    async list() {
+      const listed = await host.list({ traceId: createTraceId() }, signal);
+      return {
+        items: listed.items.map((item) => ({
+          packageId: item.packageId,
+          name: item.name,
+          version: item.version,
+          installed: item.installed,
+          installedVersion: item.installedVersion,
+        })),
+      };
+    },
+    async install(packageId) {
+      const result = await host.install({ traceId: createTraceId(), packageId }, signal);
+      return {
+        packageId: result.packageId,
+        version: result.version,
+        digest: result.digest,
+        keyId: result.keyId,
+      };
+    },
+    async invoke(input) {
+      const result = await host.invoke(
+        {
+          traceId: createTraceId(),
+          packageId: input.packageId,
+          commandId: input.commandId,
+          ...(input.files === undefined ? {} : { files: input.files }),
+        },
+        signal,
+      );
+      return { invokeId: result.invokeId, result: result.result, durationMs: result.durationMs };
+    },
+  };
 }

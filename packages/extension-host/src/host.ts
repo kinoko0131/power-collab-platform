@@ -18,6 +18,7 @@ import {
   readFile,
   readdir,
   realpath,
+  rename,
   rm,
   stat,
   writeFile,
@@ -54,6 +55,8 @@ export const EXTENSION_HOST_ERROR = {
   // v0.13：skill 数据资产的加载失败与"不可当插件调用"
   SKILL_LOAD_FAILED: 'ASTER-MKT-SKILL-LOAD-FAILED',
   SKILL_NOT_EXECUTABLE: 'ASTER-MKT-SKILL-NOT-EXECUTABLE',
+  // 启停开关：禁用后调用按拒绝处理（契约 MARKET_ERRORS 已登记该码）
+  DISABLED: 'ASTER-IPC-DENIED',
 } as const;
 
 export type ExtensionHostErrorCode =
@@ -160,6 +163,29 @@ export interface InstallResult {
   readonly auditEventId: string;
 }
 
+/** 卸载结果：removedVersions 是真实删除的目录版本；dataDirRemoved 表示文件快照已被回滚 */
+export interface UninstallResult {
+  readonly packageId: string;
+  readonly removedVersions: readonly string[];
+  readonly dataDirRemoved: boolean;
+  readonly auditEventId: string;
+}
+
+/** 更新结果：updated=false 表示市场版本不高于已安装版本，未做任何落盘 */
+export interface UpdateResult {
+  readonly packageId: string;
+  readonly fromVersion: string | null;
+  readonly toVersion: string;
+  readonly updated: boolean;
+  readonly auditEventId: string;
+}
+
+export interface EnableResult {
+  readonly packageId: string;
+  readonly enabled: boolean;
+  readonly auditEventId: string;
+}
+
 /**
  * 插件拿到的文件入参描述（spec/47 §3.4.6 FileInput）。
  * 只给逻辑相对路径，不给绝对路径；正文必须经 broker（ctx.fs.read / fs 代理）读取。
@@ -247,6 +273,15 @@ interface InstalledFile {
 }
 
 const INSTALLED_FILE = 'installed.json';
+
+/** 启停状态单独记账：不改写 installed.json，避免安装记录与用户开关互相覆盖 */
+const ENABLED_FILE = 'enabled.json';
+
+interface EnabledFile {
+  readonly schemaVersion: 1;
+  /** 显式禁用的 packageId 集合；未出现即视为启用 */
+  readonly disabled: readonly string[];
+}
 
 /** JSONL 审计落盘：桌面端与 verify 共用，便于逐行取证 */
 export function createJsonlAuditSink(filePath: string): AuditSink {
@@ -441,8 +476,14 @@ export class ExtensionHost {
     // plugin 落插件根；skill/template 同为数据资产，落数据资产根
     const root = parsed.kind === 'plugin' ? this.installRoot : this.skillInstallRoot;
     const target = path.join(root, packageId, version);
-    await mkdir(target, { recursive: true });
-    await cp(sourceDir, target, { recursive: true, force: true });
+    try {
+      await mkdir(target, { recursive: true });
+      await cp(sourceDir, target, { recursive: true, force: true });
+    } catch (error: unknown) {
+      // 复制失败时清掉本次半成品目录：已安装的旧版本必须保持逐字节不变
+      await rm(target, { recursive: true, force: true });
+      throw error;
+    }
 
     const base = {
       packageId,
@@ -462,8 +503,7 @@ export class ExtensionHost {
       installed: [...current.installed, installed],
     };
     // 记账文件固定放在插件根目录；skill 目录在兄弟目录，需先确保记账根存在
-    await mkdir(this.installRoot, { recursive: true });
-    await writeFile(path.join(this.installRoot, INSTALLED_FILE), JSON.stringify(next, null, 2));
+    await this.writeInstalled(next);
     const event = await this.audit({
       action: 'market.install',
       result: 'allow',
@@ -472,6 +512,161 @@ export class ExtensionHost {
       details: { digest, keyId: signature.keyId, kind: parsed.kind },
     });
     return { ...installed, alreadyInstalled: false, auditEventId: event.eventId };
+  }
+
+  /**
+   * 更新到 sourceDir 指向的新版本。
+   * 顺序固定：版本对比 → 验签安装（含复制到新版本目录）→ 删除旧版本目录与记账。
+   * 验签/复制失败时 install 不落地，旧版本目录与 installed.json 保持逐字节不变；
+   * 数据目录（文件快照 + 插件工作区）不动，用户配置继续沿用。
+   */
+  async update(packageId: string, sourceDir: string): Promise<UpdateResult> {
+    const before = await this.readInstalled();
+    const existing = before.installed.filter((item) => item.packageId === packageId);
+    if (existing.length === 0) {
+      await this.audit({
+        action: 'market.update',
+        result: 'deny',
+        packageId,
+        version: '',
+        details: { reason: 'notInstalled' },
+      });
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.INSTALL_FAILED, '插件尚未安装，无法更新');
+    }
+    const parsed = await this.readManifest(sourceDir);
+    const incomingId = parsed.kind === 'plugin' ? parsed.manifest.packageId : parsed.manifest.id;
+    const toVersion = parsed.manifest.version;
+    const fromVersion = existing[existing.length - 1]?.version ?? null;
+    if (incomingId !== packageId) {
+      await this.audit({
+        action: 'market.update',
+        result: 'deny',
+        packageId,
+        version: fromVersion ?? '',
+        details: { reason: 'packageIdMismatch', incomingId },
+      });
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.INSTALL_FAILED, '更新包 packageId 不一致');
+    }
+    // 版本未变：不做任何落盘，只记一条"已是最新"审计；页面据 updated=false 收敛按钮
+    if (existing.some((item) => item.version === toVersion)) {
+      const event = await this.audit({
+        action: 'market.update',
+        result: 'allow',
+        packageId,
+        version: toVersion,
+        details: { upToDate: true, fromVersion },
+      });
+      return { packageId, fromVersion, toVersion, updated: false, auditEventId: event.eventId };
+    }
+
+    const result = await this.install(sourceDir);
+    const oldVersions = new Set(existing.map((item) => item.version));
+    for (const old of existing) {
+      const root = old.kind === 'plugin' ? this.installRoot : this.skillInstallRoot;
+      await rm(path.join(root, packageId, old.version), { recursive: true, force: true });
+      this.killWorkersFor(packageId, old.version);
+    }
+    // install 已把新旧两版都写进账本；这里一次性原子重写，只保留新版本记录
+    const after = await this.readInstalled();
+    await this.writeInstalled({
+      schemaVersion: 1,
+      installed: after.installed.filter(
+        (item) => !(item.packageId === packageId && oldVersions.has(item.version)),
+      ),
+    });
+    const event = await this.audit({
+      action: 'market.update',
+      result: 'allow',
+      packageId,
+      version: toVersion,
+      details: { fromVersion, digest: result.digest, keyId: result.keyId },
+    });
+    return { packageId, fromVersion, toVersion, updated: true, auditEventId: event.eventId };
+  }
+
+  /**
+   * 真卸载：删各版本包目录、清启停状态、回滚插件数据目录（含文件快照 inputs 与 work）。
+   * 审计必须在删除之后写，确保 details 反映真实结果而不是意图。
+   */
+  async uninstall(packageId: string): Promise<UninstallResult> {
+    const current = await this.readInstalled();
+    const targets = current.installed.filter((item) => item.packageId === packageId);
+    if (targets.length === 0) {
+      await this.audit({
+        action: 'market.uninstall',
+        result: 'deny',
+        packageId,
+        version: '',
+        details: { reason: 'notInstalled' },
+      });
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.INSTALL_FAILED, '插件尚未安装，无法卸载');
+    }
+    const removedVersions: string[] = [];
+    for (const target of targets) {
+      const root = target.kind === 'plugin' ? this.installRoot : this.skillInstallRoot;
+      await rm(path.join(root, packageId, target.version), { recursive: true, force: true });
+      this.killWorkersFor(packageId, target.version);
+      removedVersions.push(target.version);
+    }
+    // 文件快照回滚：dataDir 下只有宿主写入的 inputs/** 与插件 work/**，整目录删除即恢复原状
+    let dataDirRemoved = false;
+    try {
+      await stat(path.join(this.dataDirRoot, packageId));
+      await rm(path.join(this.dataDirRoot, packageId), { recursive: true, force: true });
+      dataDirRemoved = true;
+    } catch {
+      // 从未产生快照的插件没有数据目录，属正常情形
+    }
+    await this.writeInstalled({
+      schemaVersion: 1,
+      installed: current.installed.filter((item) => item.packageId !== packageId),
+    });
+    const disabled = await this.readDisabled();
+    if (disabled.includes(packageId)) {
+      await this.writeDisabled(disabled.filter((id) => id !== packageId));
+    }
+    const event = await this.audit({
+      action: 'market.uninstall',
+      result: 'allow',
+      packageId,
+      version: removedVersions.join(','),
+      details: { removedVersions, dataDirRemoved },
+    });
+    return { packageId, removedVersions, dataDirRemoved, auditEventId: event.eventId };
+  }
+
+  /** 未出现在 enabled.json 的 disabled 集合即视为启用（默认开启） */
+  async isEnabled(packageId: string): Promise<boolean> {
+    return !(await this.readDisabled()).includes(packageId);
+  }
+
+  async setEnabled(packageId: string, enabled: boolean): Promise<EnableResult> {
+    const installed = await this.readInstalled();
+    if (!installed.installed.some((item) => item.packageId === packageId)) {
+      await this.audit({
+        action: 'market.setEnabled',
+        result: 'deny',
+        packageId,
+        version: '',
+        details: { reason: 'notInstalled', enabled },
+      });
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.INSTALL_FAILED, '插件尚未安装，无法启停');
+    }
+    const disabled = await this.readDisabled();
+    const next = enabled
+      ? disabled.filter((id) => id !== packageId)
+      : disabled.includes(packageId)
+        ? disabled
+        : [...disabled, packageId];
+    await this.writeDisabled(next);
+    const event = await this.audit({
+      action: 'market.setEnabled',
+      result: 'allow',
+      packageId,
+      version: installed.installed.find((item) => item.packageId === packageId)?.version ?? '',
+      details: { enabled },
+    });
+    return { packageId, enabled, auditEventId: event.eventId };
   }
 
   /**
@@ -510,6 +705,17 @@ export class ExtensionHost {
     const command = target.manifest.commands.find((item) => item.id === input.commandId);
     if (command === undefined) {
       throw new ExtensionHostError(EXTENSION_HOST_ERROR.HOST_START_REJECTED, '命令未在清单中声明');
+    }
+    // 启停开关在命令解析之后判定：禁用是"用户显式关闭"，不能被误报成命令不存在
+    if (!(await this.isEnabled(target.packageId))) {
+      await this.audit({
+        action: 'market.invoke',
+        result: 'deny',
+        packageId: target.packageId,
+        version: target.version,
+        details: { commandId: input.commandId, reason: 'disabled' },
+      });
+      throw new ExtensionHostError(EXTENSION_HOST_ERROR.DISABLED, '插件已被禁用，拒绝调用');
     }
 
     const invokeId = randomUUID();
@@ -737,6 +943,38 @@ export class ExtensionHost {
       // 首次运行没有记账文件，按空清单处理
       return { schemaVersion: 1, installed: [] };
     }
+  }
+
+  /**
+   * 记账写入采用 tmp + rename：安装/更新/卸载要么整体生效，要么保持旧文件，
+   * 避免进程中断留下半截 JSON 让下次启动把已安装插件当成未安装。
+   */
+  private async writeInstalled(file: InstalledFile): Promise<void> {
+    await mkdir(this.installRoot, { recursive: true });
+    const target = path.join(this.installRoot, INSTALLED_FILE);
+    const tmp = `${target}.tmp`;
+    await writeFile(tmp, JSON.stringify(file, null, 2));
+    await rename(tmp, target);
+  }
+
+  private async readDisabled(): Promise<readonly string[]> {
+    try {
+      const raw = await readFile(path.join(this.installRoot, ENABLED_FILE), 'utf8');
+      const parsed = JSON.parse(raw) as EnabledFile;
+      if (parsed.schemaVersion !== 1 || !Array.isArray(parsed.disabled)) return [];
+      return parsed.disabled.filter((id): id is string => typeof id === 'string');
+    } catch {
+      // 没有启停文件 = 全部默认启用
+      return [];
+    }
+  }
+
+  private async writeDisabled(disabled: readonly string[]): Promise<void> {
+    await mkdir(this.installRoot, { recursive: true });
+    const target = path.join(this.installRoot, ENABLED_FILE);
+    const tmp = `${target}.tmp`;
+    await writeFile(tmp, JSON.stringify({ schemaVersion: 1, disabled }, null, 2));
+    await rename(tmp, target);
   }
 
   /**
@@ -1427,6 +1665,16 @@ export class ExtensionHost {
     this.workers.delete(worker.key);
     if (worker.child.exitCode === null && worker.child.signalCode === null) {
       worker.child.kill('SIGKILL');
+    }
+  }
+
+  /** 卸载/更新时按 packageId(+version) 回收沙箱进程，避免旧代码继续持有文件句柄 */
+  private killWorkersFor(packageId: string, version?: string): void {
+    const prefix = `${packageId}@`;
+    for (const [key, worker] of [...this.workers.entries()]) {
+      if (!key.startsWith(prefix)) continue;
+      if (version !== undefined && key !== `${prefix}${version}`) continue;
+      this.killWorker(worker);
     }
   }
 

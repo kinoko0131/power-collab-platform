@@ -39,9 +39,14 @@ import {
   modelList,
   modelRemove,
   modelSave,
+  marketDetail,
+  marketEvents,
   marketInstall,
   marketInvoke,
   marketList,
+  marketSetEnabled,
+  marketUninstall,
+  marketUpdate,
   projectList,
   sessionCreate,
   sessionList,
@@ -64,6 +69,7 @@ import {
 import type { z } from 'zod';
 import type { ApprovalGateway } from '../agent/approval-service.js';
 import type { AgentEventHub, IpcEventSender } from '../agent/event-hub.js';
+import type { MarketEventHub } from '../host/market-events.js';
 import type { AgentTurnPort } from '../host/agent-turn-host.js';
 import type { SessionPort } from '../host/session-host.js';
 import type { AgentSupervisor } from '../lifecycle/agent-supervisor.js';
@@ -81,6 +87,8 @@ export interface IpcHandlerDeps {
   readonly approvals?: ApprovalGateway;
   /** M→R 事件订阅中心；未装配时订阅通道返回 ASTER-AGENT-UNAVAILABLE */
   readonly events?: AgentEventHub;
+  /** 市场变化推送中心；未装配时 market.events 返回 ASTER-INTERNAL */
+  readonly marketEvents?: MarketEventHub;
   /** 会话存储端口（K3 注入）；未装配时返回 ASTER-SESSION-UNAVAILABLE */
   readonly sessions?: SessionPort;
   /** Agent 回合端口（M2 注入）；未装配时返回 ASTER-AGENT-UNAVAILABLE */
@@ -164,6 +172,10 @@ export interface HostServiceAdapters {
     readonly list?: HostCall<z.infer<typeof marketList.request>>;
     readonly install?: HostCall<z.infer<typeof marketInstall.request>>;
     readonly invoke?: HostCall<z.infer<typeof marketInvoke.request>>;
+    readonly detail?: HostCall<z.infer<typeof marketDetail.request>>;
+    readonly uninstall?: HostCall<z.infer<typeof marketUninstall.request>>;
+    readonly update?: HostCall<z.infer<typeof marketUpdate.request>>;
+    readonly setEnabled?: HostCall<z.infer<typeof marketSetEnabled.request>>;
     /** skill 数据资产读取；由 main 内 selector 调用，renderer 只消费结果 */
     readonly loadSkill?: HostCall<z.infer<typeof skillsLoad.request>>;
   };
@@ -399,6 +411,21 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     return { ok: true };
   };
 
+  /**
+   * market.events：订阅通道。与 agent 事件不同，市场变化不要求按回合排队，
+   * 因此只登记发送端；推送由 MarketEventHub 在状态变更后统一发出。
+   */
+  const handleMarketEvents: IpcChannelHandler = async (rawRequest, context) => {
+    const request = marketEvents.request.parse(rawRequest);
+    const hub = deps.marketEvents;
+    if (context.sender === undefined || hub === undefined) {
+      throw createAppError('ASTER-INTERNAL', request.traceId, {
+        channel: marketEvents.name,
+      });
+    }
+    return { subscriptionId: hub.subscribe(context.sender) };
+  };
+
   // 顺序与 IPC_CHANNELS 一致。
   // 注释不得写进 Map 条目之间，否则 gate:ipc-ledger 会把注释并进相邻条目而漏判。
   // 模型通道缺端口 = M3 网关未装配，必须与“通道未实现”区分；该码在两通道契约中已声明。
@@ -452,6 +479,11 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [marketList.name, bind(marketList, host, (h) => h.market?.list)],
     [marketInstall.name, bind(marketInstall, host, (h) => h.market?.install)],
     [marketInvoke.name, bind(marketInvoke, host, (h) => h.market?.invoke)],
+    [marketDetail.name, bind(marketDetail, host, (h) => h.market?.detail)],
+    [marketUninstall.name, bind(marketUninstall, host, (h) => h.market?.uninstall)],
+    [marketUpdate.name, bind(marketUpdate, host, (h) => h.market?.update)],
+    [marketSetEnabled.name, bind(marketSetEnabled, host, (h) => h.market?.setEnabled)],
+    [marketEvents.name, handleMarketEvents],
     [skillsLoad.name, bind(skillsLoad, host, (h) => h.market?.loadSkill)],
   ]);
 }
