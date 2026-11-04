@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Sam (@sam)",
-  "description": "管理后台最小可跑服务端：/api/v1 共 12 个契约端点、Postgres 持久化、服务端权威鉴权",
+  "description": "管理后台可跑服务端：/api/v1 共 20 个契约端点（含更新通道发布）、Postgres 持久化、服务端权威鉴权",
   "scripts": {
     "start": "node --import ./src/ts-resolve.mjs src/main.ts",
     "migrate": "node --import ./src/ts-resolve.mjs src/db/migrate-cli.ts",
