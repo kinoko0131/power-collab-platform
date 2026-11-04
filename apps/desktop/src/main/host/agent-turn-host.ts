@@ -137,7 +137,6 @@ export interface AgentTurnHostOptions {
 type PlanStep = NonNullable<TaskView['plan']>['steps'][number];
 
 const STEP_STARTED: AgentEventName = 'step.started';
-const STEP_COMPLETED: AgentEventName = 'step.completed';
 const STEP_FAILED: AgentEventName = 'step.failed';
 const DIFF_PROPOSED: AgentEventName = 'diff.proposed';
 const DIFF_APPLIED: AgentEventName = 'diff.applied';
@@ -398,48 +397,6 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
 
   function allStepsDone(view: TaskView): boolean {
     return view.plan !== null && view.plan.steps.every((step) => step.status === 'done');
-  }
-
-  /** 停点 done：标记步骤完成，必要时收尾任务与回合 */
-  async function completeStep(
-    record: TaskRecord,
-    step: PlanStep,
-    traceId: string,
-    at: number,
-  ): Promise<StepOutcome> {
-    const summary = step.acceptance !== '' ? step.acceptance : step.summary;
-    const view: TaskView = {
-      ...record.view,
-      updatedAt: at,
-      runtimeStatus: 'executing',
-      plan:
-        record.view.plan === null
-          ? null
-          : {
-              ...record.view.plan,
-              steps: record.view.plan.steps.map((candidate) =>
-                candidate.stepId === step.stepId ? { ...candidate, status: 'done' } : candidate,
-              ),
-            },
-      activities: [
-        ...record.view.activities,
-        { id: `act_${createId()}`, kind: 'step', text: step.title, at, status: 'success' },
-      ],
-    };
-    const completed = allStepsDone(view);
-    const next: TaskView = completed ? { ...view, runtimeStatus: 'completed', summary } : view;
-    await persist({ ...record, view: next });
-    emit(STEP_COMPLETED, record, traceId, {
-      stepId: step.stepId,
-      status: 'done',
-      summary,
-      acceptance: step.acceptance,
-    });
-    if (completed) {
-      emit(TASK_COMPLETED, record, traceId, { taskId: record.view.taskId, summary });
-      emit(TURN_ENDED, record, traceId, { finishReason: 'stop' });
-    }
-    return { kind: 'done', summary };
   }
 
   /**
