@@ -29,7 +29,7 @@ tags:
   - 批复
   - 行文规则
 category: doc
-classification: internal
+classification: L2
 inputs:
   - name: docType
     type: string

@@ -43,6 +43,11 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+// 签名载荷规范化只有一份：直接复用扩展宿主的实现，打包器不再自己拼载荷
+import {
+  buildSignaturePayload,
+  canonicalJson,
+} from '../../packages/extension-host/src/signature-payload.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_OUT_ROOT = path.join(ROOT, 'dist', 'market-content');
@@ -53,7 +58,8 @@ const KEY_DIR = path.join(os.tmpdir(), 'pc-market-pack-keys');
 const DEFAULT_PUBLISHER = { id: 'pc', name: 'PowerCollab', verified: false };
 const DEFAULT_ENGINE_CLIENT = '>=0.1.0';
 const FORBIDDEN_FIELDS = ['entry', 'commands', 'permissions', 'activationEvents'];
-const CLASSIFICATION_MAP = { public: 'L1', internal: 'L2', secret: 'L3', confidential: 'L4' };
+const CLASSIFICATION_RE = /^L[1-4]$/u;
+const RENDER_ENGINES = new Set(['docx-v1', 'pptx-v1', 'xlsx-v1', 'md-v1', 'scaffold-v1']);
 const DIGEST_RE = /^sha256:[0-9a-f]{64}$/u;
 const HASH_RE = /^[0-9a-f]{64}$/u;
 const MANIFEST_REQUIRED = [
@@ -307,12 +313,41 @@ function readMetaYaml(assetDir, kind) {
   }
 }
 
+/**
+ * 密级只接受规范定义的 L1–L4（spec/24 §2）。
+ * 不再做 public/internal/… 的静默映射：新资产写旧词会让 manifest 看似合法、
+ * skill.yaml 却在加载期失败，正是这次事故的成因。非法即拒绝，不猜。
+ */
 function classificationOf(meta) {
   const raw = meta?.['classification'];
-  if (typeof raw === 'string' && /^L[1-4]$/u.test(raw)) return raw;
-  const mapped = CLASSIFICATION_MAP[raw];
-  if (mapped === undefined) fail(`无法映射 classification=${JSON.stringify(raw)} 到 L1–L4`);
-  return mapped;
+  if (typeof raw === 'string' && CLASSIFICATION_RE.test(raw)) return raw;
+  fail(`classification=${JSON.stringify(raw)} 非法：只允许 L1/L2/L3/L4（spec/24 §2）`);
+}
+
+/**
+ * manifest.summary 的契约是双语对象（spec/47 §2.2、SkillManifestSchema）。
+ * 内容层 skill.yaml/template.yaml 已声明双语 summary 时原样采用；
+ * 缺失时才把 market-item 的单语摘要包装成 {zh-CN}，绝不把裸字符串写进清单。
+ */
+function localizedSummary(item, meta) {
+  const raw = meta?.['summary'];
+  if (raw !== undefined) {
+    const valid =
+      raw !== null &&
+      typeof raw === 'object' &&
+      !Array.isArray(raw) &&
+      typeof raw['zh-CN'] === 'string' &&
+      raw['zh-CN'] !== '' &&
+      (raw['en-US'] === undefined || typeof raw['en-US'] === 'string');
+    if (!valid) {
+      fail(`${META_FILE[item['kind']]} summary 必须是 {zh-CN, en-US?} 双语对象（spec/47 §2.2）`);
+    }
+    return raw;
+  }
+  if (typeof item['summary'] === 'string' && item['summary'] !== '') {
+    return { 'zh-CN': item['summary'] };
+  }
+  return undefined;
 }
 
 /**
@@ -344,8 +379,19 @@ function buildManifest(item, meta, integrityHash, options) {
     owner: { deptId: owner['deptId'], userId: owner['userId'], contact: owner['contact'] },
     review: { required: review?.['required'] === true || review?.['required'] === 'true' },
   };
-  if (typeof item['summary'] === 'string' && item['summary'] !== '')
-    manifest.summary = item['summary'];
+  const summary = localizedSummary(item, meta);
+  if (summary !== undefined) manifest.summary = summary;
+  // 模板清单按 spec/47 §2.2 必须携带 variables 与 renderEngine，缺一不可
+  if (item['kind'] === 'template') {
+    manifest.variables = buildVariables(meta, META_FILE.template);
+    const renderEngine = meta?.['renderEngine'];
+    if (!RENDER_ENGINES.has(renderEngine)) {
+      fail(
+        `${META_FILE.template} renderEngine=${JSON.stringify(renderEngine)} 非法：只允许 ${[...RENDER_ENGINES].join('/')}`,
+      );
+    }
+    manifest.renderEngine = renderEngine;
+  }
   for (const field of FORBIDDEN_FIELDS) {
     if (field in manifest) fail(`manifest 出现禁止字段 ${field}（kind=${manifest.kind}，PKG-003）`);
   }
@@ -357,40 +403,10 @@ function writeJson(file, value) {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
-/**
- * 规范化 JSON：键按字典序、无空白、数组保序。
- * 既用于 variables.json 与 template.yaml 的漂移检测，也用于签名的载荷序列化。
- */
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value !== null && typeof value === 'object') {
-    const keys = Object.keys(value).sort();
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'undefined';
-}
+/** 规范化 JSON 只保留共享实现（见顶部 import），此处不再复写 */
 
 function sameJson(left, right) {
   return canonicalJson(left) === canonicalJson(right);
-}
-
-/** signature.json 的字段集是闭集；签名载荷按此顺序取**声明值** */
-const SIGNATURE_FIELDS = [
-  'schemaVersion',
-  'algorithm',
-  'keyId',
-  'digest',
-  'manifestHash',
-  'signedAt',
-];
-
-/** 签名载荷：只取 signature.json 里声明的字段，缺失的键按规范省略，绝不用实算值顶替 */
-function signaturePayloadFields(signature) {
-  const fields = {};
-  for (const key of SIGNATURE_FIELDS) {
-    if (signature[key] !== undefined) fields[key] = signature[key];
-  }
-  return fields;
 }
 
 /** variables.json 是 template.yaml.variables 的机器可读副本，字段原样照搬，不新增 */
@@ -561,7 +577,8 @@ function verifyPackage(packageDir, trust) {
   if (typeof publicPem !== 'string') {
     notes.push(`信任环缺少 keyId=${signature.keyId}`);
   } else {
-    const payload = `${canonicalJson(signaturePayloadFields(signature))}\n`;
+    // 直接复用 signature.ts 的 buildSignaturePayload：只取声明的六字段、缺省省略、末尾无换行
+    const payload = buildSignaturePayload(signature);
     signatureOk = verify(
       null,
       Buffer.from(payload, 'utf8'),
@@ -755,7 +772,8 @@ function main() {
     manifestHash,
     signedAt: new Date().toISOString(),
   };
-  const payload = `${canonicalJson(signatureFields)}\n`;
+  // 与宿主验签共用同一规范化实现，杜绝"打包自验通过、安装验签失败"
+  const payload = buildSignaturePayload(signatureFields);
   writeJson(path.join(outDir, 'signature.json'), {
     ...signatureFields,
     signature: sign(null, Buffer.from(payload, 'utf8'), keys.privateKey).toString('base64'),

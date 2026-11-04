@@ -27,7 +27,7 @@ tags:
   - 任务分解
   - 留痕
 category: doc
-classification: internal
+classification: L2
 inputs:
   - name: policyText
     type: string

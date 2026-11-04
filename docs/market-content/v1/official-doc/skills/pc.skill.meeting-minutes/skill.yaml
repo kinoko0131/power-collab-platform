@@ -27,7 +27,7 @@ tags:
   - 督办
   - 闭环
 category: meeting
-classification: internal
+classification: L3
 inputs:
   - name: transcript
     type: string
