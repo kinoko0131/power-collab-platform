@@ -2,7 +2,7 @@
  * 页面层回调集合：由 app-shell 组装，视图只依赖接口，便于测试注入。
  * 作者：Sam（@sam）
  */
-import type { PageId } from '../types.js';
+import type { GatewayResult, PageId } from '../types.js';
 
 export interface PageHandlers {
   readonly onDraft: (value: string) => void;
@@ -14,6 +14,9 @@ export interface PageHandlers {
   readonly onNotice: (message: string) => void;
   readonly onApprovePlan: () => void;
   readonly onRejectPlan: () => void;
+  /** 应用/回滚走真实网关；未接线时不渲染对应按钮 */
+  readonly onApplyDiff?: (() => Promise<GatewayResult<null>>) | undefined;
+  readonly onRevertDiff?: (() => Promise<GatewayResult<null>>) | undefined;
   readonly onAllowOnce: () => void;
   readonly onAllowTask: () => void;
   readonly onDeny: () => void;

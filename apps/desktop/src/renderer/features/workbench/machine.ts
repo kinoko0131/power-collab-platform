@@ -86,6 +86,12 @@ export type WorkbenchAction =
     }
   | { readonly type: 'preauth.revoked'; readonly at: number }
   | { readonly type: 'diff.proposed'; readonly diff: NonNullable<TaskView['diff']> }
+  /** 变更预览：消费宿主真实推送的文件统计与 diffId/checkpointId */
+  | {
+      readonly type: 'diff.preview';
+      readonly files: NonNullable<TaskView['diffPreview']>;
+      readonly diffRef: NonNullable<TaskView['diffRef']> | null;
+    }
   | { readonly type: 'diff.hunk'; readonly hunkId: string; readonly decision: HunkDecision }
   | { readonly type: 'diff.applied'; readonly at: number }
   | { readonly type: 'diff.reverted'; readonly at: number }
@@ -621,6 +627,13 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
           action.diff.createdAt,
         );
       });
+    case 'diff.preview':
+      return mapTask(state, (task) => ({
+        ...task,
+        diffPreview: action.files,
+        diffRef: action.diffRef,
+        updatedAt: state.now,
+      }));
     case 'diff.hunk':
       return mapTask(state, (task) => {
         if (task.diff === null) return task;

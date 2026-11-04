@@ -56,6 +56,25 @@ export interface UiError {
   readonly recoverAction: string;
 }
 
+/**
+ * 变更预览：按主进程真实推送形状消费（tool.result / fs.propose_patch）。
+ * 只有 path/status/additions/deletions 是宿主给定的事实；`unified` 若宿主提供则原样渲染，
+ * 不在此拼造 before/after，缺 unified 时只展示统计。
+ */
+export interface DiffPreviewFile {
+  readonly path: string;
+  readonly status: 'added' | 'modified' | 'deleted';
+  readonly additions: number;
+  readonly deletions: number;
+  readonly unified?: string;
+}
+
+/** 真实变更上下文：应用/回滚只认宿主给出的 diffId + checkpointId */
+export interface DiffRef {
+  readonly diffId: string;
+  readonly checkpointId: string;
+}
+
 export interface ChatMessage {
   readonly id: string;
   readonly role: 'user' | 'assistant' | 'system';
@@ -243,6 +262,10 @@ export interface TaskView {
   readonly approvals: readonly ApprovalRecord[];
   readonly preauth: PreauthGrant | null;
   readonly diff: DiffProposal | null;
+  /** 无真实上下文的变更预览：只读展示；有 diffRef 时才提供应用/回滚 */
+  readonly diffPreview?: readonly DiffPreviewFile[] | null;
+  /** 宿主推送的变更上下文（tool.result 里的 diffId/checkpointId） */
+  readonly diffRef?: DiffRef | null;
   readonly diffAppliedAt: number | null;
   readonly diffRevertedAt: number | null;
   readonly terminal: TerminalState | null;
@@ -310,6 +333,18 @@ export type AgentUiEvent =
   | { readonly type: 'activity'; readonly taskId: string; readonly line: ActivityLine }
   | { readonly type: 'terminal'; readonly taskId: string; readonly terminal: TerminalState }
   | { readonly type: 'settled'; readonly taskId: string; readonly summary: string }
+  /**
+   * 变更事件：主进程把 diff.proposed 投影为 tool.result，payload 只有
+   * diffId/checkpointId 与文件统计（无正文字段）。这里原样消费这些真实字段；
+   * 完整 hunk 内容仍由 runStep 返回的 DiffProposal 提供。
+   */
+  | {
+      readonly type: 'diff';
+      readonly taskId: string;
+      readonly diffId: string | null;
+      readonly checkpointId: string | null;
+      readonly files: readonly DiffPreviewFile[];
+    }
   /** 回合开始：busy 的唯一启动源（来自 agent.send 成功后宿主确认的 turnId） */
   | { readonly type: 'turn.start'; readonly taskId: string }
   /** 回合被取消：终态为 cancelled，消息流追加一行“已停止” */
@@ -324,6 +359,8 @@ export interface SendContext {
   readonly attachments: readonly AttachmentChip[];
   /** 当前会话（真实宿主中 taskId 即 sessionId）；为空时由网关新建 */
   readonly sessionId: string | null;
+  /** 当前项目归属；可选，缺失时不向 session.create 下发归属 */
+  readonly projectId?: string | null;
   /** 既有消息，作为模型上下文一并下发 */
   readonly history: readonly ChatMessage[];
 }
@@ -338,6 +375,8 @@ export interface AppGateway {
   /** 恢复会话内容；宿主未提供读取通道时明确报错，不做本地伪造 */
   loadTask(taskId: string): Promise<GatewayResult<TaskView>>;
   pickFolder(): Promise<GatewayResult<string>>;
+  /** 真实打开所选目录（aster.v1.workspace.open），返回可关联会话的 projectId */
+  openWorkspace(path: string): Promise<GatewayResult<string>>;
   listModels(): Promise<GatewayResult<readonly ModelOption[]>>;
   subscribe(listener: (event: AgentUiEvent) => void): () => void;
   startTask(goal: string, context: SendContext, now: number): Promise<GatewayResult<TaskStart>>;

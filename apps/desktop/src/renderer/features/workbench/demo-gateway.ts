@@ -410,6 +410,11 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
       await new Promise<void>((resolve) => later(() => resolve(), 60));
       return { ok: true, value: '/work/grid-console' };
     },
+    async openWorkspace(path) {
+      // 预览态固定示例项目，不读取真实文件系统
+      void path;
+      return { ok: true, value: 'grid-console' };
+    },
     async listModels() {
       return { ok: true, value: MODELS };
     },

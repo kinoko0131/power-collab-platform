@@ -29,7 +29,7 @@ export interface SessionListResult {
 
 export interface SessionCreateInput {
   readonly name?: string;
-  /** 项目归属：缺省取活动工作区的 projectId（spec/54 §8） */
+  /** 项目归属：渲染层下发并持久化；缺省取活动工作区的 projectId（spec/54 §8） */
   readonly projectId?: string;
   readonly traceId: string;
 }

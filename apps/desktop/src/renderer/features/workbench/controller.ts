@@ -14,6 +14,7 @@ import type {
   AgentUiEvent,
   AppGateway,
   ApprovalScope,
+  GatewayResult,
   PageId,
   StepOutcome,
   TaskView,
@@ -31,6 +32,26 @@ export interface ControllerOptions {
 
 const TOAST_MS = 3_000;
 const MODEL_STORAGE_KEY = 'aster.ui.model';
+
+/** 无真实变更上下文时返回错误信封，避免按钮路径出现“假成功” */
+function noDiff(): GatewayResult<null> {
+  return {
+    ok: false,
+    error: {
+      code: 'ASTER-TASK-STATE-INVALID',
+      message: '没有可应用的变更。',
+      recoverAction: 'retry',
+    },
+  };
+}
+
+/** 变更上下文只认真实 ID：优先 runStep 返回的 DiffProposal，其次宿主推送的 diffRef */
+function diffRefOf(task: TaskView): { diffId: string; checkpointId: string } | null {
+  if (task.diff !== null) {
+    return { diffId: task.diff.diffId, checkpointId: task.diff.checkpointId };
+  }
+  return task.diffRef ?? null;
+}
 
 export class WorkbenchController {
   private state: WorkbenchState;
@@ -209,6 +230,7 @@ export class WorkbenchController {
         workspacePath: this.state.composer.workspacePath,
         attachments: this.state.composer.attachments,
         sessionId: this.state.activeTaskId,
+        projectId: this.state.activeProjectId,
         history: activeTask(this.state)?.messages ?? [],
       },
       this.now(),
@@ -318,19 +340,22 @@ export class WorkbenchController {
     this.commit({ type: 'diff.hunk', hunkId, decision });
   }
 
-  async applyDiff(): Promise<void> {
+  async applyDiff(): Promise<GatewayResult<null>> {
     const task = activeTask(this.state);
-    if (task?.diff === null || task?.diff === undefined) return;
-    if (task.diffAppliedAt !== null || task.diffRevertedAt !== null) return;
+    if (task === null) return noDiff();
+    const ref = diffRefOf(task);
+    if (ref === null) return noDiff();
+    if (task.diffAppliedAt !== null || task.diffRevertedAt !== null)
+      return { ok: true, value: null };
     const result = await this.gateway.applyDiff(
       task.taskId,
-      task.diff.diffId,
-      task.diff.checkpointId,
+      ref.diffId,
+      ref.checkpointId,
       this.now(),
     );
     if (!result.ok) {
       this.commit({ type: 'error', error: result.error });
-      return;
+      return result;
     }
     this.commit({ type: 'diff.applied', at: this.now() });
     const step = currentStep(task);
@@ -343,22 +368,26 @@ export class WorkbenchController {
       });
     }
     await this.pump();
+    return { ok: true, value: null };
   }
 
-  async revertDiff(): Promise<void> {
+  async revertDiff(): Promise<GatewayResult<null>> {
     const task = activeTask(this.state);
-    if (task?.diff === null || task?.diff === undefined || task.diffAppliedAt === null) return;
+    if (task === null || task.diffAppliedAt === null) return noDiff();
+    const ref = diffRefOf(task);
+    if (ref === null) return noDiff();
     const result = await this.gateway.revertDiff(
       task.taskId,
-      task.diff.diffId,
-      task.diff.checkpointId,
+      ref.diffId,
+      ref.checkpointId,
       this.now(),
     );
     if (!result.ok) {
       this.commit({ type: 'error', error: result.error });
-      return;
+      return result;
     }
     this.commit({ type: 'diff.reverted', at: this.now() });
+    return { ok: true, value: null };
   }
 
   setModel(modelId: string): void {
@@ -384,9 +413,29 @@ export class WorkbenchController {
       this.commit({ type: 'error', error: result.error });
       return;
     }
-    this.commit({ type: 'composer.patch', patch: { workspacePath: result.value, openMenu: null } });
-    // 只记录了路径，尚未调用 workspace.open/create，不能给出“已切换”的成功反馈
-    this.commit({ type: 'toast', message: `已记录路径（尚未生效）：${result.value}` });
+    const path = result.value;
+    // 只选路径不算生效：必须真实 workspace.open，拿到 projectId 才能关联会话
+    const opened = await this.gateway.openWorkspace(path);
+    if (!opened.ok) {
+      this.commit({ type: 'error', error: opened.error });
+      return;
+    }
+    const projectId = opened.value;
+    const name =
+      path
+        .split('/')
+        .filter((part) => part.length > 0)
+        .at(-1) ?? path;
+    this.commit({
+      type: 'projects.loaded',
+      projects: [
+        ...this.state.projects.filter((project) => project.projectId !== projectId),
+        { projectId, name, path },
+      ],
+    });
+    this.commit({ type: 'project.selected', projectId });
+    this.commit({ type: 'composer.patch', patch: { workspacePath: path, openMenu: null } });
+    this.commit({ type: 'toast', message: `已打开工作区：${name}` });
   }
 
   setPreferences(preferences: UiPreferences): void {
@@ -443,11 +492,19 @@ export class WorkbenchController {
         this.commit({ type: 'busy', value: false });
         this.commit({ type: 'cancel.requested', value: false });
         break;
-      case 'plan':
-        if (this.state.activeTaskId === event.taskId) {
-          this.commit({ type: 'plan.ready', plan: event.plan });
+      case 'plan': {
+        if (this.state.activeTaskId !== event.taskId) break;
+        this.commit({ type: 'plan.ready', plan: event.plan });
+        // 现行运行时不再支持步骤级审批：无 approval 门的计划到达即自动推进，
+        // 不走 agent.approve（主进程对该 ID 没有 waiter）。残留 approval 门属旧协议，
+        // 保留手动批准入口以便显式暴露，而不是假装已批准。
+        const hasApprovalGate = event.plan.steps.some((step) => step.gate === 'approval');
+        if (!hasApprovalGate) {
+          this.commit({ type: 'plan.approved', at });
+          void this.pump();
         }
         break;
+      }
       case 'activity':
         this.commit({ type: 'agent.activity', taskId: event.taskId, line: event.line });
         break;
@@ -461,6 +518,19 @@ export class WorkbenchController {
           summary: event.summary,
           at,
         });
+        break;
+      case 'diff':
+        // 宿主推送的文件统计与真实 ID：有 ID 才允许应用/回滚
+        if (this.state.activeTaskId === event.taskId) {
+          this.commit({
+            type: 'diff.preview',
+            files: event.files,
+            diffRef:
+              event.diffId !== null && event.checkpointId !== null
+                ? { diffId: event.diffId, checkpointId: event.checkpointId }
+                : null,
+          });
+        }
         break;
       case 'turn.start':
         this.commit({ type: 'busy', value: true });
