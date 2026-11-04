@@ -488,6 +488,13 @@ export const modelList = defineIpcChannel({
         /** 只读能力值：模型与上下文窗口，来自授权端点清单 */
         model: z.string().min(1).max(128),
         contextWindowLimit: z.number().int().positive().optional(),
+        /** 来源：预置（部署下发）或用户自定义；老客户端可缺省 */
+        source: z.enum(['preset', 'user']).optional(),
+        /** 密钥状态：自定义模型才有意义；预置端点的密钥由部署管理 */
+        keyState: z.enum(['none', 'set']).optional(),
+        /** 自定义模型的地址与“完整 URL”开关：编辑表单需要回显；预置端点不下发 */
+        baseUrl: z.string().min(1).max(2048).optional(),
+        fullUrl: z.boolean().optional(),
       }),
     ),
   }),

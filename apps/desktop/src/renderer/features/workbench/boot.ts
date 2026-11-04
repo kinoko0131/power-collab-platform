@@ -20,7 +20,14 @@ import { createDemoGateway } from './demo-gateway.js';
 import { createHostGateway } from './gateway.js';
 import { t } from './i18n.js';
 import { activeTask, toWorkState } from './machine.js';
-import { loadSettings, saveSettings } from './settings-client.js';
+import {
+  getAppVersion,
+  loadModelCatalog,
+  loadSettings,
+  removeCustomModel,
+  saveCustomModel,
+  saveSettings,
+} from './settings-client.js';
 import { applyPreferences, createAppShell, loadPreferences } from './views/app-shell.js';
 import {
   DEFAULT_SETTINGS_FORM,
@@ -29,9 +36,6 @@ import {
   type UiPreferences,
 } from './views/settings-view.js';
 import type { WorkbenchState } from './types.js';
-
-/** 构建期注入；声明在此避免渲染层依赖全局 d.ts 的包含顺序 */
-declare const __ASTER_DEV_BUILD__: boolean;
 
 export async function boot(root: HTMLElement): Promise<void> {
   const preferences: UiPreferences = loadPreferences();
@@ -114,37 +118,45 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
 
   const controller = new WorkbenchController(gateway, { autoTick: true });
   controller.setPreferences(preferences);
+  // 账号只读端口：账号页与模型页许可判定共用同一次读取
+  const loadAccount = async () => {
+    const result = await window.aster.v1.account.get();
+    return result.ok
+      ? { ok: true as const, value: result.value }
+      : {
+          ok: false as const,
+          error: {
+            code: result.error.code,
+            message: result.error.message,
+            recoverAction: 'retry' as const,
+          },
+        };
+  };
   const shell = createAppShell({
     controller,
     settings: {
       form,
       preferences,
-      save: saveSettings,
       onPreferences: (next) => {
         controller.setPreferences(next);
         applyPreferences(next);
         controller.notify(t('settings.pref.toast'));
       },
+      model: {
+        catalog: loadModelCatalog,
+        licenses: loadAccount,
+        save: saveCustomModel,
+        remove: removeCustomModel,
+        probe: probeEndpoint,
+        select: (endpointId) => saveSettings({ ...form, endpointId }),
+      },
     },
+    version: getAppVersion,
     initialSettingsError,
-    probe: probeEndpoint,
-    devBuild: typeof __ASTER_DEV_BUILD__ !== 'undefined' && __ASTER_DEV_BUILD__,
     onRequestAccess: () => controller.notify(t('settings.requestAccess.detail')),
     account: {
       // 账户页只读；退出后回到登录门
-      load: async () => {
-        const result = await window.aster.v1.account.get();
-        return result.ok
-          ? result
-          : {
-              ok: false,
-              error: {
-                code: result.error.code,
-                message: result.error.message,
-                recoverAction: 'retry',
-              },
-            };
-      },
+      load: loadAccount,
       logout: async () => {
         const result = await window.aster.v1.auth.logout();
         return result.ok

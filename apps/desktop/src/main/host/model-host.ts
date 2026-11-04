@@ -61,6 +61,8 @@ export interface ModelSettingsRecordView {
   readonly maxOutputTokens?: number;
   /** 自定义模型的“完整 URL”开关；预置端点恒为缺省 */
   readonly fullUrl?: boolean;
+  /** 端点来源：预置或用户自定义；缺省按预置处理 */
+  readonly source?: 'preset' | 'user';
   readonly enabled: boolean;
 }
 
@@ -210,6 +212,8 @@ function toEndpoint(record: ModelSettingsRecordView): EndpointConfig {
     // 预算值来自设置记录；缺省回落到网关的同一常量，避免多处魔数
     contextWindow: record.contextWindowLimit ?? DEFAULT_CONTEXT_WINDOW_TOKENS,
     ...(record.fullUrl === true ? { fullUrl: true } : {}),
+    ...(record.source === undefined ? {} : { source: record.source }),
+    ...(record.keyRef === undefined ? {} : { keyRef: record.keyRef }),
   };
 }
 
@@ -349,8 +353,10 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
     const users = options.userEndpoints?.() ?? [];
     if (users.length > 0) {
       records = [
-        ...records,
-        ...users.filter((item) => !records.some((row) => row.endpointId === item.endpointId)),
+        ...records.map((item) => ({ ...item, source: 'preset' as const })),
+        ...users
+          .filter((item) => !records.some((row) => row.endpointId === item.endpointId))
+          .map((item) => ({ ...item, source: 'user' as const })),
       ];
     }
     const enabled = records.filter((record) => record.enabled).map(toEndpoint);
@@ -513,6 +519,14 @@ export function createModelHost(options: ModelHostOptions = {}): ModelHost {
           ...(endpoint.contextWindowLimit === undefined
             ? {}
             : { contextWindowLimit: endpoint.contextWindowLimit }),
+          source: endpoint.source === 'user' ? 'user' : 'preset',
+          ...(endpoint.source === 'user'
+            ? { keyState: endpoint.keyRef === undefined ? 'none' : 'set' }
+            : {}),
+          // 用户自己填的地址：仅对自定义模型回显，便于编辑；预置地址仍是运维参数
+          ...(endpoint.source === 'user'
+            ? { baseUrl: endpoint.baseUrl, fullUrl: endpoint.fullUrl === true }
+            : {}),
         })),
       };
     },

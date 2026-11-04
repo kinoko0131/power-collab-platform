@@ -28,6 +28,12 @@ export interface AccountViewHandle {
   update(state: AccountViewState): void;
 }
 
+/** 账号标识脱敏：仅保留前后各 4 位，避免整串用户 ID 出现在屏幕与截图里 */
+export function maskIdentifier(value: string): string {
+  if (value.length <= 8) return '****';
+  return `${value.slice(0, 4)}****${value.slice(-4)}`;
+}
+
 export function createAccountView(handlers: AccountViewHandlers): AccountViewHandle {
   const element = el('section', { className: 'pc-page pc-account' });
   const title = el('h2', { className: 'pc-page__title', text: t('account.title') });
@@ -73,6 +79,7 @@ export function createAccountView(handlers: AccountViewHandlers): AccountViewHan
   function render(account: AccountView): void {
     body.replaceChildren(
       row(t('account.name'), account.name),
+      row(t('account.id'), maskIdentifier(account.userId)),
       row(t('account.titleField'), account.title || t('account.emptyValue')),
       row(t('account.org'), `${account.orgName}（${account.orgId}）`),
       row(t('account.dept'), account.deptPath || account.deptName),

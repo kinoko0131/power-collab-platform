@@ -25,6 +25,8 @@ export interface EndpointConfig {
   contextWindow: number;
   /** true=baseUrl 即完整请求地址，不再追加 `/chat/completions`（自定义模型表单的“完整 URL”开关） */
   fullUrl?: boolean;
+  /** 端点来源：预置或用户自定义（列表展示用） */
+  source?: 'preset' | 'user';
 }
 
 export interface GatewayChatRequest {

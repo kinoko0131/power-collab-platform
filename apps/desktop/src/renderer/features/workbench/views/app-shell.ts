@@ -27,16 +27,37 @@ export interface AppShellOptions {
   readonly settings: {
     readonly form: SettingsForm;
     readonly preferences: UiPreferences;
-    readonly save: (
-      form: SettingsForm,
-    ) => Promise<import('../types.js').GatewayResult<{ readonly keyRef: string | null }>>;
     readonly onPreferences: (preferences: UiPreferences) => void;
+    /** 模型页端口：预置清单切换与自定义模型增删改，全部真实通道 */
+    readonly model: {
+      readonly catalog: () => Promise<
+        import('../types.js').GatewayResult<
+          readonly import('../settings-client.js').ModelCatalogItem[]
+        >
+      >;
+      /** 许可来源：与账号页同一次 account.load，避免两套判定 */
+      readonly licenses: () => Promise<
+        import('../types.js').GatewayResult<import('@aster/contracts').AccountView>
+      >;
+      readonly save: (
+        payload: import('../settings-client.js').CustomModelPayload,
+      ) => Promise<import('../types.js').GatewayResult<import('@aster/contracts').ModelSaveResult>>;
+      readonly remove: (
+        endpointId: string,
+      ) => Promise<
+        import('../types.js').GatewayResult<import('@aster/contracts').ModelRemoveResult>
+      >;
+      readonly probe: (endpointId: string) => Promise<ProbeResult>;
+      readonly select: (
+        endpointId: string,
+      ) => Promise<import('../types.js').GatewayResult<{ readonly keyRef: string | null }>>;
+    };
   };
+  /** 关于页：宿主版本号 */
+  readonly version: () => Promise<
+    import('../types.js').GatewayResult<{ readonly version: string }>
+  >;
   readonly initialSettingsError: string | null;
-  /** 真实连通性探测；不提供时按钮会如实显示不可用 */
-  readonly probe?: (endpointId: string) => Promise<ProbeResult>;
-  /** 仅开发构建保留 apiKey 输入 */
-  readonly devBuild?: boolean;
   /** 「申请接入」提示；不提供时使用内置说明 */
   readonly onRequestAccess?: () => void;
   /** 账户页只读数据与退出入口 */
@@ -151,10 +172,11 @@ export function createAppShell(options: AppShellOptions): AppShell {
   const marketController = new MarketController(readMarketBridge());
   const settingsView = createSettingsView(
     {
-      onSave: options.settings.save,
+      onBack: () => {
+        controller.setPage('workbench');
+        setTimeout(() => focusActiveInput(), 0);
+      },
       onPreferences: options.settings.onPreferences,
-      onProbe:
-        options.probe ?? (async () => ({ ok: false, message: t('settings.probe.unavailable') })),
       capabilities: () => {
         const market = marketController.getState();
         if (!market.channelAvailable) {
@@ -171,7 +193,13 @@ export function createAppShell(options: AppShellOptions): AppShell {
       onOpenMarket: () => handlers.onPage('plugins'),
       onRequestAccess:
         options.onRequestAccess ?? (() => controller.notify(t('settings.requestAccess'))),
-      ...(options.devBuild === true ? { devBuild: true } : {}),
+      account: {
+        load: options.account.load,
+        onLogout: options.account.logout,
+        onLoggedOut: options.account.onLoggedOut,
+      },
+      model: options.settings.model,
+      version: options.version,
       ...(options.onCheckUpdate === undefined ? {} : { onCheckUpdate: options.onCheckUpdate }),
     },
     options.settings.form,

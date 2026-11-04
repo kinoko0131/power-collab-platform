@@ -341,14 +341,19 @@ describe('M1/M3 通道映射', () => {
       'aster.v1.model.save',
       (api) =>
         api.model.save({
-          mode: 'create',
-          label: '内网模型',
-          provider: 'openai-compatible',
-          baseUrl: 'https://llm.example.internal/v1',
-          model: 'internal-chat',
+          input: {
+            mode: 'create',
+            label: '内网模型',
+            provider: 'openai-compatible',
+            baseUrl: 'https://llm.example.internal/v1',
+            model: 'internal-chat',
+          },
         }),
     ],
-    ['aster.v1.model.remove', (api) => api.model.remove({ endpointId: 'user-0123abcd' })],
+    [
+      'aster.v1.model.remove',
+      (api) => api.model.remove({ input: { endpointId: 'user-0123abcd' } }),
+    ],
     ['aster.v1.project.list', (api) => api.project.list()],
     ['aster.v1.session.list', (api) => api.session.list()],
     ['aster.v1.session.load', (api) => api.session.load({ taskId: 'task-1' })],
