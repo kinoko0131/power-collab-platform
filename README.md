@@ -51,7 +51,7 @@
 
 ## 4. 部署方法说明
 
-当前仓库**没有可安装产物**：根 `package.json`、`pnpm-workspace.yaml`、`turbo.json` 等工程配置由 M0-T01 产出。M0-T01 合入后，按下列顺序执行：
+仓库已接入 electron-builder（K5），可在本机产出 macOS 安装包。完整安装与首次运行说明见 [docs/install.md](docs/install.md)。
 
 ```bash
 # 1. 安装（干净机器，内网可用离线物料）
@@ -68,9 +68,10 @@ pnpm dev:desktop
 pnpm typecheck && pnpm lint && pnpm format:check
 pnpm test:unit && pnpm test:contract && pnpm test:security && pnpm test:integration
 
-# 5. 打包（需签名证书，CI 使用临时 keychain）
-pnpm package:mac
-pnpm package:win
+# 5. 打包（未签名可本地安装；CI 使用临时 keychain）
+pnpm run pack       # dir 模式快速验证
+pnpm dist:mac       # 产出 dmg + zip，落在 apps/desktop/release/
+pnpm package:win    # 需 Authenticode 证书
 
 # 6. 离线内网构建（联网机预取，内网断网执行）
 pnpm fetch --frozen-lockfile
@@ -95,6 +96,18 @@ pnpm build --offline
 | `tests/unit`、`tests/integration` | `test/unit/`、`test/integration/` | spec/10 §2 使用 `test/`；`16-测试与发布.md` 定义 L1/L3 分层，本仓库为其保留落点 |
 | `tests/e2e` | `test/e2e/` | spec/10 §2 |
 | 根级 `spec/` | `docs/spec/` | 本仓库规范统一归档在 `docs/`，以 `docs/spec/` 为实际路径 |
+
+### 4.2 打包与 Gatekeeper（K5）
+
+```bash
+pnpm run pack   # dir 模式，输出 apps/desktop/release/mac-<arch>/电力协作平台.app
+pnpm dist:mac   # 输出 apps/desktop/release/PowerCollab-<version>-<arch>.dmg / .zip
+```
+
+- 打包配置：`apps/desktop/electron-builder.config.cjs`；`appId=com.powercollab.desktop`，`productName=电力协作平台`。
+- 本机无 Developer ID 证书时走未签名（`identity: null`），产物仍可本地安装运行；提供 `CSC_LINK` 与 `CSC_KEY_PASSWORD` 后自动启用签名。
+- **Gatekeeper 首次打开**：右键应用 →「打开」→ 再次「打开」；或在「系统设置 → 隐私与安全性」选择「仍要打开」。命令行可执行 `xattr -dr com.apple.quarantine "/Applications/电力协作平台.app"`（仅限可信内网来源）。未签名版本的 `spctl` 拒绝属预期行为，正式发布须签名 + 公证 + staple。
+- 用户数据目录：`~/Library/Application Support/电力协作平台/`；卸载步骤、模型 Key 配置与校验方式见 [docs/install.md](docs/install.md)。
 
 ## 5. 关键逻辑说明
 

@@ -56,6 +56,9 @@ import { createMainWindow } from './window.js';
  */
 declare const __APP_VERSION__: string;
 
+// 产品显示名统一为中文名；npm scope（@aster/*）仅作为内部包名保留，不面向用户
+app.setName('电力协作平台');
+
 const logger = createLogger({ module: 'desktop-main' });
 
 // 构建产物固定为 dist/main/index.js，由此推导其余入口的绝对路径
@@ -146,6 +149,13 @@ async function start(): Promise<void> {
 
   // 构建期注入版本（见 scripts/build.mjs），避免无 package.json 的启动路径回落到 Electron 版本
   const version = __APP_VERSION__;
+  // 关于面板显式使用中文产品名，避免依赖系统从包名推导
+  if (process.platform === 'darwin') {
+    app.setAboutPanelOptions({
+      applicationName: '电力协作平台',
+      applicationVersion: version,
+    });
+  }
   const buildId = process.env['ASTER_BUILD_ID'] ?? version;
   const startedAt = Date.now();
 
