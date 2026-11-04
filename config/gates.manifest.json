@@ -6,7 +6,7 @@
       "id": "g0",
       "script": "g0",
       "kind": "static",
-      "note": "格式 + lint + 类型 + no-skip + ipc-ledger + bridge-shape + tests-lock + secrets + hook-audit(strict) + repo-hygiene + 门禁回归测试"
+      "note": "格式 + lint + 类型 + no-skip + ipc-ledger + bridge-shape + tests-lock + secrets + hook-audit(strict) + repo-hygiene + 门禁回归测试。链序风险：tests-lock 是第 9 段，其后还有 secrets 与 hook-audit(strict)；该段一旦退出码失真（如被管道/tee/尾部 true 吞掉），后两段会被假绿放行，故必须保留退出码回归测试。"
     },
     {
       "id": "ipc-ledger",
