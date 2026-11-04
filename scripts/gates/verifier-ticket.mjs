@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * 受保护路径（test/ fixtures/ perf/ tests.lock.json）的 verifier 票据闸门（作者：Sam / @sam）
+ * 受保护路径（test/ fixtures/ perf/ tests.lock.json + 审计基线与 legacy 清单）的 verifier 票据闸门（作者：Sam / @sam）
  *
  * 治理目标（修复"环境变量即后门"的漏洞）：
- * 1) 四类受保护路径统一走同一道票据校验，不存在任何 env 直接放行的捷径；
+ * 1) 各类受保护路径统一走同一道票据校验，不存在任何 env 直接放行的捷径；
  *    ALLOW_VERIFIER_WRITE 仅由钩子写入审计，不再参与放行判定。
  * 2) 票据必须携带 Ed25519 签名；验签公钥只来自仓库信任环 fixtures/gates/verifier-keys.json
  *    （只存公钥），且信任环必须已在 HEAD 中，避免同提交注入自己的公钥。
  * 3) 票据必须已存在于 HEAD 提交历史（`git show HEAD:reports/tickets/<id>.json`），
  *    不接受暂存区自填票据。唯一例外是信任环首次登记（见 isKeyBootstrap）：
  *    HEAD 中信任环不存在或 keys 为空，且本次暂存只含该信任环文件 —— 只能发生一次。
+ *    另一处一次性例外是 legacy 清单首次落库（见 isLegacyBootstrap）：HEAD 中无此文件
+ *    且受保护暂存只有它；落库后任何增删条目都必须持票据。
  * 4) artifactSha256 覆盖本次暂存的全部受保护路径（含 tests.lock.json），不再只覆盖锁文件。
  *
  * 票据 JSON 字段（扁平标量）：
@@ -43,8 +45,12 @@ const TICKET_DIR = 'reports/tickets';
 // 验签公钥信任环：只存公钥；文件本身位于受保护目录，变更需票据
 const KEYRING = 'fixtures/gates/verifier-keys.json';
 const IMPL_PREFIX = 'impl-';
-// 受保护路径：验收物料目录 + 测试锁文件（与 pre-commit 的判定保持一致）
+// 受保护路径：验收物料目录 + 测试锁文件 + 审计基线（与 pre-commit 的判定保持一致）
 const PROTECTED_DIRS = ['test/', 'fixtures/', 'perf/'];
+// 基线 SHA 与 legacy 清单决定哪些历史提交豁免缺失记录，改它们等于改豁免边界 →
+// 必须持票据，防止"前推基线/往清单里塞新提交"洗白
+const BASELINE = 'config/gates/hook-audit-baseline.json';
+const LEGACY = 'config/gates/hook-audit-legacy.json';
 
 const git = (args, opts = {}) =>
   execFileSync('git', args, {
@@ -56,7 +62,12 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 /** 是否属于受保护路径 */
 export function isProtectedPath(file) {
-  return file === LOCK || PROTECTED_DIRS.some((dir) => file.startsWith(dir));
+  return (
+    file === LOCK ||
+    file === BASELINE ||
+    file === LEGACY ||
+    PROTECTED_DIRS.some((dir) => file.startsWith(dir))
+  );
 }
 
 /** 读取 HEAD 中某个仓库相对路径的文本内容；不存在返回 null（历史优先，拒绝工作区/暂存区自填） */
@@ -250,11 +261,21 @@ function isKeyBootstrap(paths) {
   }
 }
 
-/** 暂存内容前置判定：无受保护变更 / 锁回退 / 信任环 bootstrap 可豁免票据 */
+/**
+ * legacy 清单的一次性 bootstrap：HEAD 中不存在该文件，且本次暂存的受保护路径只有它。
+ * 仅用于"清单首次落库"这一次；落库之后任何增删条目都必须持票据。
+ */
+function isLegacyBootstrap(paths) {
+  if (paths.length !== 1 || paths[0] !== LEGACY) return false;
+  return headText(LEGACY) === null;
+}
+
+/** 暂存内容前置判定：无受保护变更 / 锁回退 / 信任环 bootstrap / legacy 清单首次落库可豁免票据 */
 function stagedPrecheck(paths) {
   if (paths.length === 0) return { ok: true, reason: 'no-protected-change' };
   if (isLockRevert(paths)) return { ok: true, reason: 'revert-to-authoritative-lock' };
   if (isKeyBootstrap(paths)) return { ok: true, reason: 'bootstrap-register-verifier-key' };
+  if (isLegacyBootstrap(paths)) return { ok: true, reason: 'bootstrap-register-legacy-list' };
   return null;
 }
 
@@ -286,7 +307,7 @@ function checkStaged() {
     artifactSha256: digest,
     protectedPaths: paths,
     message: [
-      '受保护路径（test/ fixtures/ perf/ tests.lock.json）变更必须携带验收方票据',
+      '受保护路径（test/ fixtures/ perf/ tests.lock.json config/gates/hook-audit-baseline.json config/gates/hook-audit-legacy.json）变更必须携带验收方票据',
       `artifactSha256=${digest}`,
       `票据须已签名（公钥登记于 ${KEYRING}）且已存在于 HEAD 提交历史`,
       stagedTickets.length

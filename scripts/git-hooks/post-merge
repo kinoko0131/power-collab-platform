@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# post-merge：--no-ff 合并会创建 merge 提交，但 git 不会为该提交触发 pre-commit / post-commit，
+# 若不补记录，基线之后每次合并都会让 hook-audit --strict 变成"无记录"从而永远红。
+# 这里只对"本次合并且真的产生了新提交"的场景写记录；快进不产生提交，绝不凭空造记录。
+# 记录写入共享日志 $GIT_COMMON_DIR/hook-audit.log，带 tree 供 trace-tree-mismatch 口径复用。
+# 作者：Sam（@sam）
+#
+# 参数说明：post-merge 的第一个参数 $1 是 squash 标志（0/1），不是提交 sha；
+# squash 合并产生的是普通单父提交，不在本钩子的记录范围内。
+
+set -uo pipefail
+
+git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
+[ -z "$git_dir" ] && exit 0
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+[ -z "$common_dir" ] && common_dir="$git_dir"
+
+# 只有合并确实处于"已生成 merge 提交"的状态才会留下 MERGE_HEAD；
+# 快进（--ff-only）没有 MERGE_HEAD，也没有新提交，直接跳过。
+[ -f "$git_dir/MERGE_HEAD" ] || exit 0
+
+sha="$(git rev-parse HEAD 2>/dev/null || true)"
+[ -z "$sha" ] && exit 0
+# 双保险：HEAD 必须是 merge 提交（>=2 个父），否则不写记录
+git rev-parse -q --verify 'HEAD^2' >/dev/null 2>&1 || exit 0
+
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"
+
+printf '{"sha":"%s","ts":"%s","branch":"%s","hooks":["post-merge"],"note":"merge-commit","tree":"%s"}\n' \
+  "$sha" "$ts" "$branch" "$tree" >> "$common_dir/hook-audit.log"
+
+exit 0
