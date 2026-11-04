@@ -361,17 +361,6 @@ export class WorkbenchController {
     this.commit({ type: 'diff.reverted', at: this.now() });
   }
 
-  async cancelTerminal(): Promise<void> {
-    const task = activeTask(this.state);
-    if (task?.terminal === null || task?.terminal === undefined || !task.terminal.running) return;
-    const result = await this.gateway.cancelTerminal(task.taskId, this.now());
-    if (!result.ok) {
-      this.commit({ type: 'error', error: result.error });
-      return;
-    }
-    this.commit({ type: 'terminal.cancelled', at: this.now() });
-  }
-
   setModel(modelId: string): void {
     this.commit({ type: 'composer.patch', patch: { modelId, openMenu: null } });
     this.persistModel(modelId);

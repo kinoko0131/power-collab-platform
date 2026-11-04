@@ -139,10 +139,6 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onAllowTask: () => void controller.allowTask(),
     onDeny: () => void controller.deny(),
     onRevokePreauth: () => controller.revokePreauth(),
-    onApplyDiff: () => void controller.applyDiff(),
-    onRevertDiff: () => void controller.revertDiff(),
-    onHunk: (hunkId, decision) => controller.setHunkDecision(hunkId, decision),
-    onCancelTerminal: () => void controller.cancelTerminal(),
     onRetry: () => {
       controller.dismissFeedback();
       void controller.refreshProjects();
@@ -269,11 +265,6 @@ export function createAppShell(options: AppShellOptions): AppShell {
       if (page !== 'workbench' && page !== 'chat') return;
       event.preventDefault();
       void controller.send();
-      return;
-    }
-    if (meta && event.key === '.') {
-      event.preventDefault();
-      void controller.cancelTerminal();
       return;
     }
     if (event.key === 'Escape') {

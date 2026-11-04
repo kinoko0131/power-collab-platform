@@ -32,10 +32,6 @@ function pageHandlers(): PageHandlers {
     onAllowTask: () => undefined,
     onDeny: () => undefined,
     onRevokePreauth: () => undefined,
-    onApplyDiff: () => undefined,
-    onRevertDiff: () => undefined,
-    onHunk: () => undefined,
-    onCancelTerminal: () => undefined,
     onRetry: () => undefined,
     onPage: () => undefined,
   };

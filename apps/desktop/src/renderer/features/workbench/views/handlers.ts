@@ -18,10 +18,6 @@ export interface PageHandlers {
   readonly onAllowTask: () => void;
   readonly onDeny: () => void;
   readonly onRevokePreauth: () => void;
-  readonly onApplyDiff: () => void;
-  readonly onRevertDiff: () => void;
-  readonly onHunk: (hunkId: string, decision: 'accepted' | 'rejected') => void;
-  readonly onCancelTerminal: () => void;
   readonly onRetry: () => void;
   readonly onPage: (page: PageId) => void;
 }

@@ -2,7 +2,7 @@
 /// <reference lib="dom" />
 /**
  * 页面级渲染与交互：设置、命令面板、工作台与只读面板。
- * 变更/终端已改为对话伴随视图，不再有独立全屏页。
+ * 变更/终端没有可达的真实事件，相关卡片、视图与入口已移除。
  * 作者：Sam（@sam）
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,10 +34,6 @@ function pageHandlers() {
     onAllowTask: vi.fn(),
     onDeny: vi.fn(),
     onRevokePreauth: vi.fn(),
-    onApplyDiff: vi.fn(),
-    onRevertDiff: vi.fn(),
-    onHunk: vi.fn(),
-    onCancelTerminal: vi.fn(),
     onRetry: vi.fn(),
     onPage: vi.fn(),
   } satisfies PageHandlers;
@@ -260,9 +256,6 @@ describe('WorkbenchPage 与只读面板', () => {
       onRevoke,
       onClose: vi.fn(),
       onOpenChange: vi.fn(),
-      onApplyDiff: vi.fn(),
-      onRevertDiff: vi.fn(),
-      onCancelTerminal: vi.fn(),
     });
     document.body.append(view.element);
     const task = makeTask(
@@ -285,31 +278,25 @@ describe('WorkbenchPage 与只读面板', () => {
     expect(onRevoke).toHaveBeenCalledTimes(1);
   });
 
-  it('伴随面板只在有真实数据时出现对应视图', () => {
-    const handlers = {
+  it('变更与终端没有可达事件，面板不提供任何入口', () => {
+    const view = createTaskPanel({
       onRevoke: vi.fn(),
       onClose: vi.fn(),
       onOpenChange: vi.fn(),
-      onApplyDiff: vi.fn(),
-      onRevertDiff: vi.fn(),
-      onCancelTerminal: vi.fn(),
-    };
-    const view = createTaskPanel(handlers);
+    });
     document.body.append(view.element);
 
     view.update(makeState(null, NOW));
     // 没有任务时整块不渲染，避免空壳
     expect(view.element.hidden).toBe(true);
 
-    view.update(makeState(makeTask({}, NOW), NOW));
-    const diffTab = Array.from(
-      view.element.querySelectorAll<HTMLButtonElement>('.pc-companion__tab'),
-    ).find((node) => node.textContent?.trim() === t('panel.tab.diff'));
-    // 没有 diff 时不出现变更视图
-    expect(diffTab?.hidden).toBe(true);
-
+    // 即便视图模型里带着 diff，也不再出现 tab、文件列表或差异内容
     view.update(makeState(makeTask({ diff: makeDiff(NOW) }, NOW), NOW));
-    expect(diffTab?.hidden).toBe(false);
+    expect(view.element.querySelector('.pc-companion__tab')).toBeNull();
+    expect(view.element.querySelector('[role="tablist"]')).toBeNull();
+    expect(view.element.querySelector('.pc-companion__diff')).toBeNull();
+    // 任务摘要本身仍有真实数据
+    expect(view.element.querySelectorAll('.pc-step').length).toBe(5);
   });
 
   it('插件面板明确显示通道未接通，模板面板可把提示词回传', () => {
