@@ -105,6 +105,20 @@ export interface TurnWorkspace {
 }
 
 /**
+ * 会话级根的解析结果（P8）。
+ * - unattributed：会话没有 projectId（历史数据），允许沿用活动根回落；
+ * - resolved：已解析到会话归属的项目根；
+ * - unresolvable：会话有 projectId 但根无法还原（路径已删/移动/未持久化）。
+ *   该分支必须 fail-closed，绝不允许“偷偷”回落到活动根写错目录。
+ *
+ * 作者：Sam（@sam）
+ */
+export type SessionWorkspaceResolution =
+  | { readonly kind: 'unattributed' }
+  | { readonly kind: 'resolved'; readonly workspace: TurnWorkspace }
+  | { readonly kind: 'unresolvable'; readonly projectId: string };
+
+/**
  * diff 提案生产者（M2 `fs.propose_patch` 的接入缝）。
  * 输入基线内容与哈希，输出目标文件的新内容；由调用方保证内容完整。
  */
@@ -146,10 +160,10 @@ export interface AgentTurnHostOptions {
   /** 当前工作区（diff/apply/revert 需要真实路径）；未打开时为 null */
   readonly workspace?: () => TurnWorkspace | null;
   /**
-   * 会话级工作区解析：优先按会话 projectId 取根；
-   * 返回 null（无 projectId 或该 ID 在本进程未打开）时回落到 workspace()。
+   * 会话级根解析：有 projectId 时必须走归属恢复，不得回落活动根。
+   * 缺省按 unattributed 处理（测试/嵌入式场景）。
    */
-  readonly workspaceForSession?: (sessionId: string) => Promise<TurnWorkspace | null>;
+  readonly workspaceForSession?: (sessionId: string) => Promise<SessionWorkspaceResolution>;
   /** checkpoint 存储目录（应用状态目录，不放进工作区） */
   readonly checkpointRoot: string;
   /** M2 提案生产者；未接线时 diff 停点返回 ASTER-AGENT-UNAVAILABLE */
@@ -538,16 +552,33 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
   }
 
   /**
-   * 工作区写前门禁：会话根优先，其次活动根；未打开 / 只读 / 未信任都必须 fail-closed。
-   * 回落只发生在“projectId 缺失或该 ID 在本进程未打开”，已解析到根后绝不换根。
+   * 工作区写前门禁：会话根优先；未打开 / 只读 / 未信任都必须 fail-closed。
+   * 回落活动根只允许发生在“会话无 projectId”的历史数据；有归属但不可还原必须报错。
    */
+  async function workspaceForSession(sessionId: string): Promise<SessionWorkspaceResolution> {
+    return (
+      (await options.workspaceForSession?.(sessionId)) ?? { kind: 'unattributed' as const }
+    );
+  }
+
   async function requireWorkspace(
     sessionId: string,
     traceId: string,
     channel: string,
   ): Promise<TurnWorkspace> {
-    const preferred = (await options.workspaceForSession?.(sessionId)) ?? null;
-    const current = preferred ?? options.workspace?.() ?? null;
+    const resolution = await workspaceForSession(sessionId);
+    if (resolution.kind === 'unresolvable') {
+      // 有归属但根不可还原：拒绝写入，不回落活动根（否则会把会话写到错误目录）
+      throw createAppError('ASTER-AGENT-UNAVAILABLE', traceId, {
+        channel,
+        reason: 'project_workspace_unrestorable',
+        projectId: resolution.projectId,
+      });
+    }
+    const current =
+      resolution.kind === 'resolved'
+        ? resolution.workspace
+        : (options.workspace?.() ?? null);
     if (current === null) {
       throw createAppError('ASTER-AGENT-UNAVAILABLE', traceId, {
         channel,
@@ -915,13 +946,20 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     channel: string,
     at: number,
   ): Promise<NonNullable<TaskView['plan']>> {
-    const sessionWorkspace = (await options.workspaceForSession?.(sessionId)) ?? null;
+    const sessionResolution = await workspaceForSession(sessionId);
+    // 计划阶段允许无根（只需给出步骤与风险）；真正的写入门禁在 requireWorkspace。
+    // 有归属但不可还原时同样不回落活动根，仅把根留空，避免计划阶段就写错目录。
+    const sessionWorkspace =
+      sessionResolution.kind === 'resolved' ? sessionResolution.workspace : null;
     const proposalInput: PlanProposalInput = {
       taskId,
       sessionId,
       instruction,
       workspaceRoot:
-        sessionWorkspace?.root.realRootPath ?? options.workspace?.()?.root.realRootPath ?? null,
+        sessionWorkspace?.root.realRootPath ??
+        (sessionResolution.kind === 'unattributed'
+          ? (options.workspace?.()?.root.realRootPath ?? null)
+          : null),
     };
     const proposal =
       options.planProposal === undefined

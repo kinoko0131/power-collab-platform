@@ -63,6 +63,77 @@ describe('工作区信任只在本次会话内', () => {
   });
 });
 
+describe('重启后打开会话：写入前的信任确认与修复入口', () => {
+  it('首次打开会话必弹一次信任；确认后真实调用 setTrust', async () => {
+    const gateway = new FakeGateway();
+    let asked = 0;
+    const controller = new WorkbenchController(gateway, {
+      now: () => NOW,
+      askTrust: async () => {
+        asked += 1;
+        return 'trusted';
+      },
+    });
+    await controller.boot();
+    await controller.selectSession('task-k2-001');
+
+    expect(asked).toBe(1);
+    // 先真实打开目录（重开 descriptor 为 restricted），再经用户确认升级信任
+    expect(gateway.openCalls).toEqual([{ path: '/work/grid-console' }]);
+    expect(gateway.trustCalls).toEqual(['grid-console']);
+    expect(controller.getState().error).toBeNull();
+    controller.destroy();
+  });
+
+  it('点“仅浏览”保持 restricted：不调用 setTrust，并给出可见提示', async () => {
+    const gateway = new FakeGateway();
+    const controller = new WorkbenchController(gateway, {
+      now: () => NOW,
+      askTrust: async () => 'restricted',
+    });
+    await controller.boot();
+    await controller.selectSession('task-k2-001');
+
+    expect(gateway.trustCalls).toEqual([]);
+    expect(controller.getState().toast).toContain('仅浏览');
+    // 再次打开同一会话不重复弹窗（本次已确认仅浏览）
+    await controller.selectSession('task-k2-001');
+    expect(gateway.trustCalls).toEqual([]);
+    controller.destroy();
+  });
+
+  it('目录不可还原时给出“重新绑定项目路径”，重绑成功后才更新列表', async () => {
+    const gateway = new FakeGateway();
+    gateway.pickFolder = async () => ({ ok: true, value: '/work/moved-grid-console' });
+    const controller = new WorkbenchController(gateway, { now: () => NOW });
+    await controller.boot();
+    // 模拟目录已被移走：会话仍列着，但真实 open 失败
+    const originalOpen = gateway.openWorkspace.bind(gateway);
+    gateway.openWorkspace = async () => ({
+      ok: false,
+      error: { code: 'ASTER-FS-NOT-FOUND', message: '目录不存在', recoverAction: 'retry' },
+    });
+    await controller.selectSession('task-k2-001');
+
+    expect(controller.getState().error?.recoverAction).toBe('rebind-project');
+
+    // 用户选到新目录后，重新绑定会真实复用 workspace.open（带 rebindProjectId）
+    gateway.openWorkspace = originalOpen;
+    await controller.rebindProject();
+    // 复用 workspace.open，带 rebindProjectId：宿主据此校验引用并迁移会话归属
+    expect(gateway.openCalls.at(-1)).toEqual({
+      path: '/work/moved-grid-console',
+      rebindProjectId: 'grid-console',
+    });
+    expect(controller.getState().error).toBeNull();
+    // 旧项目移除、新目录入列，避免会话继续挂在不存在的根上
+    expect(controller.getState().projects.map((item) => item.projectId)).toEqual([
+      'moved-grid-console',
+    ]);
+    controller.destroy();
+  });
+});
+
 describe('重渲染抖动', () => {
   it('无待审批时每秒 clock 不通知监听者（不整树重渲染）', async () => {
     const gateway = new FakeGateway();

@@ -250,11 +250,23 @@ export function createConversationView(handlers: PageHandlers): ConversationView
       el('span', { className: 'pc-error__message', text: state.error.message }),
       el('span', { className: 'pc-error__code', text: state.error.code }),
     );
+    // 按契约原因给出可行动出口；没有对应出口时保留“重试”，不伪造其他动作
+    const action = errorAction(state.error.recoverAction);
     card.append(
       body,
-      button(t('common.retry'), { variant: 'secondary', size: 'sm', onClick: handlers.onRetry }),
+      button(action.label, { variant: 'secondary', size: 'sm', onClick: action.onClick }),
     );
     errorSlot.append(card);
+  }
+
+  function errorAction(recoverAction: string): { label: string; onClick: () => void } {
+    if (recoverAction === 'rebind-project' && handlers.onRebindProject !== undefined) {
+      return { label: t('error.rebind'), onClick: handlers.onRebindProject };
+    }
+    if (recoverAction === 'trust-workspace' && handlers.onTrustWorkspace !== undefined) {
+      return { label: t('error.trust'), onClick: handlers.onTrustWorkspace };
+    }
+    return { label: t('common.retry'), onClick: handlers.onRetry };
   }
 
   function scrollToBottom(): void {

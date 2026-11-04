@@ -16,6 +16,7 @@ interface StubOptions {
   readonly sendImpl?: () => Promise<unknown>;
   readonly chatImpl?: () => Promise<unknown>;
   readonly cancelImpl?: () => Promise<unknown>;
+  readonly runStepImpl?: () => Promise<unknown>;
   readonly projects?: readonly unknown[];
 }
 
@@ -23,6 +24,7 @@ function installBridge(options: StubOptions = {}): {
   send: ReturnType<typeof vi.fn>;
   cancel: ReturnType<typeof vi.fn>;
   chat: ReturnType<typeof vi.fn>;
+  runStep: ReturnType<typeof vi.fn>;
   push: (event: AgentPushEvent) => void;
 } {
   const send = vi.fn(
@@ -32,6 +34,9 @@ function installBridge(options: StubOptions = {}): {
     options.cancelImpl ?? (() => Promise.resolve({ ok: true, value: { cancelled: true } })),
   );
   const chat = vi.fn(options.chatImpl ?? (() => Promise.resolve({ ok: true, value: {} })));
+  const runStep = vi.fn(
+    options.runStepImpl ?? (() => Promise.resolve({ ok: true, value: { kind: 'done' } })),
+  );
   let subscriber: ((event: AgentPushEvent) => void) | null = null;
 
   const v1 = {
@@ -56,6 +61,7 @@ function installBridge(options: StubOptions = {}): {
     agent: {
       send,
       cancel,
+      runStep,
       subscribeEvents: (handler: (event: AgentPushEvent) => void) => {
         subscriber = handler;
         return () => {
@@ -70,6 +76,7 @@ function installBridge(options: StubOptions = {}): {
     send,
     cancel,
     chat,
+    runStep,
     push: (event) => subscriber?.(event),
   };
 }
@@ -184,6 +191,41 @@ describe('生产态真实网关', () => {
     expect(toast).toBe('本地服务未连接');
     expect(toast).not.toMatch(/aster\.v1\.|preload/i);
     controller.destroy();
+  });
+
+  it('未信任与根不可还原分别映射为“允许写入 / 重新绑定项目路径”', async () => {
+    installBridge({
+      runStepImpl: () =>
+        Promise.resolve({
+          ok: false,
+          error: { code: 'ASTER-WORKSPACE-UNTRUSTED', message: '工作区尚未信任' },
+        }),
+    });
+    const gateway = createHostGateway();
+    const untrusted = await gateway.runStep('sess-1', 'step_01', Date.now());
+    expect(untrusted.ok).toBe(false);
+    if (!untrusted.ok) {
+      expect(untrusted.error.code).toBe('ASTER-WORKSPACE-UNTRUSTED');
+      expect(untrusted.error.recoverAction).toBe('trust-workspace');
+    }
+
+    installBridge({
+      runStepImpl: () =>
+        Promise.resolve({
+          ok: false,
+          error: {
+            code: 'ASTER-AGENT-UNAVAILABLE',
+            message: '会话根不可还原',
+            details: { reason: 'project_workspace_unrestorable' },
+          },
+        }),
+    });
+    const restorable = await createHostGateway().runStep('sess-1', 'step_01', Date.now());
+    expect(restorable.ok).toBe(false);
+    if (!restorable.ok) {
+      expect(restorable.error.code).toBe('ASTER-AGENT-UNAVAILABLE');
+      expect(restorable.error.recoverAction).toBe('rebind-project');
+    }
   });
 
   it('宿主错误文案含内部符号时被替换为中性提示', () => {

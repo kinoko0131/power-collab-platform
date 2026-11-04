@@ -148,6 +148,8 @@ const MESSAGES = {
   'session.new': '新建会话',
   'session.empty': '暂无会话',
   'session.pending': '待决策',
+  // 失败只是列表展示标识，工作态仍为“已结束”；原因在详情 TaskView
+  'session.failed': '失败',
   'session.no.project': '未归属项目',
 
   'task.title': '任务面板',
@@ -164,6 +166,11 @@ const MESSAGES = {
   'panel.todos.hint': '复杂任务的进展会显示在这里。',
   'panel.open': '任务面板',
   'panel.close': '关闭任务面板',
+  // 失败详情：只展示宿主给出的真实原因（失败步骤 / 错误码 / 摘要）
+  'task.failed': '失败原因',
+  'task.failed.step': '失败步骤：{title}',
+  'task.failed.code': '错误码：{code}',
+  'task.failed.unknown': '宿主未提供失败原因',
   'task.preauth': '本任务授权',
   'task.preauth.revoke': '撤销授权',
   'task.preauth.remaining': '剩余 {time}',
@@ -379,6 +386,9 @@ const MESSAGES = {
   'error.title': '没有完成操作',
   'error.code': '错误码 {code}',
   'error.recover': '再试一次',
+  // 可行动出口：目录移动/改名后重新绑定；未信任时显式允许写入
+  'error.rebind': '重新绑定项目路径',
+  'error.trust': '允许写入',
   'error.offline.title': '该功能尚未接通',
   'error.offline.body': '未连接',
 

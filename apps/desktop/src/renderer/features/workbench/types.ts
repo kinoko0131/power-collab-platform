@@ -215,6 +215,8 @@ export interface SessionSummary {
   readonly state: WorkState;
   readonly updatedAt: number;
   readonly pendingDecision: number;
+  /** 失败态标识：只做展示区分，不新增工作态枚举；失败原因在详情 TaskView */
+  readonly failed?: boolean;
 }
 
 export interface ProjectSummary {
@@ -382,8 +384,12 @@ export interface AppGateway {
   /** 恢复会话内容；宿主未提供读取通道时明确报错，不做本地伪造 */
   loadTask(taskId: string): Promise<GatewayResult<TaskView>>;
   pickFolder(): Promise<GatewayResult<string>>;
-  /** 真实打开所选目录（aster.v1.workspace.open），返回可关联会话的 projectId */
-  openWorkspace(path: string): Promise<GatewayResult<string>>;
+  /**
+   * 真实打开所选目录（aster.v1.workspace.open），返回可关联会话的 projectId。
+   * `rebindProjectId` 用于目录移动/改名后的重新绑定：宿主校验根内仍能命中会话引用文件，
+   * 通过后迁移会话归属并更新 descriptor 的 rootPath；失败不改旧记录。
+   */
+  openWorkspace(path: string, rebindProjectId?: string): Promise<GatewayResult<string>>;
   /** 用户确认后的目录信任（aster.v1.workspace.setTrust）；仅本次会话有效，不按路径持久化 */
   setWorkspaceTrust(
     workspaceId: string,

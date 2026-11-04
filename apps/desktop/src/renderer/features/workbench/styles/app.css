@@ -542,6 +542,21 @@ svg.pc-icon {
   background: #9aa3ad;
 }
 
+/* 失败态标识：仅展示层区分，不改变工作态语义 */
+.pc-session__dot--failed {
+  background: var(--pc-danger);
+}
+
+.pc-session__failed {
+  flex: none;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: var(--pc-danger);
+  border: 1px solid color-mix(in srgb, var(--pc-danger) 35%, transparent);
+}
+
 .pc-session__title {
   flex: 1;
   min-width: 0;

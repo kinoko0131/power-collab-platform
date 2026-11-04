@@ -73,7 +73,16 @@ const RecentProjectEntrySchema = z.object({
 export const workspaceOpen = defineIpcChannel({
   name: 'aster.v1.workspace.open',
   version: 1,
-  request: z.object({ traceId: TraceIdSchema, path: z.string().min(1).max(4096) }),
+  request: z.object({
+    traceId: TraceIdSchema,
+    path: z.string().min(1).max(4096),
+    /**
+     * 重新绑定：把该旧 projectId 的会话迁移到本次打开的新根。
+     * 复用 open 通道而非新增通道（契约通道数保持不变）；迁移前校验根内仍能命中会话引用文件，
+     * 校验失败不改旧会话与旧 descriptor。
+     */
+    rebindProjectId: WorkspaceIdSchema.optional(),
+  }),
   response: z.object({
     workspaceId: WorkspaceIdSchema,
     rootPath: z.string().min(1).max(4096),
@@ -87,6 +96,7 @@ export const workspaceOpen = defineIpcChannel({
     'ASTER-FS-NOT-FOUND',
     'ASTER-FS-PERMISSION',
     'ASTER-FS-NOT-DIRECTORY',
+    'ASTER-FS-INVALID-ARGS',
     'ASTER-WORKSPACE-UNTRUSTED',
   ],
   timeoutMs: 10_000,

@@ -17,7 +17,7 @@ import { createAccountView } from '../views/account-view.js';
 import { createPalette } from '../views/palette.js';
 import { createWorkbenchPage, createPanelPage } from '../views/pages.js';
 import { createTaskPanel } from '../views/task-panel-view.js';
-import { NOW, makeDiff, makeState, makeTask } from './fixtures.js';
+import { NOW, makeDiff, makePlan, makeState, makeTask } from './fixtures.js';
 
 function pageHandlers() {
   return {
@@ -276,6 +276,35 @@ describe('WorkbenchPage 与只读面板', () => {
     expect(view.element.querySelector('.pc-preauth__remaining')?.textContent).toContain('30:00');
     view.element.querySelector<HTMLButtonElement>('.pc-link')?.click();
     expect(onRevoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('失败任务在详情显示失败步骤与错误码，不新增工作态', () => {
+    const view = createTaskPanel({
+      onRevoke: vi.fn(),
+      onClose: vi.fn(),
+      onOpenChange: vi.fn(),
+    });
+    document.body.append(view.element);
+    const plan = makePlan(NOW);
+    const task = makeTask(
+      {
+        runtimeStatus: 'failed',
+        lastErrorCode: 'ASTER-WORKSPACE-UNTRUSTED',
+        plan: {
+          ...plan,
+          steps: plan.steps.map((step, index) =>
+            index === 0 ? { ...step, status: 'failed' as const } : step,
+          ),
+        },
+      },
+      NOW,
+    );
+    view.update(makeState(task, NOW));
+
+    const failure = view.element.querySelector('.pc-failure');
+    expect(failure?.textContent).toContain(t('task.failed'));
+    expect(failure?.textContent).toContain('ASTER-WORKSPACE-UNTRUSTED');
+    expect(failure?.textContent).toContain(plan.steps[0]?.title ?? '');
   });
 
   it('变更与终端没有可达事件，面板不提供任何入口', () => {

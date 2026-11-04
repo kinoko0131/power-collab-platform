@@ -304,6 +304,9 @@ export class FakeGateway implements AppGateway {
   denied = false;
   diffApplied = false;
   cancelled = false;
+  /** 真实调用记录：用于验证信任确认与重新绑定走的确实是同一条通道 */
+  readonly openCalls: { path: string; rebindProjectId?: string }[] = [];
+  readonly trustCalls: string[] = [];
   private task: TaskView;
   private readonly now: () => number;
   private readonly listeners = new Set<(event: AgentUiEvent) => void>();
@@ -367,8 +370,9 @@ export class FakeGateway implements AppGateway {
     return ok('/work/grid-console');
   }
 
-  /** 测试桩：模拟真实 workspace.open 返回的稳定 projectId */
-  async openWorkspace(path: string): Promise<GatewayResult<string>> {
+  /** 测试桩：模拟真实 workspace.open 返回的稳定 projectId（路径基名同形） */
+  async openWorkspace(path: string, rebindProjectId?: string): Promise<GatewayResult<string>> {
+    this.openCalls.push(rebindProjectId === undefined ? { path } : { path, rebindProjectId });
     return ok(
       path
         .split('/')
@@ -377,7 +381,8 @@ export class FakeGateway implements AppGateway {
     );
   }
 
-  async setWorkspaceTrust(): Promise<GatewayResult<null>> {
+  async setWorkspaceTrust(workspaceId: string): Promise<GatewayResult<null>> {
+    this.trustCalls.push(workspaceId);
     return ok(null);
   }
 

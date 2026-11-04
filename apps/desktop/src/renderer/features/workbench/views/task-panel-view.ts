@@ -39,6 +39,8 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
   head.append(title, close);
 
   const body = el('div', { className: 'pc-companion__body' });
+  // 失败详情：只展示宿主持久化的真实原因（失败步骤 / 错误码 / 摘要）
+  const failureSlot = el('div', { className: 'pc-companion__failure' });
   const preauthSlot = el('div', { className: 'pc-companion__preauth' });
   const stepsSection = el('section', { className: 'pc-companion__section' });
   const stepsHead = el('h3', { text: t('panel.todos') });
@@ -51,7 +53,7 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
   timelineSection.append(timelineHead, timeline);
   timelineSection.hidden = true;
 
-  body.append(preauthSlot, stepsSection, timelineSection);
+  body.append(failureSlot, preauthSlot, stepsSection, timelineSection);
   element.append(head, body);
 
   let open = true;
@@ -70,14 +72,38 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
     // 没有进行中的任务时整块不出现，避免“空的全屏/空面板”
     element.hidden = task === null || !open;
     if (task === null) {
+      failureSlot.replaceChildren();
       preauthSlot.replaceChildren();
       stepsList.replaceChildren();
       timeline.replaceChildren();
       return;
     }
+    renderFailure(task);
     renderPreauth(task, state.now);
     renderSteps(task);
     renderTimeline(task);
+  }
+
+  /** 失败原因：失败步骤标题 + 宿主错误码；没有真实原因时不编造 */
+  function renderFailure(task: TaskView): void {
+    failureSlot.replaceChildren();
+    if (task.runtimeStatus !== 'failed') return;
+    const box = el('div', { className: 'pc-failure' });
+    box.append(el('strong', { text: t('task.failed') }));
+    const failed = (task.plan?.steps ?? []).filter((step) => step.status === 'failed');
+    for (const step of failed) {
+      box.append(el('span', { text: t('task.failed.step', { title: step.title }) }));
+    }
+    if (task.lastErrorCode !== undefined) {
+      box.append(el('span', { text: t('task.failed.code', { code: task.lastErrorCode }) }));
+    }
+    if (task.summary !== null && task.summary.trim().length > 0) {
+      box.append(el('span', { text: task.summary }));
+    }
+    if (failed.length === 0 && task.lastErrorCode === undefined && task.summary === null) {
+      box.append(el('span', { text: t('task.failed.unknown') }));
+    }
+    failureSlot.append(box);
   }
 
   function renderPreauth(task: TaskView, now: number): void {
