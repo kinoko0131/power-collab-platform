@@ -78,6 +78,8 @@ export type WorkbenchAction =
       readonly error: UiError;
       readonly at: number;
     }
+  /** 信任补授后原地重开失败步骤：不重置其它步骤，也不新开回合 */
+  | { readonly type: 'step.resumed'; readonly stepId: string; readonly at: number }
   | { readonly type: 'approval.requested'; readonly request: PendingApproval['request'] }
   | {
       readonly type: 'approval.decided';
@@ -580,6 +582,12 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
         const failed = setStepStatus(task, action.stepId, 'failed', action.at);
         const noted = addActivity(failed, 'tool', action.error.message, 'failed', action.at);
         return { ...noted, runtimeStatus: 'failed', summary: action.error.message };
+      });
+    case 'step.resumed':
+      return mapTask(state, (task) => {
+        const resumed = setStepStatus(task, action.stepId, 'running', action.at);
+        // 只把失败步骤重开为执行态；已完成步骤保持不动，避免重放写操作
+        return { ...resumed, runtimeStatus: 'executing', summary: null, updatedAt: action.at };
       });
     case 'approval.requested':
       return mapTask(state, (task) => {

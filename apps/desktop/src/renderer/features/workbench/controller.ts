@@ -432,8 +432,25 @@ export class WorkbenchController {
     this.trustDecisions.set(projectId, applied ? 'trusted' : 'restricted');
     if (applied) {
       this.commit({ type: 'error', error: null });
-      this.notify('已允许写入，可重新执行');
+      await this.resumeFailedStep();
     }
+  }
+
+  /**
+   * 信任补授后原地重跑本回合的失败步骤：
+   * 只重开失败的那一步（已完成步骤不重放，也不新开回合造成重复用户消息）。
+   * 没有可重跑的步骤时只给出可读提示，不伪造执行。
+   */
+  private async resumeFailedStep(): Promise<void> {
+    const task = activeTask(this.state);
+    const failed = task?.plan?.steps.find((step) => step.status === 'failed');
+    if (task === null || failed === undefined) {
+      this.notify('已允许写入，可重新执行');
+      return;
+    }
+    this.commit({ type: 'step.resumed', stepId: failed.stepId, at: this.now() });
+    this.notify('已允许写入，正在重跑本回合');
+    await this.pump();
   }
 
   private sessionProjectIdOf(taskId: string | null): string | null {

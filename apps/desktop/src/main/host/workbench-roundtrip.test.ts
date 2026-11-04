@@ -124,9 +124,10 @@ interface Mounted {
 
 /**
  * 装配一次真实用户回合：全部通道落到真实 handler；
- * `decision` 代表用户在信任确认中的选择，askTrust 只在确认时被调用。
+ * `decision` 代表用户在信任确认中的选择（可用函数在回合中途改变选择），
+ * askTrust 只在确认时被调用。
  */
-function mount(decision: 'trusted' | 'restricted'): Mounted {
+function mount(decision: 'trusted' | 'restricted' | (() => 'trusted' | 'restricted')): Mounted {
   let approveCalls = 0;
   let applyCalls = 0;
   let revertCalls = 0;
@@ -192,7 +193,7 @@ function mount(decision: 'trusted' | 'restricted'): Mounted {
 
   const controller = new WorkbenchController(createHostGateway(), {
     now: () => Date.now(),
-    askTrust: async () => decision,
+    askTrust: async () => (typeof decision === 'function' ? decision() : decision),
   });
   const card = createDiffCard({
     onApply: () => controller.applyDiff(),
@@ -249,6 +250,57 @@ describe('端到端：工作区信任门控与 plan → pump → diff → apply 
       expect(mounted.card.element.hidden).toBe(true);
       expect(await readFile(filePath, 'utf8')).toBe(ORIGINAL);
       expect(mounted.approveCalls()).toBe(0);
+    } finally {
+      mounted.dispose();
+    }
+  }, 20_000);
+
+  it('未信任失败后点“允许写入”：setTrust 恰好 1 次并原地重跑，取消时磁盘零变化', async () => {
+    await writeFile(filePath, ORIGINAL, 'utf8');
+    let decision: 'trusted' | 'restricted' = 'restricted';
+    const mounted = mount(() => decision);
+    try {
+      await mounted.controller.boot();
+      await mounted.controller.pickWorkspace();
+      const projectId = mounted.controller.getState().activeProjectId;
+      expect(projectId).not.toBeNull();
+      expect(mounted.trustCalls).toHaveLength(0);
+
+      await mounted.controller.newTask();
+      mounted.controller.setDraft('把 a.ts 里的 hello 改成 hello world');
+      await mounted.controller.send();
+
+      await vi.waitFor(
+        () => {
+          expect(mounted.controller.getState().error?.code).toBe('ASTER-WORKSPACE-UNTRUSTED');
+        },
+        { timeout: 5_000 },
+      );
+      // 真机同形：错误卡必须落到「允许写入」，而不是「重试」
+      expect(mounted.controller.getState().error?.recoverAction).toBe('trust-workspace');
+      expect(mounted.card.element.hidden).toBe(true);
+      expect(await readFile(filePath, 'utf8')).toBe(ORIGINAL);
+
+      // 取消信任确认：零 setTrust、错误保留、磁盘仍不变、不出现 diff 卡片
+      await mounted.controller.grantWorkspaceAccess();
+      expect(mounted.trustCalls).toHaveLength(0);
+      expect(mounted.controller.getState().error?.code).toBe('ASTER-WORKSPACE-UNTRUSTED');
+      expect(mounted.card.element.hidden).toBe(true);
+      expect(await readFile(filePath, 'utf8')).toBe(ORIGINAL);
+
+      // 确认信任：setTrust 恰好 1 次，并从失败的 diff 步骤原地重跑出卡片
+      decision = 'trusted';
+      await mounted.controller.grantWorkspaceAccess();
+      expect(mounted.trustCalls).toEqual([{ workspaceId: projectId, trust: 'trusted' }]);
+      await vi.waitFor(
+        () => {
+          expect(mounted.controller.getState().error).toBeNull();
+          expect(mounted.card.element.hidden).toBe(false);
+        },
+        { timeout: 5_000 },
+      );
+      // 重跑只生成提案，未点“应用”前磁盘保持零变化
+      expect(await readFile(filePath, 'utf8')).toBe(ORIGINAL);
     } finally {
       mounted.dispose();
     }
