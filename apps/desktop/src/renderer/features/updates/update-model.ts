@@ -86,9 +86,10 @@ function forcedTitle(version: string | null): string {
  * 把宿主状态投影为浮层六态。
  *
  * 关键取舍：
- * - `available`（已发现但尚未下载）不弹常驻浮层，避免仅「可更新」就打扰用户；
- *   只有强制更新（required）才以 forced 出现；
- * - `downloaded` / `restart-required` 才是「更新就绪」；
+ * - `available`（已发现但尚未下载）也弹「更新就绪」：仅提示有更新，动作是用户点击后才下载；
+ *   绝不自动下载/安装，也不自动重启；
+ * - `downloaded` / `restart-required` 继续以 ready 出现，主操作复用「立即更新」；
+ * - 强制更新（required）以 forced 出现；
  * - `failed` 在 required=true 时并入 forced（没有关闭入口）。
  */
 export function deriveUpdateDecision(
@@ -150,10 +151,7 @@ export function deriveUpdateDecision(
         // U-01：就绪态不再解释"下载已完成"；版本已由卡片角标给出
         title: required ? forcedTitle(version) : t('update.ready.title'),
         body: '',
-        primary: action(
-          required ? t('update.action.upgrade') : t('update.action.restart'),
-          'install',
-        ),
+        primary: action(required ? t('update.action.upgrade') : t('update.action.now'), 'install'),
         canClose: !required,
         tone: required ? 'warning' : 'brand',
         version,
@@ -176,9 +174,20 @@ export function deriveUpdateDecision(
       break;
 
     case 'available':
+      // 仅提示：不自动下载；用户点「立即更新」才走 download 通道
+      view = {
+        phase: 'ready',
+        title: t('update.ready.title'),
+        body: '',
+        primary: action(t('update.action.now'), 'download'),
+        canClose: true,
+        tone: 'brand',
+        version,
+        percent: null,
+      };
+      break;
+
     case 'required':
-      // 非强制「发现新版本」不弹浮层；强制更新必须给唯一出口
-      if (!required) return IDLE;
       view = {
         phase: 'forced',
         // U-05：强制态标题直接给出目标版本，去掉正文解释
@@ -216,4 +225,22 @@ export function deriveUpdateDecision(
 /** 关闭提示时记录的版本：只跳过该版本，不关闭更新能力 */
 export function skippedVersionOf(view: UpdateCardView): string | null {
   return view.version;
+}
+
+/**
+ * 设置页「检查更新」的结果文案：只映射宿主的真实状态。
+ * 有更新时返回空串——提示交给浮层，避免设置页与浮层重复表达。
+ */
+export function updateCheckMessage(status: UpdateStatus | null): string {
+  if (status === null) {
+    return t('update.settings.failed', { message: t('update.settings.retry') });
+  }
+  if (status.managed) return t('update.settings.managed');
+  if (status.state === 'failed') {
+    return t('update.settings.failed', {
+      message: status.lastError?.message ?? t('update.settings.retry'),
+    });
+  }
+  if (status.state === 'up-to-date') return t('update.settings.up-to-date');
+  return '';
 }

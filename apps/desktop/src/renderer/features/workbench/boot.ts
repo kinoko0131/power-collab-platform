@@ -12,6 +12,7 @@ import { mountAuthPreview } from '../auth/auth-preview.js';
 import { createAuthView } from '../auth/auth-view.js';
 import { readAuthBridge } from '../auth/auth-bridge.js';
 import { readUpdateBridge } from '../updates/update-bridge.js';
+import { updateCheckMessage } from '../updates/update-model.js';
 import { createUpdateOverlay } from '../updates/update-overlay.js';
 import { mountUpdatePreview } from '../updates/update-preview.js';
 import { WorkbenchController } from './controller.js';
@@ -125,9 +126,7 @@ async function mountWorkbench(root: HTMLElement, preferences: UiPreferences): Pr
     initialSettingsError,
     ...(updates.available
       ? {
-          onCheckUpdate: () => {
-            updates.checkManually();
-          },
+          onCheckUpdate: async () => updateCheckMessage(await updates.checkManually()),
         }
       : {}),
   });

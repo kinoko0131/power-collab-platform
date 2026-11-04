@@ -36,8 +36,8 @@ export interface SettingsSaveValue {
 export interface SettingsViewHandlers {
   readonly onSave: (form: SettingsForm) => Promise<GatewayResult<SettingsSaveValue>>;
   readonly onPreferences: (preferences: UiPreferences) => void;
-  /** 「检查更新」入口：更新能力缺失时不渲染该卡片 */
-  readonly onCheckUpdate?: () => void;
+  /** 「检查更新」入口：返回要展示的结果文案（空串表示有更新、交给浮层）；能力缺失时不渲染该卡片 */
+  readonly onCheckUpdate?: () => Promise<string | null>;
 }
 
 export interface SettingsView {
@@ -202,19 +202,30 @@ export function createSettingsView(
   appearanceCard.body.append(theme.wrap, motion.wrap);
   // S-07：偏好只保存在本机是隐性事实，改由底部 toast 提示，不再常驻一行说明
 
-  /** 更新入口始终在设置页可用；点击后由浮层/静默标记呈现宿主状态 */
-  const updateCard = card(t('update.settings.title'), t('update.settings.note'));
+  /** 更新入口始终在设置页可用；检查结果来自宿主真实状态，不保留「假 loading」 */
+  const updateCard = card(t('update.settings.title'));
   const updateStatus = el('p', { className: 'pc-settings__local' });
   const checkUpdate = button(t('update.settings.check'), { variant: 'secondary' });
-  checkUpdate.addEventListener('click', () => {
-    handlers.onCheckUpdate?.();
-    updateStatus.textContent = t('update.settings.checking');
-    updateStatus.classList.add('pc-settings__local--saved');
-    // 检查结果由浮层/静默标记呈现；这里只做短时反馈，避免文案常驻
-    window.setTimeout(() => {
+  let clearTimer: number | null = null;
+  const renderCheckResult = (text: string | null): void => {
+    updateStatus.textContent = text ?? '';
+    if (clearTimer !== null) window.clearTimeout(clearTimer);
+    // 结果短时展示；有更新时文案为空，由「更新就绪」浮层承担提示
+    clearTimer = window.setTimeout(() => {
       updateStatus.textContent = '';
       updateStatus.classList.remove('pc-settings__local--saved');
     }, 10_000);
+  };
+  checkUpdate.addEventListener('click', () => {
+    const handler = handlers.onCheckUpdate;
+    if (handler === undefined) return;
+    updateStatus.textContent = t('update.settings.checking');
+    updateStatus.classList.add('pc-settings__local--saved');
+    void handler()
+      .then(renderCheckResult)
+      .catch(() =>
+        renderCheckResult(t('update.settings.failed', { message: t('update.settings.retry') })),
+      );
   });
   updateCard.body.append(checkUpdate, updateStatus);
 
@@ -295,7 +306,7 @@ export function createSettingsView(
   };
 }
 
-function card(title: string, note: string): { element: HTMLElement; body: HTMLElement } {
+function card(title: string, note = ''): { element: HTMLElement; body: HTMLElement } {
   const element = el('section', { className: 'pc-card' });
   const head = el('div', { className: 'pc-card__head' });
   head.append(icon('settings'), el('h2', { text: title }));

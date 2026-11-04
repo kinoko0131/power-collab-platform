@@ -30,6 +30,7 @@ import { createApiKeySettings, type ApiKeySettings } from './services/settings/a
 import { createElectronSafeStorageBackend } from './services/settings/electron-safe-storage.js';
 import { createSecretStore } from './services/settings/secret-store.js';
 import {
+  externalDepsCandidates,
   loadTrustedKeys,
   loadUpdaterConfig,
   resolveEnvName,
@@ -427,16 +428,13 @@ async function start(): Promise<void> {
 
 /** 依次尝试环境变量、打包后 resources、开发仓库路径；找不到则更新通道不启用 */
 function resolveExternalDepsPath(): string | null {
-  const candidates = [
-    process.env['ASTER_EXTERNAL_DEPS_PATH'],
-    path.join(process.resourcesPath, 'config', 'external-deps.manifest.json'),
-    path.join(app.getAppPath(), 'config', 'external-deps.manifest.json'),
-  ];
-  return (
-    candidates.find(
-      (candidate): candidate is string => candidate !== undefined && existsSync(candidate),
-    ) ?? null
-  );
+  const candidates = externalDepsCandidates({
+    envPath: process.env['ASTER_EXTERNAL_DEPS_PATH'],
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    cwd: process.cwd(),
+  });
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
 registerQuitHandlers();

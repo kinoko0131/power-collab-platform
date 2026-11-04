@@ -107,9 +107,9 @@ export class UpdateOverlayController {
     }
   }
 
-  /** 手动检查：本次会话忽略 skip，让被关闭的版本重新出现 */
-  async checkManually(): Promise<void> {
-    if (this.bridge?.check === undefined) return;
+  /** 手动检查：本次会话忽略 skip；返回检查后的真实宿主状态，供设置页反馈 */
+  async checkManually(): Promise<UpdateStatus | null> {
+    if (this.bridge?.check === undefined) return this.status;
     this.ignoreSkip = true;
     this.dismissedState = null;
     try {
@@ -119,6 +119,7 @@ export class UpdateOverlayController {
     } catch {
       await this.refresh();
     }
+    return this.status;
   }
 
   async download(): Promise<void> {

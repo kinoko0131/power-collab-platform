@@ -87,13 +87,13 @@ function makeBridge(initial: UpdateStatus) {
 }
 
 describe('更新浮层六态 DOM', () => {
-  it('ready 形态：标题、右下「重启并更新」、右上 ×，正文隐藏', () => {
+  it('ready 形态：标题、右下「立即更新」、右上 ×，正文隐藏', () => {
     const { element } = cardFor(status('downloaded'));
     expect(element.getAttribute('role')).toBe('region');
     expect(element.querySelector('.pc-update__title')?.textContent).toBe('更新就绪');
     // U-01：正文为空时整段隐藏
     expect((element.querySelector('.pc-update__body') as HTMLElement).hidden).toBe(true);
-    expect(element.querySelector('.pc-update__action')?.textContent).toBe('重启并更新');
+    expect(element.querySelector('.pc-update__action')?.textContent).toBe('立即更新');
     expect((element.querySelector('.pc-update__close') as HTMLButtonElement).hidden).toBe(false);
   });
 

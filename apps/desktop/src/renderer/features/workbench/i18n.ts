@@ -332,8 +332,8 @@ const MESSAGES = {
   'update.downloading.body': '正在下载更新包',
   'update.downloading.body.progress': '{percent}% · {received} / {total}',
   'update.ready.title': '更新就绪',
-  // U-01：仅保留动作语义
-  'update.action.restart': '重启并更新',
+  // U-01：仅保留动作语义；就绪态与发现新版本统一用「立即更新」
+  'update.action.now': '立即更新',
   'update.installing.title': '正在安装更新',
   // U-03：只保留一条操作约束
   'update.installing.body': '请勿退出。',
@@ -349,9 +349,13 @@ const MESSAGES = {
   'update.marker': '有更新待处理',
   'update.brand.fallback': '电力协作平台',
   'update.settings.title': '软件更新',
-  'update.settings.note': '更新由签名清单、灰度与版本比较决定，界面只展示宿主状态。',
   'update.settings.check': '检查更新',
   'update.settings.checking': '正在检查更新…',
+  // 检查结果只映射宿主的真实状态，失败时带上宿主给出的原因
+  'update.settings.up-to-date': '无需更新',
+  'update.settings.failed': '检查失败：{message}',
+  'update.settings.managed': '设备由企业策略管理',
+  'update.settings.retry': '请稍后重试',
   'update.preview.title': '更新就绪浮层 · 六态预览',
   'update.preview.note': '仅用于视觉核对，数据为固定夹具，不代表真实更新状态',
 } as const;
