@@ -37,6 +37,27 @@ const stringProp = (description: string): Record<string, unknown> => ({
  * 可见集 = 回合运行时装配的工具 ∩ 本表已登记；写路径只有 fs.propose_patch 一条。
  * fs.write_file / fs.apply_patch 故意不登记：模型不得直接改盘，只能提出补丁等用户应用。
  */
+const patchEditsSchema = {
+  type: 'array',
+  description: '结构化编辑列表（与 content 二选一）',
+  items: {
+    type: 'object',
+    properties: {
+      find: stringProp('要被替换的原文片段（必须命中）'),
+      replace: stringProp('替换后的内容'),
+      all: { type: 'boolean', description: '命中多处时是否全部替换，缺省 false' },
+    },
+    required: ['find', 'replace'],
+  },
+};
+
+/** 单文件补丁参数：单走 path，批量走 files[]，两者互斥 */
+const patchFileProperties = {
+  path: stringProp('工作区相对路径（禁止绝对路径与 .. 逃逸）'),
+  edits: patchEditsSchema,
+  content: stringProp('全文替换内容（与 edits 二选一）'),
+};
+
 export const TOOL_PARAMETER_SCHEMAS: Readonly<Record<string, Record<string, unknown>>> = {
   'fs.read_file': objectSchema(
     {
@@ -57,25 +78,23 @@ export const TOOL_PARAMETER_SCHEMAS: Readonly<Record<string, Record<string, unkn
   'fs.propose_patch': {
     type: 'object',
     properties: {
-      path: stringProp('工作区相对路径（禁止绝对路径与 .. 逃逸）'),
-      edits: {
+      ...patchFileProperties,
+      files: {
         type: 'array',
-        description: '结构化编辑列表（与 content 二选一）',
+        description: '多文件提议：每项自带 path 与 edits|content，共享同一 diff 与 checkpoint',
         items: {
           type: 'object',
-          properties: {
-            find: stringProp('要被替换的原文片段（必须命中）'),
-            replace: stringProp('替换后的内容'),
-            all: { type: 'boolean', description: '命中多处时是否全部替换，缺省 false' },
-          },
-          required: ['find', 'replace'],
+          properties: patchFileProperties,
+          required: ['path'],
+          additionalProperties: false,
+          anyOf: [{ required: ['edits'] }, { required: ['content'] }],
         },
       },
-      content: stringProp('全文替换内容（与 edits 二选一）'),
     },
-    required: ['path'],
+    required: [],
     additionalProperties: false,
-    anyOf: [{ required: ['edits'] }, { required: ['content'] }],
+    // 单文件（path）与批量（files）二选一，不允许同时出现
+    anyOf: [{ required: ['path'] }, { required: ['files'] }],
   },
   'market.list': objectSchema({}, []),
   'market.install': objectSchema(
