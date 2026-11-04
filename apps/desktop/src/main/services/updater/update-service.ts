@@ -73,6 +73,15 @@ export interface UpdateServiceDeps {
   readonly logger?: (message: string) => void;
   readonly departmentId?: string;
   readonly downloadIdleTimeoutMs?: number;
+  /**
+   * 清单路径。默认沿用静态源 `<channel>/manifest.json`；
+   * 生产装配传入服务端通道端点 `updates/<platform>/<arch>/<channel>/manifest.json`。
+   */
+  readonly manifestPath?: (input: {
+    readonly channel: string;
+    readonly platform: NodeJS.Platform;
+    readonly arch: string;
+  }) => string;
 }
 
 const IDLE_WORK_STATES = new Set(['W-SETTLED', 'W-DRAFT', 'W-IDLE']);
@@ -362,7 +371,7 @@ export class UpdateService {
     const priorState = this.status.state;
     this.status = { ...this.status, state: 'checking', lastError: null };
     try {
-      const url = `${this.deps.baseUrl.replace(/\/$/, '')}/${this.status.channel}/manifest.json`;
+      const url = this.manifestUrl();
       const signal = AbortSignal.timeout(manual ? 10_000 : 20_000);
       let response = await (this.deps.fetchImpl ?? fetch)(url, {
         headers: this.requestHeaders(true),
@@ -388,6 +397,22 @@ export class UpdateService {
           ...this.status,
           state: this.status.update === null ? 'up-to-date' : priorState,
           lastCheckedAt: this.now(),
+        };
+        this.schedule(this.timing.intervalMs);
+        return this.getStatus();
+      }
+      if (response.status === 204) {
+        // 服务端通道端点约定：通道停用 / 无未下架版本时返回 204。
+        // 这不是失败，也不弹提示；同时清掉内存中的旧清单，确保下架后回到「无更新」。
+        this.failures = 0;
+        this.status = {
+          ...this.status,
+          state: this.status.managed ? 'managed' : 'up-to-date',
+          update: null,
+          required: false,
+          lastCheckedAt: this.now(),
+          lastError: null,
+          pendingPrompt: false,
         };
         this.schedule(this.timing.intervalMs);
         return this.getStatus();
@@ -577,6 +602,15 @@ export class UpdateService {
     }, delay);
     // 定时器不应阻止进程退出（Node 侧测试与主进程都适用）
     this.timer.unref?.();
+  }
+
+  /** 统一组装清单地址；路径由装配层决定，避免把服务端/静态源差异散落到检查逻辑 */
+  private manifestUrl(): string {
+    const base = this.deps.baseUrl.replace(/\/$/, '');
+    const path = (
+      this.deps.manifestPath ?? ((input) => `${input.channel}/manifest.json`)
+    )({ channel: this.status.channel, platform: this.deps.platform, arch: this.deps.arch });
+    return `${base}/${path.replace(/^\//, '')}`;
   }
 
   private requestHeaders(includeEtag: boolean): Record<string, string> {

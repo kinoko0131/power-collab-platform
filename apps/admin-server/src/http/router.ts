@@ -11,6 +11,7 @@ import { directoryRoutes } from './routes/directory-routes.js';
 import { entitlementRoutes } from './routes/entitlement-routes.js';
 import { marketAuditRoutes } from './routes/market-audit-routes.js';
 import { sessionRoutes } from './routes/session-routes.js';
+import { updateRoutes } from './routes/update-routes.js';
 import type { RouteDef } from './types.js';
 
 /** 契约路径的公共前缀，与前端 DEFAULT_BASE_URL 的 `/api/v1` 一致 */
@@ -24,6 +25,7 @@ export function buildRoutes(): RouteDef[] {
     ...marketAuditRoutes,
     ...directoryRoutes,
     ...authRoutes,
+    ...updateRoutes,
   ];
 }
 

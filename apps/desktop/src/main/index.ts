@@ -25,6 +25,7 @@ import { ApprovalService } from './agent/approval-service.js';
 import { AgentEventHub } from './agent/event-hub.js';
 import { createAutomationHost } from './host/automation-host.js';
 import { MarketEventHub } from './host/market-events.js';
+import { installAuditExportMenu } from './audit/menu.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { TerminalEventHub } from './terminal/terminal-events.js';
 import { TerminalService } from './terminal/terminal-service.js';
@@ -471,6 +472,16 @@ async function start(): Promise<void> {
     previewGuests,
   });
   mainWindow = window;
+  // 桌面端唯一的审计导出入口：主进程菜单 + 本地哈希链校验，不新增 IPC 通道
+  installAuditExportMenu({
+    sources: [
+      { label: 'market', path: path.join(userData, 'market', 'audit', 'market.jsonl') },
+      { label: 'settings', path: path.join(settingsDir, 'settings-audit.jsonl') },
+    ],
+    appVersion: app.getVersion(),
+    getWindow: () => mainWindow,
+    warn: (message) => logger.warn('audit export', { message }),
+  });
   window.on('closed', () => {
     // 窗口销毁后不再有审批应答者，悬挂请求立即失败（fail-closed）
     approvalService.abortAll('window-closed');
@@ -520,6 +531,20 @@ async function start(): Promise<void> {
             }
           },
           logger: (message) => logger.info('updater', { message }),
+          // real 模式命中服务端通道端点；mock 继续用本地静态夹具，避免开发态需要后台
+          ...(updaterConfig.mode === 'real'
+            ? {
+                manifestPath: ({
+                  platform,
+                  arch,
+                  channel,
+                }: {
+                  platform: NodeJS.Platform;
+                  arch: string;
+                  channel: string;
+                }) => `updates/${platform}/${arch}/${channel}/manifest.json`,
+              }
+            : {}),
         });
   if (updater !== null) {
     updaterService = updater;

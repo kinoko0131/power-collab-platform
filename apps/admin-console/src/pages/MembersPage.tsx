@@ -70,6 +70,12 @@ interface MembersViewProps {
   filters: MemberFilters;
   onFilters: (next: MemberFilters) => void;
   onReload: () => void;
+  pageIndex?: number;
+  pageCount?: number;
+  canPrev?: boolean;
+  canNext?: boolean;
+  onPrev?: () => void;
+  onNext?: () => void;
   loading?: boolean;
   error?: Error | null;
 }
@@ -81,10 +87,24 @@ export function MembersView({
   filters,
   onFilters,
   onReload,
+  pageIndex = 1,
+  pageCount = 1,
+  canPrev = false,
+  canNext = false,
+  onPrev,
+  onNext,
   loading = false,
   error = null,
 }: MembersViewProps): JSX.Element {
   const [detail, setDetail] = useState<Member | null>(null);
+  // 同步时间取当前页成员的真实 lastSyncedAt，不再使用写死的演示时间
+  const latestSync = members.reduce<string | null>((latest, member) => {
+    if (!latest) return member.lastSyncedAt;
+    return member.lastSyncedAt > latest ? member.lastSyncedAt : latest;
+  }, null);
+  const delayMinutes = latestSync
+    ? Math.max(0, Math.round((Date.now() - Date.parse(latestSync)) / 60_000))
+    : null;
 
   return (
     <div className="page-stack">
@@ -131,9 +151,18 @@ export function MembersView({
               onSelect={(deptId) => onFilters({ ...filters, deptId })}
             />
             <div className="field-hint" style={{ marginTop: 'var(--pn-space-3)' }}>
-              最近同步：{formatDateTime('2026-11-03T09:42:00+08:00')}
-              <br />
-              同步延迟 3 分钟，低于 5 分钟阈值。
+              {latestSync ? (
+                <>
+                  最近同步：{formatDateTime(latestSync)}
+                  <br />
+                  同步延迟 {delayMinutes} 分钟，
+                  {delayMinutes !== null && delayMinutes <= 5
+                    ? '低于 5 分钟阈值。'
+                    : '超过 5 分钟阈值。'}
+                </>
+              ) : (
+                '当前页暂无可用的同步时间。'
+              )}
             </div>
           </div>
         </aside>
@@ -299,6 +328,28 @@ export function MembersView({
               </table>
             </div>
           ) : null}
+
+          {!loading && !error && members.length > 0 ? (
+            <div
+              className="audit-meta"
+              style={{
+                padding: 'var(--pn-space-3) var(--pn-space-5)',
+                justifyContent: 'space-between',
+              }}
+            >
+              <span>
+                第 {pageIndex} / {pageCount} 页 · 共 {total} 条
+              </span>
+              <div className="page-actions">
+                <Button variant="secondary" disabled={!canPrev} onClick={onPrev}>
+                  上一页
+                </Button>
+                <Button variant="secondary" disabled={!canNext} onClick={onNext}>
+                  下一页
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </section>
       </div>
 
@@ -388,6 +439,9 @@ export function MembersView({
   );
 }
 
+/** P0 成员列表的每页条数；服务端游标分页，前端只保留已访问过的游标栈 */
+const PAGE_SIZE = 8;
+
 export function MembersPage(): JSX.Element {
   const api = useAdminApi();
   const [filters, setFilters] = useState<MemberFilters>({
@@ -396,25 +450,45 @@ export function MembersPage(): JSX.Element {
     role: '',
     status: '',
   });
-  const query: MemberQuery = { limit: 50 };
+  const [cursors, setCursors] = useState<string[]>(['']);
+  const cursor = cursors[cursors.length - 1] ?? '';
+
+  const query: MemberQuery = { limit: PAGE_SIZE };
+  if (cursor) query.cursor = cursor;
   if (filters.q) query.q = filters.q;
   if (filters.deptId) query.deptId = filters.deptId;
   if (filters.role) query.role = filters.role as RoleId;
   if (filters.status) query.status = filters.status as MemberStatus;
-  const key = `members:${filters.q}:${filters.deptId}:${filters.role}:${filters.status}`;
+  const key = `members:${filters.q}:${filters.deptId}:${filters.role}:${filters.status}:${cursor}`;
 
   const departmentState = useAsync(() => api.getDepartments(), 'departments');
   const memberState = useAsync(() => api.listMembers(query), key);
 
   const departments = departmentState.data ?? [];
+  const data = memberState.data;
+  const total = data?.total ?? 0;
   return (
     <MembersView
-      members={memberState.data?.items ?? []}
-      total={memberState.data?.total ?? 0}
+      members={data?.items ?? []}
+      total={total}
       departments={departments}
       filters={filters}
-      onFilters={setFilters}
+      onFilters={(next) => {
+        setFilters(next);
+        setCursors(['']);
+      }}
       onReload={memberState.reload}
+      pageIndex={cursors.length}
+      pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
+      canPrev={cursors.length > 1}
+      canNext={Boolean(data?.nextCursor)}
+      onPrev={() => setCursors((current) => current.slice(0, -1))}
+      onNext={() =>
+        setCursors((current) => {
+          const next = memberState.data?.nextCursor;
+          return next ? [...current, next] : current;
+        })
+      }
       loading={memberState.status === 'loading' || departmentState.status === 'loading'}
       error={memberState.error}
     />

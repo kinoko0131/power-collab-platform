@@ -579,3 +579,58 @@ describe('I：退避与隐私请求头', () => {
     expect(joined).not.toMatch(/authorization|user|email|path|token/i);
   });
 });
+
+describe('服务端更新通道端点', () => {
+  it('命中 /updates/<platform>/<arch>/<channel>/manifest.json', async () => {
+    const server = await startServer('stable-normal');
+    let calledUrl = '';
+    const spyFetch: typeof fetch = (input) => {
+      calledUrl = String(input);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    };
+    const { service } = makeService(server, {
+      fetchImpl: spyFetch,
+      manifestPath: ({ platform, arch, channel }) =>
+        `updates/${platform}/${arch}/${channel}/manifest.json`,
+      timing: {
+        initialDelayMs: 600_000,
+        jitterRatio: 0,
+        intervalMs: 600_000,
+        backoffMs: [600_000],
+      },
+    });
+    await service.check({ manual: true });
+    expect(calledUrl.endsWith('/updates/darwin/arm64/stable/manifest.json')).toBe(true);
+    service.stop();
+  });
+
+  it('204 表示无更新：不是失败，并清掉已提示的旧清单（下架后回到 up-to-date）', async () => {
+    const server = await startServer('stable-normal');
+    let calls = 0;
+    const firstThenNoContent: typeof fetch = (input, init) => {
+      calls += 1;
+      if (calls > 1) return Promise.resolve(new Response(null, { status: 204 }));
+      return fetch(input, init);
+    };
+    const { service } = makeService(server, {
+      fetchImpl: firstThenNoContent,
+      timing: {
+        initialDelayMs: 600_000,
+        jitterRatio: 0,
+        intervalMs: 600_000,
+        backoffMs: [600_000],
+      },
+    });
+
+    const available = await service.check({ manual: true });
+    expect(available.state).toBe('available');
+    expect(available.update?.version).toBe('0.2.0');
+
+    const yanked = await service.check({ manual: true });
+    expect(yanked.state).toBe('up-to-date');
+    expect(yanked.update).toBeNull();
+    expect(yanked.required).toBe(false);
+    expect(yanked.lastError).toBeNull();
+    service.stop();
+  });
+});

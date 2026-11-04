@@ -1,6 +1,7 @@
 /**
- * `/admin/*` HTTP 契约。8 个治理端点 + 4 个从「契约外调用」收敛而来的列表端点，
- * 共 12 条为唯一 schema 来源。管理后台前端与真实后端都只允许从这里导入请求/响应类型。
+ * `/admin/*` HTTP 契约。治理/列表端点 + 更新通道管理端点，
+ * 外加 1 条客户端更新清单端点，全部为唯一 schema 来源。
+ * 管理后台前端与真实后端都只允许从这里导入请求/响应类型。
  *
  * 作者：Sam（@sam）
  */
@@ -17,6 +18,17 @@ import {
   TemplateItemSchema,
   TemplateQuerySchema,
 } from './admin-catalog.js';
+import {
+  AdminUpdateChannelCreateSchema,
+  AdminUpdateChannelQuerySchema,
+  AdminUpdateChannelSchema,
+  AdminUpdateChannelUpdateSchema,
+  AdminUpdateManifestSchema,
+  AdminUpdateReleasePublishSchema,
+  AdminUpdateReleaseQuerySchema,
+  AdminUpdateReleaseSchema,
+  AdminUpdateReleaseYankSchema,
+} from './admin-updates.js';
 
 /* ------------------------------ 会话与组织 ------------------------------ */
 
@@ -417,6 +429,77 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     request: TemplateQuerySchema,
     response: z.array(TemplateItemSchema),
     errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
+  },
+
+  /* --------- 更新通道管理：写操作全部落审计 --------- */
+  {
+    id: 'updateChannels',
+    method: 'GET',
+    path: '/admin/updates/channels',
+    request: AdminUpdateChannelQuerySchema,
+    response: z.array(AdminUpdateChannelSchema),
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
+  },
+  {
+    id: 'createUpdateChannel',
+    method: 'POST',
+    path: '/admin/updates/channels',
+    request: AdminUpdateChannelCreateSchema,
+    response: AdminUpdateChannelSchema,
+    errorCodes: [
+      'UNAUTHENTICATED',
+      'INVALID_REQUEST',
+      'SCOPE_DENIED',
+      'NOT_FOUND',
+      'SERVICE_BUSY',
+    ],
+  },
+  {
+    id: 'updateUpdateChannel',
+    method: 'POST',
+    path: '/admin/updates/channels/{channelId}',
+    request: AdminUpdateChannelUpdateSchema,
+    response: AdminUpdateChannelSchema,
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED', 'NOT_FOUND'],
+  },
+  {
+    id: 'updateReleases',
+    method: 'GET',
+    path: '/admin/updates/releases',
+    request: AdminUpdateReleaseQuerySchema,
+    response: z.array(AdminUpdateReleaseSchema),
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
+  },
+  {
+    id: 'publishUpdateRelease',
+    method: 'POST',
+    path: '/admin/updates/releases',
+    request: AdminUpdateReleasePublishSchema,
+    response: AdminUpdateReleaseSchema,
+    errorCodes: [
+      'UNAUTHENTICATED',
+      'INVALID_REQUEST',
+      'SCOPE_DENIED',
+      'NOT_FOUND',
+      'SERVICE_BUSY',
+    ],
+  },
+  {
+    id: 'yankUpdateRelease',
+    method: 'POST',
+    path: '/admin/updates/releases/{releaseId}/yank',
+    request: AdminUpdateReleaseYankSchema,
+    response: AdminUpdateReleaseSchema,
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED', 'NOT_FOUND'],
+  },
+  {
+    // 客户端面：不依赖后台 Cookie，只返回已签名清单；无可用版本返回 204
+    id: 'updateManifest',
+    method: 'GET',
+    path: '/updates/{platform}/{arch}/{channel}/manifest.json',
+    request: z.object({}),
+    response: AdminUpdateManifestSchema,
+    errorCodes: ['INVALID_REQUEST', 'NOT_FOUND'],
   },
 ]);
 

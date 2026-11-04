@@ -11,6 +11,7 @@ import {
   checkPermission,
   getCell,
   leastPrivilegeRoles,
+  pickRoleForAction,
 } from './permissions';
 
 describe('98 格权限矩阵', () => {
@@ -89,6 +90,13 @@ describe('最小权限判定', () => {
     expect(decision.allowed).toBe(true);
     expect(decision.level).toBe('C');
     expect(decision.reasonCode).toBe('CONFIRM_REQUIRED');
+  });
+
+  it('导出门槛与服务端一致：ADM-DEPT / ADM-ORG 不可导出，ADM-AUD 可', () => {
+    expect(checkPermission(['ADM-DEPT'], 'report', 'export').allowed).toBe(false);
+    expect(checkPermission(['ADM-ORG'], 'report', 'export').allowed).toBe(false);
+    expect(checkPermission(['ADM-AUD'], 'report', 'export').allowed).toBe(true);
+    expect(pickRoleForAction(['ADM-DEPT', 'ADM-AUD'], 'report', 'export')).toBe('ADM-AUD');
   });
 
   it('最小必要角色：成员写入只需部门管理员', () => {

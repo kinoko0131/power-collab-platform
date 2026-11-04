@@ -7,7 +7,8 @@
  *
  * 作者：Sam（@sam）
  */
-import { createJsonlAuditSink, type AuditEvent, type AuditSink } from '@aster/extension-host';
+import type { AuditEvent, AuditSink } from '@aster/extension-host';
+import { createChainedJsonlAuditSink } from '../audit/local-audit.js';
 
 /** 后台只接受三条成功动作；拒绝事件仍留在本地 JSONL，供排障取证 */
 interface MarketAuditReport {
@@ -94,7 +95,8 @@ export interface MarketAuditSinkOptions {
 export function createMarketAuditSink(options: MarketAuditSinkOptions): AuditSink {
   const base = options.adminBaseUrl.replace(/\/+$/u, '');
   const timeoutMs = options.timeoutMs ?? 10_000;
-  const jsonl = createJsonlAuditSink(options.auditFile);
+  // 本地落盘即带 prevHash/hash，导出时可检测单行篡改
+  const jsonl = createChainedJsonlAuditSink(options.auditFile);
 
   return async (event) => {
     await jsonl(event);

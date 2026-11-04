@@ -15,9 +15,9 @@ import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
 import { Skeleton, StateBlock } from '../components/States';
 import { useToast } from '../components/Toast';
-import { formatDateTime, shortHash } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { downloadCsv } from '../lib/download';
-import { checkPermission } from '../domain/permissions';
+import { checkPermission, pickRoleForAction } from '../domain/permissions';
 import { AUDIT_ACTIONS } from '../domain/audit';
 
 export interface AuditFilters {
@@ -322,8 +322,23 @@ export function AuditView({
                           className="tertiary mono"
                           style={{ fontSize: 'var(--pn-text-caption)' }}
                         >
-                          {event.traceId} · hash {shortHash(event.hash)}
+                          {event.traceId}
                         </div>
+                        {/* 审计可核验性：展开即可读出完整前序/当前哈希，便于与导出文件比对 */}
+                        <details className="tertiary" style={{ marginTop: 'var(--pn-space-1)' }}>
+                          <summary style={{ cursor: 'pointer' }}>链字段</summary>
+                          <div
+                            className="mono"
+                            style={{
+                              fontSize: 'var(--pn-text-caption)',
+                              wordBreak: 'break-all',
+                            }}
+                          >
+                            prevHash {event.prevHash}
+                            <br />
+                            hash {event.hash}
+                          </div>
+                        </details>
                       </td>
                     </tr>
                   ))}
@@ -422,7 +437,8 @@ export function AuditPage(): JSX.Element {
           query: buildQuery(applied),
           purpose,
           actor: session.user,
-          role: session.user.roles[0] ?? 'ADM-AUD',
+          // 服务端会校验「声明角色确实具备 report.export」；多角色时取最小的合格角色
+          role: pickRoleForAction(session.user.roles, 'report', 'export') ?? 'ADM-AUD',
         });
         auditState.reload();
         return result;

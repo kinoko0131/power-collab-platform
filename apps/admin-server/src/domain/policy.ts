@@ -15,7 +15,8 @@ export type AdminResource =
   | 'package'
   | 'template'
   | 'audit'
-  | 'report';
+  | 'report'
+  | 'rollout';
 
 export type AdminActionName = 'read' | 'approve' | 'export';
 
@@ -102,6 +103,16 @@ const ROWS: Record<AdminResource, readonly [Level, DataScope][]> = {
     ['R', 'all'],
     ['-', 'all'],
     ['C', 'all'],
+    ['-', 'all'],
+  ],
+  // 更新通道发布/下架：只有 SUPER 达到 W（F），ORG/AUD 可读，其余不可见
+  rollout: [
+    ['F', 'all'],
+    ['R', 'all'],
+    ['-', 'all'],
+    ['-', 'all'],
+    ['-', 'all'],
+    ['R', 'all'],
     ['-', 'all'],
   ],
 };

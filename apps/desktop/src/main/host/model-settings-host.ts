@@ -11,7 +11,7 @@
  * 作者：Sam（@sam）
  */
 import { randomBytes } from 'node:crypto';
-import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { createAppError } from '@aster/contracts';
@@ -24,6 +24,7 @@ import type {
 } from '@aster/contracts';
 
 import type { SecretStore } from '../services/settings/secret-types.js';
+import { appendChainedJsonl } from '../audit/local-audit.js';
 import { isHostAllowed, type ModelProfile } from './model-egress.js';
 
 /** 自定义端点硬上限（spec/53 §4.4 CUSTOM-LIMIT） */
@@ -292,18 +293,14 @@ export function createModelSettingsHost(options: ModelSettingsHostOptions): Mode
     readonly secretAction: 'write' | 'keep' | 'delete' | 'none';
   }): Promise<string> {
     const auditId = `audit-${randomBytes(8).toString('hex')}`;
-    await mkdir(path.dirname(options.auditFile), { recursive: true, mode: 0o700 });
-    await appendFile(
-      options.auditFile,
-      `${JSON.stringify({
-        auditId,
-        at: options.clock.now(),
-        endpointId: entry.endpointId,
-        changedFields: entry.changedFields,
-        secretAction: entry.secretAction,
-      })}\n`,
-      { mode: 0o600 },
-    );
+    // 与市场审计一致：设置变更日志也带 hash 链，导出时可检测单行篡改
+    appendChainedJsonl(options.auditFile, {
+      auditId,
+      at: options.clock.now(),
+      endpointId: entry.endpointId,
+      changedFields: entry.changedFields,
+      secretAction: entry.secretAction,
+    });
     return auditId;
   }
 

@@ -115,6 +115,30 @@ describe('许可审批容器', () => {
     expect(row.textContent).toContain('申请人不可自审');
   });
 
+  it('数据未到时只显示加载态，到达后同一帧渲染行，不出现空态中间帧', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const listRequests = api.listEntitlementRequests.bind(api);
+    vi.spyOn(api, 'listEntitlementRequests').mockImplementationOnce(async () => {
+      await gate;
+      return listRequests();
+    });
+
+    renderWithApi(<EntitlementsPage />, api);
+    // 请求挂起期间只允许加载态，「没有申请」的空态不得提前出现
+    expect(screen.getByLabelText('加载中')).toBeTruthy();
+    expect(screen.queryByText('当前筛选下没有申请')).toBeNull();
+    expect(screen.queryByText('李慧')).toBeNull();
+
+    // 放行后只推进一个微任务批次：行必须在这次提交里出现，且全程没有空态帧
+    release();
+    await act(async () => {});
+    expect(screen.queryByText('当前筛选下没有申请')).toBeNull();
+    expect(screen.getByText('李慧')).toBeTruthy();
+  });
+
   it('搜索无结果时给出查看全部与状态筛选的出口', async () => {
     renderWithApi(<EntitlementsPage />, api);
     await screen.findByText('使用许可审批');

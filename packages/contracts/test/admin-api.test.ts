@@ -1,5 +1,6 @@
 /**
- * `/admin/*` 契约单测：锁定 13 个接口、错误码映射与关键响应形状。
+ * `/admin/*` 契约单测：锁定 20 个接口（含 6 个更新通道管理端点与 1 个客户端清单端点）、
+ * 错误码映射与关键响应形状。
  * 作者：Sam（@sam）
  */
 import { describe, expect, it } from 'vitest';
@@ -31,10 +32,10 @@ function omitKey<T extends Record<string, unknown>, K extends keyof T>(
 }
 
 describe('/admin/* 接口清单', () => {
-  it('恰好 13 个接口：9 个治理端点 + 4 个收敛的列表端点，method+path 唯一', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(13);
+  it('恰好 20 个接口：13 个治理/列表端点 + 6 个更新通道管理端点 + 1 个客户端清单端点', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(20);
     const keys = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
-    expect(new Set(keys).size).toBe(13);
+    expect(new Set(keys).size).toBe(20);
   });
 
   it('每个接口都声明请求/响应 schema 与至少一个已登记错误码', () => {
@@ -61,6 +62,37 @@ describe('/admin/* 接口清单', () => {
     expect(paths).toContain('GET /admin/members');
     expect(paths).toContain('GET /market/packages');
     expect(paths).toContain('GET /templates');
+  });
+
+  it('更新通道端点完整：列表/创建/修改/发布/下架/历史 + 客户端清单', () => {
+    const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
+    expect(paths).toContain('GET /admin/updates/channels');
+    expect(paths).toContain('POST /admin/updates/channels');
+    expect(paths).toContain('POST /admin/updates/channels/{channelId}');
+    expect(paths).toContain('GET /admin/updates/releases');
+    expect(paths).toContain('POST /admin/updates/releases');
+    expect(paths).toContain('POST /admin/updates/releases/{releaseId}/yank');
+    expect(paths).toContain('GET /updates/{platform}/{arch}/{channel}/manifest.json');
+  });
+
+  it('发布请求强制要求 sha256、keyId、签名与固定 sequence（服务端不代签）', () => {
+    const publish = ADMIN_ENDPOINTS.find((endpoint) => endpoint.id === 'publishUpdateRelease');
+    const base = {
+      channelId: 'chan-1',
+      version: '1.4.0',
+      build: 140,
+      sequence: 3,
+      artifactUrl: 'https://download.example.com/Aster-1.4.0-arm64.zip',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 1024,
+      keyId: 'key-2026',
+      signature: Buffer.from('contract-signature-payload').toString('base64'),
+      minimumVersion: '1.2.0',
+    };
+    expect(publish?.request.safeParse(base).success).toBe(true);
+    expect(publish?.request.safeParse({ ...base, sha256: 'xyz' }).success).toBe(false);
+    expect(publish?.request.safeParse({ ...base, signature: '' }).success).toBe(false);
+    expect(publish?.request.safeParse({ ...base, sequence: 0 }).success).toBe(false);
   });
 
   it('导出为 GET（不携带请求体），actor 由服务端从会话取', () => {
