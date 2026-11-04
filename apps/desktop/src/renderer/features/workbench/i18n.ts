@@ -248,7 +248,8 @@ const MESSAGES = {
   'settings.capabilities.unavailable': '市场通道不可用，无法确认安装状态',
   'settings.saving': '正在保存…',
   'settings.saved': '已保存',
-  'settings.keyref': '密钥引用 {ref}',
+  // 密钥引用是内部存储标识，用户面只表达是否已配置
+  'settings.keyref': '密钥已配置',
   'settings.capabilities': '插件与 Skills',
   'account.title': '账户',
   'account.titleField': '职务',
@@ -374,4 +375,23 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 
 export function messageKeys(): readonly string[] {
   return Object.keys(MESSAGES);
+}
+
+/**
+ * 账户角色枚举的中文标签。主进程透传的是后台枚举值（ADM-*），
+ * 用户面不展示原始枚举；未收录的值原样回落，避免出现空白或伪造标签。
+ */
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  'ADM-SUPER': '超级管理员',
+  'ADM-ORG': '组织管理员',
+  'ADM-DEPT': '部门管理员',
+  'ADM-TPL': '模板管理员',
+  'ADM-REV': '审核员',
+  'ADM-AUD': '审计只读',
+  'ADM-USER': '普通用户',
+};
+
+/** 账户页与后续任何账户信息展示都必须共用这一处映射 */
+export function roleLabel(role: string): string {
+  return ROLE_LABELS[role] ?? role;
 }

@@ -7,7 +7,7 @@
  * 作者：Sam（@sam）
  */
 import type { AccountView } from '@aster/contracts';
-import { t } from '../i18n.js';
+import { roleLabel, t } from '../i18n.js';
 import type { GatewayResult } from '../types.js';
 import { button, el } from './primitives.js';
 
@@ -79,7 +79,9 @@ export function createAccountView(handlers: AccountViewHandlers): AccountViewHan
       row(t('account.dept'), account.deptPath || account.deptName),
       row(
         t('account.roles'),
-        account.roles.length === 0 ? t('account.emptyValue') : account.roles.join('、'),
+        account.roles.length === 0
+          ? t('account.emptyValue')
+          : account.roles.map(roleLabel).join('、'),
       ),
     );
 

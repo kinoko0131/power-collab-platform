@@ -79,7 +79,8 @@ describe('SettingsView', () => {
       t('settings.saved'),
     );
     expect(apiKey?.value).toBe('');
-    expect(view.element.querySelector('.pc-settings__keyref')?.textContent).toContain('key-k2-001');
+    expect(view.element.querySelector('.pc-settings__keyref')?.textContent).toBe('密钥已配置');
+    expect(view.element.textContent).not.toContain('safeStorage://');
   });
 
   it('生产构建不出现 apiKey 输入', () => {
@@ -127,8 +128,52 @@ describe('SettingsView', () => {
   });
 });
 
+/** 账户页测试夹具：字段与 account.get 契约一致，roles 可按用例替换 */
+function accountFixture(roles: string[]) {
+  return {
+    userId: 'u-1',
+    name: '张三',
+    title: '工程师',
+    orgId: 'org-1',
+    orgName: '示例组织',
+    orgStatus: 'active' as const,
+    deptId: 'dept-7',
+    deptName: '安全合规部',
+    deptPath: '示例组织/安全合规部',
+    roles,
+    licenses: [],
+    loginAt: '2026-04-01T00:00:00.000Z',
+  };
+}
+
 describe('AccountView', () => {
   beforeEach(() => document.body.replaceChildren());
+
+  it('角色枚举展示为中文标签，未知枚举回落原值', async () => {
+    const known = createAccountView({
+      load: vi.fn(async () => ({ ok: true as const, value: accountFixture(['ADM-USER']) })),
+      onLogout: vi.fn(),
+      onLoggedOut: vi.fn(),
+    });
+    document.body.append(known.element);
+    known.update({});
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(known.element.textContent).toContain('普通用户');
+    expect(known.element.textContent).not.toContain('ADM-USER');
+
+    document.body.replaceChildren();
+    const unknown = createAccountView({
+      load: vi.fn(async () => ({ ok: true as const, value: accountFixture(['LEGACY-ROLE']) })),
+      onLogout: vi.fn(),
+      onLoggedOut: vi.fn(),
+    });
+    document.body.append(unknown.element);
+    unknown.update({});
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(unknown.element.textContent).toContain('LEGACY-ROLE');
+  });
 
   it('只读展示许可与被拒原因，页面没有写入控件', async () => {
     const load = vi.fn(async () => ({
