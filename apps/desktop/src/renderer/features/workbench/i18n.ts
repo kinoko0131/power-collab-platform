@@ -177,6 +177,18 @@ const MESSAGES = {
   'plan.approved': '计划已批准',
   'plan.waiting': '等待批准',
 
+  'diff.title': '变更',
+  'diff.files': '{count} 个文件',
+  'diff.expand': '查看差异',
+  'diff.apply': '应用变更',
+  'diff.revert': '回滚',
+  'diff.applying': '正在应用…',
+  'diff.reverting': '正在回滚…',
+  'diff.applied': '已应用',
+  'diff.reverted': '已回退',
+  'diff.failed': '操作失败',
+  'diff.previewOnly': '预览数据，缺少变更上下文，不可应用',
+
   'approval.title': '需要你的确认',
   'approval.waiting': '等待审批 · 超时按拒绝处理',
   'approval.risk': '风险等级',

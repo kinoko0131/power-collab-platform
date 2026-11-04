@@ -135,6 +135,8 @@ export function createAppShell(options: AppShellOptions): AppShell {
     onNotice: (message) => controller.notify(message),
     onApprovePlan: () => void controller.approvePlan(),
     onRejectPlan: () => void controller.rejectPlan(),
+    onApplyDiff: () => controller.applyDiff(),
+    onRevertDiff: () => controller.revertDiff(),
     onAllowOnce: () => void controller.allowOnce(),
     onAllowTask: () => void controller.allowTask(),
     onDeny: () => void controller.deny(),

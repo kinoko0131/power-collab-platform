@@ -8,6 +8,7 @@ import { activeTask, toWorkState } from '../machine.js';
 import { t } from '../i18n.js';
 import { createApprovalCard } from './approval-card.js';
 import { createComposer, type ComposerView } from './composer.js';
+import { createDiffCard } from './diff-card.js';
 import { createPlanCard } from './plan-card.js';
 import type { PageHandlers } from './handlers.js';
 import { button, el, formatTime, icon, skeleton, stateBadge } from './primitives.js';
@@ -99,6 +100,12 @@ export function createConversationView(handlers: PageHandlers): ConversationView
   });
   approvalSlot.append(approvalCard.element);
 
+  // 变更卡片跟随对话流：仅在存在真实 diff 或只读预览时出现
+  const diffCard = createDiffCard({
+    onApply: handlers.onApplyDiff,
+    onRevert: handlers.onRevertDiff,
+  });
+
   let lastMessageSignature = '';
   let lastBadgeState = '';
   let lastApprovalId: string | null = null;
@@ -130,6 +137,7 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     }
 
     title.textContent = task.title;
+    diffCard.update(task);
     // 取消落地后状态处直接显示“已取消”，不再叠加第二层说明
     const badgeState = `${task.runtimeStatus}|${task.cancelledAt === null || task.cancelledAt === undefined ? '' : 'cancelled'}`;
     if (badgeState !== lastBadgeState) {
@@ -152,7 +160,7 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     }
 
     const retry = state.retrying?.taskId === task.taskId ? state.retrying : null;
-    const signature = `${messageSignature(task)}|${retry === null ? '' : `retry:${String(retry.attempt)}`}`;
+    const signature = `${messageSignature(task)}|${retry === null ? '' : `retry:${String(retry.attempt)}`}|diff:${diffSignature(task)}`;
     if (signature !== lastMessageSignature) {
       lastMessageSignature = signature;
       renderThread(task, state);
@@ -170,6 +178,10 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     }
     for (const message of task.messages) {
       thread.append(renderMessage(message));
+    }
+    // 变更卡片紧跟在消息之后，成为对话的一部分，而不是独立产物栏
+    if (task.diff !== null || (task.diffPreview?.length ?? 0) > 0) {
+      thread.append(diffCard.element);
     }
     if (retry !== null) {
       // 重试只占消息流一行，成功/失败清除后不留任何说明
@@ -267,6 +279,16 @@ function messageSignature(task: TaskView): string {
     last === undefined ? '' : String(last.text.length),
     last?.streaming === true ? '1' : '0',
   ].join('|');
+}
+
+/** 变更区签名：出现/应用/回滚/预览变化时重排对话流 */
+function diffSignature(task: TaskView): string {
+  return [
+    task.diff?.diffId ?? '',
+    String(task.diffAppliedAt ?? ''),
+    String(task.diffRevertedAt ?? ''),
+    String(task.diffPreview?.length ?? 0),
+  ].join(',');
 }
 
 /** 无任务时给计划卡一个空壳，避免上次的计划残留 */

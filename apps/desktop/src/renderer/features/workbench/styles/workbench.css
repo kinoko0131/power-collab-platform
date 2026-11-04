@@ -747,3 +747,92 @@
 [data-pc-motion='reduced'] .pc-caret {
   animation: none;
 }
+
+/* 对话内变更卡片：仅新增组件，沿用既有 token，不改动其他视图 */
+.pc-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  background: var(--pc-bg-inset, #fafafa);
+  color: var(--pc-text);
+  font-size: 12px;
+}
+
+.pc-diff__head,
+.pc-diff__file-head,
+.pc-diff__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-diff__title {
+  font-weight: 600;
+}
+
+.pc-diff__totals,
+.pc-diff__count,
+.pc-diff__note {
+  color: var(--pc-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-diff__status {
+  margin-left: auto;
+  color: var(--pc-text-2);
+}
+
+.pc-diff__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pc-diff__path {
+  font-family: var(--pc-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.pc-diff__details summary {
+  cursor: pointer;
+  color: var(--pc-text-2);
+}
+
+.pc-diff__code {
+  max-height: 320px;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border: 1px solid var(--pc-border-soft);
+  border-radius: 6px;
+  background: var(--pc-bg, #fff);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pc-diff__line {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.pc-diff__line--add {
+  background: var(--pc-add-bg);
+  color: var(--pc-add);
+}
+
+.pc-diff__line--del {
+  background: var(--pc-del-bg);
+  color: var(--pc-del);
+}
+
+.pc-diff__line--header {
+  color: var(--pc-text-3);
+}
+
+.pc-diff__error {
+  margin: 0;
+  color: var(--pc-danger);
+}

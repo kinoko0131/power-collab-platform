@@ -33,6 +33,8 @@ interface IpcResultLike {
 interface IpcErrorLike {
   readonly code?: unknown;
   readonly message?: unknown;
+  /** 契约错误详情：plan_missing 等真实原因只在这里，界面据此给出可读失败态 */
+  readonly details?: unknown;
 }
 
 /** preload 暴露的最小消费侧契约（与 packages/contracts 对齐） */
@@ -47,6 +49,7 @@ interface AsterV1Bridge {
   };
   readonly workspace?: {
     pickFolder?(): Promise<unknown>;
+    open?(input: { readonly path: string }): Promise<unknown>;
   };
   readonly model?: {
     list?(): Promise<unknown>;
@@ -70,6 +73,18 @@ interface AsterV1Bridge {
     }): Promise<unknown>;
     /** 真实 preload 推送通道：原始 AgentPushEvent */
     subscribeEvents?(handler: (event: AgentPushEvent) => void): () => void;
+    /** 执行单个计划步骤：宿主返回 StepOutcome（done/approval/diff/failed） */
+    runStep?(input: { readonly taskId: string; readonly stepId: string }): Promise<unknown>;
+    applyDiff?(input: {
+      readonly taskId: string;
+      readonly diffId: string;
+      readonly checkpointId: string;
+    }): Promise<unknown>;
+    revertDiff?(input: {
+      readonly taskId: string;
+      readonly diffId: string;
+      readonly checkpointId: string;
+    }): Promise<unknown>;
   };
 }
 
@@ -80,6 +95,8 @@ export function getAsterV1(): AsterV1Bridge | null {
 }
 
 const UNREACHABLE = '本地服务未连接';
+/** 主进程在 plan 尚未写入时会返回 plan_missing；界面如实说明缺失原因 */
+const PLAN_MISSING = '计划缺失：当前会话还没有可执行计划（plan_missing）。';
 
 /** 面向用户的错误文案：任何内部符号（aster.v1./preload/window.aster）都在此截断 */
 function userMessage(message: unknown): string {
@@ -88,13 +105,23 @@ function userMessage(message: unknown): string {
   return message;
 }
 
+/** 从错误详情里读出契约 reason（仅用于选择可读文案，不改写错误码） */
+function errorReason(details: unknown): string | null {
+  if (typeof details !== 'object' || details === null) return null;
+  const reason = (details as { readonly reason?: unknown }).reason;
+  return typeof reason === 'string' ? reason : null;
+}
+
 function failFrom<T>(error: unknown, fallback: string): GatewayResult<T> {
   const record = error as IpcErrorLike | null;
+  const code = typeof record?.code === 'string' ? record.code : 'ASTER-INTERNAL';
+  const isPlanMissing =
+    code === 'ASTER-TASK-STATE-INVALID' && errorReason(record?.details) === 'plan_missing';
   return {
     ok: false,
     error: {
-      code: typeof record?.code === 'string' ? record.code : 'ASTER-INTERNAL',
-      message: userMessage(record?.message ?? fallback),
+      code,
+      message: isPlanMissing ? PLAN_MISSING : userMessage(record?.message ?? fallback),
       recoverAction: 'retry',
     },
   };
@@ -198,6 +225,9 @@ function toUiEvents(event: AgentPushEvent): AgentUiEvent[] {
       ];
     }
     default:
+      // TODO(spec/54)：主进程当前把 diff.proposed 投影为 tool.result（只有
+      // path/status/additions/deletions，没有 before/after），无法还原最小
+      // diff 事件；等主进程线定义 diff 推送形状后再在此映射，勿凭空补字段。
       return [];
   }
 }
@@ -209,6 +239,8 @@ export function createHostGateway(): AppGateway {
   const turns = new Map<string, string>();
   /** 未选中会话时，新建的草稿会话在此暂存 */
   let currentSessionId: string | null = null;
+  /** 最近一次 workspace.open 得到的稳定项目 ID，新建会话时作为 projectId 关联 */
+  let currentProjectId: string | null = null;
 
   const api = (): AsterV1Bridge | null => getAsterV1();
 
@@ -255,6 +287,8 @@ export function createHostGateway(): AppGateway {
       );
       return;
     }
+    // TODO(上下文流水线)：messages 目前由渲染层手拼（仅 role+text），
+    // 待主进程上下文组装与压缩落地后收口，本轮保持现状不改。
     const messages = [
       ...history.map((message) => ({
         role: message.role,
@@ -345,7 +379,7 @@ export function createHostGateway(): AppGateway {
           ok: true,
           value: {
             taskId: result.value.sessionId,
-            projectId: projectId ?? '',
+            projectId: projectId ?? currentProjectId ?? '',
             title,
             state: 'W-DRAFT',
             updatedAt: Date.now(),
@@ -383,6 +417,19 @@ export function createHostGateway(): AppGateway {
         return { ok: true, value: path };
       } catch (error) {
         return failFrom<string>(error, '目录选择失败。');
+      }
+    },
+    async openWorkspace(path) {
+      const open = api()?.workspace?.open;
+      if (open === undefined) return unreachable<string>();
+      try {
+        // 真实打开目录：返回 workspaceId，同时作为 project.list 的稳定项目 ID
+        const result = unwrap<{ workspaceId: string }>(await open({ path }), '工作区打开失败。');
+        if (!result.ok) return result;
+        currentProjectId = result.value.workspaceId;
+        return { ok: true, value: result.value.workspaceId };
+      } catch (error) {
+        return failFrom<string>(error, '工作区打开失败。');
       }
     },
     async listModels() {
@@ -497,7 +544,16 @@ export function createHostGateway(): AppGateway {
         return failFrom<null>(error, '计划取消失败。');
       }
     },
-    runStep: () => Promise.resolve(unreachable<StepOutcome>()),
+    async runStep(taskId, stepId) {
+      const run = api()?.agent?.runStep;
+      if (run === undefined) return unreachable<StepOutcome>();
+      try {
+        // 真实执行步骤：宿主返回 StepOutcome，plan 缺失时以契约错误上报
+        return unwrap<StepOutcome>(await run({ taskId, stepId }), '执行步骤失败，请稍后重试。');
+      } catch (error) {
+        return failFrom<StepOutcome>(error, '执行步骤失败，请稍后重试。');
+      }
+    },
     async decideApproval(_taskId, approvalRequestId, decision, scope) {
       const approve = api()?.agent?.approve;
       if (approve === undefined) return unreachable<null>();
@@ -515,7 +571,33 @@ export function createHostGateway(): AppGateway {
         return failFrom<null>(error, '审批提交失败。');
       }
     },
-    applyDiff: () => Promise.resolve(unreachable<null>()),
-    revertDiff: () => Promise.resolve(unreachable<null>()),
+    async applyDiff(taskId, diffId, checkpointId) {
+      const apply = api()?.agent?.applyDiff;
+      if (apply === undefined) return unreachable<null>();
+      try {
+        const result = unwrap<{ ok: true }>(
+          await apply({ taskId, diffId, checkpointId }),
+          '应用变更失败，请稍后重试。',
+        );
+        if (!result.ok) return result;
+        return { ok: true, value: null };
+      } catch (error) {
+        return failFrom<null>(error, '应用变更失败，请稍后重试。');
+      }
+    },
+    async revertDiff(taskId, diffId, checkpointId) {
+      const revert = api()?.agent?.revertDiff;
+      if (revert === undefined) return unreachable<null>();
+      try {
+        const result = unwrap<{ ok: true }>(
+          await revert({ taskId, diffId, checkpointId }),
+          '回滚变更失败，请稍后重试。',
+        );
+        if (!result.ok) return result;
+        return { ok: true, value: null };
+      } catch (error) {
+        return failFrom<null>(error, '回滚变更失败，请稍后重试。');
+      }
+    },
   };
 }

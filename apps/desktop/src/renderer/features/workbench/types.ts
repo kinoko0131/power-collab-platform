@@ -56,6 +56,16 @@ export interface UiError {
   readonly recoverAction: string;
 }
 
+/**
+ * 最小变更预览：主进程尚未定义 diff 推送事件（spec/54）前，渲染层只消费
+ * `{ path, before, after }` 这一最小形状；缺 diffId/checkpointId 时不提供应用入口。
+ */
+export interface DiffPreviewFile {
+  readonly path: string;
+  readonly before: string;
+  readonly after: string;
+}
+
 export interface ChatMessage {
   readonly id: string;
   readonly role: 'user' | 'assistant' | 'system';
@@ -243,6 +253,8 @@ export interface TaskView {
   readonly approvals: readonly ApprovalRecord[];
   readonly preauth: PreauthGrant | null;
   readonly diff: DiffProposal | null;
+  /** 无真实上下文的变更预览：只读展示，不提供应用/回滚 */
+  readonly diffPreview?: readonly DiffPreviewFile[] | null;
   readonly diffAppliedAt: number | null;
   readonly diffRevertedAt: number | null;
   readonly terminal: TerminalState | null;
@@ -310,6 +322,15 @@ export type AgentUiEvent =
   | { readonly type: 'activity'; readonly taskId: string; readonly line: ActivityLine }
   | { readonly type: 'terminal'; readonly taskId: string; readonly terminal: TerminalState }
   | { readonly type: 'settled'; readonly taskId: string; readonly summary: string }
+  /**
+   * 变更预览事件：主进程当前只投影 tool.result，尚无 diff 推送（spec/54 落地后对齐）。
+   * 这里先按最小形状消费，缺 diffId/checkpointId 时卡片只读。
+   */
+  | {
+      readonly type: 'diff';
+      readonly taskId: string;
+      readonly files: readonly DiffPreviewFile[];
+    }
   /** 回合开始：busy 的唯一启动源（来自 agent.send 成功后宿主确认的 turnId） */
   | { readonly type: 'turn.start'; readonly taskId: string }
   /** 回合被取消：终态为 cancelled，消息流追加一行“已停止” */
@@ -338,6 +359,8 @@ export interface AppGateway {
   /** 恢复会话内容；宿主未提供读取通道时明确报错，不做本地伪造 */
   loadTask(taskId: string): Promise<GatewayResult<TaskView>>;
   pickFolder(): Promise<GatewayResult<string>>;
+  /** 真实打开所选目录（aster.v1.workspace.open），返回可关联会话的 projectId */
+  openWorkspace(path: string): Promise<GatewayResult<string>>;
   listModels(): Promise<GatewayResult<readonly ModelOption[]>>;
   subscribe(listener: (event: AgentUiEvent) => void): () => void;
   startTask(goal: string, context: SendContext, now: number): Promise<GatewayResult<TaskStart>>;

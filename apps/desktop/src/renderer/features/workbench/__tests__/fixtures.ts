@@ -367,6 +367,16 @@ export class FakeGateway implements AppGateway {
     return ok('/work/grid-console');
   }
 
+  /** 测试桩：模拟真实 workspace.open 返回的稳定 projectId */
+  async openWorkspace(path: string): Promise<GatewayResult<string>> {
+    return ok(
+      path
+        .split('/')
+        .filter((part) => part.length > 0)
+        .at(-1) ?? path,
+    );
+  }
+
   async listModels(): Promise<GatewayResult<readonly ModelOption[]>> {
     return ok(MODELS);
   }
