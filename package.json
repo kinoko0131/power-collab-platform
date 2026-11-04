@@ -13,7 +13,9 @@
   },
   "scripts": {
     "build": "turbo run build",
-    "build:desktop": "node apps/desktop/scripts/build.mjs && pnpm gate:renderer-assets",
+    "build:desktop": "node apps/desktop/scripts/build.mjs",
+    "pack": "pnpm --filter @aster/desktop run pack",
+    "dist:mac": "pnpm --filter @aster/desktop run dist:mac",
     "dev:desktop": "ASTER_BUILD_PROFILE=development node apps/desktop/scripts/build.mjs && node apps/desktop/node_modules/electron/cli.js apps/desktop/dist/main/index.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

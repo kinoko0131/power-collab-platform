@@ -2,27 +2,29 @@
   "name": "@aster/desktop",
   "version": "0.1.0",
   "private": true,
+  "productName": "电力协作平台",
   "author": "Sam (@sam)",
-  "description": "Electron 客户端唯一可执行壳",
+  "description": "电力协作平台桌面客户端（Electron 唯一可执行壳）",
   "main": "dist/main/index.js",
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs && electron dist/main/index.js",
     "audit:export": "node --experimental-strip-types --import ./scripts/ts-resolve.mjs src/main/audit/cli.ts",
+    "pack": "node scripts/build.mjs && node ../../scripts/gates/renderer-assets.mjs && electron-builder --dir --publish never --config electron-builder.config.cjs",
+    "dist:mac": "node scripts/build.mjs && node ../../scripts/gates/renderer-assets.mjs && electron-builder --mac --publish never --config electron-builder.config.cjs",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": {
+  "devDependencies": {
     "@aster/agent-runtime": "workspace:*",
     "@aster/contracts": "workspace:*",
     "@aster/editor-host": "workspace:*",
     "@aster/extension-host": "workspace:*",
     "@aster/model-provider": "workspace:*",
     "@aster/workspace-fs": "workspace:*",
-    "zod": "3.25.76"
-  },
-  "devDependencies": {
     "electron": "35.7.5",
+    "electron-builder": "25.1.8",
     "esbuild": "0.24.2",
-    "jsdom": "25.0.1"
+    "jsdom": "25.0.1",
+    "zod": "3.25.76"
   }
 }
