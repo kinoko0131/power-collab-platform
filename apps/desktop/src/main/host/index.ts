@@ -44,9 +44,15 @@ import {
   type ProposePatchPort,
   type WritePatchInput,
 } from './agent-turn-host.js';
+import { buildSkillInjection, type SkillPromptLoader } from '@aster/agent-runtime';
 import type { PlanProposalPort } from './plan-proposal.js';
 import { buildTurnContext, DEFAULT_WINDOW_TOKENS } from './context-pipeline.js';
-import { createModelHost, type ModelHost, type ModelHostOptions } from './model-host.js';
+import {
+  createModelHost,
+  type ModelChatRequest,
+  type ModelHost,
+  type ModelHostOptions,
+} from './model-host.js';
 import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
 import { createSessionHost, type SessionPort } from './session-host.js';
 import type { SettingsPort } from './settings-host.js';
@@ -79,6 +85,14 @@ export interface HostAdapterOptions {
   readonly agentStore?: AgentStateStore;
   /** M1 市场端口的装配参数；未配置时市场三条通道保持 UNIMPLEMENTED */
   readonly market?: MarketAdapterOptions;
+  /**
+   * skill 注入：用户级选择与总开关。
+   * 会话记录里的 `skillPackageIds` 优先于这里的 `packageIds`；`enabled: false` 全局关闭。
+   */
+  readonly skillInjection?: {
+    readonly enabled?: boolean;
+    readonly packageIds?: readonly string[];
+  };
 }
 
 export interface MarketAdapterOptions {
@@ -111,34 +125,62 @@ export interface HostAdapters extends Omit<HostServiceAdapters, 'model'> {
  *   不再退化成“永远 AGENT-UNAVAILABLE”。
  * 集成方可用 `options.proposePatch` 覆盖为 M2 的产出。
  */
+export interface SkillInjectionPatchOptions {
+  readonly enabled?: boolean;
+  /** 用户级默认选择；会话记录里的选择优先 */
+  readonly packageIds?: readonly string[];
+  /** 生产由 `ExtensionHost.loadSkill` 提供；缺省时不注入 */
+  readonly loadSkill?: SkillPromptLoader;
+}
+
+/**
+ * 无会话时的系统提示：仅按用户级选择注入；加载失败只跳过，不阻断提案。
+ * 会话路径走 `buildTurnContext`，那里会把失败原因随结果返回。
+ */
+async function buildSessionlessBase(
+  input: Parameters<ProposePatchPort>[0],
+  skillOptions?: SkillInjectionPatchOptions,
+): Promise<ModelChatRequest['messages']> {
+  let systemText = '你是代码编辑助手。只返回修改后的完整文件内容，不要解释，不要 Markdown 代码块。';
+  const packageIds = skillOptions?.packageIds ?? [];
+  if (
+    skillOptions?.enabled !== false &&
+    skillOptions?.loadSkill !== undefined &&
+    packageIds.length > 0
+  ) {
+    const injection = await buildSkillInjection({
+      packageIds,
+      load: skillOptions.loadSkill,
+    });
+    if (injection.section !== '') systemText = `${systemText}\n\n${injection.section}`;
+  }
+  return [
+    {
+      role: 'system',
+      content: [{ type: 'text', text: systemText }],
+    },
+    {
+      role: 'user',
+      content: [
+        {
+          type: 'text',
+          text: `任务 ${input.taskId}，步骤 ${input.stepId}，目标文件 ${input.target}。`,
+        },
+      ],
+    },
+  ];
+}
+
 export function createModelProposePatch(
   modelHost: ModelHost,
   store: AgentStateStore,
+  skillOptions?: SkillInjectionPatchOptions,
 ): ProposePatchPort {
   return async (input) => {
     // 主进程自建上下文：系统提示 + 会话历史 + 本轮目标；超预算由流水线先压缩
     const base =
       input.sessionId === undefined
-        ? [
-            {
-              role: 'system' as const,
-              content: [
-                {
-                  type: 'text' as const,
-                  text: '你是代码编辑助手。只返回修改后的完整文件内容，不要解释，不要 Markdown 代码块。',
-                },
-              ],
-            },
-            {
-              role: 'user' as const,
-              content: [
-                {
-                  type: 'text' as const,
-                  text: `任务 ${input.taskId}，步骤 ${input.stepId}，目标文件 ${input.target}。`,
-                },
-              ],
-            },
-          ]
+        ? await buildSessionlessBase(input, skillOptions)
         : (
             await buildTurnContext({
               store,
@@ -146,6 +188,17 @@ export function createModelProposePatch(
               instruction: input.instruction ?? '',
               windowTokens: (await modelHost.contextWindow?.()) ?? DEFAULT_WINDOW_TOKENS,
               target: input.target,
+              ...(skillOptions?.loadSkill === undefined
+                ? {}
+                : {
+                    skillInjection: {
+                      ...(skillOptions.enabled === undefined
+                        ? {}
+                        : { enabled: skillOptions.enabled }),
+                      packageIds: skillOptions.packageIds ?? [],
+                      load: skillOptions.loadSkill,
+                    },
+                  }),
             })
           ).messages;
     const result = await modelHost.chat(
@@ -244,6 +297,22 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     if (projectId === null) return null;
     return workspaceHost.workspaceForProject(projectId);
   };
+  // 先装配市场扩展宿主：回合的 skill 注入端口依赖它；未配置市场时为 undefined
+  const marketExtensionHost: ExtensionHost | undefined =
+    options.market === undefined
+      ? undefined
+      : new ExtensionHost({
+          installRoot: options.market.installRoot,
+          allowedFileRoots: options.market.allowedFileRoots,
+          trustedKeys: options.market.trustedKeys,
+          // 沙箱子进程入口与 main bundle 同目录（构建时复制，见 scripts/build.mjs）
+          sandboxWorkerPath: join(__dirname, 'sandbox-worker.cjs'),
+          auditSink: createMarketAuditSink({
+            auditFile: options.market.auditFile,
+            adminBaseUrl: options.market.adminBaseUrl,
+            tokenProvider: options.market.tokenProvider,
+          }),
+        });
   const turns = createAgentTurnHost({
     store: agentStore,
     workspace: () => workspaceHost.activeWorkspace(),
@@ -254,7 +323,30 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     // 用户中断必须先停流再落库：把 model-host 的在飞流登记接到回合取消端口
     cancelStream: async ({ sessionId, turnId }) => modelHost.cancel(sessionId, turnId),
     // 装配根默认接线 model-gateway；测试/集成方可用 options.proposePatch 覆盖
-    proposePatch: options.proposePatch ?? createModelProposePatch(modelHost, agentStore),
+    proposePatch:
+      options.proposePatch ??
+      createModelProposePatch(modelHost, agentStore, {
+        ...(options.skillInjection?.enabled === undefined
+          ? {}
+          : { enabled: options.skillInjection.enabled }),
+        packageIds: options.skillInjection?.packageIds ?? [],
+        // skill 加载失败由上下文流水线记录到 skillFailures，不阻断回合
+        loadSkill: async (input) => {
+          if (marketExtensionHost === undefined) {
+            throw Object.assign(new Error('市场扩展宿主未装配'), {
+              code: 'ASTER-MKT-SKILL-LOAD-FAILED',
+            });
+          }
+          const skill = await marketExtensionHost.loadSkill(input);
+          return {
+            packageId: skill.packageId,
+            version: skill.version,
+            digest: skill.digest,
+            body: skill.body,
+            name: skill.metadata.name,
+          };
+        },
+      }),
     ...(options.planProposal === undefined ? {} : { planProposal: options.planProposal }),
     writePatch,
   });
@@ -283,21 +375,6 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     };
   };
 
-  const marketExtensionHost =
-    options.market === undefined
-      ? undefined
-      : new ExtensionHost({
-          installRoot: options.market.installRoot,
-          allowedFileRoots: options.market.allowedFileRoots,
-          trustedKeys: options.market.trustedKeys,
-          // 沙箱子进程入口与 main bundle 同目录（构建时复制，见 scripts/build.mjs）
-          sandboxWorkerPath: join(__dirname, 'sandbox-worker.cjs'),
-          auditSink: createMarketAuditSink({
-            auditFile: options.market.auditFile,
-            adminBaseUrl: options.market.adminBaseUrl,
-            tokenProvider: options.market.tokenProvider,
-          }),
-        });
   const marketHost: MarketHost | undefined =
     options.market === undefined || marketExtensionHost === undefined
       ? undefined

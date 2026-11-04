@@ -10,6 +10,7 @@ import type { ModelChatRequest } from './model-host.js';
 import {
   AgentRuntimeError,
   buildContext,
+  buildSkillInjection,
   CompactionEngine,
   ConversationHistory,
   createMemoryEventSink,
@@ -19,6 +20,9 @@ import {
   type ContextMessage,
   type ContextWarning,
   type ConversationSummary,
+  type InjectedSkillRecord,
+  type SkillInjectionFailure,
+  type SkillPromptLoader,
   type SummaryGeneratorInput,
 } from '@aster/agent-runtime';
 import type { AgentStateStore } from './agent-state-store.js';
@@ -39,6 +43,17 @@ export interface TurnContextInput {
   readonly windowTokens: number;
   /** 目标文件：写入仓库地图层，帮助模型定位 */
   readonly target?: string;
+  /**
+   * skill 注入开关与用户级选择。
+   * - `enabled === false`：整段关闭，即使会话有选择也不注入；
+   * - 会话记录里的 `skillPackageIds` 优先于 `packageIds`（空数组表示该会话显式不注入）；
+   * - 缺省 `load`：不注入，行为与未接入时完全一致。
+   */
+  readonly skillInjection?: {
+    readonly enabled?: boolean;
+    readonly packageIds?: readonly string[];
+    readonly load?: SkillPromptLoader;
+  };
 }
 
 export interface TurnContextResult {
@@ -47,6 +62,10 @@ export interface TurnContextResult {
   readonly compacted: boolean;
   readonly dropped: number;
   readonly warnings: readonly ContextWarning[];
+  /** 本次实际注入的 skill 元数据（不含正文），用于回合级追溯 */
+  readonly injectedSkills: readonly InjectedSkillRecord[];
+  /** 加载失败但未阻断回合的 skill */
+  readonly skillFailures: readonly SkillInjectionFailure[];
 }
 
 /** 确定性摘要：不额外调用模型，避免压缩自身引发预算与延迟问题 */
@@ -71,7 +90,7 @@ async function loadHistory(
   store: AgentStateStore,
   sessionId: string,
   instruction: string,
-): Promise<ContextMessage[]> {
+): Promise<{ history: ContextMessage[]; skillPackageIds?: readonly string[] }> {
   const session = (await store.readSessions()).find((item) => item.id === sessionId);
   if (session === undefined) {
     throw new AgentRuntimeError('ASTER-TASK-STATE-INVALID', {
@@ -95,18 +114,36 @@ async function loadHistory(
     last !== undefined && last.role === 'user' && last.text === instruction
       ? messages.slice(0, -1)
       : messages;
-  return history.map((message, index) => ({
-    seq: index + 1,
-    role: message.role === 'assistant' ? 'assistant' : 'user',
-    content: message.text,
-  }));
+  return {
+    history: history.map((message, index) => ({
+      seq: index + 1,
+      role: message.role === 'assistant' ? 'assistant' : 'user',
+      content: message.text,
+    })),
+    ...(session.skillPackageIds === undefined ? {} : { skillPackageIds: session.skillPackageIds }),
+  };
 }
 
 /** 组装并压缩：先按 triggerTokens 压缩原始历史，再构建分层上下文 */
 export async function buildTurnContext(input: TurnContextInput): Promise<TurnContextResult> {
-  const history = new ConversationHistory(
-    await loadHistory(input.store, input.sessionId, input.instruction),
-  );
+  const loaded = await loadHistory(input.store, input.sessionId, input.instruction);
+  const history = new ConversationHistory(loaded.history);
+
+  // skill 注入：会话选择优先，其次用户级默认；显式关闭或未接加载端口时不注入
+  const selection =
+    input.skillInjection?.enabled === false
+      ? []
+      : (loaded.skillPackageIds ?? input.skillInjection?.packageIds ?? []);
+  const injection =
+    selection.length === 0 || input.skillInjection?.load === undefined
+      ? {
+          section: '',
+          injected: [] as InjectedSkillRecord[],
+          failures: [] as SkillInjectionFailure[],
+        }
+      : await buildSkillInjection({ packageIds: selection, load: input.skillInjection.load });
+  const systemSafety =
+    injection.section === '' ? SYSTEM_PROMPT : `${SYSTEM_PROMPT}\n\n${injection.section}`;
   const budgetWindow = input.windowTokens > 0 ? input.windowTokens : DEFAULT_WINDOW_TOKENS;
   let compacted = false;
   let dropped = 0;
@@ -116,7 +153,7 @@ export async function buildTurnContext(input: TurnContextInput): Promise<TurnCon
     estimateHistoryTokens(history.activeMessages()) >
     buildContext({
       windowTokens: budgetWindow,
-      systemSafety: SYSTEM_PROMPT,
+      systemSafety,
       rules: [],
       instruction: input.instruction,
       conversation: history.activeMessages(),
@@ -131,7 +168,7 @@ export async function buildTurnContext(input: TurnContextInput): Promise<TurnCon
     });
     const probe = buildContext({
       windowTokens: budgetWindow,
-      systemSafety: SYSTEM_PROMPT,
+      systemSafety,
       rules: [],
       instruction: input.instruction,
       conversation: history.activeMessages(),
@@ -154,7 +191,7 @@ export async function buildTurnContext(input: TurnContextInput): Promise<TurnCon
 
   const built = buildContext({
     windowTokens: budgetWindow,
-    systemSafety: SYSTEM_PROMPT,
+    systemSafety,
     rules: [],
     instruction: input.instruction,
     conversation: history.activeMessages(),
@@ -182,7 +219,7 @@ export async function buildTurnContext(input: TurnContextInput): Promise<TurnCon
     })
     .join('\n\n');
   const systemText =
-    built.sections.find((section) => section.layer === 'system')?.text ?? SYSTEM_PROMPT;
+    built.sections.find((section) => section.layer === 'system')?.text ?? systemSafety;
   return {
     messages: [
       { role: 'system', content: [{ type: 'text', text: systemText }] },
@@ -200,5 +237,7 @@ export async function buildTurnContext(input: TurnContextInput): Promise<TurnCon
     compacted,
     dropped,
     warnings: built.warnings,
+    injectedSkills: injection.injected,
+    skillFailures: injection.failures,
   };
 }

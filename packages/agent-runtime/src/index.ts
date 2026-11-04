@@ -52,4 +52,5 @@ export * from './context/tokens.js';
 export * from './context/pairing.js';
 export * from './context/history.js';
 export * from './context/builder.js';
+export * from './context/skills.js';
 export * from './context/compaction.js';

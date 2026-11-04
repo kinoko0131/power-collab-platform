@@ -36,6 +36,8 @@ export interface SessionRecord {
   readonly taskId: string;
   /** 项目归属（工作区路径哈希）；无活动工作区时显式为 null，不写空串 */
   readonly projectId?: string | null;
+  /** 会话级 skill 选择（packageId 列表）；缺省回落到用户级选择，空数组表示显式不注入 */
+  readonly skillPackageIds?: readonly string[];
 }
 
 export interface AgentStateStore {
