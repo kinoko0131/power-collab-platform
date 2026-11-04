@@ -33,6 +33,8 @@ export interface ModelPageHandlers {
     endpointId: string,
   ) => Promise<GatewayResult<{ readonly keyRef: string | null }>>;
   readonly onRequestAccess: () => void;
+  /** 仅开发构建允许填写密钥；生产构建只展示只读说明（缺省读构建期常量） */
+  readonly devBuild?: boolean;
 }
 
 export interface ModelPage {
@@ -102,6 +104,10 @@ function field(
 }
 
 export function createModelPage(handlers: ModelPageHandlers): ModelPage {
+  // 密钥输入只在开发构建出现；生产构建由安全存储托管，界面不提供明文入口
+  // 构建期常量被替换为字面量 true/false，测试环境未注入时按生产档处理
+  const devBuild =
+    handlers.devBuild ?? (typeof __ASTER_DEV_BUILD__ === 'boolean' ? __ASTER_DEV_BUILD__ : false);
   const element = el('section', {
     className: 'pc-page pc-model-page',
     attrs: { 'aria-label': t('settings.model.title') },
@@ -187,6 +193,12 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
   });
   const keyRow = el('div', { className: 'pc-model-form__key' });
   keyRow.append(keyField.wrap, keyToggle);
+  // 生产构建的只读说明：明确密钥只能由安全存储提供，界面不收集明文
+  const keyManagedNote = el('p', {
+    className: 'pc-settings__local',
+    text: t('settings.model.apiKey.managed'),
+    attrs: { id: 'pc-model-apikey-managed' },
+  });
 
   const hint = el('p', { className: 'pc-settings__local', text: t('settings.model.verifyHint') });
   const formStatus = el('p', { className: 'pc-settings__status', attrs: { role: 'status' } });
@@ -203,7 +215,7 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
     fullUrlRow,
     ctxField.wrap,
     outField.wrap,
-    keyRow,
+    ...(devBuild ? [keyRow] : [keyManagedNote]),
     hint,
     formStatus,
     actions,
@@ -428,7 +440,7 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
       formStatus.className = 'pc-settings__status pc-settings__status--error';
       return;
     }
-    if (editing === null && keyField.input.value.length === 0) {
+    if (devBuild && editing === null && keyField.input.value.length === 0) {
       formStatus.textContent = t('settings.model.requireApiKey');
       formStatus.className = 'pc-settings__status pc-settings__status--error';
       return;
@@ -442,7 +454,7 @@ export function createModelPage(handlers: ModelPageHandlers): ModelPage {
       model: modelId,
       contextWindowLimit: numberOrNull(ctxField.input.value),
       maxOutputTokens: numberOrNull(outField.input.value),
-      apiKey: keyField.input.value,
+      apiKey: devBuild ? keyField.input.value : '',
     };
     submitButton.disabled = true;
     resetButton.disabled = true;

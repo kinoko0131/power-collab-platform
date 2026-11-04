@@ -64,6 +64,8 @@ export interface SettingsModelHandlers {
   readonly remove: (endpointId: string) => Promise<GatewayResult<ModelRemoveResult>>;
   readonly probe: (endpointId: string) => Promise<ProbeResult>;
   readonly select: (endpointId: string) => Promise<GatewayResult<SettingsSaveValue>>;
+  /** 仅开发构建允许填写密钥；生产构建不渲染明文输入 */
+  readonly devBuild?: boolean;
 }
 
 export interface SettingsViewHandlers {

@@ -303,6 +303,7 @@ const MESSAGES = {
   'settings.model.apiKey.placeholder': '粘贴密钥；编辑时留空表示保持不变',
   'settings.model.apiKey.show': '显示明文',
   'settings.model.apiKey.hide': '隐藏',
+  'settings.model.apiKey.managed': '正式构建不提供明文密钥输入；密钥由桌面端安全存储托管。',
   'settings.model.verifyHint': '添加前会发起一次真实请求；失败不会保存，也不会写入密钥。',
   'settings.model.verifying': '正在发起真实请求…',
   'settings.model.verifyTimeout': '检测超时（{message}），请检查网络或地址后重试',
