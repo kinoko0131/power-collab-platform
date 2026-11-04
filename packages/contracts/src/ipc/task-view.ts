@@ -205,7 +205,7 @@ export const TaskViewSchema = z.object({
   lastErrorCode: z.string().min(1).optional(),
   /**
    * 会话级技能选择（只读投影）：不随任务视图落盘，由 `session.load`
-   * 从会话记录回填；`session.rename` 负责写入，下一回合生效。
+   * 从会话记录回填；`session.update` 负责写入，下一回合生效。
    */
   skillPackageIds: SkillPackageIdsSchema.optional(),
 });

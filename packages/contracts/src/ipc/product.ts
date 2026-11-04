@@ -103,16 +103,14 @@ export const sessionCreate = defineIpcChannel({
 export const sessionRename = defineIpcChannel({
   name: 'aster.v1.session.rename',
   version: 1,
-  request: z.object({
-    traceId: TraceIdSchema,
-    sessionId: z.string().min(1).max(128),
-    name: z.string().min(1).max(128),
-    /**
-     * 会话元数据更新（沿用既有写通道，避免新增通道）：
-     * 提供该字段时一并保存技能选择；缺省表示不改动。
-     */
-    skillPackageIds: SkillPackageIdsSchema.optional(),
-  }),
+  // strict：改名通道只接受名字，携带技能等其他字段一律拒绝（ASTER-IPC-INVALID-ARGS）
+  request: z
+    .object({
+      traceId: TraceIdSchema,
+      sessionId: z.string().min(1).max(128),
+      name: z.string().min(1).max(128),
+    })
+    .strict(),
   response: z.object({
     sessionId: z.string().min(1).max(128),
     name: z.string().min(1).max(128),
@@ -123,6 +121,33 @@ export const sessionRename = defineIpcChannel({
   idempotent: false,
 });
 
+/**
+ * 会话元数据更新通道：只接受白名单字段，拒绝改名与未知字段。
+ * 目前白名单仅 `skillPackageIds`（空数组 = 显式关闭注入），
+ * 未来新增字段必须先在此登记并补语义测试，不允许借 rename 夹带。
+ */
+export const sessionUpdate = defineIpcChannel({
+  name: 'aster.v1.session.update',
+  version: 1,
+  request: z
+    .object({
+      traceId: TraceIdSchema,
+      sessionId: z.string().min(1).max(128),
+      skillPackageIds: SkillPackageIdsSchema,
+    })
+    .strict(),
+  response: z.object({
+    sessionId: z.string().min(1).max(128),
+    skillPackageIds: SkillPackageIdsSchema,
+  }),
+  errorCodes: [...IPC_BASE_ERRORS, 'ASTER-SESSION-UNAVAILABLE', 'ASTER-SESSION-NOT-FOUND'],
+  timeoutMs: 3_000,
+  permission: 'session.write',
+  // 同一选择重复写入结果一致
+  idempotent: true,
+});
+
 export type ProjectListRequest = z.infer<typeof projectList.request>;
 export type SessionCreateRequest = z.infer<typeof sessionCreate.request>;
 export type SessionRenameRequest = z.infer<typeof sessionRename.request>;
+export type SessionUpdateRequest = z.infer<typeof sessionUpdate.request>;

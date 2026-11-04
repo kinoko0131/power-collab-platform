@@ -24,7 +24,7 @@ import type { AppHealth, AppVersion } from './app.js';
 import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js';
 import type { marketInstall, marketInvoke, marketList } from './market.js';
 import type { skillsLoad } from './skills.js';
-import type { sessionCreate, sessionLoad, sessionRename } from './product.js';
+import type { sessionCreate, sessionLoad, sessionRename, sessionUpdate } from './product.js';
 import type { StepOutcome, TaskView } from './task-view.js';
 import type {
   DirectoryPageResult,
@@ -100,6 +100,10 @@ export interface PreloadApi {
     rename(
       input: RequestInput<typeof sessionRename>,
     ): Promise<IpcResult<{ sessionId: string; name: string }>>;
+    /** 会话元数据白名单更新：目前只写 skillPackageIds；改名仍走 rename */
+    update(
+      input: RequestInput<typeof sessionUpdate>,
+    ): Promise<IpcResult<{ sessionId: string; skillPackageIds: string[] }>>;
   };
   readonly agent: {
     ping(input?: AgentPingInput): Promise<IpcResult<AgentPingResult>>;
