@@ -491,8 +491,9 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
         draft: '',
         lastDiffAt: null,
         error: null,
-        busy: false,
-        cancelRequested: false,
+        // busy 由回合事件（turn.start/turn.end/turn.cancelled/turn.error）驱动，创建任务不重置
+        busy: state.busy,
+        cancelRequested: state.cancelRequested,
       };
     }
     case 'task.restored': {
@@ -668,6 +669,11 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
           ...task,
           runtimeStatus: action.status,
           summary: action.summary,
+          // cancelled 是如实终态：写入取消时间，徽标显示“已取消”而不是成功
+          cancelledAt:
+            action.status === 'cancelled'
+              ? (task.cancelledAt ?? action.at)
+              : (task.cancelledAt ?? null),
           updatedAt: action.at,
         };
         return addMessage(settled, 'system', action.summary, action.at);

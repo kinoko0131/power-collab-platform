@@ -421,6 +421,7 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
     },
     async startTask(goal, _context, at) {
       const taskId = `demo-task-${String(at)}`;
+      emit({ type: 'turn.start', taskId });
       const base: TaskView = {
         taskId,
         title: goal.length > 24 ? `${goal.slice(0, 24)}…` : goal,
@@ -466,6 +467,7 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
           if (current !== undefined) tasks.set(taskId, { ...current, plan });
           emit({ type: 'text.end', taskId });
           emit({ type: 'plan', taskId, plan });
+          emit({ type: 'retry.clear', taskId });
         },
         delay * (chunks.length + 2),
       );
@@ -478,8 +480,9 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
       tasks.set(taskId, {
         ...current,
         runtimeStatus: 'cancelled',
-        summary: '本轮已中止。',
+        summary: '已停止',
       });
+      emit({ type: 'turn.cancelled', taskId });
       return { ok: true, value: null };
     },
     async approvePlan(taskId) {

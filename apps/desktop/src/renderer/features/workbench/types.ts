@@ -308,13 +308,23 @@ export type AgentUiEvent =
   | { readonly type: 'plan'; readonly taskId: string; readonly plan: Plan }
   | { readonly type: 'activity'; readonly taskId: string; readonly line: ActivityLine }
   | { readonly type: 'terminal'; readonly taskId: string; readonly terminal: TerminalState }
-  | { readonly type: 'settled'; readonly taskId: string; readonly summary: string };
+  | { readonly type: 'settled'; readonly taskId: string; readonly summary: string }
+  /** 回合开始：busy 的唯一启动源（来自 agent.send 成功后宿主确认的 turnId） */
+  | { readonly type: 'turn.start'; readonly taskId: string }
+  /** 回合被取消：终态为 cancelled，消息流追加一行“已停止” */
+  | { readonly type: 'turn.cancelled'; readonly taskId: string }
+  /** 回合失败：清 busy 并展示面向用户的错误 */
+  | { readonly type: 'turn.error'; readonly taskId: string; readonly error: UiError };
 
 export interface SendContext {
   readonly permission: PermissionMode;
   readonly modelId: string;
   readonly workspacePath: string | null;
   readonly attachments: readonly AttachmentChip[];
+  /** 当前会话（真实宿主中 taskId 即 sessionId）；为空时由网关新建 */
+  readonly sessionId: string | null;
+  /** 既有消息，作为模型上下文一并下发 */
+  readonly history: readonly ChatMessage[];
 }
 
 /** 宿主适配器契约；通道名固定为 aster.v1.*，渲染层不自造 IPC 名 */

@@ -1,9 +1,12 @@
 /**
- * 宿主网关：只用 K1 公布的 aster.v1.* 通道名，不自造 IPC 名。
+ * 宿主网关：只走 preload 真实暴露的 aster.v1.* 通道，不自造 IPC 名。
  *
- * 探测顺序：`window.aster.v1`（K1 的命名空间）→ 不存在即视为未装配。
- * 任何未装配能力都返回 ASTER-IPC-UNIMPLEMENTED 并附带可读原因，
- * 视图显示「该功能尚未接通」，不静默吞掉、不伪造成功。
+ * 真实链路：
+ * - agent.send 落库用户消息并返回 turnId；
+ * - model.chat 触发模型流式生成，增量经 agent.subscribeEvents 的 text.delta 到达；
+ * - agent.cancel 中止当前回合，宿主随后推送 turn.done(finishReason=cancelled)。
+ *
+ * 未接通时返回面向用户的中性错误，不把内部通道名暴露到 Toast。
  *
  * 作者：Sam（@sam）
  */
@@ -11,53 +14,61 @@ import type { AgentPushEvent } from '@aster/contracts';
 import type {
   AgentUiEvent,
   AppGateway,
-  ApprovalDecision,
-  ApprovalScope,
-  AttachmentChip,
+  ChatMessage,
   GatewayResult,
   ModelOption,
-  PermissionMode,
   ProjectSummary,
   SessionSummary,
   StepOutcome,
   TaskStart,
   TaskView,
-  UiError,
 } from './types.js';
 
-/** K1 消费侧契约：字段为界面所需最小集，真实 schema 由 K1 落定 */
+interface IpcResultLike {
+  readonly ok?: unknown;
+  readonly value?: unknown;
+  readonly error?: unknown;
+}
+
+interface IpcErrorLike {
+  readonly code?: unknown;
+  readonly message?: unknown;
+}
+
+/** preload 暴露的最小消费侧契约（与 packages/contracts 对齐） */
 interface AsterV1Bridge {
   readonly project?: {
     list?(): Promise<unknown>;
   };
   readonly session?: {
-    list?(input: { readonly projectId: string }): Promise<unknown>;
-    create?(input: { readonly projectId: string | null; readonly title: string }): Promise<unknown>;
-    rename?(input: { readonly taskId: string; readonly title: string }): Promise<unknown>;
+    list?(): Promise<unknown>;
+    create?(input?: { readonly name?: string }): Promise<unknown>;
+    load?(input: { readonly taskId: string }): Promise<unknown>;
   };
   readonly workspace?: {
     pickFolder?(): Promise<unknown>;
   };
   readonly model?: {
     list?(): Promise<unknown>;
+    chat?(input: {
+      readonly sessionId: string;
+      readonly turnId: string;
+      readonly modelId: string;
+      readonly messages: readonly {
+        readonly role: 'system' | 'user' | 'assistant';
+        readonly content: readonly { readonly type: 'text'; readonly text: string }[];
+      }[];
+    }): Promise<unknown>;
   };
   readonly agent?: {
-    send?(input: {
-      readonly goal: string;
-      readonly permission: PermissionMode;
-      readonly modelId: string;
-      readonly workspacePath: string | null;
-      readonly attachments: readonly AttachmentChip[];
-    }): Promise<unknown>;
-    cancel?(input: { readonly taskId: string }): Promise<unknown>;
+    send?(input: { readonly sessionId: string; readonly content: string }): Promise<unknown>;
+    cancel?(input: { readonly sessionId: string; readonly turnId: string }): Promise<unknown>;
     approve?(input: {
-      readonly taskId: string;
-      readonly approvalRequestId: string;
-      readonly decision: ApprovalDecision;
-      readonly scope: ApprovalScope;
+      readonly approvalId: string;
+      readonly decision: 'approved' | 'denied';
+      readonly scope: 'once' | 'task';
     }): Promise<unknown>;
-    events?(handler: (event: AgentUiEvent) => void): () => void;
-    /** K1 真实推送通道（aster.v1.agent.events）：原始 AgentPushEvent，需在适配层收窄 */
+    /** 真实 preload 推送通道：原始 AgentPushEvent */
     subscribeEvents?(handler: (event: AgentPushEvent) => void): () => void;
   };
 }
@@ -68,42 +79,40 @@ export function getAsterV1(): AsterV1Bridge | null {
   return api?.v1 ?? null;
 }
 
-export function unimplemented<T>(channel: string, reason: string): GatewayResult<T> {
-  return {
-    ok: false,
-    error: {
-      code: 'ASTER-IPC-UNIMPLEMENTED',
-      message: `${reason}（通道 ${channel} 尚未装配）`,
-      recoverAction: 'retry',
-    },
-  };
+const UNREACHABLE = '本地服务未连接';
+
+/** 面向用户的错误文案：任何内部符号（aster.v1./preload/window.aster）都在此截断 */
+function userMessage(message: unknown): string {
+  if (typeof message !== 'string' || message.trim().length === 0) return UNREACHABLE;
+  if (/aster\.v1\.|\bpreload\b|window\.aster/i.test(message)) return UNREACHABLE;
+  return message;
 }
 
-function failFrom<T>(error: unknown, channel: string): GatewayResult<T> {
-  const record = error as { code?: unknown; message?: unknown } | null;
+function failFrom<T>(error: unknown, fallback: string): GatewayResult<T> {
+  const record = error as IpcErrorLike | null;
   return {
     ok: false,
     error: {
       code: typeof record?.code === 'string' ? record.code : 'ASTER-INTERNAL',
-      message:
-        typeof record?.message === 'string' ? record.message : `调用 ${channel} 失败，请稍后重试。`,
+      message: userMessage(record?.message ?? fallback),
       recoverAction: 'retry',
     },
   };
 }
 
-/** 宿主返回 IpcResult 包装时解包；直接返回数据时原样使用 */
-function unwrap<T>(value: unknown, channel: string): GatewayResult<T> {
-  if (typeof value !== 'object' || value === null) {
-    return failFrom<T>(null, channel);
-  }
-  const record = value as { ok?: unknown; value?: unknown; error?: unknown };
-  if (record.ok === false) {
-    return failFrom<T>(record.error, channel);
-  }
-  if (record.ok === true) {
-    return { ok: true, value: record.value as T };
-  }
+function unreachable<T>(): GatewayResult<T> {
+  return {
+    ok: false,
+    error: { code: 'ASTER-IPC-UNIMPLEMENTED', message: UNREACHABLE, recoverAction: 'retry' },
+  };
+}
+
+/** 解包 preload 的 IpcResult；直接把数据透传时按成功处理 */
+function unwrap<T>(value: unknown, fallback: string): GatewayResult<T> {
+  if (typeof value !== 'object' || value === null) return failFrom<T>(null, fallback);
+  const record = value as IpcResultLike;
+  if (record.ok === false) return failFrom<T>(record.error, fallback);
+  if (record.ok === true) return { ok: true, value: record.value as T };
   return { ok: true, value: value as T };
 }
 
@@ -114,7 +123,7 @@ function emptyTask(now: number, goal: string, taskId: string): TaskView {
     goal,
     createdAt: now,
     updatedAt: now,
-    runtimeStatus: 'created',
+    runtimeStatus: 'planning',
     plan: null,
     messages: [{ id: `${taskId}-m1-user`, role: 'user', text: goal, at: now }],
     activities: [],
@@ -129,203 +138,385 @@ function emptyTask(now: number, goal: string, taskId: string): TaskView {
   };
 }
 
-/** 推送事件 → 界面事件：只映射本次需要消费的瞬态状态，其余保持不处理 */
-function toUiEvent(event: AgentPushEvent): AgentUiEvent | null {
-  const taskId = event.sessionId;
-  if (event.type === 'turn.status') {
-    const attempt = event.payload['attempt'];
-    if (event.payload['status'] === 'retrying' && typeof attempt === 'number') {
-      return { type: 'retrying', taskId, attempt };
-    }
-    return null;
-  }
-  // 成功终态或最终失败都意味着重试行必须消失
-  if (event.type === 'turn.done' || event.type === 'error') {
-    return { type: 'retry.clear', taskId };
-  }
-  return null;
+interface HostProject {
+  readonly id: string;
+  readonly name: string;
+  readonly path: string;
 }
 
-/** 生产网关：缺通道时逐项返回明确错误，控制器据此展示原因 */
+interface HostSession {
+  readonly id: string;
+  readonly name: string;
+  readonly updatedAt: number;
+}
+
+interface HostModel {
+  readonly id: string;
+  readonly displayName: string;
+  readonly provider: string;
+}
+
+/** 推送事件 → 界面事件。一个宿主事件可能同时结束重试行与回合。 */
+function toUiEvents(event: AgentPushEvent): AgentUiEvent[] {
+  const taskId = event.sessionId;
+  switch (event.type) {
+    case 'text.delta': {
+      const delta = event.payload['text'];
+      return typeof delta === 'string' ? [{ type: 'text', taskId, delta }] : [];
+    }
+    case 'turn.status': {
+      const attempt = event.payload['attempt'];
+      return event.payload['status'] === 'retrying' && typeof attempt === 'number'
+        ? [{ type: 'retrying', taskId, attempt }]
+        : [];
+    }
+    case 'turn.done': {
+      // retry.clear 同时承担“回合终态”信号：重试行与流式状态一起收口
+      if (event.payload['finishReason'] === 'cancelled') {
+        return [
+          { type: 'retry.clear', taskId },
+          { type: 'turn.cancelled', taskId },
+        ];
+      }
+      return [{ type: 'retry.clear', taskId }];
+    }
+    case 'error': {
+      const code = event.payload['code'];
+      // 取消会先推一条 ASTER-MODEL-CANCELLED，真正终态由 turn.done(cancelled) 承载
+      if (code === 'ASTER-MODEL-CANCELLED') return [];
+      return [
+        { type: 'retry.clear', taskId },
+        {
+          type: 'turn.error',
+          taskId,
+          error: {
+            code: typeof code === 'string' ? code : 'ASTER-INTERNAL',
+            message: userMessage(event.payload['message']),
+            recoverAction: 'retry',
+          },
+        },
+      ];
+    }
+    default:
+      return [];
+  }
+}
+
+/** 生产网关：全部能力以 preload 真实通道为准；缺通道即明确返回未连接 */
 export function createHostGateway(): AppGateway {
-  const v1 = getAsterV1();
-  const channel = (name: string): string => `aster.v1.${name}`;
-  const missing = (name: string, what: string): GatewayResult<never> =>
-    unimplemented(channel(name), what);
+  const listened = new Set<(event: AgentUiEvent) => void>();
+  /** taskId(=sessionId) → 当前 turnId，cancel 需要两者同时命中 */
+  const turns = new Map<string, string>();
+  /** 未选中会话时，新建的草稿会话在此暂存 */
+  let currentSessionId: string | null = null;
+
+  const api = (): AsterV1Bridge | null => getAsterV1();
+
+  const ensureSession = async (
+    preferred: string | null,
+    goal: string,
+  ): Promise<GatewayResult<string>> => {
+    if (preferred !== null) {
+      currentSessionId = preferred;
+      return { ok: true, value: preferred };
+    }
+    if (currentSessionId !== null) return { ok: true, value: currentSessionId };
+    const create = api()?.session?.create;
+    if (create === undefined) return unreachable<string>();
+    try {
+      const result = unwrap<{ sessionId: string }>(
+        await create({ name: goal.slice(0, 24) }),
+        '新建会话',
+      );
+      if (!result.ok) return result;
+      currentSessionId = result.value.sessionId;
+      return { ok: true, value: result.value.sessionId };
+    } catch (error) {
+      return failFrom<string>(error, '新建会话失败，请稍后重试。');
+    }
+  };
+
+  /** 模型流：经 model.chat 触发；增量由 subscribeEvents 投递 */
+  const streamTurn = async (
+    sessionId: string,
+    turnId: string,
+    modelId: string,
+    history: readonly ChatMessage[],
+    goal: string,
+  ): Promise<void> => {
+    const chat = api()?.model?.chat;
+    if (chat === undefined) {
+      listened.forEach((listener) =>
+        listener({
+          type: 'turn.error',
+          taskId: sessionId,
+          error: { code: 'ASTER-IPC-UNIMPLEMENTED', message: UNREACHABLE, recoverAction: 'retry' },
+        }),
+      );
+      return;
+    }
+    const messages = [
+      ...history.map((message) => ({
+        role: message.role,
+        content: [{ type: 'text' as const, text: message.text }],
+      })),
+      { role: 'user' as const, content: [{ type: 'text' as const, text: goal }] },
+    ];
+    try {
+      const result = unwrap<unknown>(
+        await chat({ sessionId, turnId, modelId, messages }),
+        '模型请求失败，请稍后重试。',
+      );
+      if (!result.ok && result.error.code !== 'ASTER-MODEL-CANCELLED') {
+        listened.forEach((listener) =>
+          listener({ type: 'turn.error', taskId: sessionId, error: result.error }),
+        );
+      }
+    } catch (error) {
+      const failed = failFrom<unknown>(error, '模型请求失败，请稍后重试。');
+      if (!failed.ok) {
+        listened.forEach((listener) =>
+          listener({ type: 'turn.error', taskId: sessionId, error: failed.error }),
+        );
+      }
+    }
+  };
 
   return {
-    available: v1 !== null,
+    available: api() !== null,
     source: 'host',
     async listProjects() {
-      const api = getAsterV1()?.project?.list;
-      if (api === undefined) return missing('project.list', '项目列表读取');
+      const list = api()?.project?.list;
+      if (list === undefined) return unreachable<readonly ProjectSummary[]>();
       try {
-        const raw = await api();
-        const list = raw as { projects?: readonly ProjectSummary[] };
-        return unwrap<readonly ProjectSummary[]>(list.projects ?? raw, channel('project.list'));
+        const result = unwrap<{ projects: readonly HostProject[] }>(
+          await list(),
+          '项目列表读取失败。',
+        );
+        if (!result.ok) return result;
+        return {
+          ok: true,
+          value: result.value.projects.map((project) => ({
+            projectId: project.id,
+            name: project.name,
+            path: project.path,
+          })),
+        };
       } catch (error) {
-        return failFrom(error, channel('project.list'));
+        return failFrom<readonly ProjectSummary[]>(error, '项目列表读取失败。');
       }
     },
     async listSessions(projectId) {
-      const api = getAsterV1()?.session?.list;
-      if (api === undefined) return missing('session.list', '会话列表读取');
+      const list = api()?.session?.list;
+      if (list === undefined) return unreachable<readonly SessionSummary[]>();
       try {
-        const raw = await api({ projectId });
-        const list = raw as { sessions?: readonly SessionSummary[] };
-        return unwrap<readonly SessionSummary[]>(list.sessions ?? raw, channel('session.list'));
+        const result = unwrap<{ sessions: readonly HostSession[] }>(
+          await list(),
+          '会话列表读取失败。',
+        );
+        if (!result.ok) return result;
+        return {
+          ok: true,
+          value: result.value.sessions.map((session) => ({
+            taskId: session.id,
+            projectId,
+            title: session.name,
+            // 会话列表不携带运行时状态：以“草稿”投影，真实状态由打开后的 TaskView 决定
+            state: 'W-DRAFT',
+            updatedAt: session.updatedAt,
+            pendingDecision: 0,
+          })),
+        };
       } catch (error) {
-        return failFrom(error, channel('session.list'));
+        return failFrom<readonly SessionSummary[]>(error, '会话列表读取失败。');
       }
     },
     async createSession(projectId, title) {
-      const api = getAsterV1()?.session?.create;
-      if (api === undefined) return missing('session.create', '新建会话');
+      const create = api()?.session?.create;
+      if (create === undefined) return unreachable<SessionSummary>();
       try {
-        return unwrap<SessionSummary>(await api({ projectId, title }), channel('session.create'));
+        const result = unwrap<{ sessionId: string }>(
+          await create({ name: title }),
+          '新建会话失败。',
+        );
+        if (!result.ok) return result;
+        currentSessionId = result.value.sessionId;
+        return {
+          ok: true,
+          value: {
+            taskId: result.value.sessionId,
+            projectId: projectId ?? '',
+            title,
+            state: 'W-DRAFT',
+            updatedAt: Date.now(),
+            pendingDecision: 0,
+          },
+        };
       } catch (error) {
-        return failFrom(error, channel('session.create'));
+        return failFrom<SessionSummary>(error, '新建会话失败，请稍后重试。');
       }
     },
-    loadTask: () =>
-      Promise.resolve(missing('session.list', '会话内容恢复需要 K1 提供会话读取通道')),
-    async pickFolder() {
-      const api = getAsterV1()?.workspace?.pickFolder;
-      if (api === undefined) return missing('workspace.pickFolder', '原生目录选择');
+    async loadTask(taskId) {
+      const load = api()?.session?.load;
+      if (load === undefined) return unreachable<TaskView>();
       try {
-        const raw = (await api()) as { path?: string };
-        const path = raw?.path;
-        if (typeof path !== 'string') return failFrom(null, channel('workspace.pickFolder'));
+        const result = unwrap<TaskView>(await load({ taskId }), '会话内容恢复失败。');
+        currentSessionId = taskId;
+        return result;
+      } catch (error) {
+        return failFrom<TaskView>(error, '会话内容恢复失败。');
+      }
+    },
+    async pickFolder() {
+      const pick = api()?.workspace?.pickFolder;
+      if (pick === undefined) return unreachable<string>();
+      try {
+        const result = unwrap<{ path: string | null }>(await pick(), '目录选择失败。');
+        if (!result.ok) return result;
+        const path = result.value.path;
+        if (typeof path !== 'string') {
+          return {
+            ok: false,
+            error: { code: 'ASTER-IPC-DENIED', message: '未选择目录', recoverAction: 'retry' },
+          };
+        }
         return { ok: true, value: path };
       } catch (error) {
-        return failFrom(error, channel('workspace.pickFolder'));
+        return failFrom<string>(error, '目录选择失败。');
       }
     },
     async listModels() {
-      const api = getAsterV1()?.model?.list;
-      if (api === undefined) return missing('model.list', '模型列表读取');
+      const list = api()?.model?.list;
+      if (list === undefined) return unreachable<readonly ModelOption[]>();
       try {
-        const raw = (await api()) as { models?: readonly ModelOption[] };
-        return unwrap<readonly ModelOption[]>(raw.models ?? raw, channel('model.list'));
+        const result = unwrap<{ models: readonly HostModel[] }>(await list(), '模型列表读取失败。');
+        if (!result.ok) return result;
+        return {
+          ok: true,
+          value: result.value.models.map((model) => ({
+            id: model.id,
+            label: model.displayName,
+            detail: model.provider,
+          })),
+        };
       } catch (error) {
-        return failFrom(error, channel('model.list'));
+        return failFrom<readonly ModelOption[]>(error, '模型列表读取失败。');
       }
     },
     subscribe(listener) {
-      const agent = getAsterV1()?.agent;
-      // 兼容旧桥（events 直接给 AgentUiEvent）；真实 preload 暴露 subscribeEvents
-      if (agent?.events !== undefined) return agent.events(listener);
-      const subscribeRaw = agent?.subscribeEvents;
-      if (subscribeRaw === undefined) return () => {};
-      return subscribeRaw((event) => {
-        const mapped = toUiEvent(event);
-        if (mapped !== null) listener(mapped);
+      listened.add(listener);
+      const subscribeRaw = api()?.agent?.subscribeEvents;
+      if (subscribeRaw === undefined) {
+        return () => {
+          listened.delete(listener);
+        };
+      }
+      const off = subscribeRaw((event) => {
+        // 终态到达后释放 turnId，避免对已结束回合重复 cancel
+        if (event.type === 'turn.done' || event.type === 'error') {
+          turns.delete(event.sessionId);
+        }
+        for (const mapped of toUiEvents(event)) {
+          if (listened.has(listener)) listener(mapped);
+        }
       });
+      return () => {
+        listened.delete(listener);
+        off();
+      };
     },
     async startTask(goal, context, now) {
-      const api = getAsterV1()?.agent?.send;
-      if (api === undefined) return missing('agent.send', '发送任务');
+      const send = api()?.agent?.send;
+      if (send === undefined) return unreachable<TaskStart>();
+      const session = await ensureSession(context.sessionId, goal);
+      if (!session.ok) return { ok: false, error: session.error };
+      const sessionId = session.value;
       try {
-        const raw = (await api({
-          goal,
-          permission: context.permission,
-          modelId: context.modelId,
-          workspacePath: context.workspacePath,
-          attachments: context.attachments,
-        })) as { taskId?: string; title?: string };
-        const taskId = raw?.taskId;
-        if (typeof taskId !== 'string') return failFrom(null, channel('agent.send'));
-        const task = {
-          ...emptyTask(now, goal, taskId),
-          title: typeof raw.title === 'string' ? raw.title : emptyTask(now, goal, taskId).title,
-        };
+        const result = unwrap<{ turnId: string }>(
+          await send({ sessionId, content: goal }),
+          '发送失败，请稍后重试。',
+        );
+        if (!result.ok) return result;
+        const turnId = result.value.turnId;
+        turns.set(sessionId, turnId);
+        const fresh = emptyTask(now, goal, sessionId);
+        // 同一会话续聊时保留既有消息，避免每次发送都把对话清成一轮
+        const task: TaskView =
+          context.history.length === 0
+            ? fresh
+            : { ...fresh, messages: [...context.history, ...fresh.messages] };
+        // 回合开始事件：busy 的唯一启动源，视图据此展示停止按钮
+        for (const listener of listened) listener({ type: 'turn.start', taskId: sessionId });
+        // 让 task.created 先落地，再启动模型流，避免瞬时失败先于任务创建清掉 busy
+        setTimeout(() => {
+          void streamTurn(sessionId, turnId, context.modelId, context.history, goal);
+        }, 0);
         return { ok: true, value: { task } satisfies TaskStart };
       } catch (error) {
-        return failFrom(error, channel('agent.send'));
+        return failFrom<TaskStart>(error, '发送失败，请稍后重试。');
       }
     },
     async cancelTurn(taskId) {
-      const api = getAsterV1()?.agent?.cancel;
-      if (api === undefined) return missing('agent.cancel', '中止当前回合');
+      const cancel = api()?.agent?.cancel;
+      if (cancel === undefined) return unreachable<null>();
+      const turnId = turns.get(taskId);
+      if (turnId === undefined) return { ok: true, value: null };
       try {
-        return unwrap<null>(await api({ taskId }), channel('agent.cancel'));
+        const result = unwrap<{ cancelled: boolean }>(
+          await cancel({ sessionId: taskId, turnId }),
+          '停止失败，请稍后重试。',
+        );
+        if (!result.ok) return result;
+        // 终态由宿主 turn.done(cancelled) 推送，渲染层不在本地伪造
+        return { ok: true, value: null };
       } catch (error) {
-        return failFrom(error, channel('agent.cancel'));
+        return failFrom<null>(error, '停止失败，请稍后重试。');
       }
     },
-    async approvePlan(taskId, planId) {
-      const api = getAsterV1()?.agent?.approve;
-      if (api === undefined) return missing('agent.approve', '计划批准');
+    async approvePlan(_taskId, planId) {
+      const approve = api()?.agent?.approve;
+      if (approve === undefined) return unreachable<null>();
       try {
         return unwrap<null>(
-          await api({ taskId, approvalRequestId: planId, decision: 'allowed', scope: 'once' }),
-          channel('agent.approve'),
+          await approve({ approvalId: planId, decision: 'approved', scope: 'once' }),
+          '计划批准失败。',
         );
       } catch (error) {
-        return failFrom(error, channel('agent.approve'));
+        return failFrom<null>(error, '计划批准失败。');
       }
     },
-    async rejectPlan(taskId, planId) {
-      const api = getAsterV1()?.agent?.approve;
-      if (api === undefined) return missing('agent.approve', '计划取消');
+    async rejectPlan(_taskId, planId) {
+      const approve = api()?.agent?.approve;
+      if (approve === undefined) return unreachable<null>();
       try {
         return unwrap<null>(
-          await api({ taskId, approvalRequestId: planId, decision: 'denied', scope: 'once' }),
-          channel('agent.approve'),
+          await approve({ approvalId: planId, decision: 'denied', scope: 'once' }),
+          '计划取消失败。',
         );
       } catch (error) {
-        return failFrom(error, channel('agent.approve'));
+        return failFrom<null>(error, '计划取消失败。');
       }
     },
-    runStep: () =>
-      Promise.resolve(
-        missing('agent.events', '步骤执行由 agent.events 事件流驱动') as GatewayResult<StepOutcome>,
-      ),
-    async decideApproval(taskId, approvalRequestId, decision, scope) {
-      const api = getAsterV1()?.agent?.approve;
-      if (api === undefined) return missing('agent.approve', '审批决策');
+    runStep: () => Promise.resolve(unreachable<StepOutcome>()),
+    async decideApproval(_taskId, approvalRequestId, decision, scope) {
+      const approve = api()?.agent?.approve;
+      if (approve === undefined) return unreachable<null>();
       try {
+        // UI 用 allowed/denied，IPC 契约用 approved/denied
         return unwrap<null>(
-          await api({ taskId, approvalRequestId, decision, scope }),
-          channel('agent.approve'),
+          await approve({
+            approvalId: approvalRequestId,
+            decision: decision === 'allowed' ? 'approved' : 'denied',
+            scope,
+          }),
+          '审批提交失败。',
         );
       } catch (error) {
-        return failFrom(error, channel('agent.approve'));
+        return failFrom<null>(error, '审批提交失败。');
       }
     },
-    applyDiff: () => Promise.resolve(missing('agent.approve', '变更应用')),
-    revertDiff: () => Promise.resolve(missing('agent.approve', '变更回退')),
-    cancelTerminal: () => Promise.resolve(missing('agent.cancel', '取消命令')),
+    applyDiff: () => Promise.resolve(unreachable<null>()),
+    revertDiff: () => Promise.resolve(unreachable<null>()),
+    cancelTerminal: () => Promise.resolve(unreachable<null>()),
   };
-}
-
-/** 生产环境兜底：没有 preload 时所有通道都不可用 */
-export function createUnavailableGateway(): AppGateway {
-  const reason = '宿主通道未装配（preload 未提供 window.aster）';
-  const no = <T>(name: string): Promise<GatewayResult<T>> =>
-    Promise.resolve(unimplemented<T>(`aster.v1.${name}`, reason));
-  return {
-    available: false,
-    source: 'host',
-    listProjects: () => no('project.list'),
-    listSessions: () => no('session.list'),
-    createSession: () => no('session.create'),
-    loadTask: () => no('session.list'),
-    pickFolder: () => no('workspace.pickFolder'),
-    listModels: () => no('model.list'),
-    subscribe: () => () => {},
-    startTask: () => no('agent.send'),
-    cancelTurn: () => no('agent.cancel'),
-    approvePlan: () => no('agent.approve'),
-    rejectPlan: () => no('agent.approve'),
-    runStep: () => no<'step'>('agent.events') as Promise<GatewayResult<StepOutcome>>,
-    decideApproval: () => no('agent.approve'),
-    applyDiff: () => no('agent.approve'),
-    revertDiff: () => no('agent.approve'),
-    cancelTerminal: () => no('agent.cancel'),
-  };
-}
-
-export function errorOf(error: UiError): UiError {
-  return error;
 }

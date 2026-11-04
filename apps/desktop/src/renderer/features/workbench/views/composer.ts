@@ -61,19 +61,6 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
   });
   chips.hidden = true;
 
-  /* 工作区行：位于卡片内，点击直接打开原生目录选择，并显示当前路径 */
-  const context = el('button', {
-    className: 'pc-prompt__context',
-    attrs: { type: 'button', 'aria-label': t('composer.workspace.pick') },
-  });
-  const contextIcon = icon('folder', 'pc-icon');
-  const contextText = el('span', {
-    className: 'pc-prompt__context-text',
-    text: t('composer.workspace.pick'),
-  });
-  context.append(contextIcon, contextText, icon('chevron-right', 'pc-icon pc-icon--tiny'));
-  context.addEventListener('click', handlers.onWorkspace);
-
   const input = el('textarea', {
     className: 'pc-prompt__input',
     attrs: {
@@ -114,46 +101,45 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
   });
   plus.addEventListener('click', () => fileInput.click());
 
-  /* 权限选择器：按钮 + 说明型菜单 */
-  const permissionWrap = el('div', { className: 'pc-picker' });
-  const permissionButton = el('button', {
+  /* 模型与权限合并为一个选择器：一个触发按钮、一张面板，两个分组一起展开 */
+  const optionsWrap = el('div', { className: 'pc-picker' });
+  const optionsButton = el('button', {
     className: 'pc-picker__button',
-    attrs: { type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' },
+    attrs: {
+      type: 'button',
+      'aria-haspopup': 'listbox',
+      'aria-expanded': 'false',
+      'aria-label': t('composer.modelAndPermission'),
+    },
   });
-  const permissionDot = el('span', {
+  const optionsDot = el('span', {
     className: 'pc-picker__dot',
     attrs: { 'aria-hidden': 'true' },
   });
-  const permissionLabel = el('span', { className: 'pc-picker__label' });
-  permissionButton.append(
-    permissionDot,
+  const modelLabel = el('span', { className: 'pc-picker__label' });
+  const separator = el('span', { className: 'pc-picker__separator', text: '·' });
+  const permissionLabel = el('span', { className: 'pc-picker__label pc-picker__label--muted' });
+  optionsButton.append(
+    optionsDot,
+    modelLabel,
+    separator,
     permissionLabel,
     icon('chevron-down', 'pc-icon pc-icon--tiny'),
   );
-  permissionButton.addEventListener('click', () => handlers.onMenu('permission'));
+  optionsButton.addEventListener('click', () => handlers.onMenu('permission'));
+
+  const optionsSheet = el('div', { className: 'pc-picker__sheet' });
+  optionsSheet.hidden = true;
   const permissionMenu = el('div', {
-    className: 'pc-popover',
+    className: 'pc-popover pc-popover--permission',
     attrs: { role: 'listbox', 'aria-label': t('composer.permission') },
   });
-  permissionMenu.hidden = true;
-
-  /* 模型选择器 */
-  const modelWrap = el('div', { className: 'pc-picker' });
-  const modelButton = el('button', {
-    className: 'pc-picker__button',
-    attrs: { type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' },
-  });
-  const modelLabel = el('span', { className: 'pc-picker__label' });
-  modelButton.append(modelLabel, icon('chevron-down', 'pc-icon pc-icon--tiny'));
-  modelButton.addEventListener('click', () => handlers.onMenu('model'));
   const modelMenu = el('div', {
     className: 'pc-popover pc-popover--model',
     attrs: { role: 'listbox', 'aria-label': t('composer.model') },
   });
-  modelMenu.hidden = true;
-
-  permissionWrap.append(permissionButton, permissionMenu);
-  modelWrap.append(modelButton, modelMenu);
+  optionsSheet.append(permissionMenu, modelMenu);
+  optionsWrap.append(optionsButton, optionsSheet);
 
   const spacer = el('span', { className: 'pc-prompt__spacer' });
 
@@ -192,8 +178,9 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
   });
   notice.hidden = true;
 
-  bar.append(plus, permissionWrap, modelWrap, spacer, mic, send);
-  element.append(chips, context, input, divider, bar, notice);
+  bar.append(plus, optionsWrap, spacer, mic, send);
+  // 工作区已由项目选择决定，输入区不再保留第二行“选择工作区目录”提示
+  element.append(chips, input, divider, bar, notice);
   element.append(fileInput);
 
   let lastDraft = '';
@@ -238,7 +225,9 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
     const active =
       PERMISSIONS.find((item) => item.id === state.composer.permission) ?? STANDARD_PERMISSION;
     permissionLabel.textContent = active.label;
-    permissionMenu.replaceChildren();
+    permissionMenu.replaceChildren(
+      el('span', { className: 'pc-popover__caption', text: t('composer.permission') }),
+    );
     for (const option of PERMISSIONS) {
       const item = el('button', {
         className: `pc-option${option.id === state.composer.permission ? ' pc-option--active' : ''}`,
@@ -262,7 +251,9 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
   function renderModels(models: readonly ModelOption[], selected: string): void {
     const current = models.find((model) => model.id === selected);
     modelLabel.textContent = current?.label ?? selected;
-    modelMenu.replaceChildren();
+    modelMenu.replaceChildren(
+      el('span', { className: 'pc-popover__caption', text: t('composer.model') }),
+    );
     if (models.length === 0) {
       modelMenu.append(el('p', { className: 'pc-option__desc', text: t('composer.model.empty') }));
       return;
@@ -313,26 +304,15 @@ export function createComposer(handlers: ComposerHandlers): ComposerView {
       send.title = empty ? t('composer.send.blocked') : t('composer.send');
     }
 
-    const workspace = state.composer.workspacePath;
-    contextText.textContent =
-      state.composer.attachments.length > 0
-        ? `${workspace ?? t('composer.context.local')} · ${t('composer.context.files', { n: state.composer.attachments.length })}`
-        : (workspace ?? t('composer.workspace.pick'));
-    contextIcon.setAttribute('title', workspace ?? t('composer.context.local'));
-
     renderChips(state);
     renderPermission(state);
     renderModels(state.models, state.composer.modelId);
 
     if (state.composer.openMenu !== lastMenu) {
       lastMenu = state.composer.openMenu;
-      permissionMenu.hidden = state.composer.openMenu !== 'permission';
-      modelMenu.hidden = state.composer.openMenu !== 'model';
-      permissionButton.setAttribute(
-        'aria-expanded',
-        String(state.composer.openMenu === 'permission'),
-      );
-      modelButton.setAttribute('aria-expanded', String(state.composer.openMenu === 'model'));
+      const open = state.composer.openMenu === 'permission' || state.composer.openMenu === 'model';
+      optionsSheet.hidden = !open;
+      optionsButton.setAttribute('aria-expanded', String(open));
     }
   }
 

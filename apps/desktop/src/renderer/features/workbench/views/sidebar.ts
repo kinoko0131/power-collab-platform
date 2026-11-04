@@ -304,11 +304,8 @@ function sessionRow(
     className: `pc-session__dot pc-session__dot--${session.state.toLowerCase()}`,
     attrs: { 'aria-hidden': 'true' },
   });
-  button.append(
-    dot,
-    el('span', { className: 'pc-session__title', text: session.title }),
-    el('span', { className: 'pc-session__meta', text: t(`state.${session.state}`) }),
-  );
+  // 状态文字只在会话顶栏显示一处；侧栏用状态点表达，避免同一信息重复两层
+  button.append(dot, el('span', { className: 'pc-session__title', text: session.title }));
   button.addEventListener('click', () => onSelect(session.taskId));
   return button;
 }
