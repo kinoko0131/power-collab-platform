@@ -254,7 +254,15 @@ describe('preload API 暴露面', () => {
       'removeRecent',
       'setTrust',
     ]);
-    expect(Object.keys(api.fs).sort()).toEqual(['readDir', 'readFile', 'save', 'unwatch', 'watch']);
+    expect(Object.keys(api.fs).sort()).toEqual([
+      'readDir',
+      'readFile',
+      'save',
+      'subscribeEvents',
+      'unsubscribeEvents',
+      'unwatch',
+      'watch',
+    ]);
     expect(Object.keys(api.settings).sort()).toEqual(['get', 'set']);
     expect(Object.keys(api.model).sort()).toEqual(['chat', 'list', 'remove', 'save']);
     expect(Object.keys(api.update).sort()).toEqual(['check', 'download', 'install', 'status']);
@@ -332,6 +340,16 @@ describe('M1/M3 通道映射', () => {
     ],
     ['aster.v1.fs.watch', (api) => api.fs.watch({ workspaceId: WORKSPACE_ID })],
     ['aster.v1.fs.unwatch', (api) => api.fs.unwatch({ subscriptionId: 'sub-1' })],
+    [
+      'aster.v1.fs.subscribeEvents',
+      async (api) => {
+        api.fs.subscribeEvents(WORKSPACE_ID, () => undefined);
+      },
+    ],
+    [
+      'aster.v1.fs.unsubscribeEvents',
+      (api) => api.fs.unsubscribeEvents({ subscriptionId: 'sub-1' }),
+    ],
     ['aster.v1.workspace.pickFolder', (api) => api.workspace.pickFolder()],
     ['aster.v1.settings.get', (api) => api.settings.get()],
     ['aster.v1.settings.set', (api) => api.settings.set({ input: { endpointId: 'ep-1' } })],
@@ -437,6 +455,58 @@ describe('M1/M3 通道映射', () => {
       (call) => call.channelName === 'aster.v1.agent.unsubscribeEvents',
     );
     expect(unsubscribed?.request).toMatchObject({ subscriptionId: 'sub-1' });
+  });
+
+  it('fs.subscribeEvents 校验推送结构，取消后解绑并停止投递', async () => {
+    const calls: Invocation[] = [];
+    const holder: { listener: ((payload: unknown) => void) | null } = { listener: null };
+    let detached = 0;
+    const invoke = async (channelName: string, request: unknown): Promise<unknown> => {
+      calls.push({ channelName, request });
+      if (channelName === 'aster.v1.fs.subscribeEvents') {
+        return { ok: true, value: { subscriptionId: 'sub-fs' }, traceId: VALID_TRACE_ID };
+      }
+      return { ok: true, value: { ok: true }, traceId: VALID_TRACE_ID };
+    };
+    const events = {
+      subscribe: (_channel: string, next: (payload: unknown) => void) => {
+        holder.listener = next;
+        return () => {
+          detached += 1;
+          holder.listener = null;
+        };
+      },
+    };
+    const api = createPreloadApi(invoke, events);
+    const received: string[] = [];
+    const off = api.fs.subscribeEvents(WORKSPACE_ID, (batch) => {
+      received.push(batch.events[0]?.path ?? '');
+    });
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    holder.listener?.({
+      subscriptionId: 'sub-fs',
+      workspaceId: WORKSPACE_ID,
+      events: [{ type: 'change', path: 'a.ts' }],
+      truncated: false,
+    });
+    // 坏结构在 preload 侧被丢弃
+    holder.listener?.({ type: 'change' });
+    expect(received).toEqual(['a.ts']);
+
+    off();
+    expect(detached).toBe(1);
+    holder.listener?.({ subscriptionId: 'sub-fs', workspaceId: WORKSPACE_ID, events: [], truncated: false });
+    expect(received).toEqual(['a.ts']);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    const unsubscribed = calls.find(
+      (call) => call.channelName === 'aster.v1.fs.unsubscribeEvents',
+    );
+    expect(unsubscribed?.request).toMatchObject({ subscriptionId: 'sub-fs' });
   });
 
   it.each(CALLS)('%s 只调用同名通道，且请求携带合法 traceId', async (channelName, call) => {

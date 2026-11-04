@@ -30,6 +30,8 @@ import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsSubscribeEvents,
+  fsUnsubscribeEvents,
   fsUnwatch,
   fsWatch,
   isAgentEventName,
@@ -156,6 +158,13 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       };
     case skillsLoad.name:
       return { traceId: VALID_TRACE_ID, packageId: 'pc.skill.official-doc.draft' };
+    case fsSubscribeEvents.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        workspaceId: '0123456789abcdef0123456789abcdef',
+      };
+    case fsUnsubscribeEvents.name:
+      return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
     case modelList.name:
       return { traceId: VALID_TRACE_ID };
     case modelSave.name:
@@ -189,12 +198,13 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 47 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+  it('登记 49 条通道，名称、版本、超时、权限与错误码全部合法', () => {
     // 16（main）+ 3（K3 auth）+ 15（K1 产品面/宿主面）+ 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
     // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）
     // + 1（v1-userface account.get 只读账户）
-    // + 2（settings-model model.save/model.remove，与 settings.set 分离）= 47
-    expect(IPC_CHANNELS).toHaveLength(47);
+    // + 2（settings-model model.save/model.remove，与 settings.set 分离）
+    // + 2（P5 fs.events: fs.subscribeEvents/fs.unsubscribeEvents）= 49
+    expect(IPC_CHANNELS).toHaveLength(49);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);

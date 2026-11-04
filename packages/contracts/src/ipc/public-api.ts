@@ -28,6 +28,7 @@ import type { sessionCreate, sessionLoad, sessionRename } from './product.js';
 import type { StepOutcome, TaskView } from './task-view.js';
 import type {
   DirectoryPageResult,
+  FsEventsPayload,
   ModelChatResult,
   ModelListResult,
   ModelRemoveResult,
@@ -45,6 +46,7 @@ import type {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsUnsubscribeEvents,
   fsUnwatch,
   fsWatch,
   modelChat,
@@ -152,6 +154,17 @@ export interface PreloadApi {
     save(input: RequestInput<typeof fsSave>): Promise<IpcResult<SavedTextFileResult>>;
     watch(input: RequestInput<typeof fsWatch>): Promise<IpcResult<WatchSubscriptionResult>>;
     unwatch(input: RequestInput<typeof fsUnwatch>): Promise<IpcResult<{ ok: true }>>;
+    /**
+     * 订阅 fs.events 推送（aster.v1.fs.events）。必须显式传 workspaceId：
+     * 主进程按该工作区建立 watcher，切换项目时渲染层先取消旧订阅再订阅新项目。
+     */
+    subscribeEvents(
+      workspaceId: string,
+      listener: (payload: FsEventsPayload) => void,
+    ): () => void;
+    unsubscribeEvents(
+      input: RequestInput<typeof fsUnsubscribeEvents>,
+    ): Promise<IpcResult<{ ok: true }>>;
   };
   readonly settings: {
     get(): Promise<IpcResult<SettingsSnapshot>>;
