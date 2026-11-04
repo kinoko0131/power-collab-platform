@@ -14,8 +14,6 @@ export interface BuiltinEndpointDefinition {
   readonly label: string;
   readonly baseUrl: string;
   readonly model: string;
-  /** 两个内置模型共享同一把 Key（secretId 落在 deepseek） */
-  readonly keyRef: string;
   readonly maxOutputTokens: number;
   readonly contextWindow: number;
 }
@@ -30,7 +28,6 @@ export const BUILTIN_ENDPOINTS: readonly BuiltinEndpointDefinition[] = [
     label: 'DeepSeek Chat',
     baseUrl: 'https://api.deepseek.com',
     model: 'deepseek-chat',
-    keyRef: 'safeStorage://powercollab/api-key.deepseek',
     maxOutputTokens: 8_192,
     contextWindow: BUILTIN_CONTEXT_WINDOW,
   },
@@ -40,7 +37,6 @@ export const BUILTIN_ENDPOINTS: readonly BuiltinEndpointDefinition[] = [
     label: 'DeepSeek Reasoner',
     baseUrl: 'https://api.deepseek.com',
     model: 'deepseek-reasoner',
-    keyRef: 'safeStorage://powercollab/api-key.deepseek',
     maxOutputTokens: 8_192,
     contextWindow: BUILTIN_CONTEXT_WINDOW,
   },

@@ -22,6 +22,7 @@ import type {
 
 import type { SecretResult, SecretStore } from './secret-types.js';
 import { isBuiltinEndpointId } from './builtin-endpoints.js';
+import { apiKeySecretId, legacyApiKeySecretId } from './api-key-ref.js';
 
 /** 授权端点清单的记录结构（由部署预置，桌面端不改写） */
 export interface SettingsRecord {
@@ -89,6 +90,11 @@ export interface ApiKeySettings {
   set(input: SettingsSetInput): Promise<SettingsSaveResult>;
   /** 仅供主进程模型网关取用；禁止把返回值放入任何 IPC 响应 */
   readApiKey(endpointId: string): Promise<SecretResult<string | null>>;
+  /**
+   * 删除该端点的全部密钥（含历史共享 Key 的旧键）。
+   * 仅服务层能力；当前 45 通道契约没有删除模型的 IPC，后续设置页接入时直接复用本方法。
+   */
+  deleteApiKey(endpointId: string): Promise<SecretResult<{ deleted: boolean }>>;
   /** 授权端点清单（只读）；模型列表与 chat 解析的唯一来源 */
   authorizedEndpoints(): Promise<readonly SettingsRecord[]>;
 }
@@ -118,10 +124,6 @@ export class SecretOperationError extends Error {
     this.code = code;
     this.secretId = secretId;
   }
-}
-
-function secretIdFor(endpointId: string): string {
-  return `api-key.${endpointId}`;
 }
 
 function parseSettingsFile(text: string): SettingsFile {
@@ -345,7 +347,7 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
         const existing = links.find((link) => link.endpointId === input.endpointId);
         let keyRef = existing?.keyRef;
         if (input.apiKey !== undefined) {
-          const secretId = secretIdFor(input.endpointId);
+          const secretId = apiKeySecretId(input.endpointId);
           const written = await options.secrets.put(secretId, input.apiKey);
           if (!written.ok) throw new SecretOperationError(written.code, secretId);
           keyRef = written.value.keyRef;
@@ -383,7 +385,35 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
     },
 
     async readApiKey(endpointId: string): Promise<SecretResult<string | null>> {
-      return options.secrets.get(secretIdFor(endpointId));
+      // 只读回落：优先新键；缺失时尝试旧共享键（reasoner → deepseek），不回写。
+      // 保留理由见 api-key-ref.ts：修正标识不能让已录入的 Key 失效。
+      const candidates = [apiKeySecretId(endpointId), legacyApiKeySecretId(endpointId)].filter(
+        (id): id is string => id !== null,
+      );
+      for (const id of candidates) {
+        const result = await options.secrets.get(id);
+        if (!result.ok) return result;
+        if (typeof result.value === 'string' && result.value.length > 0) return result;
+      }
+      return { ok: true, value: null };
+    },
+
+    async deleteApiKey(endpointId: string): Promise<SecretResult<{ deleted: boolean }>> {
+      // 删除必须覆盖旧键，否则回落规则会让“已删除”的 Key 继续生效
+      const candidates = [
+        ...new Set(
+          [apiKeySecretId(endpointId), legacyApiKeySecretId(endpointId)].filter(
+            (id): id is string => id !== null,
+          ),
+        ),
+      ];
+      let deleted = false;
+      for (const id of candidates) {
+        const result = await options.secrets.delete(id);
+        if (!result.ok) return result;
+        deleted = deleted || result.value.deleted;
+      }
+      return { ok: true, value: { deleted } };
     },
 
     async authorizedEndpoints(): Promise<readonly SettingsRecord[]> {

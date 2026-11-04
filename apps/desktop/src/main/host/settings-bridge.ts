@@ -6,9 +6,9 @@
  * - K3 服务：`snapshot()` / `set(input)` / `readApiKey(endpointId)`，全部异步。
  * 这里只做形状适配与一次快照缓存，不复制任何加密或落盘逻辑（权威仍在 K3）。
  *
- * 密钥回退：内置的 `deepseek-reasoner` 与 `deepseek-chat` 是同一官方端点的两个模型，
- * 用户只填一把 Key（落在 endpointId=`deepseek`）。因此 reasoner 解析失败时回退读 deepseek，
- * 不要求用户重复录入。
+ * 密钥回退：历史内置端点曾让 `deepseek-reasoner` 与 `deepseek-chat` 共用一把 Key
+ * （旧键 `api-key.deepseek`）。回落规则已下沉到 `ApiKeySettings.readApiKey`：
+ * 优先新键，缺失时读旧键，不回写；本层只做一次调用，不再保留第二套候选列表。
  *
  * 作者：Sam（@sam）
  */
@@ -16,11 +16,6 @@ import type { SettingsPort } from '../host/settings-host.js';
 import type { ModelSettingsPort } from '../host/model-host.js';
 import type { ApiKeySettings, SettingsRecord } from '../services/settings/api-key-settings.js';
 import { createSettingsHostAdapter } from '../services/settings/api-key-settings.js';
-
-/** 内置端点的 Key 归属：同一把 Key 服务两个模型 */
-const SECRET_ALIAS: Readonly<Record<string, readonly string[]>> = {
-  'deepseek-reasoner': ['deepseek-reasoner', 'deepseek'],
-};
 
 export interface SettingsBridge {
   readonly settings: SettingsPort;
@@ -62,18 +57,10 @@ export function createSettingsBridge(service: ApiKeySettings): SettingsBridge {
           ...(keyRef === undefined ? {} : { keyRef }),
         })),
       async resolveSecret(endpointId) {
-        const candidates = SECRET_ALIAS[endpointId] ?? [endpointId];
-        for (const id of candidates) {
-          const result = await service.readApiKey(id);
-          if (!result.ok) {
-            // 解密失败：按不可用处理（模型侧统一报 ASTER-SECRET-UNAVAILABLE），绝不降级为明文
-            return null;
-          }
-          if (typeof result.value === 'string' && result.value.length > 0) {
-            return result.value;
-          }
-        }
-        return null;
+        const result = await service.readApiKey(endpointId);
+        // 解密失败按不可用处理（模型侧统一报 ASTER-SECRET-UNAVAILABLE），绝不降级为明文
+        if (!result.ok) return null;
+        return typeof result.value === 'string' && result.value.length > 0 ? result.value : null;
       },
       async getPreferences() {
         const snapshot = await service.snapshot();

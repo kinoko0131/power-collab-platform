@@ -46,6 +46,7 @@ import {
   type ModelProfile,
 } from './model-egress.js';
 import { BUILTIN_ENDPOINTS as BUILTIN_ENDPOINT_DEFS } from '../services/settings/builtin-endpoints.js';
+import { apiKeyKeyRef } from '../services/settings/api-key-ref.js';
 
 export type ModelChatRequest = z.infer<typeof modelChat.request>;
 
@@ -153,6 +154,8 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
  */
 const BUILTIN_ENDPOINTS: readonly EndpointConfig[] = BUILTIN_ENDPOINT_DEFS.map((builtin) => ({
   ...builtin,
+  // keyRef 由 endpointId 单点派生，与密钥写入/读取/删除使用同一规则
+  keyRef: apiKeyKeyRef(builtin.id),
   authStyle: 'bearer',
   enabled: true,
 }));

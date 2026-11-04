@@ -22,6 +22,7 @@ import type {
   SecretStore,
 } from './secret-types.js';
 import { secretFailure } from './secret-types.js';
+import { secretKeyRef } from './api-key-ref.js';
 
 interface SecretEnvelope {
   readonly version: 1;
@@ -41,7 +42,7 @@ function fingerprintOf(plaintext: string, backend: string): string {
 }
 
 function keyRefOf(id: string): string {
-  return `safeStorage://powercollab/${id}`;
+  return secretKeyRef(id);
 }
 
 function metadataOf(id: string, entry: SecretEnvelopeEntry): SecretMetadata {
