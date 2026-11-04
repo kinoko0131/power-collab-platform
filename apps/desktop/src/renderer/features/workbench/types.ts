@@ -364,5 +364,4 @@ export interface AppGateway {
     checkpointId: string,
     now: number,
   ): Promise<GatewayResult<null>>;
-  cancelTerminal(taskId: string, now: number): Promise<GatewayResult<null>>;
 }

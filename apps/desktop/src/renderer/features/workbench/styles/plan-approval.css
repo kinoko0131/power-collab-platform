@@ -423,13 +423,6 @@
   color: var(--pc-text-3);
 }
 
-.pc-steplist__empty,
-.pc-timeline__empty {
-  font-size: 11.5px;
-  line-height: 1.7;
-  color: #9aa3ad;
-}
-
 .pc-timeline {
   display: flex;
   flex-direction: column;

@@ -567,16 +567,6 @@ export function createDemoGateway(options: DemoOptions = {}): AppGateway {
       if (current !== undefined) tasks.set(taskId, { ...current, diffAppliedAt: null });
       return { ok: true, value: null };
     },
-    async cancelTerminal(taskId) {
-      const current = tasks.get(taskId);
-      if (current !== undefined && current.terminal !== null) {
-        tasks.set(taskId, {
-          ...current,
-          terminal: { ...current.terminal, running: false, cancelledAt: now() },
-        });
-      }
-      return { ok: true, value: null };
-    },
     async loadTask(taskId) {
       const task = tasks.get(taskId);
       if (task === undefined) {

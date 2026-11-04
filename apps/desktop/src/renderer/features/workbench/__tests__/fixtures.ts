@@ -437,11 +437,6 @@ export class FakeGateway implements AppGateway {
     return ok(null);
   }
 
-  async cancelTerminal(): Promise<GatewayResult<null>> {
-    this.cancelled = true;
-    return ok(null);
-  }
-
   get preauthWindow(): number {
     return PREAUTH_WINDOW_MS;
   }

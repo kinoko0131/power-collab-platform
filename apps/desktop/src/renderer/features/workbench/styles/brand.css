@@ -17,19 +17,9 @@
   height: 28px;
 }
 
-.pc-logo--lg {
-  width: 96px;
-  height: 96px;
-}
-
 /* 首屏：小尺寸标记位于标题上方，留白 ≥0.25×高度（28px → 7px） */
 .pc-hero__brand {
   margin: 0 0 20px;
-}
-
-/* 空状态：logo 是唯一图形元素，不再叠加插画或图标 */
-.pc-panel__empty .pc-logo {
-  margin-bottom: 4px;
 }
 
 /* 登录入场：0.96→1 + 透明度，240ms；随后单次 ≤2px 微呼吸（不循环） */
@@ -56,13 +46,11 @@
 
 /* 降级：全部静止（不做位移、缩放、透明度渐变） */
 @media (prefers-reduced-motion: reduce) {
-  .pc-hero__brand,
-  .pc-panel__empty .pc-logo {
+  .pc-hero__brand {
     animation: none !important;
   }
 }
 
-[data-pc-motion='reduced'] .pc-hero__brand,
-[data-pc-motion='reduced'] .pc-panel__empty .pc-logo {
+[data-pc-motion='reduced'] .pc-hero__brand {
   animation: none !important;
 }
