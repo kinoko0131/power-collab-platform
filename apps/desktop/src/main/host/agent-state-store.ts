@@ -34,6 +34,8 @@ export interface SessionRecord {
   readonly createdAt: number;
   readonly updatedAt: number;
   readonly taskId: string;
+  /** 项目归属：由 session.create 下发并持久化，缺省表示未归属 */
+  readonly projectId?: string;
 }
 
 export interface AgentStateStore {

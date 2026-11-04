@@ -37,21 +37,48 @@ describe('变更卡片渲染', () => {
     expect(card.element.childElementCount).toBe(0);
   });
 
-  it('只读预览不提供应用/回滚按钮，单文件不渲染标签条', () => {
+  it('实时统计预览：无 unified 不渲染行内容，无 diffId 不提供按钮', () => {
     const onApply = vi.fn(ok);
     const card = createDiffCard({ onApply, onRevert: ok });
     card.update(
       makeTask({
-        diffPreview: [{ path: 'src/a.ts', before: 'old', after: 'new' }],
+        diffPreview: [{ path: 'src/a.ts', status: 'modified', additions: 3, deletions: 1 }],
       }),
     );
     expect(card.element.hidden).toBe(false);
     expect(card.element.querySelectorAll('button')).toHaveLength(0);
     expect(card.element.querySelector('.pc-diff__tabs')).toBeNull();
     expect(card.element.querySelector('.pc-diff__note')?.textContent).toContain('不可应用');
+    expect(card.element.querySelectorAll('.pc-diff__line--del')).toHaveLength(0);
+    expect(card.element.querySelectorAll('.pc-diff__line--add')).toHaveLength(0);
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('宿主给出真实 diffId/checkpointId 时预览可应用，unified 原样渲染', async () => {
+    const onApply = vi.fn(ok);
+    const card = createDiffCard({ onApply, onRevert: ok });
+    card.update(
+      makeTask({
+        diffPreview: [
+          {
+            path: 'src/a.ts',
+            status: 'modified',
+            additions: 1,
+            deletions: 1,
+            unified: '@@ -1 +1 @@\n-old\n+new',
+          },
+        ],
+        diffRef: { diffId: 'diff_1', checkpointId: 'ckpt_1' },
+      }),
+    );
     expect(card.element.querySelectorAll('.pc-diff__line--del')).toHaveLength(1);
     expect(card.element.querySelectorAll('.pc-diff__line--add')).toHaveLength(1);
-    expect(onApply).not.toHaveBeenCalled();
+    const apply = card.element.querySelector<HTMLButtonElement>('.pc-diff__actions button');
+    expect(apply?.textContent).toBe('应用变更');
+    apply?.click();
+
+    await vi.waitFor(() => expect(card.element.dataset['status']).toBe('applied'));
+    expect(onApply).toHaveBeenCalledTimes(1);
   });
 
   it('真实 diff 点击应用后转为 applied，再出现回滚入口', async () => {

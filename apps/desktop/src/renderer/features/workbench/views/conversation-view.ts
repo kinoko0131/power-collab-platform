@@ -285,6 +285,7 @@ function messageSignature(task: TaskView): string {
 function diffSignature(task: TaskView): string {
   return [
     task.diff?.diffId ?? '',
+    task.diffRef?.diffId ?? '',
     String(task.diffAppliedAt ?? ''),
     String(task.diffRevertedAt ?? ''),
     String(task.diffPreview?.length ?? 0),

@@ -45,6 +45,14 @@ function noDiff(): GatewayResult<null> {
   };
 }
 
+/** 变更上下文只认真实 ID：优先 runStep 返回的 DiffProposal，其次宿主推送的 diffRef */
+function diffRefOf(task: TaskView): { diffId: string; checkpointId: string } | null {
+  if (task.diff !== null) {
+    return { diffId: task.diff.diffId, checkpointId: task.diff.checkpointId };
+  }
+  return task.diffRef ?? null;
+}
+
 export class WorkbenchController {
   private state: WorkbenchState;
   private readonly listeners = new Set<(state: WorkbenchState) => void>();
@@ -222,6 +230,7 @@ export class WorkbenchController {
         workspacePath: this.state.composer.workspacePath,
         attachments: this.state.composer.attachments,
         sessionId: this.state.activeTaskId,
+        projectId: this.state.activeProjectId,
         history: activeTask(this.state)?.messages ?? [],
       },
       this.now(),
@@ -333,15 +342,15 @@ export class WorkbenchController {
 
   async applyDiff(): Promise<GatewayResult<null>> {
     const task = activeTask(this.state);
-    if (task?.diff === null || task?.diff === undefined) {
-      return noDiff();
-    }
+    if (task === null) return noDiff();
+    const ref = diffRefOf(task);
+    if (ref === null) return noDiff();
     if (task.diffAppliedAt !== null || task.diffRevertedAt !== null)
       return { ok: true, value: null };
     const result = await this.gateway.applyDiff(
       task.taskId,
-      task.diff.diffId,
-      task.diff.checkpointId,
+      ref.diffId,
+      ref.checkpointId,
       this.now(),
     );
     if (!result.ok) {
@@ -364,13 +373,13 @@ export class WorkbenchController {
 
   async revertDiff(): Promise<GatewayResult<null>> {
     const task = activeTask(this.state);
-    if (task?.diff === null || task?.diff === undefined || task.diffAppliedAt === null) {
-      return noDiff();
-    }
+    if (task === null || task.diffAppliedAt === null) return noDiff();
+    const ref = diffRefOf(task);
+    if (ref === null) return noDiff();
     const result = await this.gateway.revertDiff(
       task.taskId,
-      task.diff.diffId,
-      task.diff.checkpointId,
+      ref.diffId,
+      ref.checkpointId,
       this.now(),
     );
     if (!result.ok) {
@@ -483,11 +492,19 @@ export class WorkbenchController {
         this.commit({ type: 'busy', value: false });
         this.commit({ type: 'cancel.requested', value: false });
         break;
-      case 'plan':
-        if (this.state.activeTaskId === event.taskId) {
-          this.commit({ type: 'plan.ready', plan: event.plan });
+      case 'plan': {
+        if (this.state.activeTaskId !== event.taskId) break;
+        this.commit({ type: 'plan.ready', plan: event.plan });
+        // 现行运行时不再支持步骤级审批：无 approval 门的计划到达即自动推进，
+        // 不走 agent.approve（主进程对该 ID 没有 waiter）。残留 approval 门属旧协议，
+        // 保留手动批准入口以便显式暴露，而不是假装已批准。
+        const hasApprovalGate = event.plan.steps.some((step) => step.gate === 'approval');
+        if (!hasApprovalGate) {
+          this.commit({ type: 'plan.approved', at });
+          void this.pump();
         }
         break;
+      }
       case 'activity':
         this.commit({ type: 'agent.activity', taskId: event.taskId, line: event.line });
         break;
@@ -503,9 +520,16 @@ export class WorkbenchController {
         });
         break;
       case 'diff':
-        // 宿主尚未推送带 diffId 的事件：只落只读预览，不提供应用入口
+        // 宿主推送的文件统计与真实 ID：有 ID 才允许应用/回滚
         if (this.state.activeTaskId === event.taskId) {
-          this.commit({ type: 'diff.preview', files: event.files });
+          this.commit({
+            type: 'diff.preview',
+            files: event.files,
+            diffRef:
+              event.diffId !== null && event.checkpointId !== null
+                ? { diffId: event.diffId, checkpointId: event.checkpointId }
+                : null,
+          });
         }
         break;
       case 'turn.start':

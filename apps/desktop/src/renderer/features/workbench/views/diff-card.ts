@@ -7,7 +7,7 @@
  * 作者：Sam（@sam）
  */
 import { t } from '../i18n.js';
-import type { DiffFile, DiffPreviewFile, GatewayResult, TaskView } from '../types.js';
+import type { DiffFile, GatewayResult, TaskView } from '../types.js';
 import { button, el, icon } from './primitives.js';
 
 /** 卡片动作状态机：由网关结果驱动，失败停留可见态而非回退成成功 */
@@ -85,18 +85,22 @@ function hunkLines(file: DiffFile): HTMLElement[] {
   ]);
 }
 
-/** 只读预览：before 视作删除行、after 视作新增行，不伪造 hunk 边界 */
-function previewLines(file: DiffPreviewFile): HTMLElement[] {
-  return [
-    ...file.before
-      .split('\n')
-      .filter((row) => row.length > 0)
-      .map((row) => line(row, DEL_CLASS)),
-    ...file.after
-      .split('\n')
-      .filter((row) => row.length > 0)
-      .map((row) => line(row, ADD_CLASS)),
-  ];
+/**
+ * 统一差异文本：只按首字符着色，不重新计算 hunk 边界。
+ * 宿主没给 unified 时不渲染行内容，只保留文件统计。
+ */
+function unifiedLines(text: string): HTMLElement[] {
+  return text
+    .split('\n')
+    .filter((row) => row.length > 0)
+    .map((row) => {
+      if (row.startsWith('@@')) {
+        return el('span', { className: 'pc-diff__line pc-diff__line--header', text: row });
+      }
+      if (row.startsWith('+')) return line(row.slice(1), ADD_CLASS);
+      if (row.startsWith('-')) return line(row.slice(1), DEL_CLASS);
+      return line(row.startsWith(' ') ? row.slice(1) : row, 'pc-diff__line--context');
+    });
 }
 
 export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
@@ -166,8 +170,10 @@ export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
     const preview = task.diffPreview ?? null;
     const files = proposal?.files ?? [];
     const hasProposal = proposal !== null;
+    // 真实可操作上下文：完整提案或宿主推送的 diffId/checkpointId
+    const hasContext = hasProposal || (task.diffRef !== null && task.diffRef !== undefined);
 
-    if (!hasProposal && (preview === null || preview.length === 0)) {
+    if (!hasContext && (preview === null || preview.length === 0)) {
       element.hidden = true;
       element.removeAttribute('data-status');
       return;
@@ -184,15 +190,21 @@ export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
         text: `${t('diff.title')} · ${t('diff.files', { count })}`,
       }),
     );
-    if (hasProposal) {
-      const sum = totals(files);
-      header.append(
-        el('span', {
-          className: 'pc-diff__totals',
-          text: `+${String(sum.additions)} −${String(sum.deletions)}`,
-        }),
-      );
-    }
+    const sum = hasProposal
+      ? totals(files)
+      : (preview ?? []).reduce(
+          (total, file) => ({
+            additions: total.additions + file.additions,
+            deletions: total.deletions + file.deletions,
+          }),
+          { additions: 0, deletions: 0 },
+        );
+    header.append(
+      el('span', {
+        className: 'pc-diff__totals',
+        text: `+${String(sum.additions)} −${String(sum.deletions)}`,
+      }),
+    );
     const label = statusText();
     if (label !== null) header.append(el('span', { className: 'pc-diff__status', text: label }));
     element.append(header);
@@ -226,9 +238,16 @@ export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
         );
       }
     } else if (preview !== null) {
-      // 只读预览无 diffId，按文件顺序平铺，不渲染标签条
+      // 预览无完整 hunk：按宿主给出的统计平铺，有 unified 才展开行内容
       for (const file of preview) {
-        element.append(fileBlock(file.path, 0, 0, previewLines(file)));
+        element.append(
+          fileBlock(
+            file.path,
+            file.additions,
+            file.deletions,
+            file.unified === undefined ? [] : unifiedLines(file.unified),
+          ),
+        );
       }
     }
 
@@ -240,8 +259,8 @@ export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
     const busy = status === 'applying' || status === 'reverting';
     const apply = handlers.onApply;
     const revert = handlers.onRevert;
-    // 没有真实操作入口时绝不显示按钮，只保留只读说明
-    if (hasProposal && apply !== undefined && task.diffAppliedAt === null) {
+    // 没有真实 ID 时绝不显示按钮，只保留只读说明
+    if (hasContext && apply !== undefined && task.diffAppliedAt === null) {
       actions.append(
         button(status === 'applying' ? t('diff.applying') : t('diff.apply'), {
           size: 'sm',
@@ -251,7 +270,7 @@ export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
         }),
       );
     }
-    if (hasProposal && revert !== undefined && task.diffAppliedAt !== null) {
+    if (hasContext && revert !== undefined && task.diffAppliedAt !== null) {
       actions.append(
         button(status === 'reverting' ? t('diff.reverting') : t('diff.revert'), {
           size: 'sm',
@@ -261,8 +280,8 @@ export function createDiffCard(handlers: DiffCardHandlers): DiffCardView {
         }),
       );
     }
-    if (!hasProposal) {
-      // 只读预览明确说明不可操作，不给出任何按钮
+    if (!hasContext) {
+      // 无真实上下文：明确说明不可操作，不给出任何按钮
       actions.append(el('span', { className: 'pc-diff__note', text: t('diff.previewOnly') }));
     }
     if (actions.childElementCount > 0) element.append(actions);

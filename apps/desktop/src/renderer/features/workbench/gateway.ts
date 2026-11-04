@@ -10,11 +10,12 @@
  *
  * 作者：Sam（@sam）
  */
-import type { AgentPushEvent } from '@aster/contracts';
+import { PlanSchema, type AgentPushEvent } from '@aster/contracts';
 import type {
   AgentUiEvent,
   AppGateway,
   ChatMessage,
+  DiffPreviewFile,
   GatewayResult,
   ModelOption,
   ProjectSummary,
@@ -44,7 +45,7 @@ interface AsterV1Bridge {
   };
   readonly session?: {
     list?(): Promise<unknown>;
-    create?(input?: { readonly name?: string }): Promise<unknown>;
+    create?(input?: { readonly name?: string; readonly projectId?: string }): Promise<unknown>;
     load?(input: { readonly taskId: string }): Promise<unknown>;
   };
   readonly workspace?: {
@@ -175,6 +176,8 @@ interface HostSession {
   readonly id: string;
   readonly name: string;
   readonly updatedAt: number;
+  /** 项目归属：主进程补契约后才回传，缺失时不得由渲染层猜 */
+  readonly projectId?: string;
 }
 
 interface HostModel {
@@ -183,10 +186,42 @@ interface HostModel {
   readonly provider: string;
 }
 
+/** 读取宿主给出的变更文件统计；形状不合法即丢弃，不补造正文字段 */
+function previewFiles(value: unknown): DiffPreviewFile[] | null {
+  if (!Array.isArray(value)) return null;
+  const files: DiffPreviewFile[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) return null;
+    const record = item as Record<string, unknown>;
+    const path = record['path'];
+    const status = record['status'];
+    const additions = record['additions'];
+    const deletions = record['deletions'];
+    const unified = record['unified'];
+    if (typeof path !== 'string' || path.length === 0) return null;
+    if (status !== 'added' && status !== 'modified' && status !== 'deleted') return null;
+    if (typeof additions !== 'number' || typeof deletions !== 'number') return null;
+    if (unified !== undefined && typeof unified !== 'string') return null;
+    files.push({
+      path,
+      status,
+      additions,
+      deletions,
+      ...(typeof unified === 'string' ? { unified } : {}),
+    });
+  }
+  return files;
+}
+
 /** 推送事件 → 界面事件。一个宿主事件可能同时结束重试行与回合。 */
 function toUiEvents(event: AgentPushEvent): AgentUiEvent[] {
   const taskId = event.sessionId;
   switch (event.type) {
+    case 'plan.proposed': {
+      // 计划唯一入口：用契约 PlanSchema 校验宿主下发形状，不合格不落 UI（不本地造计划）
+      const parsed = PlanSchema.safeParse(event.payload['plan']);
+      return parsed.success ? [{ type: 'plan', taskId, plan: parsed.data }] : [];
+    }
     case 'text.delta': {
       const delta = event.payload['text'];
       return typeof delta === 'string' ? [{ type: 'text', taskId, delta }] : [];
@@ -224,10 +259,27 @@ function toUiEvents(event: AgentPushEvent): AgentUiEvent[] {
         },
       ];
     }
+    case 'tool.result': {
+      // diff.proposed 被投影为 tool.result(fs.propose_patch)：只取宿主真实给出的
+      // diffId/checkpointId 与文件统计，绝不补造 before/after/unified
+      if (event.payload['toolName'] !== 'fs.propose_patch') return [];
+      const files = previewFiles(event.payload['files']);
+      if (files === null || files.length === 0) return [];
+      const diffId = event.payload['diffId'];
+      const checkpointId = event.payload['checkpointId'];
+      return [
+        {
+          type: 'diff',
+          taskId,
+          diffId: typeof diffId === 'string' ? diffId : null,
+          checkpointId: typeof checkpointId === 'string' ? checkpointId : null,
+          files,
+        },
+      ];
+    }
     default:
-      // TODO(spec/54)：主进程当前把 diff.proposed 投影为 tool.result（只有
-      // path/status/additions/deletions，没有 before/after），无法还原最小
-      // diff 事件；等主进程线定义 diff 推送形状后再在此映射，勿凭空补字段。
+      // 其余推送（step.*/approval.*/terminal.*）尚无可达 UI 入口，按忽略处理。
+      // TODO(spec/54)：主进程计划线与上下文流水线落地后，在此补齐对应事件映射。
       return [];
   }
 }
@@ -247,6 +299,7 @@ export function createHostGateway(): AppGateway {
   const ensureSession = async (
     preferred: string | null,
     goal: string,
+    projectId: string | null,
   ): Promise<GatewayResult<string>> => {
     if (preferred !== null) {
       currentSessionId = preferred;
@@ -255,16 +308,32 @@ export function createHostGateway(): AppGateway {
     if (currentSessionId !== null) return { ok: true, value: currentSessionId };
     const create = api()?.session?.create;
     if (create === undefined) return unreachable<string>();
+    // 项目归属必须真实下发；没有可用项目时不贴空标签（由宿主忽略未知字段/留空）
+    const owner = projectId ?? currentProjectId;
+    const input = {
+      name: goal.slice(0, 24),
+      ...(owner === null ? {} : { projectId: owner }),
+    };
     try {
-      const result = unwrap<{ sessionId: string }>(
-        await create({ name: goal.slice(0, 24) }),
-        '新建会话',
-      );
+      const result = unwrap<{ sessionId: string }>(await create(input), '新建会话');
       if (!result.ok) return result;
       currentSessionId = result.value.sessionId;
       return { ok: true, value: result.value.sessionId };
     } catch (error) {
       return failFrom<string>(error, '新建会话失败，请稍后重试。');
+    }
+  };
+
+  /** 读取宿主落库视图：plan/消息的唯一真实来源，读取失败不伪造 */
+  const readTask = async (taskId: string): Promise<GatewayResult<TaskView>> => {
+    const load = api()?.session?.load;
+    if (load === undefined) return unreachable<TaskView>();
+    try {
+      const result = unwrap<TaskView>(await load({ taskId }), '会话内容恢复失败。');
+      if (result.ok) currentSessionId = taskId;
+      return result;
+    } catch (error) {
+      return failFrom<TaskView>(error, '会话内容恢复失败。');
     }
   };
 
@@ -340,7 +409,7 @@ export function createHostGateway(): AppGateway {
         return failFrom<readonly ProjectSummary[]>(error, '项目列表读取失败。');
       }
     },
-    async listSessions(projectId) {
+    async listSessions() {
       const list = api()?.session?.list;
       if (list === undefined) return unreachable<readonly SessionSummary[]>();
       try {
@@ -353,7 +422,8 @@ export function createHostGateway(): AppGateway {
           ok: true,
           value: result.value.sessions.map((session) => ({
             taskId: session.id,
-            projectId,
+            // 只认宿主回传的归属；缺失时留空，不把当前项目贴到所有会话上
+            projectId: session.projectId ?? '',
             title: session.name,
             // 会话列表不携带运行时状态：以“草稿”投影，真实状态由打开后的 TaskView 决定
             state: 'W-DRAFT',
@@ -368,18 +438,21 @@ export function createHostGateway(): AppGateway {
     async createSession(projectId, title) {
       const create = api()?.session?.create;
       if (create === undefined) return unreachable<SessionSummary>();
+      const owner = projectId ?? currentProjectId;
+      const input = {
+        name: title,
+        ...(owner === null ? {} : { projectId: owner }),
+      };
       try {
-        const result = unwrap<{ sessionId: string }>(
-          await create({ name: title }),
-          '新建会话失败。',
-        );
+        const result = unwrap<{ sessionId: string }>(await create(input), '新建会话失败。');
         if (!result.ok) return result;
         currentSessionId = result.value.sessionId;
         return {
           ok: true,
           value: {
             taskId: result.value.sessionId,
-            projectId: projectId ?? currentProjectId ?? '',
+            // 与下发值一致：宿主未持久化时列表按 host 回传为准，这里不虚构归属
+            projectId: owner ?? '',
             title,
             state: 'W-DRAFT',
             updatedAt: Date.now(),
@@ -391,15 +464,7 @@ export function createHostGateway(): AppGateway {
       }
     },
     async loadTask(taskId) {
-      const load = api()?.session?.load;
-      if (load === undefined) return unreachable<TaskView>();
-      try {
-        const result = unwrap<TaskView>(await load({ taskId }), '会话内容恢复失败。');
-        currentSessionId = taskId;
-        return result;
-      } catch (error) {
-        return failFrom<TaskView>(error, '会话内容恢复失败。');
-      }
+      return readTask(taskId);
     },
     async pickFolder() {
       const pick = api()?.workspace?.pickFolder;
@@ -475,7 +540,7 @@ export function createHostGateway(): AppGateway {
     async startTask(goal, context, now) {
       const send = api()?.agent?.send;
       if (send === undefined) return unreachable<TaskStart>();
-      const session = await ensureSession(context.sessionId, goal);
+      const session = await ensureSession(context.sessionId, goal, context.projectId ?? null);
       if (!session.ok) return { ok: false, error: session.error };
       const sessionId = session.value;
       try {
@@ -487,9 +552,12 @@ export function createHostGateway(): AppGateway {
         const turnId = result.value.turnId;
         turns.set(sessionId, turnId);
         const fresh = emptyTask(now, goal, sessionId);
-        // 同一会话续聊时保留既有消息，避免每次发送都把对话清成一轮
-        const task: TaskView =
-          context.history.length === 0
+        // 发送后以宿主落库视图为准（plan/消息/runtimeStatus 有真实来源）；
+        // 读取失败不阻断已发出的回合，退回本地占位并保留既有对话
+        const loaded = await readTask(sessionId);
+        const task: TaskView = loaded.ok
+          ? loaded.value
+          : context.history.length === 0
             ? fresh
             : { ...fresh, messages: [...context.history, ...fresh.messages] };
         // 回合开始事件：busy 的唯一启动源，视图据此展示停止按钮

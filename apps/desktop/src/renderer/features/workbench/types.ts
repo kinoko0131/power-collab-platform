@@ -57,13 +57,22 @@ export interface UiError {
 }
 
 /**
- * 最小变更预览：主进程尚未定义 diff 推送事件（spec/54）前，渲染层只消费
- * `{ path, before, after }` 这一最小形状；缺 diffId/checkpointId 时不提供应用入口。
+ * 变更预览：按主进程真实推送形状消费（tool.result / fs.propose_patch）。
+ * 只有 path/status/additions/deletions 是宿主给定的事实；`unified` 若宿主提供则原样渲染，
+ * 不在此拼造 before/after，缺 unified 时只展示统计。
  */
 export interface DiffPreviewFile {
   readonly path: string;
-  readonly before: string;
-  readonly after: string;
+  readonly status: 'added' | 'modified' | 'deleted';
+  readonly additions: number;
+  readonly deletions: number;
+  readonly unified?: string;
+}
+
+/** 真实变更上下文：应用/回滚只认宿主给出的 diffId + checkpointId */
+export interface DiffRef {
+  readonly diffId: string;
+  readonly checkpointId: string;
 }
 
 export interface ChatMessage {
@@ -253,8 +262,10 @@ export interface TaskView {
   readonly approvals: readonly ApprovalRecord[];
   readonly preauth: PreauthGrant | null;
   readonly diff: DiffProposal | null;
-  /** 无真实上下文的变更预览：只读展示，不提供应用/回滚 */
+  /** 无真实上下文的变更预览：只读展示；有 diffRef 时才提供应用/回滚 */
   readonly diffPreview?: readonly DiffPreviewFile[] | null;
+  /** 宿主推送的变更上下文（tool.result 里的 diffId/checkpointId） */
+  readonly diffRef?: DiffRef | null;
   readonly diffAppliedAt: number | null;
   readonly diffRevertedAt: number | null;
   readonly terminal: TerminalState | null;
@@ -323,12 +334,15 @@ export type AgentUiEvent =
   | { readonly type: 'terminal'; readonly taskId: string; readonly terminal: TerminalState }
   | { readonly type: 'settled'; readonly taskId: string; readonly summary: string }
   /**
-   * 变更预览事件：主进程当前只投影 tool.result，尚无 diff 推送（spec/54 落地后对齐）。
-   * 这里先按最小形状消费，缺 diffId/checkpointId 时卡片只读。
+   * 变更事件：主进程把 diff.proposed 投影为 tool.result，payload 只有
+   * diffId/checkpointId 与文件统计（无正文字段）。这里原样消费这些真实字段；
+   * 完整 hunk 内容仍由 runStep 返回的 DiffProposal 提供。
    */
   | {
       readonly type: 'diff';
       readonly taskId: string;
+      readonly diffId: string | null;
+      readonly checkpointId: string | null;
       readonly files: readonly DiffPreviewFile[];
     }
   /** 回合开始：busy 的唯一启动源（来自 agent.send 成功后宿主确认的 turnId） */
@@ -345,6 +359,8 @@ export interface SendContext {
   readonly attachments: readonly AttachmentChip[];
   /** 当前会话（真实宿主中 taskId 即 sessionId）；为空时由网关新建 */
   readonly sessionId: string | null;
+  /** 当前项目归属；可选，缺失时不向 session.create 下发归属 */
+  readonly projectId?: string | null;
   /** 既有消息，作为模型上下文一并下发 */
   readonly history: readonly ChatMessage[];
 }

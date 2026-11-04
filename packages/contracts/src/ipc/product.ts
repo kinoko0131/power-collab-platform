@@ -38,6 +38,8 @@ export const SessionSummarySchema = z.object({
   name: z.string().min(1).max(128),
   createdAt: z.number().int().min(0),
   updatedAt: z.number().int().min(0),
+  /** 项目归属；宿主未持久化时缺省，消费方不得自行贴标签 */
+  projectId: z.string().min(1).max(128).optional(),
 });
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;
 
@@ -83,6 +85,8 @@ export const sessionCreate = defineIpcChannel({
   request: z.object({
     traceId: TraceIdSchema,
     name: z.string().min(1).max(128).optional(),
+    /** 项目归属（渲染层下发，宿主可选持久化） */
+    projectId: z.string().min(1).max(128).optional(),
   }),
   response: z.object({
     sessionId: z.string().min(1).max(128),

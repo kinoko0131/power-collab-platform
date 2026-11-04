@@ -30,6 +30,8 @@ export interface SessionListResult {
 export interface SessionCreateInput {
   readonly name?: string;
   readonly traceId: string;
+  /** 项目归属：由渲染层下发，持久化到会话索引 */
+  readonly projectId?: string;
 }
 
 export interface SessionCreateResult {
@@ -127,6 +129,8 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
             name: record.name,
             createdAt: record.createdAt,
             updatedAt: record.updatedAt,
+            // 只回传真实持久化的归属，未持久化则缺省，避免消费方误判
+            ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
           })),
       };
     },
@@ -147,7 +151,14 @@ export function createSessionHost(options: SessionHostOptions): SessionPort {
         });
         await options.store.writeSessions([
           ...sessions,
-          { id: sessionId, name, createdAt: at, updatedAt: at, taskId },
+          {
+            id: sessionId,
+            name,
+            createdAt: at,
+            updatedAt: at,
+            taskId,
+            ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+          },
         ]);
       } catch (error) {
         throw mapStoreError(error, input.traceId, 'aster.v1.session.create');
