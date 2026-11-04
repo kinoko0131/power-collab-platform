@@ -20,22 +20,24 @@
     "id": "E6-02 三页 READ（真实 HTTP + 真实库）",
     "verdict": "PASS",
     "lines": [
-      "members: HTTP 200 行数=10 首条={\"userId\":\"u-aud\",\"personId\":\"P0006\",\"name\":\"陈静\",\"primaryDeptId\":\"dept-hq\",\"primaryDeptName\":\"集团总部\",\"deptIds\":[\"dept-hq\"],\"deptNames\":[\"集团总部\"],\"title\":\"审计专员\",\"s",
-      "packages: HTTP 200 行数=1 首条={\"packageId\":\"pkg-ocr\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"图纸 OCR 识别\",\"en-US\":\"Drawing OCR\"},\"summary\":{\"zh-CN\":\"识别电力图纸盖章与文字\",\"en-US\":\"OCR for stamped drawi",
-      "audit: HTTP 200 行数=20 首条={\"eventId\":\"evt_dfb16eb1-2d0f-493e-a65a-d3fd08fcfbd8\",\"at\":\"2026-11-04T18:12:38.277Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\","
+      "members: HTTP 200 行数=12 首条={\"userId\":\"u-aud\",\"personId\":\"P0006\",\"name\":\"陈静\",\"primaryDeptId\":\"dept-hq\",\"primaryDeptName\":\"集团总部\",\"deptIds\":[\"dept-hq\"],\"deptNames\":[\"集团总部\"],\"title\":\"审计专员\",\"s",
+      "packages: HTTP 200 行数=3 首条={\"packageId\":\"pc.exit.e6.1793818666170\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"出口取证插件-1793818666170\"},\"summary\":{\"zh-CN\":\"E6 出口取证创建的真实写入包\"},\"latestVersion\":\"1.",
+      "audit: HTTP 200 行数=20 首条={\"eventId\":\"evt_2f504ade-c70b-43d2-b46a-0a2a4c0e5a1b\",\"at\":\"2026-11-04T18:57:46.365Z\",\"actor\":{\"id\":\"u-user\",\"name\":\"周洋\",\"role\":\"ADM-USER\"},\"orgId\":\"org-hy\",\"ac"
     ]
   },
   {
-    "id": "E6-03 人员页 / 市场页是否存在真实写端点",
-    "verdict": "FAIL",
+    "id": "E6-03 人员页 / 市场页真实写端点（写入 + 读回 + 库直查 + 审计留痕）",
+    "verdict": "PASS",
     "lines": [
-      "members PATCH /admin/members/u-1001 → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"契约中没有该端点：PATCH /admin/members/u-1001\"}",
-      "members POST /admin/members → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"方法不被允许：POST /admin/members\"}",
-      "members POST /admin/members/u-1001/roles → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"契约中没有该端点：POST /admin/members/u-1001/roles\"}",
-      "packages POST /market/packages → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"方法不被允许：POST /market/packages\"}",
-      "packages POST /market/packages/pkg-pdf/disable → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"契约中没有该端点：POST /market/packages/pkg-pdf/disable\"}",
-      "packages PATCH /market/packages/pkg-pdf → HTTP 404 {\"code\":\"NOT_FOUND\",\"message\":\"契约中没有该端点：PATCH /market/packages/pkg-pdf\"}",
-      "结论：人员页与市场页在 admin-server 侧只有 GET 路由（directory-routes.ts:182-184），前端页面也只调用 listMembers/listPackages（MembersPage.tsx:464-465、PackageMarketPage.tsx:350）"
+      "members POST /admin/members → HTTP 201 响应={\"userId\":\"u-exit-e6-1793819186697\",\"personId\":\"u-exit-e6-1793819186697\",\"name\":\"出口取证-1793819186697\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"deptId",
+      "members 读回 GET /admin/members?q=u-exit-e6-1793819186697 → HTTP 200 命中=true",
+      "members POST /admin/members/{userId}/roles → HTTP 200 回显 ADM-AUD=true 响应={\"userId\":\"u-exit-e6-1793819186697\",\"personId\":\"u-exit-e6-1793819186697\",\"name\":\"出口取证-1793819186697\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"deptId",
+      "packages POST /market/packages → HTTP 201 响应={\"packageId\":\"pc.exit.e6.1793819186697\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"出口取证插件-1793819186697\"},\"summary\":{\"zh-CN\":\"E6 出口取证创建的真实写入包\"},\"latestVersion\":\"1.",
+      "packages POST /market/packages/{id}/disable → HTTP 200 回显 deprecated=true",
+      "packages 读回 GET /market/packages → HTTP 200 命中=true 状态=deprecated",
+      "audit POST /admin/audit/notes → HTTP 200 响应={\"ok\":true,\"eventId\":\"evt_02d086be-5732-4637-9537-7463f8c038c0\"}",
+      "Postgres 直查：member(u-exit-e6-1793819186697)=1 行，package(pc.exit.e6.1793819186697).status=deprecated",
+      "审计留痕增量：audit.note=1 market.package.create=1 market.package.disable=1 member.create=1 member.roles.update=1"
     ]
   },
   {
@@ -44,31 +46,33 @@
     "lines": [
       "$ curl -X POST http://127.0.0.1:8888/api/v1/admin/audit/events（body={\"action\":\"market.install\",\"packageId\":\"pc.plugin.exit-e6\",\"version\":\"9.9.9\",\"digest\":\"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",）",
       "HTTP 200 响应={\"ok\":true}",
-      "public.audit_event 行数：写前=262 写后=263（+1）",
+      "public.audit_event 行数：写前=290 写后=291（+1）",
       "库中新行=[{\"row\":{\"at\":\"2026-11-04T18:12:38.277Z\",\"seq\":262,\"hash\":\"65d2749c9aa27d9121412bf0de791df48f8ff0ae03d8e1e4d7dded9b5b31b736\",\"action\":\"market.install\",\"detail\":\"验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"org_id\":\"org-hy\",\"result\":\"allow\",\"actor_id\":\"u-super\",\"event_id\":\"evt_dfb16eb1-2d0f-493e-a65a-d3fd08fcfbd8\",\"trace_id\":\"1f1f82b6-6143-4144",
       "GET /admin/audit 复读命中本次写入=true"
     ]
   },
   {
     "id": "E6-05 report/export 权限校验（授权通过 / 未授权拒绝）",
-    "verdict": "FAIL",
+    "verdict": "PASS",
     "lines": [
-      "授权者 u-super（角色 [\"ADM-SUPER\"]）GET /admin/audit/export?role=ADM-SUPER → HTTP 400 content-type=application/json; charset=utf-8 CSV 行数=1",
-      "CSV 头两行={\"code\":\"INVALID_REQUEST\",\"message\":\"导出查询 校验失败：purpose: Required\"}",
-      "未授权者 u-user（角色 [\"ADM-USER\"]）→ HTTP 400 响应={\"code\":\"INVALID_REQUEST\",\"message\":\"导出查询 校验失败：purpose: Required\"}",
-      "审计 deny 行=[{\"row\":{\"at\":\"2026-11-03T08:24:22.503Z\",\"seq\":1,\"hash\":\"364072794efcdb624c8e0b873f86698bac2c06454b9c196350a12f27be155b6f\",\"action\":\"auth.guard\",\"detail\":\"前端路由守卫上报（端点 /api/v1/admin/audit/events）\",\"org_id\":\"org-hy\",\"result\":\"deny\",\"actor_id\":\"u-super\",\"event_id\":\"evt_fdd9d08a-146c-4b86-ab6a-5c27071e5",
+      "授权者 u-super（角色 [\"ADM-SUPER\"]）GET /admin/audit/export?role=ADM-SUPER&purpose=exit-e6-evidence → HTTP 200 content-type=application/json; charset=utf-8",
+      "导出信封 filename=audit-2026-11-04.csv rowCount=291 traceId=59cafc9a-c1a9-42fe-86db-9ca23478d017 CSV 有效行=292 内容哈希=f32befba1531",
+      "CSV 头两行=\"seq\",\"eventId\",\"orgId\",\"at\",\"actorId\",\"actorName\",\"actorRole\",\"action\",\"actionLabel\",\"targetType\",\"targetId\",\"targetLabel\",\"result\",\"detail\",\"traceId\",\"prevHash\",\"hash\" | \"1\",\"evt_fdd9d08a-146c-4b86-ab6a-5c27071e5ac3\",\"",
+      "未授权者 u-user（角色 [\"ADM-USER\"]）→ HTTP 403 错误码=SCOPE_DENIED 文案=角色 ADM-USER 不具备审计导出权限（需要 C 或 F）",
+      "u-user 名下 deny 审计行=[{\"row\":{\"at\":\"2026-11-04T18:15:29.575Z\",\"seq\":266,\"hash\":\"4373c6df68bda101574ca9300b4a9b1df3c4dbeae33b44580f92df79661d75bd\",\"action\":\"authz.reject\",\"detail\":\"角色 ADM-USER 不具备审计导出权限（需要 C 或 F）\",\"org_id\":\"org-hy\",\"result\":\"deny\",\"actor_id\":\"u-user\",\"event_id\":\"evt_6f8ba635-9a76-4a21-aefa-174bf645421c\",\"trace_id\":\"619ed296-d3ef-4d0f-aa71-9a12195ff3b7\",\"prev_hash\":\"89f87c509f5242dada48a23ab11e0b2a5db926c4068fbc1dd97e31834",
       "代码位点：apps/admin-server/src/http/routes/audit-routes.ts:199-211（audit.read + report.export 双判定）、domain/policy.ts:99（report 矩阵）与 :131（ACTION_MIN_RANK.export=3）"
     ]
   },
   {
     "id": "E6-06 E6 出口判定：三页各 1 次真实读写",
-    "verdict": "FAIL",
+    "verdict": "PASS",
     "lines": [
-      "人员页：READ=HTTP 200（真库） / WRITE=无端点（directory-routes.ts:182 只注册 GET /admin/members）",
-      "市场页：READ=HTTP 200（真库） / WRITE=无端点（directory-routes.ts:183 只注册 GET /market/packages）",
-      "审计页：READ=HTTP 200 / WRITE=POST /admin/audit/events HTTP 200（真写一行并可读回）",
-      "导出权限：未通过，见 E6-05",
-      "按 spec/51 §4.3 E6「各完成 1 次真实读写」判定：三页中仅审计页具备写路径 → E6 记 FAIL（读侧为真实数据，非 mock）"
+      "人员页：READ=HTTP 200（真库） / WRITE=POST /admin/members(201)+POST /admin/members/{userId}/roles(200)，读回命中、库直查 1 行、审计 member.create/member.roles.update 各 +1（directory-write-routes.ts）",
+      "市场页：READ=HTTP 200（真库） / WRITE=POST /market/packages(201)+POST /market/packages/{id}/disable(200 回显 deprecated)，读回状态 deprecated，审计 market.package.create/disable 各 +1",
+      "审计页：READ=HTTP 200 / WRITE=POST /admin/audit/notes HTTP 200（批注入同一哈希链）+ POST /admin/audit/events HTTP 200（真写一行并可读回）",
+      "导出权限：授权 200 CSV / 未授权 403 且有 deny 审计行",
+      "前端联动：AuditPage 篡改演示（DEV_MOCK_MODE 分支）已删除，改走真实批注；MembersPage/PackageMarketPage 详情内含真实写按钮，调用同一批端点",
+      "按 spec/51 §4.3 E6「各完成 1 次真实读写」判定：读写两侧均为真实 HTTP + 真实 Postgres（读侧非 mock）"
     ]
   }
 ]

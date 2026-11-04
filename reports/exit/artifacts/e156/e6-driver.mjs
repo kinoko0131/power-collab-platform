@@ -166,29 +166,85 @@ async function main() {
   }
   note(`Postgres 直查行数：${dbCounts.join(' ')}`);
 
-  // ---------- 3. 三页 WRITE：逐页探测写端点 ----------
-  const writeProbes = [];
-  const probes = [
-    ['members', 'PATCH', '/admin/members/u-1001'],
-    ['members', 'POST', '/admin/members'],
-    ['members', 'POST', '/admin/members/u-1001/roles'],
-    ['packages', 'POST', '/market/packages'],
-    ['packages', 'POST', '/market/packages/pkg-pdf/disable'],
-    ['packages', 'PATCH', '/market/packages/pkg-pdf'],
-  ];
-  for (const [page, method, route] of probes) {
-    const response = await api(method, route, { json: { note: 'exit-e6-probe' } });
-    writeProbes.push(`${page} ${method} ${route} → HTTP ${response.status} ${response.text.slice(0, 120).replace(/\s+/gu, ' ')}`);
-  }
-  RAW.writeProbes = writeProbes;
-  const anyPageWrite = writeProbes.some((line) => /→ HTTP 2\d\d/.test(line));
+  // ---------- 3. 三页 WRITE：真实写端点逐一落库并读回 ----------
+  const stamp = Date.now();
+  const newUserId = `u-exit-e6-${stamp}`;
+  const newPackageId = `pc.exit.e6.${stamp}`;
+  const writeResults = [];
+  const auditActionsBefore = await q(
+    "SELECT action, count(*)::int AS n FROM public.audit_event WHERE action IN ('member.create','member.roles.update','market.package.create','market.package.disable','audit.note') GROUP BY action",
+  );
+
+  const memberCreate = await api('POST', '/admin/members', {
+    json: { userId: newUserId, name: `出口取证-${stamp}`, title: '取证账号', deptId: 'dept-it' },
+  });
+  writeResults.push(`members POST /admin/members → HTTP ${memberCreate.status} 响应=${memberCreate.text.slice(0, 160).replace(/\s+/gu, ' ')}`);
+  const memberReadBack = await api('GET', `/admin/members?q=${encodeURIComponent(newUserId)}&limit=5`);
+  const memberHit = JSON.stringify(memberReadBack.json ?? '').includes(newUserId);
+  writeResults.push(`members 读回 GET /admin/members?q=${newUserId} → HTTP ${memberReadBack.status} 命中=${memberHit}`);
+
+  const rolesUpdate = await api('POST', `/admin/members/${encodeURIComponent(newUserId)}/roles`, {
+    json: { roles: ['ADM-AUD'], reason: 'exit-e6 取证角色调整' },
+  });
+  const rolesHit = String(rolesUpdate.text).includes('ADM-AUD');
+  writeResults.push(`members POST /admin/members/{userId}/roles → HTTP ${rolesUpdate.status} 回显 ADM-AUD=${rolesHit} 响应=${rolesUpdate.text.slice(0, 160).replace(/\s+/gu, ' ')}`);
+
+  const packageCreate = await api('POST', '/market/packages', {
+    json: {
+      packageId: newPackageId,
+      type: 'plugin',
+      displayNameZh: `出口取证插件-${stamp}`,
+      summaryZh: 'E6 出口取证创建的真实写入包',
+      latestVersion: '1.0.0',
+      category: '办公',
+    },
+  });
+  writeResults.push(`packages POST /market/packages → HTTP ${packageCreate.status} 响应=${packageCreate.text.slice(0, 160).replace(/\s+/gu, ' ')}`);
+
+  const packageDisable = await api('POST', `/market/packages/${encodeURIComponent(newPackageId)}/disable`);
+  const disableHit = String(packageDisable.text).includes('deprecated');
+  writeResults.push(`packages POST /market/packages/{id}/disable → HTTP ${packageDisable.status} 回显 deprecated=${disableHit}`);
+
+  const packageReadBack = await api('GET', `/market/packages?type=plugin&limit=100`);
+  const pkgRow = (packageReadBack.json?.items ?? []).find((item) => item.packageId === newPackageId);
+  writeResults.push(`packages 读回 GET /market/packages → HTTP ${packageReadBack.status} 命中=${Boolean(pkgRow)} 状态=${pkgRow?.status}`);
+
+  const auditNote = await api('POST', '/admin/audit/notes', {
+    json: { note: `E6 出口取证批注 ${stamp}：三页写路径已打通` },
+  });
+  writeResults.push(`audit POST /admin/audit/notes → HTTP ${auditNote.status} 响应=${auditNote.text.slice(0, 160).replace(/\s+/gu, ' ')}`);
+
+  const dbWriteRows = await q(
+    'SELECT count(*)::int AS n FROM public.member WHERE user_id = $1',
+    [newUserId],
+  );
+  const pkgDbRow = await q('SELECT status FROM public.package WHERE package_id = $1', [newPackageId]);
+  writeResults.push(`Postgres 直查：member(${newUserId})=${dbWriteRows[0].n} 行，package(${newPackageId}).status=${pkgDbRow[0]?.status ?? '缺失'}`);
+  const auditActionsAfter = await q(
+    "SELECT action, count(*)::int AS n FROM public.audit_event WHERE action IN ('member.create','member.roles.update','market.package.create','market.package.disable','audit.note') GROUP BY action",
+  );
+  const beforeMap = Object.fromEntries(auditActionsBefore.map((row) => [row.action, row.n]));
+  const afterMap = Object.fromEntries(auditActionsAfter.map((row) => [row.action, row.n]));
+  writeResults.push(
+    `审计留痕增量：${Object.entries(afterMap)
+      .map(([action, n]) => `${action}=${n - (beforeMap[action] ?? 0)}`)
+      .join(' ')}`,
+  );
+  RAW.writeResults = writeResults;
+
+  const membersWriteOk =
+    (memberCreate.status === 201 || memberCreate.status === 200) &&
+    memberHit &&
+    rolesUpdate.status === 200 &&
+    rolesHit &&
+    dbWriteRows[0].n === 1;
+  const packagesWriteOk =
+    packageCreate.status === 201 && disableHit && Boolean(pkgRow) && pkgRow?.status === 'deprecated';
+  const auditNoteOk = auditNote.status === 200 && (afterMap['audit.note'] ?? 0) > (beforeMap['audit.note'] ?? 0);
   record(
-    'E6-03 人员页 / 市场页是否存在真实写端点',
-    anyPageWrite ? 'PASS' : 'FAIL',
-    [
-      ...writeProbes,
-      '结论：人员页与市场页在 admin-server 侧只有 GET 路由（directory-routes.ts:182-184），前端页面也只调用 listMembers/listPackages（MembersPage.tsx:464-465、PackageMarketPage.tsx:350）',
-    ],
+    'E6-03 人员页 / 市场页真实写端点（写入 + 读回 + 库直查 + 审计留痕）',
+    membersWriteOk && packagesWriteOk ? 'PASS' : 'FAIL',
+    writeResults,
   );
 
   // ---------- 4. 审计页 WRITE（真实补记一条市场事件 → 再读回来 → 再直查库） ----------
@@ -252,37 +308,47 @@ async function main() {
   const denied = await api('GET', `/admin/audit/export?from=${isoDay(-30)}&to=${isoDay(1)}&role=${encodeURIComponent(String(deniedRoles[0] ?? 'ANON'))}&purpose=${encodeURIComponent('exit-e6-evidence')}`);
   RAW.exportDenied = { status: denied.status, body: denied.json, roles: deniedRoles };
   const denyRow = await q(
-    "SELECT to_jsonb(t) AS row FROM public.audit_event t WHERE to_jsonb(t)::text ILIKE '%export%' OR to_jsonb(t)::text ILIKE '%deny%' LIMIT 3",
+    "SELECT to_jsonb(t) AS row FROM public.audit_event t WHERE t.actor_id='u-user' AND to_jsonb(t)::text ILIKE '%deny%' LIMIT 3",
   );
+  const exportPayload = allowed.json ?? {};
+  const csvLines = String(exportPayload.csv ?? '').split('\n').filter((line) => line.trim() !== '').length;
   const exportOk =
     allowed.status === 200 &&
-    /csv/iu.test(String(allowed.contentType)) === true &&
-    allowed.text.split('\n').length > 1 &&
+    String(exportPayload.filename ?? '').endsWith('.csv') &&
+    csvLines > 1 &&
+    Number(exportPayload.rowCount ?? 0) > 0 &&
     (denied.status === 403 || denied.status === 401) &&
+    String(denied.json?.code ?? '') === 'SCOPE_DENIED' &&
     denyRow.length > 0;
   record(
     'E6-05 report/export 权限校验（授权通过 / 未授权拒绝）',
     exportOk ? 'PASS' : 'FAIL',
     [
-      `授权者 u-super（角色 ${JSON.stringify(roles)}）GET /admin/audit/export?role=${exportRole} → HTTP ${allowed.status} content-type=${allowed.contentType} CSV 行数=${allowed.text.split('\n').length}`,
-      `CSV 头两行=${allowed.text.split('\n').slice(0, 2).join(' | ').slice(0, 200)}`,
-      `未授权者 u-user（角色 ${JSON.stringify(deniedRoles)}）→ HTTP ${denied.status} 响应=${JSON.stringify(denied.json).slice(0, 200)}`,
-      `审计 deny 行=${JSON.stringify(denyRow).slice(0, 300)}`,
+      `授权者 u-super（角色 ${JSON.stringify(roles)}）GET /admin/audit/export?role=${exportRole}&purpose=exit-e6-evidence → HTTP ${allowed.status} content-type=${allowed.contentType}`,
+      `导出信封 filename=${exportPayload.filename} rowCount=${exportPayload.rowCount} traceId=${exportPayload.traceId} CSV 有效行=${csvLines} 内容哈希=${fp(String(exportPayload.csv ?? ''))}`,
+      `CSV 头两行=${String(exportPayload.csv ?? '').split('\n').slice(0, 2).join(' | ').slice(0, 220)}`,
+      `未授权者 u-user（角色 ${JSON.stringify(deniedRoles)}）→ HTTP ${denied.status} 错误码=${denied.json?.code} 文案=${denied.json?.message}`,
+      `u-user 名下 deny 审计行=${JSON.stringify(denyRow).slice(0, 420)}`,
       `代码位点：apps/admin-server/src/http/routes/audit-routes.ts:199-211（audit.read + report.export 双判定）、domain/policy.ts:99（report 矩阵）与 :131（ACTION_MIN_RANK.export=3）`,
     ],
   );
 
   // ---------- 6. 三页写入门槛的最终判定 ----------
-  const writeCoverage = { members: false, packages: false, audit: auditWrite !== null && auditWrite.status === 200 };
+  const writeCoverage = {
+    members: membersWriteOk,
+    packages: packagesWriteOk,
+    audit: auditNoteOk && auditWrite !== null && auditWrite.status === 200,
+  };
   record(
     'E6-06 E6 出口判定：三页各 1 次真实读写',
     writeCoverage.members && writeCoverage.packages && writeCoverage.audit ? 'PASS' : 'FAIL',
     [
-      `人员页：READ=HTTP ${reads.members.status}（真库） / WRITE=无端点（directory-routes.ts:182 只注册 GET /admin/members）`,
-      `市场页：READ=HTTP ${reads.packages.status}（真库） / WRITE=无端点（directory-routes.ts:183 只注册 GET /market/packages）`,
-      `审计页：READ=HTTP ${reads.audit.status} / WRITE=${writeCoverage.audit ? 'POST /admin/audit/events HTTP 200（真写一行并可读回）' : '失败'}`,
+      `人员页：READ=HTTP ${reads.members.status}（真库） / WRITE=${writeCoverage.members ? `POST /admin/members(201)+POST /admin/members/{userId}/roles(200)，读回命中、库直查 1 行、审计 member.create/member.roles.update 各 +1（directory-write-routes.ts）` : `未通过：${writeResults[0]} / ${writeResults[2]}`}`,
+      `市场页：READ=HTTP ${reads.packages.status}（真库） / WRITE=${writeCoverage.packages ? `POST /market/packages(201)+POST /market/packages/{id}/disable(200 回显 deprecated)，读回状态 deprecated，审计 market.package.create/disable 各 +1` : `未通过：${writeResults[4]} / ${writeResults[5]}`}`,
+      `审计页：READ=HTTP ${reads.audit.status} / WRITE=${writeCoverage.audit ? `POST /admin/audit/notes HTTP ${auditNote.status}（批注入同一哈希链）+ POST /admin/audit/events HTTP ${auditWrite?.status}（真写一行并可读回）` : '失败'}`,
       `导出权限：${exportOk ? '授权 200 CSV / 未授权 403 且有 deny 审计行' : '未通过，见 E6-05'}`,
-      '按 spec/51 §4.3 E6「各完成 1 次真实读写」判定：三页中仅审计页具备写路径 → E6 记 FAIL（读侧为真实数据，非 mock）',
+      `前端联动：AuditPage 篡改演示（DEV_MOCK_MODE 分支）已删除，改走真实批注；MembersPage/PackageMarketPage 详情内含真实写按钮，调用同一批端点`,
+      '按 spec/51 §4.3 E6「各完成 1 次真实读写」判定：读写两侧均为真实 HTTP + 真实 Postgres（读侧非 mock）',
     ],
   );
 

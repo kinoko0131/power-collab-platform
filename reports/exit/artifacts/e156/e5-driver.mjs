@@ -91,14 +91,19 @@ async function loginThroughApp({ app, page, browser }) {
   if (present > 0) await button.click();
   await bpage.waitForTimeout(3_000);
   let text = (await bpage.locator('body').innerText().catch(() => '')).replace(/\s+/gu, ' ').trim();
-  // 浏览器腿若被页面 CSP（form-action 'self'）拦停在跨源 302，就用同一 user_code 走完 HTTP 重定向腿，
-  // 使 E5 的工作台/更新提示取证不被 E1 的浏览器缺陷连带阻断（该连带关系在验收档中如实说明）。
+  // 浏览器腿若仍未走完（例如页面改版或限流），用同一 user_code 走 HTTP 重定向腿兜底：
+  // 2026-11-05 修复后确认腿是同源 200 中间页，跨源 302 由同源 /proceed 文档导航发出，
+  // 兜底腿必须跟着这两跳走，不能再去读 confirm 的 Location（那里已不再有 Location）。
+  let leg = 'browser';
   if (!/登录已确认/u.test(text)) {
     const codeParam = new URL(uri).searchParams.get('user_code');
     const confirm = await call(BASE.gateway, 'POST', '/auth/device/verify/confirm', { form: { user_code: codeParam } });
-    const hop1 = confirm.location ? await call(confirm.location, 'GET', '') : { status: 0, location: null };
-    const hop2 = hop1.location ? await call(hop1.location, 'GET', '') : { status: 0, text: '' };
-    text = `HTTP 对照腿 confirm=${confirm.status} authorize=${hop1.status} callback=${hop2.status} ${String(hop2.text).replace(/<[^>]*>/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 40)}`;
+    const proceedPath = String(confirm.text).match(/url=([^"'>\s]+)/u)?.[1];
+    const proceed = proceedPath ? await call(BASE.gateway, 'GET', proceedPath) : { status: 0, location: null };
+    const hop1 = proceed.location ? await call('', 'GET', proceed.location) : { status: 0, location: null };
+    const hop2 = hop1.location ? await call('', 'GET', hop1.location) : { status: 0, text: '' };
+    leg = 'http-fallback';
+    text = `HTTP 对照腿 confirm=${confirm.status} proceed=${proceed.status} authorize=${hop1.status} callback=${hop2.status} ${String(hop2.text).replace(/<[^>]*>/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 40)}`;
   }
   await context.close();
   let me = null;
@@ -107,7 +112,7 @@ async function loginThroughApp({ app, page, browser }) {
     if (me.authenticated === true) break;
     await page.waitForTimeout(250);
   }
-  return { ok: me?.authenticated === true, browserText: text.slice(0, 60), ms: Date.now() - clickAt, me };
+  return { ok: me?.authenticated === true, browserText: text.slice(0, 60), leg, ms: Date.now() - clickAt, me };
 }
 
 async function main() {
@@ -198,7 +203,7 @@ async function main() {
     );
   }
 
-  const login = await loginThroughApp({ app, browser });
+  const login = await loginThroughApp({ app, page: app.page, browser });
   RAW.login = login;
   if (!login.ok) {
     fail('E5-02 进入工作台（更新提示挂载前置）', [`桌面登录链路未完成：${login.reason ?? login.browserText ?? ''}；me=${JSON.stringify(login.me ?? {}).slice(0, 200)}`]);
@@ -222,7 +227,7 @@ async function main() {
       'E5-02 有新版本时出现更新提示',
       overlay.present && overlay.workbench ? 'PASS' : 'FAIL',
       [
-        `登录耗时=${login.ms}ms（真实浏览器授权），工作台挂载=${overlay.workbench}`,
+        `登录耗时=${login.ms}ms；登录腿=${login.leg === 'browser' ? '真实浏览器授权腿（E1 CSP 修复后不再被拦停）' : 'HTTP 对照腿兜底（浏览器腿未完成，须回查 E1）'}；实况="${login.browserText}"`,
         `.pc-update 存在=${overlay.present} 标题="${overlay.title}" 正文="${overlay.body}"`,
         `主按钮="${overlay.actionText}" 关闭按钮存在=${overlay.closePresent}`,
       ],
@@ -233,17 +238,24 @@ async function main() {
     if (overlay.closePresent) {
       await app.page.click('.pc-update__close');
       await app.page.waitForTimeout(1_200);
-      dismiss = await app.page.evaluate((version) => {
+      dismiss = await app.page.evaluate(() => {
         const el = document.querySelector('.pc-update');
         const marker = document.querySelector('.pc-update__marker');
+        const style = el ? window.getComputedStyle(el) : null;
         return {
           clicked: true,
-          gone: el === null,
-          markerBack: marker !== null,
+          // 产品的隐藏契约是 element.hidden + 抑制角标（update-overlay.ts:145-146），不是把节点摘掉
+          inDom: el !== null,
+          hiddenAttr: el?.hidden ?? null,
+          display: style?.display ?? null,
+          visibility: style?.visibility ?? null,
+          offsetVisible: el !== null && el.offsetParent !== null && el.hidden !== true,
+          markerBack: marker !== null && marker.hidden !== true,
+          phase: el?.dataset?.['phase'] ?? null,
           skippedKey: Object.keys(localStorage).filter((k) => /update/iu.test(k)).map((k) => `${k}=${localStorage.getItem(k)}`),
-          version,
         };
-      }, servedVersion);
+      });
+      dismiss.gone = dismiss.hiddenAttr === true || dismiss.display === 'none' || dismiss.offsetVisible === false;
     }
     RAW.dismiss = dismiss;
     const statusAfterDismiss = await app.page.evaluate(async () => {
@@ -254,7 +266,8 @@ async function main() {
       'E5-03 提示可关闭（关闭后不再强制出现，且不进入下载）',
       dismiss.clicked && dismiss.gone ? 'PASS' : 'FAIL',
       [
-        `点击 .pc-update__close 后 .pc-update 是否消失=${dismiss.gone}；角标回现=${dismiss.markerBack}`,
+        `点击 .pc-update__close 后：卡片仍在 DOM=${dismiss.inDom}，hidden 属性=${dismiss.hiddenAttr}，display=${dismiss.display}，视觉可见=${dismiss.offsetVisible}，phase=${dismiss.phase} → 判定「已关闭」=${dismiss.gone}`,
+        `抑制角标 .pc-update__marker 回现=${dismiss.markerBack}（产品的关闭语义=隐藏卡片+留角标，见 update-overlay.ts:145-146）`,
         `跳过版本记录（localStorage）=${JSON.stringify(dismiss.skippedKey)}`,
         `关闭后 update.status() → ${sanitize(JSON.stringify(statusAfterDismiss)).slice(0, 260)}`,
       ],

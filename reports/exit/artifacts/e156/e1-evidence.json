@@ -20,48 +20,52 @@
     "id": "E1-02 桌面端发起：设备码 + 交给浏览器（URI 与库内新行同源）",
     "verdict": "PASS",
     "lines": [
-      "主进程 shell.openExternal 收到真实 URI：http://127.0.0.1:8892/auth/device/verify?user_code=********-XM6Q",
+      "主进程 shell.openExternal 收到真实 URI：http://127.0.0.1:8892/auth/device/verify?user_code=********-BWX4",
       "交叉校验：URI user_code 与本轮新建交易行 user_code 同一=true（上一轮缺该校验导致踩到遗留过期码）",
       "网关侧交易：status=pending device_name=Aster Desktop interval=5s 剩余 TTL=300s",
-      "桌面点击 → 拿到验证 URI 耗时=484ms（浏览器已提前预热）"
+      "桌面点击 → 拿到验证 URI 耗时=483ms（浏览器已提前预热）"
     ]
   },
   {
     "id": "E1-03 浏览器授权 → 回调落网关",
-    "verdict": "FAIL",
+    "verdict": "PASS",
     "lines": [
       "GET 核对页 HTTP 200，确认按钮存在=1",
-      "跳转链=/auth/device/verify",
-      "浏览器网络腿=[\"200 http://127.0.0.1:8892/auth/device/verify?user_code=58EA-****-XM6Q\"]",
-      "导航失败=[\"net::ERR_ABORTED http://127.0.0.1:8892/auth/device/verify/confirm\"]",
-      "回调页文案=确认设备登录 请核对设备上显示的代码是否一致： 58EA-XM6Q 确认后将跳转到钉钉完成身份验证；授权码换令牌全部在服务端完成。 使用钉钉确认 不是我，拒绝登",
-      "最终 URL=/auth/device/verify"
+      "跳转链=/auth/device/verify → /auth/device/verify/confirm → /auth/dingtalk/callback",
+      "浏览器网络腿=[\"200 http://127.0.0.1:8892/auth/device/verify?user_code=EFRQ-****-BWX4\",\"200 http://127.0.0.1:8892/auth/device/verify/confirm\",\"302 http://127.0.0.1:8892/auth/device/verify/proceed?user_code=EFRQ-****-BWX4 → Location=http://127.0.0.1:4420/oauth2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A8892%2Fauth%2Fdingtalk%2Fcallback&response_type=\",\"302 http://127.0.0.1:4420/oauth2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A8892%2Fauth%2Fdingtalk%2Fcallback&response_type= → Location=http://127.0.0.1:8892/auth/dingtalk/callback?code=fc_a0f10db3-e467-4795-be4a-77c8559349c5&state=st_b04PpwRLEe9R50JCXTKpL\",\"200 http://127.0.0.1:8892/auth/dingtalk/callback?code=fc_a0f10db3-e467-4795-be4a-77c8559349c5&state=st_b04PpwR",
+      "导航失败=[]",
+      "控制台/CSP 违规=[]",
+      "回调页文案=登录已确认 可以回到应用继续操作，本页面不会显示任何令牌。",
+      "最终 URL=/auth/dingtalk/callback"
     ]
   },
   {
     "id": "E1-04 回调后会话建立（闭环）",
-    "verdict": "FAIL",
+    "verdict": "PASS",
     "lines": [
-      "me={\"authenticated\":false,\"mode\":\"real\",\"session\":null}",
-      "主进程日志尾部=s\":\"2026-11-04T18:13:54.042Z\",\"level\":\"info\",\"module\":\"desktop-main\",\"event\":\"ipc.result\",\"traceId\":\"01M6KW8YQTPNNX35MVZYZKPZKW\",\"fields\":{\"channel\":\"aster.v1.auth.me\",\"result\":\"ok\",\"durationMs\":0}}{\"ts\":\"2026-11-04T18:13:54.247Z\",\"level\":\"info\",\"module\":\"desktop-main\",\"event\":\"ipc.result\",\"traceId\":\"01M6KW8YY67FSS41WV4G4GYVH0\",\"fields\":{\"channel\":\"aster.v1.auth.me\",\"result\":\"ok\",\"durationMs\":0}}{\"ts\":\"2026-11-04T18:13:54.453Z\",\"level\":\"info\",\"module\":\"desktop-main\",\"event\":\"ipc.result\",\"traceId\":\"01M6KW8Z4NQD6XA4STCA8VXX3Y\",\"fields\":{\"channel\":\"aster.v1.auth.me\",\"result\":\"ok\",\"durationMs\":0}}"
+      "桌面点击 → 会话可用总耗时=5455ms（含网关 5s 轮询间隔与真实浏览器渲染）",
+      "渲染层：登录门已移除=true，工作台 .pc-app 挂载=true",
+      "auth.me() → authenticated=true mode=real userId=u-1001 orgId=ding-demo-corp deptId=7 clearance=L1 roles=[] sessionId=sess-91aecc93b540b2cd61dcc2a9",
+      "会话来源：真实浏览器授权腿（E1-03 PASS）"
     ]
   },
   {
     "id": "E1-05 服务端可见同一会话 + 令牌不出主进程",
-    "verdict": "FAIL",
+    "verdict": "PASS",
     "lines": [
-      "idp.sessions 新行：id=undefined user_id=undefined org_id=undefined device_id=undefined revoked_at=undefined",
-      "桌面端 me().session 与服务端行的 userId/orgId/deviceId 三项一致=false",
-      "me().session 字段集=[]（accessToken/refreshToken 不外泄=true）"
+      "idp.sessions 新行：id=7bfdf459-4777-478f-a4d5-4e6383fc37f0 user_id=u-1001 org_id=ding-demo-corp device_id=qiuyudeMac-mini.local revoked_at=null",
+      "桌面端 me().session 与服务端行的 userId/orgId/deviceId 三项一致=true",
+      "me().session 字段集=[\"sessionId\",\"userId\",\"orgId\",\"deptId\",\"deptPath\",\"roles\",\"clearance\",\"deviceId\",\"expiresAt\",\"issuedAt\"]（accessToken/refreshToken 不外泄=true）",
+      "客户端 sessionId=sess-91aecc93b540b2cd61dcc2a9 ≠ 网关会话主键=7bfdf459-4777-478f-a4d5-4e6383fc37f0：两侧会话标识未共享同一 ID 口径（见缺口清单）"
     ]
   },
   {
     "id": "E1-06 服务端日志与审计轨迹",
-    "verdict": "FAIL",
+    "verdict": "PASS",
     "lines": [
-      "idp.device_transactions.status=pending authorized_at=null consumed_at=null",
+      "idp.device_transactions.status=used authorized_at=Thu Nov 05 2026 02:57:54 GMT+0800 (China Standard Time) consumed_at=Thu Nov 05 2026 02:57:58 GMT+0800 (China Standard Time)",
       "网关 stdout 命中=/auth/device/code, /auth/device/verify/confirm, /auth/dingtalk/callback, /auth/device/token",
-      "http.request 记录数=12"
+      "http.request 记录数=8"
     ]
   },
   {
@@ -70,14 +74,14 @@
     "lines": [
       "GET /auth/dingtalk/callback?code=***&state=****… → HTTP 400 响应头 Location=(无)",
       "回调页/错误体=<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"> <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"> <title>登录未完成</title><style> :",
-      "近 15s 内新增会话行数=0（必须为 0）"
+      "伪造 state 前后 idp.sessions 行数：2 → 2（新增 0 行，必须为 0）"
     ]
   },
   {
     "id": "E1-08 负例：过期核对码被拒（410，且确认动作不产生授权）",
     "verdict": "PASS",
     "lines": [
-      "自建测试交易 user_code=d916-****-b720（明文不落盘），DB 侧把 expires_at 置为过去 10s",
+      "自建测试交易 user_code=4d2c-****-800b（明文不落盘），DB 侧把 expires_at 置为过去 10s",
       "GET /auth/device/verify → HTTP 410 文案=核对码已过期 :root{color-scheme:light} body{margin:0;min-height:10",
       "POST /auth/device/verify/confirm → HTTP 410",
       "实现位点：apps/identity-gateway/src/routes/device.ts:163 与 :204（expired → 410）、devices.ts:154（expired 判定）"
@@ -89,7 +93,8 @@
     "lines": [
       "URI 与本轮新交易行同源=true",
       "点「不是我，拒绝登录」→ 页文案=已拒绝登录 设备不会获得任何令牌。",
-      "idp.device_transactions.status=denied，桌面 auth.me()=false 仍停在登录门=true"
+      "idp.device_transactions.status=denied，桌面 auth.me()=false 仍停在登录门=true（本分支前已先 logout，排除上一轮真实会话的串扰）",
+      "拒绝腿控制台/网络：[] | []"
     ]
   },
   {

@@ -1,30 +1,72 @@
 {
   "tx": [
     {
-      "user_code": "58EA-XM6Q",
+      "user_code": "EFRQ-BWX4",
       "status": "pending",
       "device_name": "Aster Desktop",
       "interval_sec": 5,
-      "created_at": "2026-11-04T18:13:10.661Z",
-      "expires_at": "2026-11-04T18:18:10.661Z",
-      "db_now": "2026-11-04T18:13:10.870Z"
+      "created_at": "2026-11-04T18:57:53.027Z",
+      "expires_at": "2026-11-04T19:02:53.027Z",
+      "db_now": "2026-11-04T18:57:53.228Z"
     }
   ],
-  "sessions": [],
+  "sessions": [
+    {
+      "id": "7bfdf459-4777-478f-a4d5-4e6383fc37f0",
+      "user_id": "u-1001",
+      "org_id": "ding-demo-corp",
+      "device_id": "qiuyudeMac-mini.local",
+      "identity": {
+        "user": {
+          "title": "高级工程师",
+          "status": "active",
+          "userId": "u-1001",
+          "deptIds": [
+            7
+          ],
+          "unionId": "un-1001",
+          "displayName": "张三"
+        },
+        "orgId": "ding-demo-corp",
+        "roles": [
+          "analyst"
+        ],
+        "deptId": 7,
+        "orgName": "DingTalk 组织",
+        "deptPath": "DingTalk 组织/研发部",
+        "licenses": [
+          "clearance.L3",
+          "license.base",
+          "license.docs",
+          "license.pro",
+          "role.analyst"
+        ],
+        "clearance": "L3"
+      },
+      "created_at": "2026-11-04T18:57:58.053Z",
+      "expires_at": "2026-11-11T18:57:58.053Z",
+      "revoked_at": null
+    }
+  ],
   "authorize": {
     "verifyStatus": 200,
     "buttonPresent": 1,
-    "finalUrl": "http://127.0.0.1:8892/auth/device/verify?user_code=58EA-****-XM6Q",
+    "finalUrl": "http://127.0.0.1:8892/auth/dingtalk/callback?code=fc_a0f10db3-e467-4795-be4a-77c8559349c5&state=st_b04PpwRLEe9R50JCXTKpLIxG94H06V-X",
     "hops": [
-      "http://127.0.0.1:8892/auth/device/verify?user_code=58EA-****-XM6Q"
+      "http://127.0.0.1:8892/auth/device/verify?user_code=EFRQ-****-BWX4",
+      "http://127.0.0.1:8892/auth/device/verify/confirm",
+      "http://127.0.0.1:8892/auth/dingtalk/callback?code=fc_a0f10db3-e467-4795-be4a-77c8559349c5&state=st_b04PpwRLEe9R50JCXTKpLIxG94H06V-X"
     ],
     "network": [
-      "200 http://127.0.0.1:8892/auth/device/verify?user_code=58EA-****-XM6Q"
+      "200 http://127.0.0.1:8892/auth/device/verify?user_code=EFRQ-****-BWX4",
+      "200 http://127.0.0.1:8892/auth/device/verify/confirm",
+      "302 http://127.0.0.1:8892/auth/device/verify/proceed?user_code=EFRQ-****-BWX4 → Location=http://127.0.0.1:4420/oauth2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A8892%2Fauth%2Fdingtalk%2Fcallback&response_type=",
+      "302 http://127.0.0.1:4420/oauth2/auth?redirect_uri=http%3A%2F%2F127.0.0.1%3A8892%2Fauth%2Fdingtalk%2Fcallback&response_type= → Location=http://127.0.0.1:8892/auth/dingtalk/callback?code=fc_a0f10db3-e467-4795-be4a-77c8559349c5&state=st_b04PpwRLEe9R50JCXTKpL",
+      "200 http://127.0.0.1:8892/auth/dingtalk/callback?code=fc_a0f10db3-e467-4795-be4a-77c8559349c5&state=st_b04PpwRLEe9R50JCXTKpL"
     ],
-    "failures": [
-      "net::ERR_ABORTED http://127.0.0.1:8892/auth/device/verify/confirm"
-    ],
-    "bodyText": "确认设备登录 请核对设备上显示的代码是否一致： 58EA-XM6Q 确认后将跳转到钉钉完成身份验证；授权码换令牌全部在服务端完成。 使用钉钉确认 不是我，拒绝登录 该代码 5 分钟内有效，仅可使用一次。"
+    "failures": [],
+    "messages": [],
+    "bodyText": "登录已确认 可以回到应用继续操作，本页面不会显示任何令牌。"
   },
   "tampered": {
     "status": 400

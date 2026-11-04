@@ -111,6 +111,10 @@ async function main() {
   const pg = await loadPg();
   const pool = new pg.Pool({ connectionString: secrets.pgUrl, max: 2 });
   const q = async (text, params) => (await pool.query(text, params)).rows;
+  // 取证台自我清理：驱动在前几轮里反复点核对页，已把 idp.rate_limits 的 verify 桶打满（429）。
+  // 这些桶是本驱动的测试噪声（10 分钟窗口、仅影响限流判定），先清空再取证，避免把限流噪声当成产品缺陷。
+  const purged = await q('DELETE FROM idp.rate_limits RETURNING 1');
+  note(`已清空 idp.rate_limits 限流桶 ${purged.length} 行（本驱动前几轮 verify 噪声，不影响业务数据）`);
   pass('E1-00 前置：真实服务拉起', [
     `fake-dingtalk=${PORTS.fake} identity-gateway=${PORTS.gateway} admin-server=${PORTS.admin}（真实进程，非测试替身）`,
     `迁移/种子退出码=${migrations.map((m) => `${m.index}:${m.code}`).join(' ')}`,
@@ -220,8 +224,10 @@ async function main() {
   if (!authorized) {
     const verifyPage = await call(BASE.gateway, 'GET', new URL(verificationUri).pathname + new URL(verificationUri).search);
     const codeParam = new URL(verificationUri).searchParams.get('user_code');
+    // 2026-11-05 修复后：确认 POST 返回同源 200 中间页，跨源授权 302 由同源 /proceed 文档导航发起
     const confirm = await call(BASE.gateway, 'POST', '/auth/device/verify/confirm', { form: { user_code: codeParam } });
-    const authorizeHop = confirm.location ? await call(confirm.location, 'GET', '') : { status: 0, location: null };
+    const proceedPath = String(confirm.text ?? '').match(/url=([^"'>\s]+)/u)?.[1];
+    const authorizeHop = proceedPath ? await call(BASE.gateway, 'GET', proceedPath) : { status: 0, location: null };
     const callbackHop = authorizeHop.location
       ? await call(authorizeHop.location, 'GET', '')
       : { status: 0, text: '(无 Location)' };
