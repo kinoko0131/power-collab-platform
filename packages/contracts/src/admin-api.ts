@@ -13,8 +13,10 @@ import {
   type AdminErrorCode,
 } from './admin-base.js';
 import {
+  PackageCreateSchema,
   PackagePageSchema,
   PackageQuerySchema,
+  PackageSummarySchema,
   TemplateItemSchema,
   TemplateQuerySchema,
 } from './admin-catalog.js';
@@ -301,6 +303,22 @@ export const DingTalkSnapshotSchema = z.object({
   syncedAt: IsoDateTimeSchema,
 });
 
+/* E6 写端点请求体：此前只存在于服务端实现，登记回契约唯一来源（§4.3） */
+export const MemberCreateSchema = z.object({
+  userId: z.string().min(1).max(128),
+  name: z.string().min(1).max(64),
+  title: z.string().max(64).default(''),
+  deptId: z.string().min(1).max(128),
+});
+
+/** 角色绑定为整组原子替换；reason 最短 5 字，保证审计留痕可读且不可敷衍 */
+export const MemberRolesUpdateSchema = z.object({
+  roles: z.array(AdminRoleSchema).min(1).max(7),
+  reason: z.string().min(5).max(200),
+});
+
+export const AuditNoteCreateSchema = z.object({ note: z.string().min(5).max(500) });
+
 /* ------------------------------ 接口清单 ------------------------------ */
 
 export interface AdminEndpoint {
@@ -431,6 +449,56 @@ export const ADMIN_ENDPOINTS: readonly AdminEndpoint[] = Object.freeze([
     errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
   },
 
+  /* --------- E6 后台三页真实读写：写端点与服务端 directory-write-routes.ts 同源 --------- */
+  {
+    id: 'createMember',
+    method: 'POST',
+    path: '/admin/members',
+    request: MemberCreateSchema,
+    response: MemberSchema,
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED', 'NOT_FOUND', 'SERVICE_BUSY'],
+  },
+  {
+    id: 'updateMemberRoles',
+    method: 'POST',
+    path: '/admin/members/{userId}/roles',
+    request: MemberRolesUpdateSchema,
+    response: MemberSchema,
+    errorCodes: [
+      'UNAUTHENTICATED',
+      'INVALID_REQUEST',
+      'SCOPE_DENIED',
+      'ROLE_ESCALATION_DENIED',
+      'NOT_FOUND',
+      'SERVICE_BUSY',
+    ],
+  },
+  {
+    id: 'createPackage',
+    method: 'POST',
+    path: '/market/packages',
+    request: PackageCreateSchema,
+    response: PackageSummarySchema,
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED', 'SERVICE_BUSY'],
+  },
+  {
+    id: 'disablePackage',
+    method: 'POST',
+    path: '/market/packages/{packageId}/disable',
+    // 「下架」是子资源动作，无请求体；幂等性由服务端保证（重复置 deprecated）
+    request: z.object({}),
+    response: PackageSummarySchema,
+    errorCodes: ['UNAUTHENTICATED', 'SCOPE_DENIED', 'NOT_FOUND', 'SERVICE_BUSY'],
+  },
+  {
+    id: 'addAuditNote',
+    method: 'POST',
+    path: '/admin/audit/notes',
+    request: AuditNoteCreateSchema,
+    response: z.object({ ok: z.boolean(), eventId: z.string().min(1) }),
+    errorCodes: ['UNAUTHENTICATED', 'INVALID_REQUEST', 'SCOPE_DENIED'],
+  },
+
   /* --------- 更新通道管理：写操作全部落审计 --------- */
   {
     id: 'updateChannels',
@@ -511,4 +579,7 @@ export type AuditEventWrite = z.infer<typeof AuditEventWriteSchema>;
 export type EntitlementRequestsQuery = z.infer<typeof EntitlementRequestsQuerySchema>;
 export type Member = z.infer<typeof MemberSchema>;
 export type MemberQuery = z.infer<typeof MemberQuerySchema>;
+export type MemberCreate = z.infer<typeof MemberCreateSchema>;
+export type MemberRolesUpdate = z.infer<typeof MemberRolesUpdateSchema>;
+export type AuditNoteCreate = z.infer<typeof AuditNoteCreateSchema>;
 export type DingTalkSnapshot = z.infer<typeof DingTalkSnapshotSchema>;

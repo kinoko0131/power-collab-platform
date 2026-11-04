@@ -53,6 +53,16 @@ export const PackageSummarySchema = z.object({
   source: z.enum(['internal', 'external', 'official']).nullable(),
 });
 
+/** 后台上架新包的请求体：库层 CHECK 仅 plugin/skill（模板另有 template 表），故 type 不收 template */
+export const PackageCreateSchema = z.object({
+  packageId: z.string().min(1).max(128),
+  type: z.enum(['plugin', 'skill']),
+  displayNameZh: z.string().min(1).max(120),
+  summaryZh: z.string().min(1).max(500),
+  latestVersion: z.string().min(1).max(32),
+  category: z.string().min(1).max(64),
+});
+
 export const PackageQuerySchema = z.object({
   type: PackageTypeSchema,
   q: z.string().min(1).optional(),
@@ -102,5 +112,6 @@ export type VisibilityScope = z.infer<typeof VisibilityScopeSchema>;
 export type PackageSummary = z.infer<typeof PackageSummarySchema>;
 export type PackageQuery = z.infer<typeof PackageQuerySchema>;
 export type PackagePage = z.infer<typeof PackagePageSchema>;
+export type PackageCreate = z.infer<typeof PackageCreateSchema>;
 export type TemplateItem = z.infer<typeof TemplateItemSchema>;
 export type TemplateQuery = z.infer<typeof TemplateQuerySchema>;
