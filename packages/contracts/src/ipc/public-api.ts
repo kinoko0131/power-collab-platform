@@ -20,6 +20,12 @@ import type {
   agentUnsubscribeEvents,
 } from './agent.js';
 import type { AgentPingResult } from './agent-ping-schema.js';
+import type {
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
+} from './preview.js';
 import type { AppHealth, AppVersion } from './app.js';
 import type { AuthLoginResult, AuthMeResult, AuthStartupState } from './auth.js';
 import type { marketInstall, marketInvoke, marketList } from './market.js';
@@ -184,6 +190,24 @@ export interface PreloadApi {
     load(
       input: RequestInput<typeof skillsLoad>,
     ): Promise<IpcResult<z.infer<typeof skillsLoad.response>>>;
+  };
+  /**
+   * 内置浏览器预览（P7 二期）：Agent 打开页面 / 截图 / 取控制台，
+   * 以及任务视图里点开已落盘产物（打开动作由主进程解析归属）。
+   */
+  readonly preview: {
+    navigate(
+      input: RequestInput<typeof previewNavigate>,
+    ): Promise<IpcResult<z.infer<typeof previewNavigate.response>>>;
+    screenshot(
+      input: RequestInput<typeof previewScreenshot>,
+    ): Promise<IpcResult<z.infer<typeof previewScreenshot.response>>>;
+    console(
+      input: RequestInput<typeof previewConsole>,
+    ): Promise<IpcResult<z.infer<typeof previewConsole.response>>>;
+    openArtifact(
+      input: RequestInput<typeof previewOpenArtifact>,
+    ): Promise<IpcResult<z.infer<typeof previewOpenArtifact.response>>>;
   };
 }
 

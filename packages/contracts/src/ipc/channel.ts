@@ -43,6 +43,9 @@ export const IPC_PERMISSIONS = [
   'market.read',
   'market.write',
   'market.invoke',
+  // P7 二期内置预览：截图/控制台只读，导航与打开产物属于写动作
+  'preview.read',
+  'preview.write',
 ] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 

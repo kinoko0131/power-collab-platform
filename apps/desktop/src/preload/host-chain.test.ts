@@ -51,6 +51,7 @@ function sampleTaskView(taskId: string): TaskView {
     terminal: null,
     summary: null,
     pendingApproval: null,
+    artifacts: [],
   };
 }
 

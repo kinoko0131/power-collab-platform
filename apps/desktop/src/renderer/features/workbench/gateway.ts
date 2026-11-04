@@ -92,6 +92,12 @@ interface AsterV1Bridge {
       readonly checkpointId: string;
     }): Promise<unknown>;
   };
+  readonly preview?: {
+    openArtifact?(input: {
+      readonly sessionId: string;
+      readonly artifactId: string;
+    }): Promise<unknown>;
+  };
 }
 
 export function getAsterV1(): AsterV1Bridge | null {
@@ -684,6 +690,21 @@ export function createHostGateway(): AppGateway {
         return { ok: true, value: null };
       } catch (error) {
         return failFrom<null>(error, '回滚变更失败，请稍后重试。');
+      }
+    },
+    async openPreviewArtifact(taskId, artifactId) {
+      const open = api()?.preview?.openArtifact;
+      if (open === undefined) return unreachable<null>();
+      try {
+        const result = unwrap<{ ok: true }>(
+          // 任务即会话：taskId 直接作为 sessionId 解析产物归属
+          await open({ sessionId: taskId, artifactId }),
+          '打开产物失败，请稍后重试。',
+        );
+        if (!result.ok) return result;
+        return { ok: true, value: null };
+      } catch (error) {
+        return failFrom<null>(error, '打开产物失败，请稍后重试。');
       }
     },
   };

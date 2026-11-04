@@ -72,6 +72,7 @@ export function createConversationView(handlers: PageHandlers): ConversationView
 
   const panel = createTaskPanel({
     onRevoke: handlers.onRevokePreauth,
+    onOpenArtifact: handlers.onOpenArtifact,
     onClose: () => panel.setOpen(false),
     onOpenChange: (open) => {
       panelToggle.hidden = open;

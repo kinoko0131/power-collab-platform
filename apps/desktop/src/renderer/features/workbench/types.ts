@@ -256,6 +256,17 @@ export interface PendingApproval {
   readonly softReminder: boolean;
 }
 
+/** 会话产物（P7 二期）：预览截图等真实落盘文件的投影，点击走 preview.openArtifact */
+export interface PreviewArtifact {
+  readonly artifactId: string;
+  readonly name: string;
+  readonly sha256: string;
+  readonly bytes: number;
+  readonly width: number;
+  readonly height: number;
+  readonly at: number;
+}
+
 export interface TaskView {
   readonly taskId: string;
   readonly title: string;
@@ -282,6 +293,8 @@ export interface TaskView {
   readonly cancelledAt?: number | null;
   /** 断流失败保留的契约错误码（重启后仍可诊因） */
   readonly lastErrorCode?: string;
+  /** 会话产物：只有真实落盘的截图才会出现在这里（没有就不渲染分组） */
+  readonly artifacts?: readonly PreviewArtifact[];
 }
 
 export interface WorkbenchState {
@@ -415,4 +428,6 @@ export interface AppGateway {
     checkpointId: string,
     now: number,
   ): Promise<GatewayResult<null>>;
+  /** 任务视图里点开产物；路径归属校验在主进程，渲染层只传 artifactId */
+  openPreviewArtifact(taskId: string, artifactId: string): Promise<GatewayResult<null>>;
 }

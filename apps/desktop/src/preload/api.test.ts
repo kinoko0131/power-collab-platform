@@ -218,12 +218,14 @@ const NAMESPACES = [
   'settings',
   // v0.13：skill 正文/元数据的唯一读取面，仅 load 一个方法
   'skills',
+  // P7 二期：预览导航/截图/控制台/打开产物
+  'preview',
   'update',
   'workspace',
 ] as const;
 
 describe('preload API 暴露面', () => {
-  it('只暴露 13 个白名单命名空间，方法与对象全部冻结', () => {
+  it('只暴露 14 个白名单命名空间，方法与对象全部冻结', () => {
     const api = createPreloadApi(async () => ({
       ok: false,
       error: createAppError('ASTER-INTERNAL', VALID_TRACE_ID),

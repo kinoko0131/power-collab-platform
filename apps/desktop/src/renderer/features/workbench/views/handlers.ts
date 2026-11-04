@@ -21,6 +21,8 @@ export interface PageHandlers {
   readonly onAllowTask: () => void;
   readonly onDeny: () => void;
   readonly onRevokePreauth: () => void;
+  /** 任务视图产物点开：传 artifactId，路径归属校验在主进程 */
+  readonly onOpenArtifact?: ((artifactId: string) => Promise<GatewayResult<null>>) | undefined;
   readonly onRetry: () => void;
   readonly onPage: (page: PageId) => void;
 }

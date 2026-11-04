@@ -44,6 +44,7 @@ import {
   type ProposePatchPort,
   type WritePatchInput,
 } from './agent-turn-host.js';
+import type { PreviewToolPort } from '@aster/agent-runtime';
 import type { PlanProposalPort } from './plan-proposal.js';
 import { buildTurnContext, DEFAULT_WINDOW_TOKENS } from './context-pipeline.js';
 import { createModelHost, type ModelHost, type ModelHostOptions } from './model-host.js';
@@ -79,6 +80,13 @@ export interface HostAdapterOptions {
   readonly agentStore?: AgentStateStore;
   /** M1 市场端口的装配参数；未配置时市场三条通道保持 UNIMPLEMENTED */
   readonly market?: MarketAdapterOptions;
+  /**
+   * P7 二期预览端口：由组合根注入（依赖 guest 登记表与产物目录），
+   * 同时用于 IPC 四条预览通道与 agent 浏览器工具。
+   */
+  readonly preview?: HostServiceAdapters['preview'];
+  /** 浏览器工具使用的同一份预览端口（与 IPC 共用实现） */
+  readonly previewToolPort?: PreviewToolPort;
 }
 
 export interface MarketAdapterOptions {
@@ -99,6 +107,8 @@ export interface HostAdapters extends Omit<HostServiceAdapters, 'model'> {
   readonly model: ModelHost;
   readonly sessions: SessionPort;
   readonly turns: AgentTurnPort;
+  /** 会话/任务状态存储：组合根写入预览产物投影时复用同一实例 */
+  readonly agentStore: AgentStateStore;
   dispose(): Promise<void>;
 }
 
@@ -216,6 +226,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       taskId: input.taskId,
       sessionId: input.sessionId,
       now,
+      ...(options.previewToolPort === undefined ? {} : { preview: options.previewToolPort }),
     });
     const result = await runtime.writeFile({
       path: input.path,
@@ -316,6 +327,8 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     model: modelHost,
     sessions,
     turns,
+    agentStore,
+    ...(options.preview === undefined ? {} : { preview: options.preview }),
     async dispose() {
       // 同时回收工作区 watcher 与插件沙箱 worker 池，避免宿主进程退不掉
       await Promise.all([workspaceHost.dispose(), marketExtensionHost?.dispose()]);

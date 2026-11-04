@@ -154,6 +154,8 @@ const MESSAGES = {
   'task.no.task': '还没有进行中的任务',
   'task.steps': '步骤',
   'task.timeline': '工具调用时间线',
+  'task.artifacts': '会话产物',
+  'task.artifacts.open': '打开',
   'task.acceptance': '验收',
   // C-03：未生成计划时只留一行等待提示
   'task.no.plan': '等待计划',

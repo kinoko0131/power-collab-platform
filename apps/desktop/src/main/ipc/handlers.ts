@@ -42,6 +42,10 @@ import {
   marketInstall,
   marketInvoke,
   marketList,
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
   projectList,
   sessionCreate,
   sessionList,
@@ -166,6 +170,16 @@ export interface HostServiceAdapters {
     readonly invoke?: HostCall<z.infer<typeof marketInvoke.request>>;
     /** skill 数据资产读取；由 main 内 selector 调用，renderer 只消费结果 */
     readonly loadSkill?: HostCall<z.infer<typeof skillsLoad.request>>;
+  };
+  /**
+   * P7 二期内置预览：三条 Agent 面通道 + 一条打开产物通道。
+   * 未注入时按 UNIMPLEMENTED 失败；面板缺失由实现层抛 ASTER-PREVIEW-NO-PANEL。
+   */
+  readonly preview?: {
+    readonly navigate?: HostCall<z.infer<typeof previewNavigate.request>>;
+    readonly screenshot?: HostCall<z.infer<typeof previewScreenshot.request>>;
+    readonly console?: HostCall<z.infer<typeof previewConsole.request>>;
+    readonly openArtifact?: HostCall<z.infer<typeof previewOpenArtifact.request>>;
   };
 }
 
@@ -453,5 +467,9 @@ export function createIpcHandlers(deps: IpcHandlerDeps): ReadonlyMap<string, Ipc
     [marketInstall.name, bind(marketInstall, host, (h) => h.market?.install)],
     [marketInvoke.name, bind(marketInvoke, host, (h) => h.market?.invoke)],
     [skillsLoad.name, bind(skillsLoad, host, (h) => h.market?.loadSkill)],
+    [previewNavigate.name, bind(previewNavigate, host, (h) => h.preview?.navigate)],
+    [previewScreenshot.name, bind(previewScreenshot, host, (h) => h.preview?.screenshot)],
+    [previewConsole.name, bind(previewConsole, host, (h) => h.preview?.console)],
+    [previewOpenArtifact.name, bind(previewOpenArtifact, host, (h) => h.preview?.openArtifact)],
   ]);
 }

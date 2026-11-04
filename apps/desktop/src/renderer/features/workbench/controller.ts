@@ -445,6 +445,27 @@ export class WorkbenchController {
     return { ok: true, value: null };
   }
 
+  /** 任务视图点开产物：走 preview.openArtifact，失败如实进错误态 */
+  async openPreviewArtifact(artifactId: string): Promise<GatewayResult<null>> {
+    const task = activeTask(this.state);
+    if (task === null) {
+      return {
+        ok: false,
+        error: {
+          code: 'ASTER-PREVIEW-NO-PANEL',
+          message: '当前没有可关联的会话。',
+          recoverAction: 'manual_takeover',
+        },
+      };
+    }
+    const result = await this.gateway.openPreviewArtifact(task.taskId, artifactId);
+    if (!result.ok) {
+      this.commit({ type: 'error', error: result.error });
+      return result;
+    }
+    return { ok: true, value: null };
+  }
+
   setModel(modelId: string): void {
     this.commit({ type: 'composer.patch', patch: { modelId, openMenu: null } });
     this.persistModel(modelId);

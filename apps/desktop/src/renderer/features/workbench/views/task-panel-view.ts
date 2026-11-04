@@ -4,7 +4,13 @@
  * 变更与终端当前没有可达的真实事件，面板不提供对应入口。
  * 作者：Sam（@sam）
  */
-import type { ActivityLine, PlanStep, TaskView, WorkbenchState } from '../types.js';
+import type {
+  ActivityLine,
+  PlanStep,
+  PreviewArtifact,
+  TaskView,
+  WorkbenchState,
+} from '../types.js';
 import { PREAUTH_WINDOW_MS, activeTask } from '../machine.js';
 import { t } from '../i18n.js';
 import { el, formatClock, formatTime, icon } from './primitives.js';
@@ -13,6 +19,8 @@ export interface TaskPanelHandlers {
   readonly onRevoke: () => void;
   readonly onClose: () => void;
   readonly onOpenChange: (open: boolean) => void;
+  /** 点开会话产物；缺失时产物只展示校验信息，不渲染可点按钮 */
+  readonly onOpenArtifact?: ((artifactId: string) => void) | undefined;
 }
 
 export interface TaskPanelView {
@@ -51,12 +59,20 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
   timelineSection.append(timelineHead, timeline);
   timelineSection.hidden = true;
 
-  body.append(preauthSlot, stepsSection, timelineSection);
+  // 会话产物：只有真实落盘截图才出现；没有产物时整组隐藏，不留空壳
+  const artifactsSection = el('section', { className: 'pc-companion__section' });
+  const artifactsHead = el('h3', { text: t('task.artifacts') });
+  const artifactsList = el('ul', { className: 'pc-artifactlist' });
+  artifactsSection.append(artifactsHead, artifactsList);
+  artifactsSection.hidden = true;
+
+  body.append(preauthSlot, stepsSection, artifactsSection, timelineSection);
   element.append(head, body);
 
   let open = true;
   let lastSteps: string | null = null;
   let lastTimeline: string | null = null;
+  let lastArtifacts = '';
   let lastPreauth = '';
 
   function setOpen(next: boolean): void {
@@ -72,11 +88,14 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
     if (task === null) {
       preauthSlot.replaceChildren();
       stepsList.replaceChildren();
+      artifactsList.replaceChildren();
       timeline.replaceChildren();
+      artifactsSection.hidden = true;
       return;
     }
     renderPreauth(task, state.now);
     renderSteps(task);
+    renderArtifacts(task);
     renderTimeline(task);
   }
 
@@ -153,6 +172,19 @@ export function createTaskPanel(handlers: TaskPanelHandlers): TaskPanelView {
     for (const step of steps) stepsList.append(stepRow(step));
   }
 
+  function renderArtifacts(task: TaskView): void {
+    const artifacts = task.artifacts ?? [];
+    const key = artifacts.map((artifact) => artifact.artifactId).join('|');
+    if (key === lastArtifacts) return;
+    lastArtifacts = key;
+    artifactsList.replaceChildren();
+    artifactsSection.hidden = artifacts.length === 0;
+    if (artifacts.length === 0) return;
+    // 最新产物在上：用户刚截的图通常就是想看的那张
+    for (const artifact of [...artifacts].reverse())
+      artifactsList.append(artifactRow(artifact, handlers));
+  }
+
   function renderTimeline(task: TaskView): void {
     const lines = task.activities.slice(-12);
     const key = lines.map((line) => line.id).join('|');
@@ -191,6 +223,31 @@ function stepRow(step: PlanStep): HTMLElement {
     }),
   );
   item.append(mark, body);
+  return item;
+}
+
+/** 单条产物：文件名 + 尺寸/sha 前缀；只有接了 onOpenArtifact 才能点开 */
+function artifactRow(artifact: PreviewArtifact, handlers: TaskPanelHandlers): HTMLElement {
+  const item = el('li', { className: 'pc-artifact' });
+  const meta = el('div', { className: 'pc-artifact__meta' });
+  meta.append(
+    el('span', { className: 'pc-artifact__name', text: artifact.name }),
+    el('span', {
+      className: 'pc-artifact__detail',
+      text: `${artifact.width}×${artifact.height} · ${artifact.sha256.slice(0, 12)}…`,
+    }),
+  );
+  if (handlers.onOpenArtifact !== undefined) {
+    const open = el('button', {
+      className: 'pc-link',
+      attrs: { type: 'button' },
+      text: t('task.artifacts.open'),
+    });
+    open.addEventListener('click', () => handlers.onOpenArtifact?.(artifact.artifactId));
+    item.append(meta, open);
+  } else {
+    item.append(meta);
+  }
   return item;
 }
 

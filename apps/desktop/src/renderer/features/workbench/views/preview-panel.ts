@@ -5,7 +5,8 @@
  * 预览内容由宿主 `<webview>` 承载（guest 的安全开关与协议白名单在主进程强制，见
  * `main/preview-policy.ts`）；渲染层只负责界面，不持有任何宿主能力。
  *
- * 二期（Agent 打开页面/截图/取控制台）未落地，因此这里不出现任何相关按钮。
+ * 二期（Agent 打开页面/截图/取控制台）由主进程 `preview.*` 通道驱动，面板本身不新增
+ * 按钮；这里只需把当前会话 id 标到 `<webview>` 上，宿主据此把 guest 登记到会话。
  *
  * 作者：Sam（@sam）
  */
@@ -179,6 +180,12 @@ export function createPreviewPanel(handlers: PreviewPanelHandlers): PreviewPanel
     ) as PreviewWebviewElement;
     created.className = 'pc-preview__view';
     created.setAttribute('partition', PREVIEW_PARTITION_ATTR);
+    // 宿主在 will-attach-webview 读取该属性并登记 guest；缺失时走单面板回退。
+    // id 使用同一会话键：Electron 可能丢弃自定义属性，但规范属性 id 一定在 params 里。
+    if (activeSessionId !== null) {
+      created.setAttribute('data-session-id', activeSessionId);
+      created.setAttribute('id', `aster-preview-${activeSessionId}`);
+    }
     created.src = url;
     created.addEventListener('did-start-loading', () => {
       element.dataset['loading'] = '1';

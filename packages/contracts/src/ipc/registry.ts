@@ -22,6 +22,12 @@ import { appGetVersion, appHealth } from './app.js';
 import { accountGet } from './account.js';
 import { authLogin, authLoginCancel, authLogout, authMe, authStartupState } from './auth.js';
 import { projectList, sessionCreate, sessionList, sessionLoad, sessionRename } from './product.js';
+import {
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
+} from './preview.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
   fsReadDir,
@@ -100,6 +106,10 @@ export const IPC_CHANNELS = [
   marketInstall,
   marketInvoke,
   skillsLoad,
+  previewNavigate,
+  previewScreenshot,
+  previewConsole,
+  previewOpenArtifact,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

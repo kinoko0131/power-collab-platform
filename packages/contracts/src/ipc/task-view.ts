@@ -171,6 +171,22 @@ export const PendingApprovalSchema = z.object({
   softReminder: z.boolean(),
 });
 
+/**
+ * 会话产物（P7 二期）：预览截图等真实落盘文件的投影。
+ * 只暴露可点开的标识与校验信息，不把绝对路径放进任务视图——
+ * 打开动作由 `preview.openArtifact` 在主进程内解析归属。
+ */
+export const PreviewArtifactSchema = z.object({
+  artifactId: z.string().min(1).max(128),
+  name: z.string().min(1).max(256),
+  /** 文件内容 sha256（小写十六进制），用于复算校验 */
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  bytes: z.number().int().min(0),
+  width: z.number().int().min(0),
+  height: z.number().int().min(0),
+  at: z.number().int().min(0),
+});
+
 export const TaskViewSchema = z.object({
   taskId: z.string().min(1),
   title: z.string(),
@@ -193,6 +209,11 @@ export const TaskViewSchema = z.object({
   cancelledAt: z.number().int().min(0).nullable().optional(),
   /** 断流失败时保留的契约错误码；取消/成功态不得出现（便于重启后诊因） */
   lastErrorCode: z.string().min(1).optional(),
+  /**
+   * 会话产物列表；旧数据没有该字段时按空数组读取（`.default([])`），
+   * 避免历史任务视图因新增字段整体读取失败。
+   */
+  artifacts: z.array(PreviewArtifactSchema).default([]),
 });
 
 /**
@@ -214,3 +235,4 @@ export type TaskView = z.infer<typeof TaskViewSchema>;
 export type StepOutcome = z.infer<typeof StepOutcomeSchema>;
 export type TaskApprovalRequest = z.infer<typeof TaskApprovalRequestSchema>;
 export type DiffProposal = z.infer<typeof DiffProposalSchema>;
+export type PreviewArtifact = z.infer<typeof PreviewArtifactSchema>;

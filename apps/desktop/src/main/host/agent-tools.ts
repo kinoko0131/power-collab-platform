@@ -11,6 +11,7 @@
 import {
   AgentRuntimeError,
   ApprovalService,
+  BROWSER_EXECUTORS,
   EventJournal,
   ToolBus,
   assertDescriptor,
@@ -31,6 +32,7 @@ import {
   type CommandRunner,
   type TaskPlan,
   type TaskRecord,
+  type PreviewToolPort,
   type ToolContext,
   type ToolDescriptor,
   type ToolExecution,
@@ -207,6 +209,8 @@ export interface CreateToolRuntimeOptions {
   readonly taskId: string;
   readonly sessionId: string;
   readonly now: () => number;
+  /** P7 二期：注入后额外注册 browser.navigate/screenshot/console，走同一条 ToolBus 审计 */
+  readonly preview?: PreviewToolPort;
 }
 
 export interface ToolCallInput {
@@ -257,6 +261,8 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
     listDirTool,
     createWriteFileTool(options.workspace),
     applyPatchTool,
+    // 未注入预览端口时不注册浏览器工具：没有真实实现就不出能力
+    ...(options.preview === undefined ? [] : BROWSER_EXECUTORS),
   ];
   const registry: ToolRegistry<ToolContext> = {
     get: (name) => tools.find((tool) => tool.descriptor.name === name),
@@ -277,6 +283,7 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
       commands: unavailableCommands,
       todos: emptyTodos,
       askUser: undefined,
+      ...(options.preview === undefined ? {} : { preview: options.preview }),
       now: options.now,
     }),
     now: options.now,
