@@ -67,6 +67,7 @@ import {
   type ApiKeySettings,
 } from './services/settings/api-key-settings.js';
 import { createElectronSafeStorageBackend } from './services/settings/electron-safe-storage.js';
+import { assembleEnterprisePolicy } from './services/enterprise-policy-assembly.js';
 import { createSecretStore } from './services/settings/secret-store.js';
 import {
   externalDepsCandidates,
@@ -325,6 +326,18 @@ async function start(): Promise<void> {
     backend: secretBackend,
     clock: { now: Date.now },
   });
+  // 企业策略锁（spec/34 F-SET-06）：装配层注入策略文档 → 一个守卫实例 → 两条真实写路径共用。
+  // `document` 是注入参数：本仓库尚无下发通道（`settings.set`/`model.save` 之外没有任何传输层），
+  // 下发协议与信任根属需要 ADR 的决策，这里不自造 IPC 通道、端点或数据表；
+  // 缺省即"无后台的单机部署"（spec/53 §9：V1 不做组织级远程锁定），此时写路径不受约束。
+  // 一旦传入文档而装载失败，装配返回的守卫会把受治理的写入一律拒掉（fail-closed）。
+  const enterprisePolicy = await assembleEnterprisePolicy({
+    auditFile: path.join(settingsDir, 'settings-audit.jsonl'),
+    clock: { now: Date.now },
+    storageMode: safeStorage.isEncryptionAvailable() ? 'system-keychain' : 'encrypted-file',
+    log: (level, event, fields) =>
+      level === 'info' ? logger.info(event, fields) : logger.warn(event, fields),
+  });
   const apiKeySettings: ApiKeySettings = createApiKeySettings({
     dir: settingsDir,
     secrets: secretStore,
@@ -337,6 +350,8 @@ async function start(): Promise<void> {
     allowBuiltinEndpoints: modelProfile === 'dev',
     // 选择校验源 = 预置 ∪ 用户自定义端点
     userEndpointIds: async () => userEndpoints.list().map((record) => record.endpointId),
+    // 与自定义模型写入面同一个守卫实例：两条写路径共用一份裁决与一份拒绝审计
+    policy: enterprisePolicy.guard,
   });
   const settingsBridge = createSettingsBridge(apiKeySettings);
   // 预热快照，使同步的 model.list() 启动即可用（失败不阻塞启动，由 settings.get 暴露错误）
@@ -459,6 +474,8 @@ async function start(): Promise<void> {
       (await accountHost({ traceId: 'model-license-check' }, new AbortController().signal))
         .licenses,
     verify: (draft, traceId, signal) => host.model.verify(draft, traceId, signal),
+    // 同上：BYO 端点的新建/更新/删除也过同一个企业策略守卫（锁定项本地写 100% 拒绝）
+    policy: enterprisePolicy.guard,
   });
 
   // 自动化：定义/账本落 userData/automation-state，执行走用户当前选中的模型端点

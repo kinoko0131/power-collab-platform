@@ -21,6 +21,7 @@
     "@aster/editor-host": "workspace:*",
     "@aster/extension-host": "workspace:*",
     "@aster/model-provider": "workspace:*",
+    "@aster/settings": "workspace:*",
     "@aster/workspace-fs": "workspace:*",
     "electron": "35.7.5",
     "electron-builder": "25.1.8",

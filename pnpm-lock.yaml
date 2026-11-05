@@ -115,6 +115,9 @@ importers:
       '@aster/model-provider':
         specifier: workspace:*
         version: link:../../packages/model-provider
+      '@aster/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       '@aster/workspace-fs':
         specifier: workspace:*
         version: link:../../packages/workspace-fs

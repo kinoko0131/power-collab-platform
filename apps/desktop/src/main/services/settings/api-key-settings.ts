@@ -19,10 +19,12 @@ import type {
   SettingsSetInput,
   SettingsSnapshot,
 } from '@aster/contracts';
+import type { EnterprisePolicyGuard } from '@aster/settings';
 
 import type { SecretResult, SecretStore } from './secret-types.js';
 import { isBuiltinEndpointId } from './builtin-endpoints.js';
 import { apiKeySecretId, legacyApiKeySecretId } from './api-key-ref.js';
+import { isPolicyDenied, toPolicyAppError } from './policy-denial.js';
 
 /** 授权端点清单的记录结构（由部署预置，桌面端不改写） */
 export interface SettingsRecord {
@@ -88,6 +90,12 @@ export interface SettingsServiceOptions {
    * 不产生第二套授权判断——仍是这一处 `isAuthorized`。
    */
   readonly userEndpointIds?: () => Promise<readonly string[]>;
+  /**
+   * 企业策略守卫（spec/34 F-SET-06）：由组合根注入同一个实例，
+   * 与自定义模型写入面（`model.save/remove`）共用一份裁决，避免两条路径口径漂移。
+   * 未注入 = 无后台的单机部署（spec/53 §9：V1 不做组织级锁定），不是"有策略但可绕过"。
+   */
+  readonly policy?: EnterprisePolicyGuard | undefined;
 }
 
 /** K3 设置服务（密钥只进 safeStorage）：授权端点清单 + 用户侧设置 */
@@ -314,7 +322,14 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
         if (!options.allowApiKey) throw new SettingsInvalidError('生产构建不允许写入密钥');
         if (input.endpointId === undefined)
           throw new SettingsInvalidError('写入密钥必须指定 endpointId');
+        // 企业策略锁：锁定端点的凭证属于"被锁定的设置项"，本地改写必须被拒（判据一）。
+        // 放在任何 await 之前——写盘后再拒会留下"密钥已换、设置被拒"的半成品。
+        options.policy?.guardCredential(input.endpointId);
       }
+      // 删除密钥同样是改写锁定项：锁定端点的 Key 不得被本地清掉（与 store.remove 同一判据）。
+      // 选择端点（preferences.modelId / endpointId 不带 apiKey）不在此列：
+      // "锁定"约束的是该项配置可否被本地改写，不约束"用不用它"，否则锁定等于禁用，
+      // 会把产品改成"全都不能写"（spec/45 §4.2「锁定项只读并标注来源」，非「锁定项不可用」）。
 
       // 授权判定单点：预置清单命中 ∪ 内置端点（仅 dev/test）∪ 用户自定义端点。
       // 三个来源都在 here 的同一次判定内合并，别处不再产生"是否授权"的结论；
@@ -409,6 +424,8 @@ export function createApiKeySettings(options: SettingsServiceOptions): ApiKeySet
     },
 
     async deleteApiKey(endpointId: string): Promise<SecretResult<{ deleted: boolean }>> {
+      // 锁定端点的密钥不得被本地删除：先判策略，再动存储（fail-closed，且不留半成品）
+      options.policy?.guardCredential(endpointId);
       // 删除必须覆盖旧键，否则回落规则会让“已删除”的 Key 继续生效
       const candidates = [
         ...new Set(
@@ -462,6 +479,8 @@ export function createSettingsHostAdapter(service: ApiKeySettings): SettingsHost
       try {
         return await service.set(request.input);
       } catch (error) {
+        // 企业策略拒绝：细码留在 details.reason（不进契约闭集），文案由设置页按 reason 取
+        if (isPolicyDenied(error)) throw toPolicyAppError(error, request.traceId);
         if (error instanceof SecretOperationError) {
           throw createAppError(error.code, request.traceId, { secretId: error.secretId });
         }

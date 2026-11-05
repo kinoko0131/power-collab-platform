@@ -50,6 +50,16 @@ export { isStale } from './policy-engine.js';
  * "自己判断然后绕过 store"的第二条路，与判据一的 100% 拒绝直接冲突。
  */
 export { EnterprisePolicyDocumentSchema, parseEnterprisePolicy } from './policy-document.js';
+/**
+ * 装配层守卫：桌面两条真实写路径（`settings.set` 与 `model.save/remove`）经此接入引擎。
+ * 上面两个守卫函数仍然不出口，这里给的是"裁决 + 审计 + 拒绝"打包后的唯一入口。
+ */
+export { createEnterprisePolicyGuard, PolicyDeniedError } from './policy-gate.js';
+export type {
+  EnterprisePolicyGuard,
+  EnterprisePolicyGuardOptions,
+  GuardedWrite,
+} from './policy-gate.js';
 export type {
   EnterprisePolicyDocument,
   EnterprisePolicyRule,

@@ -22,9 +22,11 @@ import type {
   ModelSaveInput,
   ModelSaveResult,
 } from '@aster/contracts';
+import type { EnterprisePolicyGuard, ModelSettingsInput } from '@aster/settings';
 
 import type { SecretStore } from '../services/settings/secret-types.js';
 import { appendChainedJsonl } from '../audit/local-audit.js';
+import { isPolicyDenied, toPolicyAppError } from '../services/settings/policy-denial.js';
 import { isHostAllowed, type ModelProfile } from './model-egress.js';
 
 /** 自定义端点硬上限（spec/53 §4.4 CUSTOM-LIMIT） */
@@ -243,6 +245,11 @@ export interface ModelSettingsHostOptions {
   readonly verify?: (draft: VerifyDraft, traceId: string, signal: AbortSignal) => Promise<void>;
   /** 测试注入：自定义端点 ID 生成器；缺省随机 8 位十六进制 */
   readonly newId?: () => string;
+  /**
+   * 企业策略守卫（spec/34 F-SET-06）：与 `settings.set` 共用组合根注入的同一实例。
+   * 未注入 = 无后台的单机部署（spec/53 §9），不是"有策略但可绕过"。
+   */
+  readonly policy?: EnterprisePolicyGuard | undefined;
 }
 
 export interface ModelSettingsHost {
@@ -284,6 +291,34 @@ function secretIdFor(endpointId: string): string {
 
 function newEndpointId(): string {
   return `user-${randomBytes(4).toString('hex')}`;
+}
+
+/**
+ * 守卫出口的归一化：`EnterprisePolicyGuard` 只抛 `SettingsError` 家族，
+ * 而本宿主的对外契约是 AppError（AGENTS.md §4.6 禁止裸错误跨模块边界）。
+ * 非策略错误原样上抛——不改码、不吞、不降级。
+ */
+function guardCall<T>(traceId: string, run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (isPolicyDenied(error)) throw toPolicyAppError(error, traceId);
+    throw error;
+  }
+}
+
+/**
+ * 写入前裁决：锁定/白名单不过即拒，企业值更严格时返回**收紧后的载荷**。
+ * 未注入守卫即原样返回（无后台的单机部署），不留"注入了但没判"的空档。
+ */
+function guardSavePayload(
+  policy: EnterprisePolicyGuard | undefined,
+  traceId: string,
+  candidate: ModelSettingsInput,
+  isNew: boolean,
+): ModelSettingsInput {
+  if (policy === undefined) return candidate;
+  return guardCall(traceId, () => policy.guardSave(candidate, isNew)).value;
 }
 
 export function createModelSettingsHost(options: ModelSettingsHostOptions): ModelSettingsHost {
@@ -406,8 +441,26 @@ export function createModelSettingsHost(options: ModelSettingsHostOptions): Mode
       }
 
       const label = input.label.trim() === '' ? input.model : input.label.trim();
-      const contextWindowLimit = input.contextWindowLimit ?? DEFAULT_CONTEXT_WINDOW_TOKENS;
-      const maxOutputTokens = input.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+      // 企业策略裁决必须先于 verify 与任何写入（判据一/二）：
+      // 锁定即拒；未锁定但企业值更严格时，探测与落盘都只能用收紧后的值，
+      // 否则会出现"按本地宽松值连通成功、落盘却是被禁配置"的假通过。
+      const guarded = guardSavePayload(
+        options.policy,
+        traceId,
+        {
+          endpointId,
+          label,
+          provider: 'openai-compatible',
+          baseUrl: normalized.baseUrl,
+          model: input.model,
+          contextWindowLimit: input.contextWindowLimit ?? DEFAULT_CONTEXT_WINDOW_TOKENS,
+          maxOutputTokens: input.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+          enabled: true,
+        },
+        input.mode === 'create',
+      );
+      const contextWindowLimit = guarded.contextWindowLimit;
+      const maxOutputTokens = guarded.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
 
       if (input.verify === true) {
         if (options.verify === undefined) {
@@ -494,6 +547,11 @@ export function createModelSettingsHost(options: ModelSettingsHostOptions): Mode
       const { traceId, input } = request;
       signal.throwIfAborted();
       await assertCustomAllowed(traceId);
+      // 删除同样是"改写锁定项"：锁定端点不得被"删掉再重建"绕开组织治理。
+      // 必须在动密钥与动记录之前（fail-closed，且不留半成品）。
+      if (options.policy !== undefined) {
+        guardCall(traceId, () => options.policy?.guardDelete(input.endpointId));
+      }
       if (!USER_ID_PATTERN.test(input.endpointId)) {
         throw createAppError('ASTER-SETTINGS-ENDPOINT-NOT-USER', traceId, {
           endpointId: input.endpointId,
