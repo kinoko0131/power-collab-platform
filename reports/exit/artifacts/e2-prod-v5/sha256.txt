@@ -1,0 +1,2 @@
+scenario-a.json  sha256=adf67f0f0698b4a2e1602d9b88805d507bbf58fb2243a6307a5918adda9e67f1
+scenario-b.json  sha256=e714cc18e4ddfa8cde9f9a6d86dc8695d1b5fbc23326ff6fdd259f6d6510a287
