@@ -1,0 +1,14 @@
+# Sam（@sam）：仅文档治理协调租约，不新增业务模块
+coordination: project-owner
+owner: root-project-owner
+taskId: M0-T11
+unitId: product-delivery-baseline
+branch: chore/product-delivery-plan
+baseSha: 46a46d1706a288eb795ee88c1e2665b23a0cdc4e
+workspace: /Users/samqiu/Downloads/powercollab-delivery-plan
+leaseUntil: 2026-11-05T16:48:51Z
+heartbeatAt: 2026-11-05T14:48:51Z
+pathsWrite: [docs/prd/09-完整产品交付基线.md, docs/prd/08-变更摘要.md, docs/prd/README.md, docs/spec/59-完整交付权限与数据边界决策.md, docs/spec/17-ADR记录.md, docs/spec/README.md, docs/PROGRESS.md]
+decisionSource: docs/spec/59-完整交付权限与数据边界决策.md
+takenOverFrom: null
+blockedFor: []
