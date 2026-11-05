@@ -28,13 +28,24 @@
  *   3) asar 之外由安装器解压生成的内容。
  *
  * 参数：node scripts/gates/package-hygiene.mjs <path-to-.app|.asar>
+ *       node scripts/gates/package-hygiene.mjs --require-egress-gate [--bundle <file|dir|asar|.app>] [--source <file>]
  *       node scripts/gates/package-hygiene.mjs --self-test
  *       node scripts/gates/package-hygiene.mjs --help
  * 输出：stdout 仅一份 JSON（见 --self-test 与 scan 两种 mode）；人类可读诊断写 stderr。
- * 退出码：0 PASS；1 FAIL（存在 c 类违规/mock 数据/明文密钥/未守卫 mock 分支）；2 参数、环境或依赖错误。
+ * 退出码：0 PASS；1 FAIL（存在 c 类违规/mock 数据/明文密钥/未守卫 mock 分支，或出网闸门产物漂移）；
+ *        2 参数、环境或依赖错误。
+ *
+ * `--require-egress-gate`（2026-11-05 追加，判据内核在 scripts/gates/egress-bundle-guard.mjs，规则只有一份）：
+ *   对**构建产物**做「预览出网闸门与源码同源」对账。起因是当天实测残留——`dist/main/index.js`
+ *   打包时间早于安全复验 N-1 修复，源码已声明 ws/wss 两条通配过滤器，产物里一条都没有；
+ *   所有既有门禁都跑在源码上，没有任何一条看过产物，这类"出包即静默丢掉安全控制"的回归无人可拦。
+ *   判定含三向对账：源码协议下限（弱化源码即使产物一致也判红）、源码声明→产物在场（漂移逐条报出）、
+ *   判定骨架标记（只剩过滤器、审计或 cancel 被摇掉同样判红）。AGENTS.md §12：打包不是常规门禁，
+ *   本条只在产物已存在时判定，不进 g0 链。
  *
  * 登记方式：只作为发布阶段按需门禁（AGENTS.md §12：打包不是常规门禁），不进 g0 链；
- *          CI 仅以 --self-test 形态执行本脚本自身的判定逻辑。
+ *          CI 以 --self-test 形态执行本脚本自身的判定逻辑（含出网闸门判定内核），
+ *          并在 `pnpm build:desktop` 之后对真实产物再跑一次 --require-egress-gate。
  *
  * 作者：Sam（@sam）
  */
@@ -54,13 +65,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { egressSelfTest, runEgressGuard } from './egress-bundle-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ERRORS_REGISTRY = 'packages/contracts/src/errors.ts';
 const MODE_ILLEGAL_CODE = 'ASTER-DEP-' + 'MODE-ILLEGAL';
-const USAGE = `用法：node scripts/gates/package-hygiene.mjs <path-to-.app|.asar> [--self-test | --help]
+const USAGE = `用法：node scripts/gates/package-hygiene.mjs [<path-to-.app|.asar> | --require-egress-gate [--bundle <产物>] [--source <源码>]] [--self-test | --help]
 
-对发布产物做 mock 分支与开发凭证体检；--self-test 在临时目录构造夹具自测判定逻辑。`;
+对发布产物做 mock 分支与开发凭证体检；--require-egress-gate 对构建产物做「预览出网闸门与源码同源」对账
+（判据内核 scripts/gates/egress-bundle-guard.mjs）；--self-test 在临时目录构造夹具自测判定逻辑。`;
 
 const diag = (m) => process.stderr.write(`[package-hygiene] ${m}\n`);
 const emit = (payload) => process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
@@ -418,6 +431,19 @@ async function selfTest() {
       'config/external-deps.manifest.json': BAD_MANIFEST,
     });
 
+    // 出网闸门产物漂移判定内核：夹具与规则都只在 scripts/gates/egress-bundle-guard.mjs 里存一份，
+    // 本条只确认其判定成立——两处各写一份判据的话，规则漂移就会让两条门禁同时失效。
+    const egress = egressSelfTest();
+    cases.push({
+      name: '出网闸门产物判定内核（egress-bundle-guard 自测）→ PASS',
+      expect: 'PASS',
+      actual: egress.ok ? 'PASS' : 'FAIL',
+      pass: egress.ok === true,
+      violations: egress.cases
+        .filter((item) => item.pass !== true)
+        .map((item) => `${item.name}(${item.actual})`),
+    });
+
     const ok = cases.every((item) => item.pass === true);
     emit({ ok, mode: 'self-test', cases });
     diag(`自测 ${ok ? 'PASS' : 'FAIL'}（${cases.length} 条判定）`);
@@ -439,6 +465,12 @@ try {
       process.exit(2);
     }
     process.exit(await selfTest());
+  }
+  // 构建产物 / 包内出网闸门与源码同源对账；判据在 egress-bundle-guard.mjs，此处只做门禁编排
+  if (argv.includes('--require-egress-gate')) {
+    const guard = runEgressGuard(argv);
+    emit(guard.payload);
+    process.exit(guard.code);
   }
   if (argv.length !== 1) {
     diag(`需要且仅需要一个产物路径参数\n${USAGE}`);

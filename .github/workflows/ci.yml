@@ -127,6 +127,14 @@ jobs:
       - name: package-hygiene
         run: pnpm gate:package-hygiene
 
+      # 构建产物出网闸门漂移门禁（2026-11-05 残留：dist/main/index.js 早于 N-1 修复出包，
+      # 源码声明的 ws/wss 通配过滤器在产物里 0 条，而所有既有门禁只看源码）。
+      # 判据内核独立成脚本，此处先以 --self-test 验证判定逻辑本身；真跑在 build 之后。
+      # 不进 g0 链（AGENTS.md §12：产物判定不是常规门禁），登记在 config/gates.manifest.json
+      # 的 package-hygiene 条目下（`pnpm gate:package-hygiene` 亦 import 同一份判据）。
+      - name: egress-bundle-guard-self-test
+        run: node scripts/gates/egress-bundle-guard.mjs --self-test
+
       # 依赖高危漏洞门禁（AGENTS.md §1/§13.5）：CI 有外网安装步骤，真跑 pnpm audit；
       # 不进 g0 链（内网离线构建机无 advisory 源，g0 必须离线可跑）。
       # 未登记 DEFERRED 的 HIGH/CRITICAL 或延期过期一律退出 1；DEFERRED 显式计数、不计入通过。
@@ -162,6 +170,11 @@ jobs:
 
       - name: build
         run: pnpm build
+
+      # 产物已存在，这里真跑「源码声明的过滤器 ↔ 构建产物」对账：dist/main/index.js 缺任一条即红。
+      # 这一步是 Nov-5 残留（源码对、产物旧）唯一的机器拦截点；判定内核见 egress-bundle-guard-self-test。
+      - name: egress-bundle-guard
+        run: node scripts/gates/egress-bundle-guard.mjs
 
       - name: supply-chain sbom
         run: node scripts/sbom.mjs
