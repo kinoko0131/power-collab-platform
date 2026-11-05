@@ -9,6 +9,7 @@
  * 作者：Sam（@sam）
  */
 import { maskSecret } from './mask.js';
+import type { PolicyLock } from './policy-engine.js';
 import type { ModelSettingsRecord, SecretStorageMode } from './types.js';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
@@ -35,6 +36,12 @@ export interface SettingsViewModel {
   storageNotice: string;
   saveState: SaveState;
   error: ErrorGuidance | null;
+  /** F-SET-01 锁标识：true 时控件必须置灰、不提供本地覆盖入口（spec/45 §4.2） */
+  locked: boolean;
+  /** 锁定来源说明（"由组织策略锁定…"）；null 表示未锁定 */
+  lockedBy: string | null;
+  /** 策略文档已过期但锁仍生效：提示"待后台续期"，不得渲染成"未锁定" */
+  policyStale: boolean;
 }
 
 export function buildSettingsViewModel(input: {
@@ -43,8 +50,11 @@ export function buildSettingsViewModel(input: {
   saveState?: SaveState;
   errorCode?: string | null;
   storageNotice?: string;
+  /** 该端点对应的企业策略锁（`EnterprisePolicyEngine.lockFor` 的结果） */
+  policyLock?: PolicyLock | null;
 }): SettingsViewModel {
   const hasApiKey = input.record.keyRef !== undefined;
+  const lock = input.policyLock ?? null;
   return {
     endpointId: input.record.endpointId,
     label: input.record.label,
@@ -66,6 +76,9 @@ export function buildSettingsViewModel(input: {
       input.errorCode === undefined || input.errorCode === null
         ? null
         : explainError(input.errorCode),
+    locked: lock !== null,
+    lockedBy: lock === null ? null : `由组织策略锁定：${lock.label}`,
+    policyStale: lock?.stale ?? false,
   };
 }
 
@@ -99,6 +112,61 @@ const GUIDANCE: Record<string, ErrorGuidance> = {
     title: '本地密钥文件损坏',
     detail: '请重新输入 API Key 保存以恢复。',
     retryAction: 'edit_settings',
+  },
+  /**
+   * 企业策略类错误：`retryAction` 一律为 null。
+   * 给用户"重试/改设置"等于暗示本地能改掉锁定项，与判据一的语义相反；
+   * 文案只说明来源与出路（找管理员），不提供任何本地动作。
+   */
+  'SETTINGS-POLICY-LOCKED': {
+    title: '由企业策略管理',
+    detail: '该项已由组织策略锁定，本地不可修改；如需调整请联系管理员。',
+    retryAction: null,
+  },
+  'SETTINGS-POLICY-CUSTOM-DISABLED': {
+    title: '组织策略不允许新增端点',
+    detail: '当前组织只允许使用下发的模型端点；如需新增请向管理员申请。',
+    retryAction: null,
+  },
+  'SETTINGS-POLICY-HOST-NOT-ALLOWED': {
+    title: '端点地址不在组织白名单内',
+    detail: '请填写组织允许的模型端点地址；白名单由管理员下发。',
+    retryAction: null,
+  },
+  'SETTINGS-POLICY-UNCOMPARABLE': {
+    title: '组织策略无法判定该项',
+    detail: '策略取值与本地配置无法比较严格性，已按拒绝处理；请联系管理员核对策略。',
+    retryAction: null,
+  },
+  'SETTINGS-POLICY-UNSATISFIABLE': {
+    title: '组织策略与本地配置冲突',
+    detail: '按策略收紧后无法得到自洽的端点配置，已保留原配置；请联系管理员调整上限。',
+    retryAction: null,
+  },
+  'SETTINGS-POLICY-INVALID': {
+    title: '组织策略文档不合法',
+    detail: '策略整份被拒绝，原策略继续生效；请联系管理员重新下发。',
+    retryAction: 'retry_later',
+  },
+  'SETTINGS-POLICY-SIGNATURE-INVALID': {
+    title: '组织策略签名校验失败',
+    detail: '策略未生效，原策略继续生效；请勿从非受信来源导入策略。',
+    retryAction: 'retry_later',
+  },
+  'SETTINGS-POLICY-UNSIGNED': {
+    title: '组织策略未签名',
+    detail: '该策略文档没有签名且装配方未声明可信任来源，已拒绝生效。',
+    retryAction: null,
+  },
+  'SETTINGS-POLICY-UNVERIFIED': {
+    title: '无法校验组织策略签名',
+    detail: '客户端未配置策略签名校验器，策略不生效；请联系管理员确认内网信任根。',
+    retryAction: null,
+  },
+  'SETTINGS-POLICY-VERSION-REGRESSION': {
+    title: '组织策略版本回退',
+    detail: '下发的策略签发时间早于当前生效版本，已拒绝降级；原策略继续生效。',
+    retryAction: 'retry_later',
   },
   'ASTER-MODEL-AUTH': {
     title: '模型鉴权失败',

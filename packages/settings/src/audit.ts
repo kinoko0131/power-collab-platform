@@ -22,10 +22,13 @@ export interface AuditDraft {
   at: number;
   actor: string;
   action: SettingsAction;
-  endpointId: string;
+  /** 策略级事件可以无端点上下文，见 `SettingsAuditEvent.endpointId` */
+  endpointId?: string;
   result: 'ok' | 'rejected';
   changes: Array<{ field: string; from?: string; to?: string }>;
   secretStorageMode: SettingsAuditEvent['secretStorageMode'];
+  policyKey?: string;
+  policyVersion?: string;
 }
 
 export function auditEvent(draft: AuditDraft): SettingsAuditEvent {
@@ -37,16 +40,20 @@ export function auditEvent(draft: AuditDraft): SettingsAuditEvent {
     if (change.from !== undefined) redacted.from = redactFieldValue(change.field, change.from);
     return redacted;
   });
-  return {
+  const event: SettingsAuditEvent = {
     id: draft.id,
     at: draft.at,
     actor: draft.actor,
     action: draft.action,
-    endpointId: draft.endpointId,
     result: draft.result,
     changes,
     secretStorageMode: draft.secretStorageMode,
   };
+  // exactOptionalPropertyTypes：无值时不写键，避免审计 JSON 出现 null 目标
+  if (draft.endpointId !== undefined) event.endpointId = draft.endpointId;
+  if (draft.policyKey !== undefined) event.policyKey = draft.policyKey;
+  if (draft.policyVersion !== undefined) event.policyVersion = draft.policyVersion;
+  return event;
 }
 
 export interface MemoryAuditSink extends AuditSink {

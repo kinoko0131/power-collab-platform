@@ -49,18 +49,31 @@ export type SettingsAction =
   | 'model.endpoint.update'
   | 'model.endpoint.delete'
   | 'model.api_key.set'
-  | 'model.api_key.delete';
+  | 'model.api_key.delete'
+  /** 锁定项被尝试本地修改：判据一的可复核记录（spec/34 F-SET-06） */
+  | 'policy.lock.denied'
+  /** 冲突时企业值更严格并已生效：保证"取更严格值"不是静默改值 */
+  | 'policy.merge.applied';
 
 export interface SettingsAuditEvent {
   id: string;
   at: number;
   actor: string;
   action: SettingsAction;
-  endpointId: string;
+  /**
+   * 端点级事件的目标 ID。
+   * 企业策略事件可以不带端点上下文（如 `telemetry.mode` 被锁），故为可选；
+   * 缺省即表示这条记录针对的是策略键而非某个端点。
+   */
+  endpointId?: string;
   result: 'ok' | 'rejected';
   changes: FieldChange[];
   /** 加密/钥匙串存储方式，便于诊断环境差异 */
   secretStorageMode: SecretStorageMode;
+  /** 触发本条记录的企业策略键 */
+  policyKey?: string;
+  /** 便于复核"当时生效的是哪一份策略" */
+  policyVersion?: string;
 }
 
 export interface ValidationError {

@@ -30,3 +30,42 @@ export { ModelSettingsStore } from './store.js';
 export type { ModelSettingsStoreOptions } from './store.js';
 export { buildSettingsViewModel, explainError } from './view-model.js';
 export type { ErrorGuidance, SaveState, SettingsViewModel } from './view-model.js';
+
+/**
+ * 企业策略锁（spec/34 F-SET-06）：策略文档 schema、键登记表、严格序比较与执行引擎。
+ * 依赖方向：只在本包内实现；装配层通过包入口取用，不得 import 内部文件。
+ */
+export { EnterprisePolicyEngine } from './policy-engine.js';
+export type {
+  EnterprisePolicyEngineOptions,
+  LockedSettingResolution,
+  PolicyLock,
+  PolicyInstallResult,
+  SignatureVerifier,
+} from './policy-engine.js';
+export { isStale } from './policy-engine.js';
+/**
+ * 策略守卫（`guardEndpointIdentity` / `mergePolicyValues`）**不在包入口导出**：
+ * 它们是 `ModelSettingsStore` 写入路径的内部环节。暴露出去等于给调用点
+ * "自己判断然后绕过 store"的第二条路，与判据一的 100% 拒绝直接冲突。
+ */
+export { EnterprisePolicyDocumentSchema, parseEnterprisePolicy } from './policy-document.js';
+export type {
+  EnterprisePolicyDocument,
+  EnterprisePolicyRule,
+  PolicyParseResult,
+} from './policy-document.js';
+export {
+  POLICY_KEY_PATTERNS,
+  POLICY_KEY_SPEC,
+  endpointLockKey,
+  findPolicyKeySpec,
+} from './policy-catalog.js';
+export type {
+  PolicyKey,
+  PolicyKeySpec,
+  PolicyValueKind,
+  ResolvedKeySpec,
+} from './policy-catalog.js';
+export { compareStrictness, samePolicyValue } from './policy-order.js';
+export type { PolicyComparator, PolicyValue, StrictnessVerdict } from './policy-order.js';
