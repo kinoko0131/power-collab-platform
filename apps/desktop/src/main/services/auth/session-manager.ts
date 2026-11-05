@@ -11,6 +11,7 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import { DomainError, isDomainError } from './auth-errors.js';
 import type { DomainErrorCode } from './auth-errors.js';
+import type { GatewayRefreshResult } from './gateway-client.js';
 import type { DingTalkAdapter } from './oidc-adapter.js';
 import type { Clock, DirectoryUser, Session, TokenSet } from './types.js';
 import type { SecretResult, SecretStore } from '../settings/secret-types.js';
@@ -33,7 +34,7 @@ export interface SessionManagerOptions {
    * 网关模式：刷新走身份网关，桌面端不持有钉钉 appKey/appSecret，也不直连钉钉。
    * 未注入时沿用适配器直连（仅开发验证路径）。
    */
-  readonly refreshFn?: (refreshToken: string) => Promise<TokenSet>;
+  readonly refreshFn?: (refreshToken: string) => Promise<GatewayRefreshResult>;
   /** 网关模式：登出时吊销 refreshToken（POST /auth/logout） */
   readonly revokeFn?: (refreshToken: string) => Promise<void>;
 }
@@ -52,6 +53,11 @@ export interface EstablishInput {
   readonly orgId: string;
   readonly deptPath: string;
   readonly tokens: TokenSet;
+  /**
+   * 服务端会话主键（网关下发）：有值时必须作为本地会话标识，
+   * 使「同一会话」在客户端与服务端可对齐（E1 判据）。
+   */
+  readonly sessionId?: string;
 }
 
 const MAX_FAILURES = 5;
@@ -60,6 +66,16 @@ const FAILURE_WINDOW_MS = 10 * 60 * 1000;
 function refreshSecretId(deviceId: string): string {
   // 设备号只取哈希前缀，避免把主机标识写进密钥条目名
   return `auth.refresh.${createHash('sha256').update(deviceId).digest('hex').slice(0, 16)}`;
+}
+
+/** 本地兜底标识：只在服务端未下发会话主键时使用，前缀沿用 sess- 兼容既有会话 */
+function localSessionId(): string {
+  return `sess-${randomBytes(12).toString('hex')}`;
+}
+
+/** establish 的调用方不止网关客户端，这里再校验一次：空串或纯空白一律按「未提供」处理 */
+function usableSessionId(value: string | undefined): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
 /** 待补吊销的 refreshToken：网关不可达时单独落盘，下次启动补一次 */
@@ -118,7 +134,8 @@ export class SessionManager {
     if (!saved.ok) throw new SessionPersistenceError(saved.code);
     const now = this.options.clock.now();
     const session: Session = {
-      sessionId: `sess-${randomBytes(12).toString('hex')}`,
+      // 会话标识以服务端主键为准；只有网关没下发时才退到本地随机值（gateway-client 已留痕）
+      sessionId: usableSessionId(input.sessionId) ?? localSessionId(),
       userId: input.user.userId,
       orgId: input.orgId,
       deptId: input.user.deptIds[0] ?? 0,
@@ -205,7 +222,7 @@ export class SessionManager {
     const refreshToken = stored.value;
     try {
       // 网关模式优先：refreshFn 由装配层注入，直连适配器只在开发装配下兜底
-      const tokens =
+      const tokens: GatewayRefreshResult =
         this.options.refreshFn !== undefined
           ? await this.options.refreshFn(refreshToken)
           : await input.adapter.refreshToken({
@@ -218,10 +235,13 @@ export class SessionManager {
       this.lastFailure = null;
       const current = this.current;
       if (current !== null) {
+        const sessionId = usableSessionId(tokens.sessionId);
         this.current = {
           ...current,
           accessToken: tokens.accessToken,
           expiresAt: this.options.clock.now() + Math.max(0, tokens.expiresInSec * 1000 - 30_000),
+          // 轮换会产生新的服务端会话主键：必须同步替换，否则本地标识停在旧会话上
+          ...(sessionId === undefined ? {} : { sessionId }),
         };
       }
       return tokens;

@@ -293,6 +293,8 @@ export class AuthService {
       orgId: identity.orgId,
       deptPath: identity.deptPath,
       tokens: identity.tokens,
+      // 网关下发的会话主键原样透传：登录、轮询授权与重启恢复都走这里，两侧标识才能同源
+      ...(identity.sessionId === undefined ? {} : { sessionId: identity.sessionId }),
     });
     // 取消也可能恰好落在落盘 await 期间：丢弃刚建立的会话（含待吊销标记）
     if (isAborted(signal)) {

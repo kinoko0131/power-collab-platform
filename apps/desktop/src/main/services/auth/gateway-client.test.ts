@@ -1,5 +1,6 @@
 /**
- * 网关客户端解析契约：成员状态保守降级、会话恢复只依赖 refreshToken。
+ * 网关客户端解析契约：成员状态保守降级、会话恢复只依赖 refreshToken、
+ * 服务端会话主键（sessionId）按端点形态取值且缺失时留痕。
  *
  * 作者：Sam（@sam）
  */
@@ -12,6 +13,8 @@ const clock: Clock = {
   now: (): number => 1_700_000_000_000,
   sleep: async (): Promise<void> => undefined,
 };
+
+const SERVER_SESSION_ID = '0f7119d6-3f0b-4c9a-8f2e-1a2b3c4d5e6f';
 
 const SESSION_BODY = {
   status: 'valid',
@@ -139,5 +142,124 @@ describe('网关客户端解析契约', () => {
     const client = createGatewayClient({ transport, baseUrl: 'http://127.0.0.1:1', clock });
 
     await expect(client.fullSync('gw-access-1')).resolves.toBeNull();
+  });
+});
+
+interface Warning {
+  event: string;
+  fields: Record<string, unknown>;
+}
+
+function warnCollector(): { readonly warnings: Warning[]; readonly logger: WarningLogger } {
+  const warnings: Warning[] = [];
+  return {
+    warnings,
+    logger: { warn: (event, fields) => warnings.push({ event, fields: fields ?? {} }) },
+  };
+}
+
+type WarningLogger = { warn(event: string, fields?: Record<string, unknown>): void };
+
+/** 授权应答：/auth/device/token 把会话主键放在顶层 sessionId */
+function authorizedBody(sessionId: unknown): Record<string, unknown> {
+  return {
+    ...SESSION_BODY,
+    status: 'authorized',
+    ...(sessionId === undefined ? {} : { sessionId }),
+  };
+}
+
+describe('会话主键（sessionId）解析', () => {
+  it('/auth/device/token 顶层 sessionId 进入 identity：客户端不再自造标识', async () => {
+    const transport = recordingTransport(() => json(200, authorizedBody(SERVER_SESSION_ID)));
+    const collector = warnCollector();
+    const client = createGatewayClient({
+      transport,
+      baseUrl: 'http://127.0.0.1:1',
+      clock,
+      logger: collector.logger,
+    });
+
+    const result = await client.pollDeviceLogin('dev-code-1');
+    if (result.status !== 'authorized') throw new Error('应返回已授权');
+    expect(result.identity.sessionId).toBe(SERVER_SESSION_ID);
+    // 主键可用时不得产生缺失告警
+    expect(collector.warnings).toEqual([]);
+  });
+
+  it('/auth/session 把主键放在 session.sessionId：恢复路径取到同一个值', async () => {
+    const transport = recordingTransport(() =>
+      json(200, { ...SESSION_BODY, session: { sessionId: SERVER_SESSION_ID } }),
+    );
+    const client = createGatewayClient({ transport, baseUrl: 'http://127.0.0.1:1', clock });
+
+    const result = await client.getSession('gw-refresh-1');
+    if (result.status !== 'valid') throw new Error('会话应判定有效');
+    expect(result.identity.sessionId).toBe(SERVER_SESSION_ID);
+  });
+
+  it.each([
+    ['字段缺失', undefined],
+    ['空串', ''],
+    ['纯空白', '   '],
+    ['非字符串', 42],
+  ])(
+    '%s 时不写入 identity.sessionId，并记一条可观测告警（登录本身不失败）',
+    async (_label, value) => {
+      const transport = recordingTransport(() => json(200, authorizedBody(value)));
+      const collector = warnCollector();
+      const client = createGatewayClient({
+        transport,
+        baseUrl: 'http://127.0.0.1:1',
+        clock,
+        logger: collector.logger,
+      });
+
+      const result = await client.pollDeviceLogin('dev-code-1');
+      if (result.status !== 'authorized') throw new Error('应返回已授权');
+      expect('sessionId' in result.identity).toBe(false);
+      expect(collector.warnings).toEqual([
+        { event: 'gateway.identity.session_id_missing', fields: { result: 'local_mint' } },
+      ]);
+    },
+  );
+
+  it('/auth/refresh 回传新的主键时随令牌一并返回', async () => {
+    const transport = recordingTransport(() =>
+      json(200, {
+        tokens: { accessToken: 'a-2', refreshToken: 'r-2', expiresInSec: 60 },
+        sessionId: SERVER_SESSION_ID,
+      }),
+    );
+    const collector = warnCollector();
+    const client = createGatewayClient({
+      transport,
+      baseUrl: 'http://127.0.0.1:1',
+      clock,
+      logger: collector.logger,
+    });
+
+    const tokens = await client.refresh('r-1');
+    expect(tokens.sessionId).toBe(SERVER_SESSION_ID);
+    expect(collector.warnings).toEqual([]);
+  });
+
+  it('/auth/refresh 未回传主键：字段缺席并留痕，由上层保留既有标识', async () => {
+    const transport = recordingTransport(() =>
+      json(200, { tokens: { accessToken: 'a-2', refreshToken: 'r-2', expiresInSec: 60 } }),
+    );
+    const collector = warnCollector();
+    const client = createGatewayClient({
+      transport,
+      baseUrl: 'http://127.0.0.1:1',
+      clock,
+      logger: collector.logger,
+    });
+
+    const tokens = await client.refresh('r-1');
+    expect('sessionId' in tokens).toBe(false);
+    expect(collector.warnings).toEqual([
+      { event: 'gateway.identity.session_id_missing', fields: { result: 'local_mint' } },
+    ]);
   });
 });

@@ -452,6 +452,40 @@ describe('AuthService 设备码取消', () => {
   });
 });
 
+describe('会话主键贯通（网关 → 本地会话）', () => {
+  const GATEWAY_SESSION_ID = '0f7119d6-3f0b-4c9a-8f2e-1a2b3c4d5e6f';
+
+  it('网关身份带主键时，本地会话直接使用它，不再自造 sess-*', async () => {
+    const harness = await createHarness({
+      clock: new CancelAwareClock(),
+      deviceFlowGateway: authorizedDeviceGateway({
+        ...TEST_IDENTITY,
+        sessionId: GATEWAY_SESSION_ID,
+      }),
+    });
+
+    const result = await harness.auth.login({
+      openExternal: harness.openExternal,
+      signal: new AbortController().signal,
+    });
+    expect(result.session.sessionId).toBe(GATEWAY_SESSION_ID);
+    expect(harness.sessions.currentSession()?.sessionId).toBe(GATEWAY_SESSION_ID);
+  });
+
+  it('网关身份缺主键时退回本地 sess-*，登录仍成功', async () => {
+    const harness = await createHarness({
+      clock: new CancelAwareClock(),
+      deviceFlowGateway: authorizedDeviceGateway(TEST_IDENTITY),
+    });
+
+    const result = await harness.auth.login({
+      openExternal: harness.openExternal,
+      signal: new AbortController().signal,
+    });
+    expect(result.session.sessionId).toMatch(/^sess-[0-9a-f]{24}$/);
+  });
+});
+
 describe('AuthService 刷新', () => {
   it('刷新成功并轮换 refresh 密钥', async () => {
     const harness = await createHarness();

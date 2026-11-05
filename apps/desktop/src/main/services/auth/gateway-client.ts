@@ -54,7 +54,16 @@ export interface GatewayIdentity {
   readonly deptPath: string;
   readonly roles: readonly string[];
   readonly clearance: 'L1' | 'L2' | 'L3' | 'L4';
+  /**
+   * 服务端会话主键（= idp.sessions 主键）：网关下发时必须原样使用，
+   * 这样「同一会话」在客户端与服务端可对齐（E1 判据）。
+   * 缺失/非法时不进入本字段，由调用方保留本地标识并留痕。
+   */
+  readonly sessionId?: string;
 }
+
+/** 刷新轮换结果：网关同时回传会话主键时，桌面端必须用它替换本地会话标识 */
+export type GatewayRefreshResult = TokenSet & { readonly sessionId?: string };
 
 export type DevicePollResult =
   | { readonly status: 'pending' }
@@ -70,7 +79,7 @@ export interface GatewayClient {
   pollDeviceLogin(deviceCode: string, signal?: AbortSignal): Promise<DevicePollResult>;
   /** 重启恢复：GET /auth/session（携带 refreshToken 校验会话是否仍有效） */
   getSession(refreshToken: string, signal?: AbortSignal): Promise<SessionCheckResult>;
-  refresh(refreshToken: string, signal?: AbortSignal): Promise<TokenSet>;
+  refresh(refreshToken: string, signal?: AbortSignal): Promise<GatewayRefreshResult>;
   logout(refreshToken: string | null, signal?: AbortSignal): Promise<void>;
   /**
    * 组织全量同步：GET /org/sync/full（响应必须完整，缺字段即整体失败）。
@@ -102,6 +111,28 @@ function asNumber(record: Record<string, unknown>, key: string, label: string): 
   return value;
 }
 
+/** 会话主键只接受非空字符串：响应属系统边界，不做猜测解析也不放行空串 */
+function isUsableSessionId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/**
+ * 会话主键取值：/auth/device/token 与 /auth/refresh 把它放在顶层 sessionId，
+ * /auth/session 放在 session.sessionId（服务端同源同值）。
+ * 两处都读，是为了重启恢复路径也能拿到同一个主键；拿不到时返回 undefined，
+ * 由调用方保留本地标识并留痕，不把「网关未下发」判成登录失败。
+ */
+function readSessionId(body: Record<string, unknown>): string | undefined {
+  const top = body['sessionId'];
+  if (isUsableSessionId(top)) return top;
+  const nested = body['session'];
+  if (typeof nested === 'object' && nested !== null) {
+    const value = (nested as Record<string, unknown>)['sessionId'];
+    if (isUsableSessionId(value)) return value;
+  }
+  return undefined;
+}
+
 /** 网络/超时统一映射：只有取消算 AUTH-2005，其余一律按网关不可达 AUTH-2002（fail-closed） */
 function transportFailure(error: TransportError): DomainError {
   if (error.kind === 'aborted') return new DomainError('AUTH-2005', error.message);
@@ -126,13 +157,19 @@ function stateToError(state: string): DomainError {
   }
 }
 
-function parseIdentity(body: Record<string, unknown>): GatewayIdentity {
+function parseIdentity(
+  body: Record<string, unknown>,
+  onMissingSessionId: () => void,
+): GatewayIdentity {
   const label = 'device/token';
   const tokens = asRecord(body['tokens'], label);
   const user = asRecord(body['user'], label);
   const deptIds = user['deptIds'];
   const roles = body['roles'];
   const status = user['status'];
+  const sessionId = readSessionId(body);
+  // 缺会话主键不阻断登录（历史网关未下发），但必须留痕：否则「两侧同一会话」无法证明
+  if (sessionId === undefined) onMissingSessionId();
   if (!Array.isArray(deptIds) || !Array.isArray(roles)) {
     throw new DependencyError('ASTER-DEP-CONTRACT-MISMATCH', `${label}: deptIds/roles 不是数组`);
   }
@@ -156,6 +193,7 @@ function parseIdentity(body: Record<string, unknown>): GatewayIdentity {
     deptId: asNumber(body, 'deptId', label),
     deptPath: asString(body, 'deptPath', label),
     roles: roles.filter((role): role is string => typeof role === 'string'),
+    ...(sessionId === undefined ? {} : { sessionId }),
     clearance:
       body['clearance'] === 'L2' || body['clearance'] === 'L3' || body['clearance'] === 'L4'
         ? body['clearance']
@@ -256,6 +294,10 @@ export function createGatewayClient(options: {
   const base = options.baseUrl.replace(/\/+$/u, '');
   const warnUnknownMemberStatus = (userId: string): void => {
     options.logger?.warn('org.sync.member_status_unknown', { userId, result: 'disabled' });
+  };
+  // 字段名取自 logger 白名单（result），事件名本身说明缺的是会话主键
+  const warnMissingSessionId = (): void => {
+    options.logger?.warn('gateway.identity.session_id_missing', { result: 'local_mint' });
   };
 
   /** 低层请求：只做传输与 JSON 解析，不判定状态码语义（由各端点各自决定） */
@@ -370,7 +412,10 @@ export function createGatewayClient(options: {
         return { status: 'pending' };
       }
       if (state === 'authorized') {
-        return { status: 'authorized', identity: parseIdentity(response.body) };
+        return {
+          status: 'authorized',
+          identity: parseIdentity(response.body, warnMissingSessionId),
+        };
       }
       throw stateToError(typeof state === 'string' ? state : 'unknown');
     },
@@ -392,7 +437,7 @@ export function createGatewayClient(options: {
         ) {
           return { status: 'invalid' };
         }
-        return { status: 'valid', identity: parseIdentity(response.body) };
+        return { status: 'valid', identity: parseIdentity(response.body, warnMissingSessionId) };
       }
       // 401/403/404 = 会话无效（非错误，回登录页即可）
       if (response.status === 401 || response.status === 403 || response.status === 404) {
@@ -402,18 +447,22 @@ export function createGatewayClient(options: {
       throw classifyHttpFailure({ phase: 'auth', status: response.status, body: response.body });
     },
 
-    async refresh(refreshToken: string, signal?: AbortSignal): Promise<TokenSet> {
+    async refresh(refreshToken: string, signal?: AbortSignal): Promise<GatewayRefreshResult> {
       const response = await send('/auth/refresh', {
         method: 'POST',
         body: { refreshToken },
         ...(signal === undefined ? {} : { signal }),
       });
       const tokens = asRecord(response.body['tokens'] ?? response.body, 'auth/refresh');
+      const sessionId = readSessionId(response.body);
+      // 轮换后服务端会话主键可能变化：拿不到就留痕，由调用方沿用既有标识
+      if (sessionId === undefined) warnMissingSessionId();
       return {
         accessToken: asString(tokens, 'accessToken', 'auth/refresh'),
         refreshToken: asString(tokens, 'refreshToken', 'auth/refresh'),
         expiresInSec: clampAccessTtl(asNumber(tokens, 'expiresInSec', 'auth/refresh')),
         ...(typeof tokens['corpId'] === 'string' ? { corpId: tokens['corpId'] } : {}),
+        ...(sessionId === undefined ? {} : { sessionId }),
       };
     },
 

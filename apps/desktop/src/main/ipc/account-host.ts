@@ -1,13 +1,19 @@
 /**
- * 账户只读数据：向后台 `/me` 发起 Bearer 读取，不做任何写操作。
+ * 账户只读数据：向后台 `/api/v1/me` 发起 Bearer 读取，不做任何写操作。
  *
- * 桌面端只持身份网关 access token；后台 `/me` 已支持该 Bearer 形态，
+ * 桌面端只持身份网关 access token；后台 `/api/v1/me` 已支持该 Bearer 形态，
  * 返回的身份/组织/许可与 Web 后台同源，避免桌面端自己拼装。
  *
  * 作者：Sam（@sam）
  */
 import { createAppError, SessionSchema } from '@aster/contracts';
 import type { Session } from '../services/auth/types.js';
+
+/**
+ * 后台契约端点前缀：admin-server 只对 `${API_PREFIX}/` 下的路径分发路由，
+ * 其余一律 404「未知路径」，故 `/me` 必须带前缀请求（与 host/market-audit.ts 同口径）。
+ */
+const ADMIN_API_PREFIX = '/api/v1';
 
 export interface AccountHostOptions {
   /** 后台地址；未配置时账户页如实报错 */
@@ -39,7 +45,8 @@ export function createAccountHost(options: AccountHostOptions): AccountGetHost {
 
     let response: Response;
     try {
-      response = await fetch(`${base.replace(/\/+$/u, '')}/me`, {
+      // 先剥尾斜杠再拼前缀：配置写成 `https://admin/` 时也必须得到 /api/v1/me，不能出现 //api
+      response = await fetch(`${base.replace(/\/+$/u, '')}${ADMIN_API_PREFIX}/me`, {
         headers: { authorization: `Bearer ${session.accessToken}` },
         signal: timedSignal(signal, 8_000),
       });
