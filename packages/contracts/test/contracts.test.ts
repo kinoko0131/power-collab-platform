@@ -604,8 +604,8 @@ describe('Agent 事件白名单（spec/12 §6.2）', () => {
     'context.compaction_aborted',
   ];
 
-  it('共 65 项且无重复，命名符合 <域>.<动作> 小写点分', () => {
-    expect(AGENT_EVENT_NAMES).toHaveLength(65);
+  it('共 66 项且无重复，命名符合 <域>.<动作> 小写点分', () => {
+    expect(AGENT_EVENT_NAMES).toHaveLength(66);
     expect(new Set(AGENT_EVENT_NAMES).size).toBe(AGENT_EVENT_NAMES.length);
     for (const name of AGENT_EVENT_NAMES) {
       // 单段名（如 notice）与点分名都合法；段内允许下划线（task.state_changed）

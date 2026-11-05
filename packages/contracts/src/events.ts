@@ -31,11 +31,12 @@ const SESSION_TASK_EVENTS = [
   'task.cancelled',
 ] as const;
 
-/** 计划与步骤（8） */
+/** 计划与步骤（9） */
 const PLAN_STEP_EVENTS = [
   'plan.ready',
   'plan.updated',
   'plan.approved',
+  'plan.ordered',
   'plan.rejected',
   'step.started',
   'step.completed',
