@@ -1127,14 +1127,13 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     return { kind: 'diff', diff };
   }
 
-  /** 视图计划 → 运行时计划，仅用于复用 validatePlan 的 T02 守卫 */
+  /** 视图计划 → 运行时计划，仅用于复用 validatePlan 的 T02 守卫（ADR-029：无 approved 字段） */
   function runtimePlanOf(plan: NonNullable<TaskView['plan']>): TaskPlan {
     return {
       planId: plan.planId,
       taskId: plan.taskId,
       version: 1,
       goal: plan.goal,
-      approved: true,
       steps: plan.steps.map((step) => ({
         stepId: step.stepId,
         intent: step.title,

@@ -161,7 +161,7 @@ describe('Agent 事件落盘审计与导出', () => {
     expect(verifyAuditFile(exportedFile).valid).toBe(true);
   });
 
-  it('plan.approved 事件如实记录批准来源（H-2 证据；implicit 不等于已关闭 H-2）', async () => {
+  it('plan.ordered 事件记录结构事实，不含任何人工审批权威声明（ADR-029）', async () => {
     await writeFile(join(workspaceDir, 'big.txt'), '第一行\n', 'utf8');
     await runtime().call({
       tool: 'fs.read_file',
@@ -172,29 +172,34 @@ describe('Agent 事件落盘审计与导出', () => {
       signal: SIGNAL,
     });
     const verification = verifyAuditFile(auditFile);
-    const approved = verification.records.find((record) => record['type'] === 'plan.approved');
-    if (approved === undefined) throw new Error('缺少 plan.approved 审计记录');
-    expect(payloadOf(approved)['grantedBy']).toBe('implicit');
-    expect(payloadOf(approved)['humanDecision']).toBe(false);
-    expect(payloadOf(approved)['planId']).toBe('plan_e2');
+    // ADR-029：替换 plan.approved/grantedBy:'implicit' 为 plan.ordered（无权威声明）
+    const ordered = verification.records.find((record) => record['type'] === 'plan.ordered');
+    if (ordered === undefined) throw new Error('缺少 plan.ordered 审计记录');
+    expect(payloadOf(ordered)['planId']).toBe('plan_e2');
+    // 验证不包含任何虚假权威字段
+    expect(payloadOf(ordered)['grantedBy']).toBeUndefined();
+    expect(payloadOf(ordered)['humanDecision']).toBeUndefined();
 
+    // 第二次调用同计划：不同 runtime 实例各自写一条 plan.ordered（去重是实例级的，不跨实例）
     const explicit = runtime();
     await explicit.call({
       tool: 'fs.read_file',
       args: { path: 'big.txt' },
-      plan: { ...PLAN, planApproval: { grantedBy: 'user', approvalId: 'approval_42' } },
+      plan: PLAN,
       stepId: 'step_01',
       traceId: TRACE_ID,
       signal: SIGNAL,
     });
-    const records = verifyAuditFile(auditFile).records.filter(
+    const orderedRecords = verifyAuditFile(auditFile).records.filter(
+      (record) => record['type'] === 'plan.ordered',
+    );
+    // 两条记录：每个独立 runtime 实例各写一次（实例级去重，不跨实例）
+    expect(orderedRecords.length).toBe(2);
+    // 确认不存在任何 plan.approved 事件（ADR-029 已停止写入）
+    const approvedRecords = verifyAuditFile(auditFile).records.filter(
       (record) => record['type'] === 'plan.approved',
     );
-    const last = records[records.length - 1];
-    if (last === undefined) throw new Error('缺少 plan.approved 审计记录');
-    expect(payloadOf(last)['grantedBy']).toBe('user');
-    expect(payloadOf(last)['humanDecision']).toBe(true);
-    expect(payloadOf(last)['approvalId']).toBe('approval_42');
+    expect(approvedRecords.length).toBe(0);
   });
 
   it('与既有市场链并列导出：市场行数不受 Agent 链影响（E4 不回退）', async () => {

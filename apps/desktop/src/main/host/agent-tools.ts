@@ -45,11 +45,11 @@ import { join } from 'node:path';
 import { createAgentAuditEventSink } from '../audit/agent-event-sink.js';
 import { sessionApprovalRoot } from './approval.js';
 import { createWriteFileTool } from './agent-tools-write.js';
-import { toRuntimePlan, type PlanApprovalEvidence, type ToolPlanView } from './agent-tools-plan.js';
+import { toRuntimePlan, type ToolPlanView } from './agent-tools-plan.js';
 
 export { WRITE_FILE_DESCRIPTOR } from './agent-tools-write.js';
 export { toRuntimePlan } from './agent-tools-plan.js';
-export type { PlanApprovalEvidence, ToolPlanView } from './agent-tools-plan.js';
+export type { ToolPlanView } from './agent-tools-plan.js';
 
 /** 本阶段不开放命令执行与待办修改，端口保持显式失败 */
 const unavailableCommands: CommandRunner = async () => {
@@ -215,6 +215,9 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
       mode: 'ide',
       state: 'executing',
       planId: plan.planId,
+      // ADR-029：approvedPlanId 是"当前执行计划指针"（结构事实），不是人工审批声明。
+      // assertApprovedPlan 验证 taskRecord.approvedPlanId === plan.planId 的结构一致性。
+      // 真正的人工授权由 per-tool 令牌路径（approvalService.verify()）独立保证。
       approvedPlanId: plan.planId,
       currentStepId: null,
       createdAt: at,
@@ -222,33 +225,26 @@ export function createTaskToolRuntime(options: CreateToolRuntimeOptions): TaskTo
     };
   }
 
-  let approvedPlanEvidence: string | null = null;
+  let lastPlanOrderingId: string | null = null;
 
   /**
-   * 把「这份计划凭什么算已批准」写进链式审计（H-2 的可指认证据，不是 H-2 的修复）。
-   * 计划审批 UI/IPC 尚未存在时来源只能是 implicit：宁可让审计里出现一个诚实的
-   * grantedBy='implicit'，也不把内部常量伪装成人的决定。
+   * ADR-029 替换 recordPlanApprovalEvidence()：计划是内部执行顺序，不声称任何人工审批权威。
+   * 写入 `plan.ordered` 而非 `plan.approved`：记录"此计划被选为当前执行顺序"这一结构事实，
+   * 而不是"此计划已被某方批准"——后者是伪造的审批记录。
    */
-  function recordPlanApprovalEvidence(plan: ToolPlanView): void {
-    const evidence: PlanApprovalEvidence = plan.planApproval ?? { grantedBy: 'implicit' };
-    const key = `${plan.planId}:${evidence.grantedBy}:${evidence.approvalId ?? ''}`;
-    if (approvedPlanEvidence === key) return;
-    approvedPlanEvidence = key;
+  function recordPlanOrdering(plan: ToolPlanView): void {
+    if (lastPlanOrderingId === plan.planId) return;
+    lastPlanOrderingId = plan.planId;
     journal.append({
       taskId: options.taskId,
-      type: 'plan.approved',
-      payload: {
-        planId: plan.planId,
-        grantedBy: evidence.grantedBy,
-        humanDecision: evidence.grantedBy === 'user',
-        ...(evidence.approvalId === undefined ? {} : { approvalId: evidence.approvalId }),
-      },
+      type: 'plan.ordered',
+      payload: { planId: plan.planId },
       visibility: 'internal',
     });
   }
 
   async function invoke(input: ToolCallInput, callId: string): Promise<ToolResult> {
-    recordPlanApprovalEvidence(input.plan);
+    recordPlanOrdering(input.plan);
     // 参数哈希绑定审批令牌，避免「批准 A 却执行 B」
     const argsHash = sha256Text(JSON.stringify(input.args));
     // 令牌风险必须与工具描述符一致：R2 的市场工具不能被 R1 令牌降级执行

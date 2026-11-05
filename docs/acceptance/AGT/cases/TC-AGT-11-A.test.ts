@@ -28,7 +28,6 @@ const PLAN: TaskPlan = {
   taskId: 'task_1',
   version: 1,
   goal: '跨文件写入并验证串行化',
-  approved: true,
   steps: [
     {
       stepId: 'step_01',
