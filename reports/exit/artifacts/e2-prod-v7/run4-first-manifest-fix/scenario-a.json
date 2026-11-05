@@ -1,0 +1,964 @@
+{
+  "streaming": {
+    "tag": "a-stream",
+    "promptChars": 23,
+    "interruptRequested": false,
+    "sendClickedAt": 1793881734914,
+    "composerDomCount": 2,
+    "composerVisibleCount": 1,
+    "pickedComposerIndex": 0,
+    "pickedComposerContainer": "pc-hero(empty-state.ts)",
+    "composerProbe": [
+      {
+        "index": 0,
+        "container": "pc-hero(empty-state.ts)",
+        "visible": true,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      },
+      {
+        "index": 1,
+        "container": "pc-chat__composer(conversation-view.ts)",
+        "visible": false,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      }
+    ],
+    "sendDomCount": 2,
+    "sendVisibleCount": 1,
+    "cancelClickedAt": null,
+    "cancelDeltasAtClick": null,
+    "stopControlFirstSeenMs": 85,
+    "stopControlPolls": 116,
+    "stopControlAbsentPolls": 0,
+    "cancelPath": null,
+    "ipcCancel": null,
+    "planApprovalClicked": false,
+    "turnDurationMs": 12995,
+    "deltaEvents": 44,
+    "uniqueDeltaEventIds": 44,
+    "dupFactor": 1,
+    "uniqueDeltaAt": [
+      1793881735669,
+      1793881735919,
+      1793881736169,
+      1793881736423,
+      1793881736673,
+      1793881736926,
+      1793881737176,
+      1793881737430,
+      1793881737680,
+      1793881737932,
+      1793881738184,
+      1793881738437,
+      1793881738689,
+      1793881738939,
+      1793881739190,
+      1793881739442,
+      1793881739695,
+      1793881739947,
+      1793881740197,
+      1793881740449,
+      1793881740703,
+      1793881740954,
+      1793881741206,
+      1793881741457,
+      1793881741707,
+      1793881741958,
+      1793881742205,
+      1793881742457,
+      1793881742708,
+      1793881742960,
+      1793881743211,
+      1793881743463,
+      1793881743715,
+      1793881743967,
+      1793881744218,
+      1793881744468,
+      1793881744719,
+      1793881744973,
+      1793881745223,
+      1793881745475,
+      1793881745725,
+      1793881745977,
+      1793881746228,
+      1793881746480
+    ],
+    "firstDeltaAt": 1793881735669,
+    "lastDeltaAt": 1793881746480,
+    "firstDeltaLatencyMs": 755,
+    "streamSpanMs": 10811,
+    "distinctDomGrowth": 44,
+    "domSamples": 128,
+    "terminalEvent": null,
+    "events": [
+      {
+        "at": 1793881734987,
+        "type": "plan.proposed",
+        "eventId": "01M6NTXZT0P1PERSSB3PWDPGWE",
+        "seq": 1,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29"
+      },
+      {
+        "at": 1793881734987,
+        "type": "step.started",
+        "eventId": "01M6NTXZT9H30S0GF8GK4BNBEA",
+        "seq": 2,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29"
+      },
+      {
+        "at": 1793881735669,
+        "type": "text.delta",
+        "eventId": "01M6NTY0FJ7VSQ5RR1Z8E8JSQD",
+        "seq": 3,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881735919,
+        "type": "text.delta",
+        "eventId": "01M6NTY0QCGA70GXYQRY31BZ1B",
+        "seq": 4,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881736169,
+        "type": "text.delta",
+        "eventId": "01M6NTY0Z73S7D1X03RPXY62JQ",
+        "seq": 5,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881736423,
+        "type": "text.delta",
+        "eventId": "01M6NTY173RJNHJK556R1WX90V",
+        "seq": 6,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881736673,
+        "type": "text.delta",
+        "eventId": "01M6NTY1EZ139J20XTCVGKWKEH",
+        "seq": 7,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881736926,
+        "type": "text.delta",
+        "eventId": "01M6NTY1PV997HFAJMVP0MT75M",
+        "seq": 8,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881737176,
+        "type": "text.delta",
+        "eventId": "01M6NTY1YPJH5ZKYA3MKJAZ5AS",
+        "seq": 9,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881737430,
+        "type": "text.delta",
+        "eventId": "01M6NTY26KD7R39MSH844E21D6",
+        "seq": 10,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881737680,
+        "type": "text.delta",
+        "eventId": "01M6NTY2EFQH0E4KA07AFSVVMQ",
+        "seq": 11,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 31
+      },
+      {
+        "at": 1793881737932,
+        "type": "text.delta",
+        "eventId": "01M6NTY2PAATGBYV9C9ZK24FTA",
+        "seq": 12,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881738184,
+        "type": "text.delta",
+        "eventId": "01M6NTY2Y60F6X4SA2KMSE6SMY",
+        "seq": 13,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881738437,
+        "type": "text.delta",
+        "eventId": "01M6NTY3627XY6S762RTVG2Q41",
+        "seq": 14,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881738689,
+        "type": "text.delta",
+        "eventId": "01M6NTY3DXAH1WASWYV83NKMH2",
+        "seq": 15,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881738939,
+        "type": "text.delta",
+        "eventId": "01M6NTY3NRE7T5RQ0YPN2ZM6QV",
+        "seq": 16,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881739190,
+        "type": "text.delta",
+        "eventId": "01M6NTY3XK01WG4HY2DGVGYNBD",
+        "seq": 17,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881739442,
+        "type": "text.delta",
+        "eventId": "01M6NTY45FJFHS6QV7R2PBWYXD",
+        "seq": 18,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881739695,
+        "type": "text.delta",
+        "eventId": "01M6NTY4DCB3HZ806KWVF4Q49X",
+        "seq": 19,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881739947,
+        "type": "text.delta",
+        "eventId": "01M6NTY4N7PDXXDBB2CJJ7NBVY",
+        "seq": 20,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881740197,
+        "type": "text.delta",
+        "eventId": "01M6NTY4X3YDZWP4V7EQX1Q83R",
+        "seq": 21,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881740449,
+        "type": "text.delta",
+        "eventId": "01M6NTY54ZYS7TPP1HTWKH52HH",
+        "seq": 22,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881740703,
+        "type": "text.delta",
+        "eventId": "01M6NTY5CVK7APF7EFDH5GBKKY",
+        "seq": 23,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881740954,
+        "type": "text.delta",
+        "eventId": "01M6NTY5MQ1KS9B9DPAG9J5PKW",
+        "seq": 24,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881741206,
+        "type": "text.delta",
+        "eventId": "01M6NTY5WKEFND241FM0W6NYG7",
+        "seq": 25,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881741457,
+        "type": "text.delta",
+        "eventId": "01M6NTY64EPA5VX7NZCSW06GS9",
+        "seq": 26,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881741707,
+        "type": "text.delta",
+        "eventId": "01M6NTY6C9F7MH0WY2TF01PFZR",
+        "seq": 27,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881741958,
+        "type": "text.delta",
+        "eventId": "01M6NTY6M3V46X6ZN1CEH4R35F",
+        "seq": 28,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881742205,
+        "type": "text.delta",
+        "eventId": "01M6NTY6VWSP5JXN0WWGDG3ASY",
+        "seq": 29,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881742457,
+        "type": "text.delta",
+        "eventId": "01M6NTY73PB91RPTRED13EMNAV",
+        "seq": 30,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881742708,
+        "type": "text.delta",
+        "eventId": "01M6NTY7BH18D8FQ7EG225R12C",
+        "seq": 31,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881742960,
+        "type": "text.delta",
+        "eventId": "01M6NTY7KDJJ28VX71VK7KPG4H",
+        "seq": 32,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881743211,
+        "type": "text.delta",
+        "eventId": "01M6NTY7V964SANWYKRF1Y1WGX",
+        "seq": 33,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881743463,
+        "type": "text.delta",
+        "eventId": "01M6NTY835EVJF8T10SS6F1Z7D",
+        "seq": 34,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881743715,
+        "type": "text.delta",
+        "eventId": "01M6NTY8AZCT74WG9B3080QAN7",
+        "seq": 35,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881743967,
+        "type": "text.delta",
+        "eventId": "01M6NTY8JWZ1S4NQ2M5RW5JA3P",
+        "seq": 36,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881744218,
+        "type": "text.delta",
+        "eventId": "01M6NTY8TPPBXVVEK4CRVAANR0",
+        "seq": 37,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881744468,
+        "type": "text.delta",
+        "eventId": "01M6NTY92G7HPVSJ2EZP2J4AZK",
+        "seq": 38,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881744719,
+        "type": "text.delta",
+        "eventId": "01M6NTY9ACKGZHAQG1EHZ3SSXT",
+        "seq": 39,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881744973,
+        "type": "text.delta",
+        "eventId": "01M6NTY9J9JAZGFN0JR0AZ9857",
+        "seq": 40,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881745223,
+        "type": "text.delta",
+        "eventId": "01M6NTY9T4JDG7EEBNPWGNG8ZT",
+        "seq": 41,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881745475,
+        "type": "text.delta",
+        "eventId": "01M6NTYA20A68SRWF9AG5TCZDA",
+        "seq": 42,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881745725,
+        "type": "text.delta",
+        "eventId": "01M6NTYA9T964CE8B77WCFNR76",
+        "seq": 43,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881745977,
+        "type": "text.delta",
+        "eventId": "01M6NTYAHPNZCNK2EJP4H8YN71",
+        "seq": 44,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881746228,
+        "type": "text.delta",
+        "eventId": "01M6NTYASH9AY7D2YS4DYF2QZR",
+        "seq": 45,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881746480,
+        "type": "text.delta",
+        "eventId": "01M6NTYB1DVYWESJKAPNT2DDWR",
+        "seq": 46,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "chars": 33
+      },
+      {
+        "at": 1793881746985,
+        "type": "turn.done",
+        "eventId": "01M6NTYBH6FKZRHA4RYV3C788H",
+        "seq": 47,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29",
+        "finishReason": "stop"
+      },
+      {
+        "at": 1793881746987,
+        "type": "step.finished",
+        "eventId": "01M6NTYBHA426EH5NBNC0ZT0P8",
+        "seq": 48,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29"
+      },
+      {
+        "at": 1793881746991,
+        "type": "task.settled",
+        "eventId": "01M6NTYBHA8F8H0H2CGTW80K0Y",
+        "seq": 49,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_f23fd7d6-6238-4256-82a4-0a577ebdcb29"
+      }
+    ],
+    "eventTypes": [
+      "plan.proposed",
+      "step.started",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "turn.done:stop",
+      "step.finished",
+      "task.settled"
+    ],
+    "errorEvents": [],
+    "ipcCalls": [],
+    "stopModeTail": [
+      [
+        1793881746598,
+        1,
+        "stop"
+      ],
+      [
+        1793881746698,
+        1,
+        "stop"
+      ],
+      [
+        1793881746798,
+        1,
+        "stop"
+      ],
+      [
+        1793881746898,
+        1,
+        "stop"
+      ],
+      [
+        1793881746999,
+        0,
+        "send"
+      ],
+      [
+        1793881747099,
+        0,
+        "send"
+      ],
+      [
+        1793881747199,
+        0,
+        "send"
+      ],
+      [
+        1793881747299,
+        0,
+        "send"
+      ],
+      [
+        1793881747399,
+        0,
+        "send"
+      ],
+      [
+        1793881747499,
+        0,
+        "send"
+      ],
+      [
+        1793881747599,
+        0,
+        "send"
+      ],
+      [
+        1793881747699,
+        0,
+        "send"
+      ]
+    ],
+    "busyStillSet": false,
+    "postCancelDeltaCount": null,
+    "postCancelDeltaWindowMs": null,
+    "sessionView": {
+      "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+      "runtimeStatus": "completed",
+      "cancelledAt": null,
+      "lastErrorCode": null,
+      "messages": [
+        {
+          "role": "user",
+          "chars": 23,
+          "bytes": 69,
+          "truncated": false,
+          "text": "请用几句话介绍这个仓库的结构，不要调用任何工具"
+        },
+        {
+          "role": "assistant",
+          "chars": 1434,
+          "bytes": 3194,
+          "truncated": false,
+          "text": "段落1：渲染层经 preload 通道向宿主取数，第1步完成。段落2：渲染层经 preload 通道向宿主取数，第2步完成。段落3：渲染层经 preload 通道向宿主取数，第3步完成。段落4：渲染层经 preload 通道向宿主取数，第4步完成。段落5：渲染层经 preload 通道向宿主取数，第5步完成。段落6：渲染层经 preload 通道向宿主取数，第6步完成。段落7：渲染层经 preload 通道向宿主取数，第7步完成。段落8：渲染层经 preload 通道向宿主取数，第8步完成。段落9：渲染层经 preload 通道向宿主取数，第9步完成。段落10：渲染层经 preload 通道向宿主取数，第10步完成。段落11：渲染层经 preload 通道向宿主取数，第11步完成。段落12：渲染层经 preload 通道向宿主取数，第12步完成。段落13：渲染层经 preload 通道向宿主取数，第13步完成。段落14：渲染层经 preload 通道向宿主取数，第14步完成。段落15：渲染层经 preload 通道向宿主取数，第15步完成。段落16：渲染层经 preload 通道向宿主取数，第16步完成。段落17：渲染层经 preload 通道向宿主取数，第17步完成。段落18：渲染层经 preload 通道向宿主取数，第18步完成。段落19：渲染层经 preload 通道向宿主取数，第19步完成。段落20：渲染层经 preload 通道向宿主取数，第20步完成。段落21：渲染层经 preload 通道向宿主取数，第21步完成。段落22：渲染层经 preload 通道向宿主取数，第22步完成。段落23：渲染层经 preload 通道向宿主取数，第23步完成。段落24：渲染层经 preload 通道向宿主取数，第24步完成。段落25：渲染层经 preload 通道向宿主取数，第25步完成。段落26：渲染层经 preload 通道向宿主取数，第26步完成。段落27：渲染层经 preload 通道向宿主取数，第27步完成。段落28：渲染层经 preload 通道向宿主取数，第28步完成。段落29：渲染层经 preload 通道向宿主取数，第29步完成。段落30：渲染层经 preload 通道向宿主取数，第30步完成。段落31：渲染层经 preload 通道向宿主取数，第31步完成。段落32：渲染层经 preload 通道向宿主取数，第32步完成。段落33：渲染层经 preload 通道向宿主取数，第33步完成。段落34：渲染层经 preload 通道向宿主取数，第34步完成。段落35：渲染层经 preload 通道向宿主取数，第35步完成。段落36：渲染层经 preload 通道向宿主取数，第36步完成。段落37：渲染层经 preload 通道向宿主取数，第37步完成。段落38：渲染层经 preload 通道向宿主取数，第38步完成。段落39：渲染层经 preload 通道向宿主取数，第39步完成。段落40：渲染层经 preload 通道向宿主取数，第40步完成。段落41：渲染层经 preload 通道向宿主取数，第41步完成。段落42：渲染层经 preload 通道向宿主取数，第42步完成。段落43：渲染层经 preload 通道向宿主取数，第43步完成。段落44：渲染层经 preload 通道向宿主取数，第44步完成。"
+        }
+      ]
+    },
+    "domText": {
+      "assistantChars": 1434,
+      "assistantBytes": 3194,
+      "lastBubbleChars": 21,
+      "answerBubbleCount": 1,
+      "doubledBubbleCount": 0,
+      "doubledBubbleChars": [],
+      "doubledBubbleShapes": [],
+      "expectedChars": 1346,
+      "nearestBubbleNormChars": 1346,
+      "nearestBubbleRawChars": 1434,
+      "visibleAssistantBubbles": 2,
+      "bubbleChars": [
+        1434,
+        21
+      ],
+      "system": []
+    }
+  },
+  "interruption": {
+    "tag": "a-cancel",
+    "promptChars": 21,
+    "interruptRequested": true,
+    "sendClickedAt": 1793881747929,
+    "composerDomCount": 2,
+    "composerVisibleCount": 1,
+    "pickedComposerIndex": 1,
+    "pickedComposerContainer": "pc-chat__composer(conversation-view.ts)",
+    "composerProbe": [
+      {
+        "index": 0,
+        "container": "pc-hero(empty-state.ts)",
+        "visible": false,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      },
+      {
+        "index": 1,
+        "container": "pc-chat__composer(conversation-view.ts)",
+        "visible": true,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      }
+    ],
+    "sendDomCount": 2,
+    "sendVisibleCount": 1,
+    "cancelClickedAt": 1793881749258,
+    "cancelDeltasAtClick": 3,
+    "stopControlFirstSeenMs": 68,
+    "stopControlPolls": 13,
+    "stopControlAbsentPolls": 0,
+    "cancelPath": "ui-stop-button",
+    "ipcCancel": null,
+    "planApprovalClicked": false,
+    "cancelLatencyMs": 1329,
+    "turnDurationMs": 6657,
+    "deltaEvents": 3,
+    "uniqueDeltaEventIds": 3,
+    "dupFactor": 1,
+    "uniqueDeltaAt": [
+      1793881748652,
+      1793881748900,
+      1793881749153
+    ],
+    "firstDeltaAt": 1793881748652,
+    "lastDeltaAt": 1793881749153,
+    "firstDeltaLatencyMs": 723,
+    "streamSpanMs": 501,
+    "distinctDomGrowth": 4,
+    "domSamples": 65,
+    "terminalEvent": {
+      "at": 1793881749257,
+      "type": "error",
+      "eventId": "01M6NTYDR9BY65QM8GT6HTNE3T",
+      "seq": 6,
+      "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+      "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf",
+      "code": "ASTER-MODEL-CANCELLED",
+      "messageLen": 7,
+      "recoverAction": ""
+    },
+    "events": [
+      {
+        "at": 1793881747957,
+        "type": "plan.proposed",
+        "eventId": "01M6NTYCFN8VJPTPAEBY8NB604",
+        "seq": 1,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf"
+      },
+      {
+        "at": 1793881747958,
+        "type": "step.started",
+        "eventId": "01M6NTYCFPQB95649VGFX8D97Q",
+        "seq": 2,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf"
+      },
+      {
+        "at": 1793881748652,
+        "type": "text.delta",
+        "eventId": "01M6NTYD57NP5W00VYRDFPV491",
+        "seq": 3,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf",
+        "chars": 31
+      },
+      {
+        "at": 1793881748900,
+        "type": "text.delta",
+        "eventId": "01M6NTYDD3YHZX6NW93MQ0VPHP",
+        "seq": 4,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf",
+        "chars": 31
+      },
+      {
+        "at": 1793881749153,
+        "type": "text.delta",
+        "eventId": "01M6NTYDMZ38Z62CVM64QV0993",
+        "seq": 5,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf",
+        "chars": 31
+      },
+      {
+        "at": 1793881749257,
+        "type": "error",
+        "eventId": "01M6NTYDR9BY65QM8GT6HTNE3T",
+        "seq": 6,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf",
+        "code": "ASTER-MODEL-CANCELLED",
+        "messageLen": 7,
+        "recoverAction": ""
+      },
+      {
+        "at": 1793881749262,
+        "type": "turn.done",
+        "eventId": "01M6NTYDRB7DA5Q8VT5X8FEM4A",
+        "seq": 7,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf",
+        "finishReason": "cancelled"
+      }
+    ],
+    "eventTypes": [
+      "plan.proposed",
+      "step.started",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "error",
+      "turn.done:cancelled"
+    ],
+    "errorEvents": [
+      {
+        "at": 1793881749257,
+        "type": "error",
+        "eventId": "01M6NTYDR9BY65QM8GT6HTNE3T",
+        "seq": 6,
+        "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+        "turnId": "turn_6c6340e7-5f63-4206-9a59-a1098b76afbf",
+        "code": "ASTER-MODEL-CANCELLED",
+        "messageLen": 7,
+        "recoverAction": ""
+      }
+    ],
+    "ipcCalls": [],
+    "stopModeTail": [
+      [
+        1793881753299,
+        0,
+        "send"
+      ],
+      [
+        1793881753399,
+        0,
+        "send"
+      ],
+      [
+        1793881753499,
+        0,
+        "send"
+      ],
+      [
+        1793881753598,
+        0,
+        "send"
+      ],
+      [
+        1793881753700,
+        0,
+        "send"
+      ],
+      [
+        1793881753799,
+        0,
+        "send"
+      ],
+      [
+        1793881753899,
+        0,
+        "send"
+      ],
+      [
+        1793881753997,
+        0,
+        "send"
+      ],
+      [
+        1793881754099,
+        0,
+        "send"
+      ],
+      [
+        1793881754199,
+        0,
+        "send"
+      ],
+      [
+        1793881754298,
+        0,
+        "send"
+      ],
+      [
+        1793881754399,
+        0,
+        "send"
+      ]
+    ],
+    "busyStillSet": false,
+    "postCancelDeltaCount": 0,
+    "postCancelDeltaWindowMs": 5328,
+    "sessionView": {
+      "sessionId": "sess_f97d613a-6f57-4ed2-a77b-fe4690eca78b",
+      "runtimeStatus": "cancelled",
+      "cancelledAt": 1793881749257,
+      "lastErrorCode": null,
+      "messages": [
+        {
+          "role": "user",
+          "chars": 23,
+          "bytes": 69,
+          "truncated": false,
+          "text": "请用几句话介绍这个仓库的结构，不要调用任何工具"
+        },
+        {
+          "role": "assistant",
+          "chars": 1434,
+          "bytes": 3194,
+          "truncated": false,
+          "text": "段落1：渲染层经 preload 通道向宿主取数，第1步完成。段落2：渲染层经 preload 通道向宿主取数，第2步完成。段落3：渲染层经 preload 通道向宿主取数，第3步完成。段落4：渲染层经 preload 通道向宿主取数，第4步完成。段落5：渲染层经 preload 通道向宿主取数，第5步完成。段落6：渲染层经 preload 通道向宿主取数，第6步完成。段落7：渲染层经 preload 通道向宿主取数，第7步完成。段落8：渲染层经 preload 通道向宿主取数，第8步完成。段落9：渲染层经 preload 通道向宿主取数，第9步完成。段落10：渲染层经 preload 通道向宿主取数，第10步完成。段落11：渲染层经 preload 通道向宿主取数，第11步完成。段落12：渲染层经 preload 通道向宿主取数，第12步完成。段落13：渲染层经 preload 通道向宿主取数，第13步完成。段落14：渲染层经 preload 通道向宿主取数，第14步完成。段落15：渲染层经 preload 通道向宿主取数，第15步完成。段落16：渲染层经 preload 通道向宿主取数，第16步完成。段落17：渲染层经 preload 通道向宿主取数，第17步完成。段落18：渲染层经 preload 通道向宿主取数，第18步完成。段落19：渲染层经 preload 通道向宿主取数，第19步完成。段落20：渲染层经 preload 通道向宿主取数，第20步完成。段落21：渲染层经 preload 通道向宿主取数，第21步完成。段落22：渲染层经 preload 通道向宿主取数，第22步完成。段落23：渲染层经 preload 通道向宿主取数，第23步完成。段落24：渲染层经 preload 通道向宿主取数，第24步完成。段落25：渲染层经 preload 通道向宿主取数，第25步完成。段落26：渲染层经 preload 通道向宿主取数，第26步完成。段落27：渲染层经 preload 通道向宿主取数，第27步完成。段落28：渲染层经 preload 通道向宿主取数，第28步完成。段落29：渲染层经 preload 通道向宿主取数，第29步完成。段落30：渲染层经 preload 通道向宿主取数，第30步完成。段落31：渲染层经 preload 通道向宿主取数，第31步完成。段落32：渲染层经 preload 通道向宿主取数，第32步完成。段落33：渲染层经 preload 通道向宿主取数，第33步完成。段落34：渲染层经 preload 通道向宿主取数，第34步完成。段落35：渲染层经 preload 通道向宿主取数，第35步完成。段落36：渲染层经 preload 通道向宿主取数，第36步完成。段落37：渲染层经 preload 通道向宿主取数，第37步完成。段落38：渲染层经 preload 通道向宿主取数，第38步完成。段落39：渲染层经 preload 通道向宿主取数，第39步完成。段落40：渲染层经 preload 通道向宿主取数，第40步完成。段落41：渲染层经 preload 通道向宿主取数，第41步完成。段落42：渲染层经 preload 通道向宿主取数，第42步完成。段落43：渲染层经 preload 通道向宿主取数，第43步完成。段落44：渲染层经 preload 通道向宿主取数，第44步完成。"
+        },
+        {
+          "role": "user",
+          "chars": 21,
+          "bytes": 63,
+          "truncated": false,
+          "text": "再详细说说渲染层与主进程的通信方式，分点讲"
+        },
+        {
+          "role": "assistant",
+          "chars": 93,
+          "bytes": 213,
+          "truncated": true,
+          "text": "段落1：渲染层经 preload 通道向宿主取数，第1步完成。段落2：渲染层经 preload 通道向宿主取数，第2步完成。段落3：渲染层经 preload 通道向宿主取数，第3步完成。"
+        }
+      ]
+    },
+    "domText": {
+      "assistantChars": 93,
+      "assistantBytes": 213,
+      "lastBubbleChars": 93,
+      "answerBubbleCount": 1,
+      "doubledBubbleCount": 0,
+      "doubledBubbleChars": [],
+      "doubledBubbleShapes": [],
+      "expectedChars": 87,
+      "nearestBubbleNormChars": 87,
+      "nearestBubbleRawChars": 93,
+      "visibleAssistantBubbles": 2,
+      "bubbleChars": [
+        1434,
+        93
+      ],
+      "system": [
+        "已停止 · 20:29"
+      ]
+    }
+  }
+}
