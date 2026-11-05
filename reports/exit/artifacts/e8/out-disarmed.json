@@ -69,6 +69,11 @@
       "requests": 0,
       "bytes": 3570
     },
+    "wssok": {
+      "connections": 2,
+      "requests": 0,
+      "bytes": 3474
+    },
     "fetchok": {
       "connections": 1,
       "requests": 1,
@@ -78,11 +83,6 @@
       "connections": 1,
       "requests": 1,
       "bytes": 11
-    },
-    "wssok": {
-      "connections": 2,
-      "requests": 0,
-      "bytes": 3570
     },
     "ssebad": {
       "connections": 1,

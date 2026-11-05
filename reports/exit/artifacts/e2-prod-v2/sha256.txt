@@ -1,0 +1,33 @@
+# 全量清单（2026-11-05 由主控会话在入库前重建；原文件仅覆盖 scenario-a/b 两项）
+# 计算：find . -type f \! -name sha256.txt | sort | xargs shasum -a 256
+eb2afd4b899ce278152e68724d18ff781d904d6135ae06d86c745c6334e60ea4  e2-prod-driver-v1-original.mjs
+4e72fca04f0fdc2a618a566ab456800a5205f25bec490b9d1b80b34cf54e1f61  e2-prod-driver-v2.mjs
+30933be4b3faa599284523966600dcbd47076a5b28de41f86facd96581f2f5dd  e2-prod-driver-v3.mjs
+95bd213bcc92ea02d4fb759195a44ef5478c4fdace25467fee56bb54d780debf  evidence.json
+bb79f71228d135515644ce12f19ddcc34b4b05bac8c98dec49c2ca00fbc48fb7  raw-driver.json
+2638651d58d1e0146121f0a942a9d57de549d4b2febca3f0eeb882380b22231e  run-v2.log
+10e2da748f8c5fac9c7a24d7eac7d5926b3ac7fd7694900fb0fbac540a5e95b7  run-v3.log
+e235a397a6b14392e8a1cd05738893c9cc9b1dcbc0cd9d432a71b032f4550dfc  scenario-a.json
+5c6bd47f4e4baede37c55e24003d8e0655c8c4cb3e291f65c4c6c8809e9f128d  scenario-b.json
+a519f5d279ccce031b954677be5fa1fc875b363c30ffcc3304571487c34a6865  screens/a-01-login-gate.png
+c0e9c291086bd93ea51cf18e9235b4bcb9b05e58fcd083b72266a5b13791c276  screens/a-02-workbench.png
+6f20e546b0c1c35cfa62d250c847743dd46a1dcc245d8a1de976b0c6305491c7  screens/a-cancel-final.png
+d7434d7015fe49377853f9103d163e3d561c02c0c3e50e14d3326d4ec5f0440a  screens/a-stream-final.png
+5edd419956ece9de1cbf788d0d83be343582d4ca14b068cd78c91188e1dcf60b  screens/b-01-workbench-trusted.png
+5edd419956ece9de1cbf788d0d83be343582d4ca14b068cd78c91188e1dcf60b  screens/b-02-workbench.png
+a7436d38cf0572b20582bd0956f1c73317fad885eaa3d8b04d7f619fac5ca77a  screens/b-cancel-final.png
+a5b7aa95874b7cbe6a10225cc46ad40b16970dcb4e35c2ccae36b11ffa71cda7  screens/b-stream-final.png
+8519516db3682a4cc3fe9fddff1d5fcf90e84ecdf6a31aa2cc917fcbc716bb1d  v3/evidence.json
+1dcc188c5bc332159568bda75fca8debba166f0c0bd6ef073be09c23db1695e7  v3/raw-driver.json
+7552f17442c111b7bf1f66f6bfee8e1759963211b513e67f0c5e0423023bf03c  v3/scenario-a.json
+ad472bb7bbdbf3cc5a9d4949a259b4300e6c5f8bac98b33a8b2cd050a7e7c382  v3/scenario-b.json
+db19e2616e982b502df3945427b1ae9b4e1be72df7d058dfdc3257d5bf38738d  v3/screens/a-01-login-gate.png
+c0e9c291086bd93ea51cf18e9235b4bcb9b05e58fcd083b72266a5b13791c276  v3/screens/a-02-workbench.png
+adb938ff377845722b37c6641ca5ca6db9f11a1fb047407aa97cd1e39613cc78  v3/screens/a-cancel-final.png
+5bb52e9d8b6c8442437c4c91499fba2c678d2d332420f6d2ca60db3b1b696dcd  v3/screens/a-cancel-ipc-cancel.png
+24e2468fcd0287b9c145ee966029ce56ff3200066e95788d9654807c0e8b6d17  v3/screens/a-stream-final.png
+5edd419956ece9de1cbf788d0d83be343582d4ca14b068cd78c91188e1dcf60b  v3/screens/b-01-workbench-trusted.png
+5edd419956ece9de1cbf788d0d83be343582d4ca14b068cd78c91188e1dcf60b  v3/screens/b-02-workbench.png
+33e207c2a1d5b46c32e0afda2e8c9a37ee882a3d2d90d0b46a764cd00dbc384f  v3/screens/b-cancel-final.png
+d992c5d88414d67549f7b2b29e941f006d9ee4040e08dd4f85231b075665d1fa  v3/screens/b-cancel-ipc-cancel.png
+ddcebcffed88b9ac60fdcbc47a636afbf71bfc7e421ea888f14b27e689df0281  v3/screens/b-stream-final.png

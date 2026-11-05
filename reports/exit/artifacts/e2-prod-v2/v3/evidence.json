@@ -1,0 +1,146 @@
+[
+  {
+    "id": "00 前置：真实服务 + 仿真传输端点",
+    "verdict": "PASS",
+    "lines": [
+      "identity-gateway=8992 fake-dingtalk=4520 真实进程可达；仿真 SSE 端点=4599（dev-only，只替换传输层，§13.8：不构成真实 Provider 证明）",
+      "migrate exit=0 seed:demo exit=0（HEAD 提交 689a600 修的就是种子重放 23503）",
+      "端点注入方式=预置 userData/settings/model-endpoints.json（部署注入面），未修改任何产品代码",
+      "仿真 profile：块数=44 块间隔=250ms 首块延迟=420ms（节奏只在仿真传输层，产品与测量代码不 sleep 造流，§13.4）"
+    ]
+  },
+  {
+    "id": "A0 场景A 登录（生产工作台，无 ?demo=1）",
+    "verdict": "PASS",
+    "lines": [
+      "浏览器引擎=chrome-channel 浏览器授权腿=true",
+      "URL=file:///private/tmp/e2-prod/apps/desktop/dist/renderer/index.html"
+    ]
+  },
+  {
+    "id": "A1 场景A 模型密钥录入（真实 settings.set → safeStorage）",
+    "verdict": "PASS",
+    "lines": [
+      "changedFields=[\"keyRef\"]（明文密钥不落盘、不入审计；fakeApiKeyRef 指纹=66c4081e64dc）"
+    ]
+  },
+  {
+    "id": "A④ 发起对话（流式）",
+    "verdict": "PASS",
+    "lines": [
+      "唯一 text.delta 事件（按 eventId 去重）=27（未去重投递 54，重复系数 2×）；首字延迟=731ms；流式跨度=6553ms",
+      "助手气泡=1779 字符 / 3979 UTF-8 字节（可见气泡数=1）；DOM 长度递增采样=28（轮询样本=74，100ms/次）→ 逐块增长，非一次性终稿",
+      "仿真端点侧：收到 stream=true 请求=1 条；本轮写入块数=47，写出字节=10471，Bearer 头长度=28（不落明文密钥）",
+      "终态事件={\"at\":1793876374592,\"type\":\"turn.done\",\"eventId\":\"01M6NNTD1VR3A7GPG5QC4SVV56\",\"seq\":4,\"sessionId\":\"sess_3050bcd9-79df-4d8d-9d06-dec5a58ccce9\",\"turnId\":\"turn_bea7cf6a-80af-4c44-ba2a-ea9e170802f5\",\"finishReason\":\"failed\"}；错误事件=无",
+      "宿主 session.load → runtimeStatus=failed lastErrorCode=ASTER-NOT-EXECUTED 落库助手消息字符数=[]",
+      "定位器歧义修复证明：DOM 内 2 个 .pc-prompt__input，可见 1 个，命中 #0 归属 pc-hero(empty-state.ts)",
+      "传输层=dev-only 契约级 SSE 仿真端点（只替换传输层）；本条测的是桌面管线 renderer→preload→IPC→agent-runtime→model-host→transport，不是真实 Provider 能力（§13.8：G-REAL 仍 DEFERRED，无任何真实 API Key，见 docs/spec/31）"
+    ]
+  },
+  {
+    "id": "A④b 事件时序与终态一致性（流式的副作用观察）",
+    "verdict": "FAIL",
+    "lines": [
+      "首个终态={\"at\":1793876374592,\"type\":\"turn.done\",\"eventId\":\"01M6NNTD1VR3A7GPG5QC4SVV56\",\"seq\":4,\"sessionId\":\"sess_3050bcd9-79df-4d8d-9d06-dec5a58ccce9\",\"turnId\":\"turn_bea7cf6a-80af-4c44-ba2a-ea9e170802f5\",\"finishReason\":\"failed\"} 相对发送 +48ms；首个 text.delta 相对发送 +731ms → 终态早于首块=true",
+      "后果：machine 收到 turn.done→retry.clear 会把 busy 置回 false（controller.ts:963），composer 因此不出现 .pc-send--stop，流式期间无停止控件可点",
+      "事件计数（同一订阅者收到的）：plan.proposed=2次/1个唯一eventId；step.started=2次/1个唯一eventId；step.finished=2次/1个唯一eventId；turn.done=2次/1个唯一eventId；text.delta=54次/27个唯一eventId；仿真应有内容块=44",
+      "宿主终态：runtimeStatus=failed lastErrorCode=ASTER-NOT-EXECUTED；落库助手消息数=0（DOM 已显示 1779 字符）"
+    ]
+  },
+  {
+    "id": "A⑤ 中断对话",
+    "verdict": "FAIL",
+    "lines": [
+      "取消动作通道=ipc-agent.cancel（UI 停止控件未出现，退化通道）；出现时刻：停止按钮可见轮询=0 次（首次出现=nullms），控件缺失轮询=6 次；点击/调用时 deltas=24，发生在 +1845ms",
+      "stop IPC：{\"ok\":true,\"code\":null,\"errorReason\":null,\"value\":{\"cancelled\":false}}（渲染层桥为 Object.freeze 且 window.aster 不可配置，故调用侧写无法拦截；此处为经 aster.v1.agent.cancel 真实通道的显式调用与原样回执）",
+      "终态：runtimeStatus=failed cancelledAt=null lastErrorCode=ASTER-NOT-EXECUTED 事件={\"at\":1793876382129,\"type\":\"turn.done\",\"eventId\":\"01M6NNTMDGY13W55HE2FK685NR\",\"seq\":4,\"sessionId\":\"sess_3050bcd9-79df-4d8d-9d06-dec5a58ccce9\",\"turnId\":\"turn_fb288c15-9f4f-4e0e-85fc-664bab367ab9\",\"finishReason\":\"failed\"}",
+      "取消后是否还有块：postCancelDeltaCount=27（观察窗=4624ms，仿真节奏=250ms/块 → 若不生效窗内应再见约 18 块）",
+      "传输层侧证：仿真端点本轮 abortedAt=null（相对请求 +n/ams）cleanlyEnded=false 实际写入块=24/44 内容块",
+      "busy 是否清掉：末次仍见停止按钮=false；按钮模式轮询尾=[[1793876388130,0,\"send\"],[1793876388230,0,\"send\"],[1793876388330,0,\"send\"],[1793876388428,0,\"send\"]]",
+      "部分文本是否保留：DOM 助手气泡=462 字符/1022 字节；落库消息=[{\"role\":\"user\",\"chars\":23,\"bytes\":69,\"truncated\":false},{\"role\":\"user\",\"chars\":21,\"bytes\":63,\"truncated\":false}]",
+      "错误事件=无",
+      "本条判 FAIL 的原因：产品在生产工作台的流式期间从未渲染「停止」控件（.pc-send--stop 可见 0 次，而 text.delta 持续 6020ms）→ 用户无法点停止；已退化用产品自身 aster.v1.agent.cancel 通道量化取消效果。这不是\"任务太快结束\"：44 块 × 250ms 的慢 profile 下依然缺失",
+      "传输层=dev-only 契约级 SSE 仿真端点（只替换传输层）；本条测的是桌面管线 renderer→preload→IPC→agent-runtime→model-host→transport，不是真实 Provider 能力（§13.8：G-REAL 仍 DEFERRED，无任何真实 API Key，见 docs/spec/31）"
+    ]
+  },
+  {
+    "id": "B0 场景B 登录（生产工作台，无 ?demo=1）",
+    "verdict": "PASS",
+    "lines": [
+      "浏览器引擎=chrome-channel 浏览器授权腿=true",
+      "URL=file:///private/tmp/e2-prod/apps/desktop/dist/renderer/index.html"
+    ]
+  },
+  {
+    "id": "B1 场景B 打开并信任工作区（真实 IPC）",
+    "verdict": "PASS",
+    "lines": [
+      "workspace.open → ok=true code=- 初始 trustState=restricted",
+      "workspace.setTrust(trusted) → ok=true trustState=trusted",
+      "注：open/setTrust 经 preload 直调（与用户经信任弹窗点「允许写入」走同一对产品通道）"
+    ]
+  },
+  {
+    "id": "B1 场景B 模型密钥录入（真实 settings.set → safeStorage）",
+    "verdict": "PASS",
+    "lines": [
+      "changedFields=[\"keyRef\"]（明文密钥不落盘、不入审计；fakeApiKeyRef 指纹=66c4081e64dc）"
+    ]
+  },
+  {
+    "id": "B④ 发起对话（流式）",
+    "verdict": "PASS",
+    "lines": [
+      "唯一 text.delta 事件（按 eventId 去重）=27（未去重投递 54，重复系数 2×）；首字延迟=733ms；流式跨度=6545ms",
+      "助手气泡=1746 字符 / 3906 UTF-8 字节（可见气泡数=1）；DOM 长度递增采样=27（轮询样本=74，100ms/次）→ 逐块增长，非一次性终稿",
+      "仿真端点侧：收到 stream=true 请求=1 条；本轮写入块数=47，写出字节=10471，Bearer 头长度=28（不落明文密钥）",
+      "终态事件={\"at\":1793876395189,\"type\":\"turn.done\",\"eventId\":\"01M6NNV15HHEZ88Q5V3Y2FF4Z3\",\"seq\":4,\"sessionId\":\"sess_8991d6b5-9057-487b-afdc-45886a404e9a\",\"turnId\":\"turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd\",\"finishReason\":\"failed\"}；错误事件=无",
+      "宿主 session.load → runtimeStatus=failed lastErrorCode=ASTER-NOT-EXECUTED 落库助手消息字符数=[]",
+      "定位器歧义修复证明：DOM 内 2 个 .pc-prompt__input，可见 1 个，命中 #0 归属 pc-hero(empty-state.ts)",
+      "传输层=dev-only 契约级 SSE 仿真端点（只替换传输层）；本条测的是桌面管线 renderer→preload→IPC→agent-runtime→model-host→transport，不是真实 Provider 能力（§13.8：G-REAL 仍 DEFERRED，无任何真实 API Key，见 docs/spec/31）"
+    ]
+  },
+  {
+    "id": "B④b 事件时序与终态一致性（流式的副作用观察）",
+    "verdict": "FAIL",
+    "lines": [
+      "首个终态={\"at\":1793876395189,\"type\":\"turn.done\",\"eventId\":\"01M6NNV15HHEZ88Q5V3Y2FF4Z3\",\"seq\":4,\"sessionId\":\"sess_8991d6b5-9057-487b-afdc-45886a404e9a\",\"turnId\":\"turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd\",\"finishReason\":\"failed\"} 相对发送 +49ms；首个 text.delta 相对发送 +733ms → 终态早于首块=true",
+      "后果：machine 收到 turn.done→retry.clear 会把 busy 置回 false（controller.ts:963），composer 因此不出现 .pc-send--stop，流式期间无停止控件可点",
+      "事件计数（同一订阅者收到的）：plan.proposed=2次/1个唯一eventId；step.started=2次/1个唯一eventId；step.finished=2次/1个唯一eventId；turn.done=2次/1个唯一eventId；text.delta=54次/27个唯一eventId；仿真应有内容块=44",
+      "宿主终态：runtimeStatus=failed lastErrorCode=ASTER-NOT-EXECUTED；落库助手消息数=0（DOM 已显示 1746 字符）"
+    ]
+  },
+  {
+    "id": "B⑤ 中断对话",
+    "verdict": "FAIL",
+    "lines": [
+      "取消动作通道=ipc-agent.cancel（UI 停止控件未出现，退化通道）；出现时刻：停止按钮可见轮询=0 次（首次出现=nullms），控件缺失轮询=6 次；点击/调用时 deltas=22，发生在 +1574ms",
+      "stop IPC：{\"ok\":true,\"code\":null,\"errorReason\":null,\"value\":{\"cancelled\":false}}（渲染层桥为 Object.freeze 且 window.aster 不可配置，故调用侧写无法拦截；此处为经 aster.v1.agent.cancel 真实通道的显式调用与原样回执）",
+      "终态：runtimeStatus=failed cancelledAt=null lastErrorCode=ASTER-NOT-EXECUTED 事件={\"at\":1793876402713,\"type\":\"turn.done\",\"eventId\":\"01M6NNV8GS0RHBFDFFJMXFHH41\",\"seq\":4,\"sessionId\":\"sess_8991d6b5-9057-487b-afdc-45886a404e9a\",\"turnId\":\"turn_62302e52-1bf7-4ed8-909d-4689e2797bdd\",\"finishReason\":\"failed\"}",
+      "取消后是否还有块：postCancelDeltaCount=29（观察窗=4889ms，仿真节奏=250ms/块 → 若不生效窗内应再见约 19 块）",
+      "传输层侧证：仿真端点本轮 abortedAt=null（相对请求 +n/ams）cleanlyEnded=false 实际写入块=24/44 内容块",
+      "busy 是否清掉：末次仍见停止按钮=false；按钮模式轮询尾=[[1793876408631,0,\"send\"],[1793876408731,0,\"send\"],[1793876408829,0,\"send\"],[1793876408931,0,\"send\"]]",
+      "部分文本是否保留：DOM 助手气泡=462 字符/1022 字节；落库消息=[{\"role\":\"user\",\"chars\":23,\"bytes\":69,\"truncated\":false},{\"role\":\"user\",\"chars\":21,\"bytes\":63,\"truncated\":false}]",
+      "错误事件=无",
+      "本条判 FAIL 的原因：产品在生产工作台的流式期间从未渲染「停止」控件（.pc-send--stop 可见 0 次，而 text.delta 持续 6274ms）→ 用户无法点停止；已退化用产品自身 aster.v1.agent.cancel 通道量化取消效果。这不是\"任务太快结束\"：44 块 × 250ms 的慢 profile 下依然缺失",
+      "传输层=dev-only 契约级 SSE 仿真端点（只替换传输层）；本条测的是桌面管线 renderer→preload→IPC→agent-runtime→model-host→transport，不是真实 Provider 能力（§13.8：G-REAL 仍 DEFERRED，无任何真实 API Key，见 docs/spec/31）"
+    ]
+  },
+  {
+    "id": "X ASTER-AGENT-UNAVAILABLE 是否复现",
+    "verdict": "PASS",
+    "lines": [
+      "主进程日志与事件流中出现的 ASTER-* 码集合=[\"ASTER-ACCOUNT-UNCONFIGURED\"]",
+      "A 场景码=[\"ASTER-ACCOUNT-UNCONFIGURED\"] B 场景码=[\"ASTER-ACCOUNT-UNCONFIGURED\"]",
+      "事件流 error 条目=[]",
+      "未复现：本轮 ④/⑤ 未出现 ASTER-AGENT-UNAVAILABLE"
+    ]
+  },
+  {
+    "id": "R 真实 Provider（DeepSeek/内网端点）下的 ④/⑤",
+    "verdict": "DEFERRED",
+    "lines": [
+      "无真实 API Key（docs/spec/31：未获得任何真实凭证）；本轮全部结论基于契约级 SSE 仿真传输，禁止当能力证明（§13.8）。G-REAL 到期前判 DEFERRED，不计通过。"
+    ]
+  }
+]

@@ -1,0 +1,1890 @@
+{
+  "streaming": {
+    "tag": "b-stream",
+    "promptChars": 23,
+    "interruptRequested": false,
+    "sendClickedAt": 1793876395140,
+    "composerDomCount": 2,
+    "composerVisibleCount": 1,
+    "pickedComposerIndex": 0,
+    "pickedComposerContainer": "pc-hero(empty-state.ts)",
+    "composerProbe": [
+      {
+        "index": 0,
+        "container": "pc-hero(empty-state.ts)",
+        "visible": true,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      },
+      {
+        "index": 1,
+        "container": "pc-chat__composer(conversation-view.ts)",
+        "visible": false,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      }
+    ],
+    "sendDomCount": 2,
+    "sendVisibleCount": 1,
+    "cancelClickedAt": null,
+    "cancelDeltasAtClick": null,
+    "stopControlFirstSeenMs": null,
+    "stopControlPolls": 0,
+    "stopControlAbsentPolls": 0,
+    "cancelPath": null,
+    "ipcCancel": null,
+    "planApprovalClicked": false,
+    "turnDurationMs": 7515,
+    "deltaEvents": 54,
+    "uniqueDeltaEventIds": 27,
+    "dupFactor": 2,
+    "uniqueDeltaAt": [
+      1793876395874,
+      1793876396126,
+      1793876396377,
+      1793876396627,
+      1793876396878,
+      1793876397131,
+      1793876397383,
+      1793876397635,
+      1793876397890,
+      1793876398142,
+      1793876398390,
+      1793876398643,
+      1793876398895,
+      1793876399145,
+      1793876399395,
+      1793876399648,
+      1793876399901,
+      1793876400152,
+      1793876400404,
+      1793876400655,
+      1793876400911,
+      1793876401160,
+      1793876401412,
+      1793876401663,
+      1793876401915,
+      1793876402166,
+      1793876402418
+    ],
+    "firstDeltaAt": 1793876395873,
+    "lastDeltaAt": 1793876402418,
+    "firstDeltaLatencyMs": 733,
+    "streamSpanMs": 6545,
+    "distinctDomGrowth": 27,
+    "domSamples": 74,
+    "terminalEvent": {
+      "at": 1793876395189,
+      "type": "turn.done",
+      "eventId": "01M6NNV15HHEZ88Q5V3Y2FF4Z3",
+      "seq": 4,
+      "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+      "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+      "finishReason": "failed"
+    },
+    "events": [
+      {
+        "at": 1793876395189,
+        "type": "plan.proposed",
+        "eventId": "01M6NNV159NDZ1YG7FNE0T69C2",
+        "seq": 1,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd"
+      },
+      {
+        "at": 1793876395189,
+        "type": "plan.proposed",
+        "eventId": "01M6NNV159NDZ1YG7FNE0T69C2",
+        "seq": 1,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd"
+      },
+      {
+        "at": 1793876395189,
+        "type": "step.started",
+        "eventId": "01M6NNV15HRPZ3CB188RSKJ43D",
+        "seq": 2,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd"
+      },
+      {
+        "at": 1793876395189,
+        "type": "step.started",
+        "eventId": "01M6NNV15HRPZ3CB188RSKJ43D",
+        "seq": 2,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd"
+      },
+      {
+        "at": 1793876395189,
+        "type": "step.finished",
+        "eventId": "01M6NNV15HWD55N19TW8RKH54S",
+        "seq": 3,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd"
+      },
+      {
+        "at": 1793876395189,
+        "type": "turn.done",
+        "eventId": "01M6NNV15HHEZ88Q5V3Y2FF4Z3",
+        "seq": 4,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "finishReason": "failed"
+      },
+      {
+        "at": 1793876395189,
+        "type": "step.finished",
+        "eventId": "01M6NNV15HWD55N19TW8RKH54S",
+        "seq": 3,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd"
+      },
+      {
+        "at": 1793876395189,
+        "type": "turn.done",
+        "eventId": "01M6NNV15HHEZ88Q5V3Y2FF4Z3",
+        "seq": 4,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "finishReason": "failed"
+      },
+      {
+        "at": 1793876395873,
+        "type": "text.delta",
+        "eventId": "01M6NNV1TYFQ4DT1MNQ26XWQP4",
+        "seq": 5,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876395874,
+        "type": "text.delta",
+        "eventId": "01M6NNV1TYFQ4DT1MNQ26XWQP4",
+        "seq": 5,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876396124,
+        "type": "text.delta",
+        "eventId": "01M6NNV22TZR4RCHY9VEE7QWVJ",
+        "seq": 6,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876396126,
+        "type": "text.delta",
+        "eventId": "01M6NNV22TZR4RCHY9VEE7QWVJ",
+        "seq": 6,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876396375,
+        "type": "text.delta",
+        "eventId": "01M6NNV2AN77ERMC403M6AHFSF",
+        "seq": 7,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876396377,
+        "type": "text.delta",
+        "eventId": "01M6NNV2AN77ERMC403M6AHFSF",
+        "seq": 7,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876396626,
+        "type": "text.delta",
+        "eventId": "01M6NNV2JF17F3X33XJMRE9RNC",
+        "seq": 8,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876396627,
+        "type": "text.delta",
+        "eventId": "01M6NNV2JF17F3X33XJMRE9RNC",
+        "seq": 8,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876396877,
+        "type": "text.delta",
+        "eventId": "01M6NNV2TBT5M43BBDJ30FVQ42",
+        "seq": 9,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876396878,
+        "type": "text.delta",
+        "eventId": "01M6NNV2TBT5M43BBDJ30FVQ42",
+        "seq": 9,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876397130,
+        "type": "text.delta",
+        "eventId": "01M6NNV327F74QS37TWXYEMVJW",
+        "seq": 10,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876397131,
+        "type": "text.delta",
+        "eventId": "01M6NNV327F74QS37TWXYEMVJW",
+        "seq": 10,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876397381,
+        "type": "text.delta",
+        "eventId": "01M6NNV3A3TTSHD5VHK8YM4DTN",
+        "seq": 11,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876397383,
+        "type": "text.delta",
+        "eventId": "01M6NNV3A3TTSHD5VHK8YM4DTN",
+        "seq": 11,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876397633,
+        "type": "text.delta",
+        "eventId": "01M6NNV3HY0F8C4A4RZZGT5QV3",
+        "seq": 12,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876397635,
+        "type": "text.delta",
+        "eventId": "01M6NNV3HY0F8C4A4RZZGT5QV3",
+        "seq": 12,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876397887,
+        "type": "text.delta",
+        "eventId": "01M6NNV3SVK60WTTWGW1996RX9",
+        "seq": 13,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876397890,
+        "type": "text.delta",
+        "eventId": "01M6NNV3SVK60WTTWGW1996RX9",
+        "seq": 13,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 31
+      },
+      {
+        "at": 1793876398139,
+        "type": "text.delta",
+        "eventId": "01M6NNV41R2GC3D52Z05TEW0SA",
+        "seq": 14,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876398142,
+        "type": "text.delta",
+        "eventId": "01M6NNV41R2GC3D52Z05TEW0SA",
+        "seq": 14,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876398388,
+        "type": "text.delta",
+        "eventId": "01M6NNV49KX4RM90F9FRSRQ0M8",
+        "seq": 15,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876398390,
+        "type": "text.delta",
+        "eventId": "01M6NNV49KX4RM90F9FRSRQ0M8",
+        "seq": 15,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876398641,
+        "type": "text.delta",
+        "eventId": "01M6NNV4HEYMQ9S1BWF6DJRY48",
+        "seq": 16,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876398643,
+        "type": "text.delta",
+        "eventId": "01M6NNV4HEYMQ9S1BWF6DJRY48",
+        "seq": 16,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876398893,
+        "type": "text.delta",
+        "eventId": "01M6NNV4SA59DYXQ1X7H1MAKKR",
+        "seq": 17,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876398895,
+        "type": "text.delta",
+        "eventId": "01M6NNV4SA59DYXQ1X7H1MAKKR",
+        "seq": 17,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876399143,
+        "type": "text.delta",
+        "eventId": "01M6NNV51495717TB10HEVV3TK",
+        "seq": 18,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876399145,
+        "type": "text.delta",
+        "eventId": "01M6NNV51495717TB10HEVV3TK",
+        "seq": 18,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876399393,
+        "type": "text.delta",
+        "eventId": "01M6NNV58Y1FSXDK0ASTPRF3TQ",
+        "seq": 19,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876399395,
+        "type": "text.delta",
+        "eventId": "01M6NNV58Y1FSXDK0ASTPRF3TQ",
+        "seq": 19,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876399646,
+        "type": "text.delta",
+        "eventId": "01M6NNV5GTTSDV7DRNC358FR93",
+        "seq": 20,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876399648,
+        "type": "text.delta",
+        "eventId": "01M6NNV5GTTSDV7DRNC358FR93",
+        "seq": 20,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876399899,
+        "type": "text.delta",
+        "eventId": "01M6NNV5RQWJKGWENS2P50TT0T",
+        "seq": 21,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876399901,
+        "type": "text.delta",
+        "eventId": "01M6NNV5RQWJKGWENS2P50TT0T",
+        "seq": 21,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876400150,
+        "type": "text.delta",
+        "eventId": "01M6NNV60JK00ZWBTNY77BB90T",
+        "seq": 22,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876400152,
+        "type": "text.delta",
+        "eventId": "01M6NNV60JK00ZWBTNY77BB90T",
+        "seq": 22,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876400402,
+        "type": "text.delta",
+        "eventId": "01M6NNV68EJS44RN2D1XP4JQE5",
+        "seq": 23,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876400404,
+        "type": "text.delta",
+        "eventId": "01M6NNV68EJS44RN2D1XP4JQE5",
+        "seq": 23,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876400652,
+        "type": "text.delta",
+        "eventId": "01M6NNV6GAZJ6B4JSRTPH21DEJ",
+        "seq": 24,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876400655,
+        "type": "text.delta",
+        "eventId": "01M6NNV6GAZJ6B4JSRTPH21DEJ",
+        "seq": 24,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876400907,
+        "type": "text.delta",
+        "eventId": "01M6NNV6R6E8QJG42KTA2FTZXD",
+        "seq": 25,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876400911,
+        "type": "text.delta",
+        "eventId": "01M6NNV6R6E8QJG42KTA2FTZXD",
+        "seq": 25,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876401158,
+        "type": "text.delta",
+        "eventId": "01M6NNV702T9RWVGY82A1P0MVW",
+        "seq": 26,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876401160,
+        "type": "text.delta",
+        "eventId": "01M6NNV702T9RWVGY82A1P0MVW",
+        "seq": 26,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876401410,
+        "type": "text.delta",
+        "eventId": "01M6NNV77YGTS0424KDSX4P0SY",
+        "seq": 27,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876401412,
+        "type": "text.delta",
+        "eventId": "01M6NNV77YGTS0424KDSX4P0SY",
+        "seq": 27,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876401660,
+        "type": "text.delta",
+        "eventId": "01M6NNV7FSVH8SBBD7NXAN9MW0",
+        "seq": 28,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876401663,
+        "type": "text.delta",
+        "eventId": "01M6NNV7FSVH8SBBD7NXAN9MW0",
+        "seq": 28,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876401913,
+        "type": "text.delta",
+        "eventId": "01M6NNV7QM3SGN8K9TQKVQW4NK",
+        "seq": 29,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876401915,
+        "type": "text.delta",
+        "eventId": "01M6NNV7QM3SGN8K9TQKVQW4NK",
+        "seq": 29,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876402163,
+        "type": "text.delta",
+        "eventId": "01M6NNV7ZFFVMVV07HQNM2PF4N",
+        "seq": 30,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876402166,
+        "type": "text.delta",
+        "eventId": "01M6NNV7ZFFVMVV07HQNM2PF4N",
+        "seq": 30,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876402415,
+        "type": "text.delta",
+        "eventId": "01M6NNV87AJ9VJV5KK11MA26D1",
+        "seq": 31,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876402418,
+        "type": "text.delta",
+        "eventId": "01M6NNV87AJ9VJV5KK11MA26D1",
+        "seq": 31,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      }
+    ],
+    "eventTypes": [
+      "plan.proposed",
+      "plan.proposed",
+      "step.started",
+      "step.started",
+      "step.finished",
+      "turn.done:failed",
+      "step.finished",
+      "turn.done:failed",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta"
+    ],
+    "errorEvents": [],
+    "ipcCalls": [],
+    "stopModeTail": [
+      [
+        1793876401430,
+        0,
+        "send"
+      ],
+      [
+        1793876401529,
+        0,
+        "send"
+      ],
+      [
+        1793876401630,
+        0,
+        "send"
+      ],
+      [
+        1793876401730,
+        0,
+        "send"
+      ],
+      [
+        1793876401831,
+        0,
+        "send"
+      ],
+      [
+        1793876401930,
+        0,
+        "send"
+      ],
+      [
+        1793876402030,
+        0,
+        "send"
+      ],
+      [
+        1793876402131,
+        0,
+        "send"
+      ],
+      [
+        1793876402229,
+        0,
+        "send"
+      ],
+      [
+        1793876402329,
+        0,
+        "send"
+      ],
+      [
+        1793876402429,
+        0,
+        "send"
+      ],
+      [
+        1793876402530,
+        0,
+        "send"
+      ]
+    ],
+    "busyStillSet": false,
+    "postCancelDeltaCount": null,
+    "postCancelDeltaWindowMs": null,
+    "sessionView": {
+      "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+      "runtimeStatus": "failed",
+      "cancelledAt": null,
+      "lastErrorCode": "ASTER-NOT-EXECUTED",
+      "messages": [
+        {
+          "role": "user",
+          "chars": 23,
+          "bytes": 69,
+          "truncated": false
+        }
+      ]
+    },
+    "domText": {
+      "assistantChars": 1746,
+      "assistantBytes": 3906,
+      "visibleAssistantBubbles": 1,
+      "system": []
+    }
+  },
+  "interruption": {
+    "tag": "b-cancel",
+    "promptChars": 21,
+    "interruptRequested": true,
+    "sendClickedAt": 1793876402676,
+    "composerDomCount": 2,
+    "composerVisibleCount": 1,
+    "pickedComposerIndex": 1,
+    "pickedComposerContainer": "pc-chat__composer(conversation-view.ts)",
+    "composerProbe": [
+      {
+        "index": 0,
+        "container": "pc-hero(empty-state.ts)",
+        "visible": false,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      },
+      {
+        "index": 1,
+        "container": "pc-chat__composer(conversation-view.ts)",
+        "visible": true,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      }
+    ],
+    "sendDomCount": 2,
+    "sendVisibleCount": 1,
+    "cancelClickedAt": 1793876404250,
+    "cancelDeltasAtClick": 22,
+    "stopControlFirstSeenMs": null,
+    "stopControlPolls": 0,
+    "stopControlAbsentPolls": 6,
+    "cancelPath": "ipc-agent.cancel（UI 停止控件未出现，退化通道）",
+    "ipcCancel": {
+      "ok": true,
+      "code": null,
+      "errorReason": null,
+      "value": {
+        "cancelled": false
+      }
+    },
+    "planApprovalClicked": false,
+    "cancelLatencyMs": 1574,
+    "ipcCancelSessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+    "ipcCancelTurnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+    "ipcCancelRoundTripMs": 3,
+    "turnDurationMs": 6463,
+    "deltaEvents": 80,
+    "uniqueDeltaEventIds": 40,
+    "dupFactor": 2,
+    "uniqueDeltaAt": [
+      1793876402662,
+      1793876402916,
+      1793876403169,
+      1793876403400,
+      1793876403419,
+      1793876403655,
+      1793876403670,
+      1793876403908,
+      1793876403921,
+      1793876404160,
+      1793876404171,
+      1793876404406,
+      1793876404419,
+      1793876404662,
+      1793876404674,
+      1793876404913,
+      1793876404927,
+      1793876405161,
+      1793876405175,
+      1793876405412,
+      1793876405428,
+      1793876405665,
+      1793876405679,
+      1793876405918,
+      1793876405935,
+      1793876406169,
+      1793876406183,
+      1793876406422,
+      1793876406434,
+      1793876406673,
+      1793876406684,
+      1793876406926,
+      1793876407179,
+      1793876407430,
+      1793876407680,
+      1793876407933,
+      1793876408186,
+      1793876408437,
+      1793876408686,
+      1793876408935
+    ],
+    "firstDeltaAt": 1793876402661,
+    "lastDeltaAt": 1793876408935,
+    "firstDeltaLatencyMs": -15,
+    "streamSpanMs": 6274,
+    "distinctDomGrowth": 26,
+    "domSamples": 63,
+    "terminalEvent": {
+      "at": 1793876402713,
+      "type": "turn.done",
+      "eventId": "01M6NNV8GS0RHBFDFFJMXFHH41",
+      "seq": 4,
+      "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+      "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+      "finishReason": "failed"
+    },
+    "events": [
+      {
+        "at": 1793876402661,
+        "type": "text.delta",
+        "eventId": "01M6NNV8F4C5QEZW1X8GSX26M8",
+        "seq": 32,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876402662,
+        "type": "text.delta",
+        "eventId": "01M6NNV8F4C5QEZW1X8GSX26M8",
+        "seq": 32,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876402710,
+        "type": "plan.proposed",
+        "eventId": "01M6NNV8GPG4CN0MWPHXJMA498",
+        "seq": 1,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd"
+      },
+      {
+        "at": 1793876402710,
+        "type": "plan.proposed",
+        "eventId": "01M6NNV8GPG4CN0MWPHXJMA498",
+        "seq": 1,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd"
+      },
+      {
+        "at": 1793876402712,
+        "type": "step.started",
+        "eventId": "01M6NNV8GR32AHFZYGC3MXGTHD",
+        "seq": 2,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd"
+      },
+      {
+        "at": 1793876402712,
+        "type": "step.started",
+        "eventId": "01M6NNV8GR32AHFZYGC3MXGTHD",
+        "seq": 2,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd"
+      },
+      {
+        "at": 1793876402713,
+        "type": "step.finished",
+        "eventId": "01M6NNV8GSRNWBRVVQRYJ65DX3",
+        "seq": 3,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd"
+      },
+      {
+        "at": 1793876402713,
+        "type": "turn.done",
+        "eventId": "01M6NNV8GS0RHBFDFFJMXFHH41",
+        "seq": 4,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "finishReason": "failed"
+      },
+      {
+        "at": 1793876402713,
+        "type": "step.finished",
+        "eventId": "01M6NNV8GSRNWBRVVQRYJ65DX3",
+        "seq": 3,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd"
+      },
+      {
+        "at": 1793876402713,
+        "type": "turn.done",
+        "eventId": "01M6NNV8GS0RHBFDFFJMXFHH41",
+        "seq": 4,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "finishReason": "failed"
+      },
+      {
+        "at": 1793876402915,
+        "type": "text.delta",
+        "eventId": "01M6NNV8Q0TSSX6PNKDN6ATQXZ",
+        "seq": 33,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876402916,
+        "type": "text.delta",
+        "eventId": "01M6NNV8Q0TSSX6PNKDN6ATQXZ",
+        "seq": 33,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876403168,
+        "type": "text.delta",
+        "eventId": "01M6NNV8YX3T639BHGJTP1PHNW",
+        "seq": 34,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876403169,
+        "type": "text.delta",
+        "eventId": "01M6NNV8YX3T639BHGJTP1PHNW",
+        "seq": 34,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876403399,
+        "type": "text.delta",
+        "eventId": "01M6NNV9650C40KAT4BWQDPY5H",
+        "seq": 5,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876403400,
+        "type": "text.delta",
+        "eventId": "01M6NNV9650C40KAT4BWQDPY5H",
+        "seq": 5,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876403417,
+        "type": "text.delta",
+        "eventId": "01M6NNV96QW5MR6NAAWT7X30S3",
+        "seq": 35,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876403419,
+        "type": "text.delta",
+        "eventId": "01M6NNV96QW5MR6NAAWT7X30S3",
+        "seq": 35,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876403653,
+        "type": "text.delta",
+        "eventId": "01M6NNV9E1TDVEM4Y3N45D0YXN",
+        "seq": 6,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876403655,
+        "type": "text.delta",
+        "eventId": "01M6NNV9E1TDVEM4Y3N45D0YXN",
+        "seq": 6,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876403668,
+        "type": "text.delta",
+        "eventId": "01M6NNV9EJJJ5ZPXXX8YD15Q3H",
+        "seq": 36,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876403670,
+        "type": "text.delta",
+        "eventId": "01M6NNV9EJJJ5ZPXXX8YD15Q3H",
+        "seq": 36,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876403905,
+        "type": "text.delta",
+        "eventId": "01M6NNV9NYM8TA9N9RF8FCKSY2",
+        "seq": 7,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876403908,
+        "type": "text.delta",
+        "eventId": "01M6NNV9NYM8TA9N9RF8FCKSY2",
+        "seq": 7,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876403919,
+        "type": "text.delta",
+        "eventId": "01M6NNV9PDKKMGAK6JDAT0YH7B",
+        "seq": 37,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876403921,
+        "type": "text.delta",
+        "eventId": "01M6NNV9PDKKMGAK6JDAT0YH7B",
+        "seq": 37,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876404156,
+        "type": "text.delta",
+        "eventId": "01M6NNV9XR91Y6FT4XZYTA8ZC2",
+        "seq": 8,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876404160,
+        "type": "text.delta",
+        "eventId": "01M6NNV9XR91Y6FT4XZYTA8ZC2",
+        "seq": 8,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876404169,
+        "type": "text.delta",
+        "eventId": "01M6NNV9Y7X67K69T2DYGM9EZ0",
+        "seq": 38,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876404171,
+        "type": "text.delta",
+        "eventId": "01M6NNV9Y7X67K69T2DYGM9EZ0",
+        "seq": 38,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876404405,
+        "type": "text.delta",
+        "eventId": "01M6NNVA5MVMM3SQREGRABJFEF",
+        "seq": 9,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876404406,
+        "type": "text.delta",
+        "eventId": "01M6NNVA5MVMM3SQREGRABJFEF",
+        "seq": 9,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876404418,
+        "type": "text.delta",
+        "eventId": "01M6NNVA61WAGZ0STV638XHH6G",
+        "seq": 39,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876404419,
+        "type": "text.delta",
+        "eventId": "01M6NNVA61WAGZ0STV638XHH6G",
+        "seq": 39,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876404659,
+        "type": "text.delta",
+        "eventId": "01M6NNVADG6FSE5J9G12CD4X51",
+        "seq": 10,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876404662,
+        "type": "text.delta",
+        "eventId": "01M6NNVADG6FSE5J9G12CD4X51",
+        "seq": 10,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876404671,
+        "type": "text.delta",
+        "eventId": "01M6NNVADXSW6VDV41T4DAN595",
+        "seq": 40,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876404674,
+        "type": "text.delta",
+        "eventId": "01M6NNVADXSW6VDV41T4DAN595",
+        "seq": 40,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876404911,
+        "type": "text.delta",
+        "eventId": "01M6NNVANCGWD4BXNP09CNDJWT",
+        "seq": 11,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876404913,
+        "type": "text.delta",
+        "eventId": "01M6NNVANCGWD4BXNP09CNDJWT",
+        "seq": 11,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876404923,
+        "type": "text.delta",
+        "eventId": "01M6NNVANSY10RB96YN89HBSBP",
+        "seq": 41,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876404927,
+        "type": "text.delta",
+        "eventId": "01M6NNVANSY10RB96YN89HBSBP",
+        "seq": 41,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405160,
+        "type": "text.delta",
+        "eventId": "01M6NNVAX7WBB7E3EJ4YEQ9ET5",
+        "seq": 12,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876405161,
+        "type": "text.delta",
+        "eventId": "01M6NNVAX7WBB7E3EJ4YEQ9ET5",
+        "seq": 12,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876405174,
+        "type": "text.delta",
+        "eventId": "01M6NNVAXNAGHTE0QT3CQ00SSS",
+        "seq": 42,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405175,
+        "type": "text.delta",
+        "eventId": "01M6NNVAXNAGHTE0QT3CQ00SSS",
+        "seq": 42,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405411,
+        "type": "text.delta",
+        "eventId": "01M6NNVB517SEQK0CYB8MKREMC",
+        "seq": 13,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876405412,
+        "type": "text.delta",
+        "eventId": "01M6NNVB517SEQK0CYB8MKREMC",
+        "seq": 13,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 31
+      },
+      {
+        "at": 1793876405427,
+        "type": "text.delta",
+        "eventId": "01M6NNVB5HG2HMWRCGQ31VPFXC",
+        "seq": 43,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405428,
+        "type": "text.delta",
+        "eventId": "01M6NNVB5HG2HMWRCGQ31VPFXC",
+        "seq": 43,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405664,
+        "type": "text.delta",
+        "eventId": "01M6NNVBCYNZJ9FGVZE73H3Q1H",
+        "seq": 14,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405665,
+        "type": "text.delta",
+        "eventId": "01M6NNVBCYNZJ9FGVZE73H3Q1H",
+        "seq": 14,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405678,
+        "type": "text.delta",
+        "eventId": "01M6NNVBDDD0XPGJ4YF7W6H6H2",
+        "seq": 44,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405679,
+        "type": "text.delta",
+        "eventId": "01M6NNVBDDD0XPGJ4YF7W6H6H2",
+        "seq": 44,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405915,
+        "type": "text.delta",
+        "eventId": "01M6NNVBMRBYXPPTKS9ES8VXSV",
+        "seq": 15,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405918,
+        "type": "text.delta",
+        "eventId": "01M6NNVBMRBYXPPTKS9ES8VXSV",
+        "seq": 15,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405932,
+        "type": "text.delta",
+        "eventId": "01M6NNVBN9G27QHMSGZTVC8R9S",
+        "seq": 45,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876405935,
+        "type": "text.delta",
+        "eventId": "01M6NNVBN9G27QHMSGZTVC8R9S",
+        "seq": 45,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406166,
+        "type": "text.delta",
+        "eventId": "01M6NNVBWKCC9SGZ9Z0JJ551RP",
+        "seq": 16,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406169,
+        "type": "text.delta",
+        "eventId": "01M6NNVBWKCC9SGZ9Z0JJ551RP",
+        "seq": 16,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406182,
+        "type": "text.delta",
+        "eventId": "01M6NNVBX3BS21A9DBD3FSZ6SZ",
+        "seq": 46,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406183,
+        "type": "text.delta",
+        "eventId": "01M6NNVBX3BS21A9DBD3FSZ6SZ",
+        "seq": 46,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406417,
+        "type": "text.delta",
+        "eventId": "01M6NNVC4DM8BNCY2E304E8PE0",
+        "seq": 17,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406422,
+        "type": "text.delta",
+        "eventId": "01M6NNVC4DM8BNCY2E304E8PE0",
+        "seq": 17,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406432,
+        "type": "text.delta",
+        "eventId": "01M6NNVC4XZPBN67DWGATETP7E",
+        "seq": 47,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406434,
+        "type": "text.delta",
+        "eventId": "01M6NNVC4XZPBN67DWGATETP7E",
+        "seq": 47,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406670,
+        "type": "text.delta",
+        "eventId": "01M6NNVCC9Y15C6NAN5P94YX1W",
+        "seq": 18,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406673,
+        "type": "text.delta",
+        "eventId": "01M6NNVCC9Y15C6NAN5P94YX1W",
+        "seq": 18,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406682,
+        "type": "text.delta",
+        "eventId": "01M6NNVCCQMNYRB63VWB9CR9HR",
+        "seq": 48,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406684,
+        "type": "text.delta",
+        "eventId": "01M6NNVCCQMNYRB63VWB9CR9HR",
+        "seq": 48,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406921,
+        "type": "text.delta",
+        "eventId": "01M6NNVCM5VY8VYD9MBVDGXZXH",
+        "seq": 19,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876406926,
+        "type": "text.delta",
+        "eventId": "01M6NNVCM5VY8VYD9MBVDGXZXH",
+        "seq": 19,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876407174,
+        "type": "text.delta",
+        "eventId": "01M6NNVCW19DATHH5EWHSBTG24",
+        "seq": 20,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876407179,
+        "type": "text.delta",
+        "eventId": "01M6NNVCW19DATHH5EWHSBTG24",
+        "seq": 20,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876407186,
+        "type": "turn.done",
+        "eventId": "01M6NNVCWFKFBDF6CPVN007AA0",
+        "seq": 49,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "finishReason": "stop"
+      },
+      {
+        "at": 1793876407188,
+        "type": "turn.done",
+        "eventId": "01M6NNVCWFKFBDF6CPVN007AA0",
+        "seq": 49,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_4934ff94-3086-4a17-90dc-1c85ae00f9dd",
+        "finishReason": "stop"
+      },
+      {
+        "at": 1793876407424,
+        "type": "text.delta",
+        "eventId": "01M6NNVD3VZP453J022P4H6T1F",
+        "seq": 21,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876407430,
+        "type": "text.delta",
+        "eventId": "01M6NNVD3VZP453J022P4H6T1F",
+        "seq": 21,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876407676,
+        "type": "text.delta",
+        "eventId": "01M6NNVDBQFPA78QJJ04C3C3B7",
+        "seq": 22,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876407680,
+        "type": "text.delta",
+        "eventId": "01M6NNVDBQFPA78QJJ04C3C3B7",
+        "seq": 22,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876407929,
+        "type": "text.delta",
+        "eventId": "01M6NNVDKMQXT84P5RJBFVT5Q1",
+        "seq": 23,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876407933,
+        "type": "text.delta",
+        "eventId": "01M6NNVDKMQXT84P5RJBFVT5Q1",
+        "seq": 23,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876408182,
+        "type": "text.delta",
+        "eventId": "01M6NNVDVHK6TC6HGMHY6VA68R",
+        "seq": 24,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876408186,
+        "type": "text.delta",
+        "eventId": "01M6NNVDVHK6TC6HGMHY6VA68R",
+        "seq": 24,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876408433,
+        "type": "text.delta",
+        "eventId": "01M6NNVE3CAP2VS1FANFEA534E",
+        "seq": 25,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876408437,
+        "type": "text.delta",
+        "eventId": "01M6NNVE3CAP2VS1FANFEA534E",
+        "seq": 25,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876408684,
+        "type": "text.delta",
+        "eventId": "01M6NNVEB8B1NYK2741HY3N6HH",
+        "seq": 26,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876408686,
+        "type": "text.delta",
+        "eventId": "01M6NNVEB8B1NYK2741HY3N6HH",
+        "seq": 26,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876408934,
+        "type": "text.delta",
+        "eventId": "01M6NNVEK4GER5EBM8DCYZDVA4",
+        "seq": 27,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      },
+      {
+        "at": 1793876408935,
+        "type": "text.delta",
+        "eventId": "01M6NNVEK4GER5EBM8DCYZDVA4",
+        "seq": 27,
+        "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+        "turnId": "turn_62302e52-1bf7-4ed8-909d-4689e2797bdd",
+        "chars": 33
+      }
+    ],
+    "eventTypes": [
+      "text.delta",
+      "text.delta",
+      "plan.proposed",
+      "plan.proposed",
+      "step.started",
+      "step.started",
+      "step.finished",
+      "turn.done:failed",
+      "step.finished",
+      "turn.done:failed",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "turn.done:stop",
+      "turn.done:stop",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta"
+    ],
+    "errorEvents": [],
+    "ipcCalls": [],
+    "stopModeTail": [
+      [
+        1793876407830,
+        0,
+        "send"
+      ],
+      [
+        1793876407933,
+        0,
+        "send"
+      ],
+      [
+        1793876408030,
+        0,
+        "send"
+      ],
+      [
+        1793876408129,
+        0,
+        "send"
+      ],
+      [
+        1793876408229,
+        0,
+        "send"
+      ],
+      [
+        1793876408329,
+        0,
+        "send"
+      ],
+      [
+        1793876408433,
+        0,
+        "send"
+      ],
+      [
+        1793876408530,
+        0,
+        "send"
+      ],
+      [
+        1793876408631,
+        0,
+        "send"
+      ],
+      [
+        1793876408731,
+        0,
+        "send"
+      ],
+      [
+        1793876408829,
+        0,
+        "send"
+      ],
+      [
+        1793876408931,
+        0,
+        "send"
+      ]
+    ],
+    "busyStillSet": false,
+    "postCancelDeltaCount": 29,
+    "postCancelDeltaWindowMs": 4889,
+    "sessionView": {
+      "sessionId": "sess_8991d6b5-9057-487b-afdc-45886a404e9a",
+      "runtimeStatus": "failed",
+      "cancelledAt": null,
+      "lastErrorCode": "ASTER-NOT-EXECUTED",
+      "messages": [
+        {
+          "role": "user",
+          "chars": 23,
+          "bytes": 69,
+          "truncated": false
+        },
+        {
+          "role": "user",
+          "chars": 21,
+          "bytes": 63,
+          "truncated": false
+        }
+      ]
+    },
+    "domText": {
+      "assistantChars": 462,
+      "assistantBytes": 1022,
+      "visibleAssistantBubbles": 2,
+      "system": []
+    }
+  }
+}

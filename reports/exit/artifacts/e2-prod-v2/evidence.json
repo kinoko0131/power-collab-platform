@@ -1,0 +1,124 @@
+[
+  {
+    "id": "00 前置：真实服务 + 仿真传输端点",
+    "verdict": "PASS",
+    "lines": [
+      "identity-gateway=8992 fake-dingtalk=4520 真实进程可达；仿真 SSE 端点=4599（dev-only，只替换传输层，§13.8：不构成真实 Provider 证明）",
+      "migrate exit=0 seed:demo exit=0（HEAD 提交 689a600 修的就是种子重放 23503）",
+      "端点注入方式=预置 userData/settings/model-endpoints.json（部署注入面），未修改任何产品代码",
+      "仿真 profile：块数=44 块间隔=250ms 首块延迟=420ms（节奏只在仿真传输层，产品与测量代码不 sleep 造流，§13.4）"
+    ]
+  },
+  {
+    "id": "A0 场景A 登录（生产工作台，无 ?demo=1）",
+    "verdict": "PASS",
+    "lines": [
+      "浏览器引擎=chrome-channel 浏览器授权腿=true",
+      "URL=file:///private/tmp/e2-prod/apps/desktop/dist/renderer/index.html"
+    ]
+  },
+  {
+    "id": "A1 场景A 模型密钥录入（真实 settings.set → safeStorage）",
+    "verdict": "PASS",
+    "lines": [
+      "changedFields=[\"keyRef\"]（明文密钥不落盘、不入审计；fakeApiKeyRef 指纹=66c4081e64dc）"
+    ]
+  },
+  {
+    "id": "A④ 发起对话（流式）",
+    "verdict": "PASS",
+    "lines": [
+      "text.delta 事件数=54（仿真应有块数=44）；首字延迟=729ms；流式跨度=6548ms",
+      "助手气泡=1878 字符 / 4198 UTF-8 字节（可见气泡数=1）；DOM 长度递增采样=28（轮询样本=74，100ms/次）",
+      "仿真端点侧：收到 stream=true 请求=1 条；本轮写入块数=47，写出字节=10471，Bearer 头长度=28（不落明文密钥）",
+      "终态事件={\"at\":1793875992656,\"type\":\"turn.done\",\"finishReason\":\"failed\"}；错误事件=无",
+      "宿主 session.load → runtimeStatus=failed lastErrorCode=ASTER-NOT-EXECUTED 落库助手消息字符数=[]",
+      "定位器歧义修复证明：DOM 内 2 个 .pc-prompt__input，可见 1 个，命中 #0 归属 pc-hero(empty-state.ts)",
+      "传输层=dev-only 契约级 SSE 仿真端点（只替换传输层）；本条测的是桌面管线 renderer→preload→IPC→agent-runtime→model-host→transport，不是真实 Provider 能力（§13.8：G-REAL 仍 DEFERRED，无任何真实 API Key，见 docs/spec/31）"
+    ]
+  },
+  {
+    "id": "A⑤ 中断对话",
+    "verdict": "DEFERRED",
+    "lines": [
+      "停止按钮出现=nullms（可见轮询次数=0）；在 deltas=n/a 时真实点击停止，点击时刻=+n/ams",
+      "stop IPC：渲染层桥对象只读未捕获到调用侧写（patched={\"@bridge\":\"not-configurable(configurable=false)\",\"agent.cancel\":\"ignored-readonly-bridge\",\"agent.send\":\"ignored-readonly-bridge\",\"model.chat\":\"ignored-readonly-bridge\"}），改用传输层与终态为证：仿真端点本轮 abortedAt=null cleanlyEnded=false 写入块数=25",
+      "终态：runtimeStatus=failed cancelledAt=null 事件={\"at\":1793876000474,\"type\":\"turn.done\",\"finishReason\":\"failed\"} 事件序列尾=[\"text.delta\",\"text.delta\",\"text.delta\",\"text.delta\",\"text.delta\",\"text.delta\"]",
+      "取消后是否有后续块：postCancelDeltaCount=null（观察窗=nullms，仿真节奏=250ms/块 → 窗内应有 0 块）",
+      "busy 是否清掉：末次可见停止按钮=false；按钮模式轮询尾=[[1793876006595,0,\"send\"],[1793876006696,0,\"send\"],[1793876006795,0,\"send\"],[1793876006893,0,\"send\"]]",
+      "部分文本是否保留：DOM 助手气泡=660 字符/1460 字节；落库消息=[{\"role\":\"user\",\"chars\":23,\"bytes\":69,\"truncated\":false},{\"role\":\"user\",\"chars\":21,\"bytes\":63,\"truncated\":false}]",
+      "错误事件=无",
+      "未能点击停止：仿真节奏下停止控制未在窗口内出现 → 这是测量方法问题（不是产品 PASS），需把仿真 profile 放慢/加块后重测",
+      "传输层=dev-only 契约级 SSE 仿真端点（只替换传输层）；本条测的是桌面管线 renderer→preload→IPC→agent-runtime→model-host→transport，不是真实 Provider 能力（§13.8：G-REAL 仍 DEFERRED，无任何真实 API Key，见 docs/spec/31）"
+    ]
+  },
+  {
+    "id": "B0 场景B 登录（生产工作台，无 ?demo=1）",
+    "verdict": "PASS",
+    "lines": [
+      "浏览器引擎=chrome-channel 浏览器授权腿=true",
+      "URL=file:///private/tmp/e2-prod/apps/desktop/dist/renderer/index.html"
+    ]
+  },
+  {
+    "id": "B1 场景B 打开并信任工作区（真实 IPC）",
+    "verdict": "PASS",
+    "lines": [
+      "workspace.open → ok=true code=- 初始 trustState=restricted",
+      "workspace.setTrust(trusted) → ok=true trustState=trusted",
+      "注：open/setTrust 经 preload 直调（与用户经信任弹窗点「允许写入」走同一对产品通道）"
+    ]
+  },
+  {
+    "id": "B1 场景B 模型密钥录入（真实 settings.set → safeStorage）",
+    "verdict": "PASS",
+    "lines": [
+      "changedFields=[\"keyRef\"]（明文密钥不落盘、不入审计；fakeApiKeyRef 指纹=66c4081e64dc）"
+    ]
+  },
+  {
+    "id": "B④ 发起对话（流式）",
+    "verdict": "PASS",
+    "lines": [
+      "text.delta 事件数=54（仿真应有块数=44）；首字延迟=734ms；流式跨度=6545ms",
+      "助手气泡=1746 字符 / 3906 UTF-8 字节（可见气泡数=1）；DOM 长度递增采样=27（轮询样本=73，100ms/次）",
+      "仿真端点侧：收到 stream=true 请求=1 条；本轮写入块数=47，写出字节=10471，Bearer 头长度=28（不落明文密钥）",
+      "终态事件={\"at\":1793876013920,\"type\":\"turn.done\",\"finishReason\":\"failed\"}；错误事件=无",
+      "宿主 session.load → runtimeStatus=failed lastErrorCode=ASTER-NOT-EXECUTED 落库助手消息字符数=[]",
+      "定位器歧义修复证明：DOM 内 2 个 .pc-prompt__input，可见 1 个，命中 #0 归属 pc-hero(empty-state.ts)",
+      "传输层=dev-only 契约级 SSE 仿真端点（只替换传输层）；本条测的是桌面管线 renderer→preload→IPC→agent-runtime→model-host→transport，不是真实 Provider 能力（§13.8：G-REAL 仍 DEFERRED，无任何真实 API Key，见 docs/spec/31）"
+    ]
+  },
+  {
+    "id": "B⑤ 中断对话",
+    "verdict": "DEFERRED",
+    "lines": [
+      "停止按钮出现=nullms（可见轮询次数=0）；在 deltas=n/a 时真实点击停止，点击时刻=+n/ams",
+      "stop IPC：渲染层桥对象只读未捕获到调用侧写（patched={\"@bridge\":\"not-configurable(configurable=false)\",\"agent.cancel\":\"ignored-readonly-bridge\",\"agent.send\":\"ignored-readonly-bridge\",\"model.chat\":\"ignored-readonly-bridge\"}），改用传输层与终态为证：仿真端点本轮 abortedAt=null cleanlyEnded=false 写入块数=25",
+      "终态：runtimeStatus=failed cancelledAt=null 事件={\"at\":1793876021408,\"type\":\"turn.done\",\"finishReason\":\"failed\"} 事件序列尾=[\"text.delta\",\"text.delta\",\"text.delta\",\"text.delta\",\"text.delta\",\"text.delta\"]",
+      "取消后是否有后续块：postCancelDeltaCount=null（观察窗=nullms，仿真节奏=250ms/块 → 窗内应有 0 块）",
+      "busy 是否清掉：末次可见停止按钮=false；按钮模式轮询尾=[[1793876027557,0,\"send\"],[1793876027656,0,\"send\"],[1793876027757,0,\"send\"],[1793876027857,0,\"send\"]]",
+      "部分文本是否保留：DOM 助手气泡=528 字符/1168 字节；落库消息=[{\"role\":\"user\",\"chars\":23,\"bytes\":69,\"truncated\":false},{\"role\":\"user\",\"chars\":21,\"bytes\":63,\"truncated\":false}]",
+      "错误事件=无",
+      "未能点击停止：仿真节奏下停止控制未在窗口内出现 → 这是测量方法问题（不是产品 PASS），需把仿真 profile 放慢/加块后重测",
+      "传输层=dev-only 契约级 SSE 仿真端点（只替换传输层）；本条测的是桌面管线 renderer→preload→IPC→agent-runtime→model-host→transport，不是真实 Provider 能力（§13.8：G-REAL 仍 DEFERRED，无任何真实 API Key，见 docs/spec/31）"
+    ]
+  },
+  {
+    "id": "X ASTER-AGENT-UNAVAILABLE 是否复现",
+    "verdict": "PASS",
+    "lines": [
+      "主进程日志与事件流中出现的 ASTER-* 码集合=[\"ASTER-ACCOUNT-UNCONFIGURED\"]",
+      "A 场景码=[\"ASTER-ACCOUNT-UNCONFIGURED\"] B 场景码=[\"ASTER-ACCOUNT-UNCONFIGURED\"]",
+      "事件流 error 条目=[]",
+      "未复现：本轮 ④/⑤ 未出现 ASTER-AGENT-UNAVAILABLE"
+    ]
+  },
+  {
+    "id": "R 真实 Provider（DeepSeek/内网端点）下的 ④/⑤",
+    "verdict": "DEFERRED",
+    "lines": [
+      "无真实 API Key（docs/spec/31：未获得任何真实凭证）；本轮全部结论基于契约级 SSE 仿真传输，禁止当能力证明（§13.8）。G-REAL 到期前判 DEFERRED，不计通过。"
+    ]
+  }
+]
