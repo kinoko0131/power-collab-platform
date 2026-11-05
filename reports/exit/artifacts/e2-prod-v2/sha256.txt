@@ -1,8 +1,8 @@
-# 全量清单（2026-11-05 由主控会话在入库前重建；原文件仅覆盖 scenario-a/b 两项）
-# 计算：find . -type f \! -name sha256.txt | sort | xargs shasum -a 256
-eb2afd4b899ce278152e68724d18ff781d904d6135ae06d86c745c6334e60ea4  e2-prod-driver-v1-original.mjs
-4e72fca04f0fdc2a618a566ab456800a5205f25bec490b9d1b80b34cf54e1f61  e2-prod-driver-v2.mjs
-30933be4b3faa599284523966600dcbd47076a5b28de41f86facd96581f2f5dd  e2-prod-driver-v3.mjs
+# 全量清单（2026-11-05 入库前后由主控会话重建；原文件仅覆盖 scenario-a/b 两项）
+# 计算：find . -type f ! -name sha256.txt | sort | xargs shasum -a 256
+fe765a8d758a53a4e6da01a7eaa9e7b5abcb7fa4d3671aad530039077bdfdb13  e2-prod-driver-v1-original.mjs
+f93b61a368cfc5f2e0419e7a851f04b37fb89c4d05e262eab8e3d4925419462a  e2-prod-driver-v2.mjs
+840f8b000c5fc79152dbc61e7bd9fae050ad83b7f0316fea641bdefb4bd62285  e2-prod-driver-v3.mjs
 95bd213bcc92ea02d4fb759195a44ef5478c4fdace25467fee56bb54d780debf  evidence.json
 bb79f71228d135515644ce12f19ddcc34b4b05bac8c98dec49c2ca00fbc48fb7  raw-driver.json
 2638651d58d1e0146121f0a942a9d57de549d4b2febca3f0eeb882380b22231e  run-v2.log

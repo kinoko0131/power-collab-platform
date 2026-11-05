@@ -25,7 +25,6 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { createConnection } from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire as nodeCreateRequire } from 'node:module';
@@ -378,7 +377,6 @@ async function login(page, app, tag) {
   }
   await page.click('.pc-auth__primary');
   let uri = '';
-  const clickAt = Date.now();
   for (let waited = 0; waited < 15_000; waited += 250) {
     if (patched) {
       const list = await app.evaluate(() => Reflect.get(globalThis, '__e2pOpened') ?? []);
@@ -697,10 +695,8 @@ async function main() {
   const userDataA = path.join(WORK, 'userdata-a');
   seedUserData(userDataA);
   let aResult = null;
-  let aApp = null;
   try {
     const launched = await launchApp(userDataA);
-    aApp = launched;
     await launched.page.screenshot({ path: path.join(SCREENS, 'a-01-login-gate.png') });
     const gate = await launched.page.evaluate(() => ({
       gate: document.querySelectorAll('.pc-auth').length,

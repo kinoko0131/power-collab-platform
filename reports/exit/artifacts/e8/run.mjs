@@ -2,7 +2,6 @@
 // 闸门运行中不可卸载），每态产出 out-<mode>.json 并汇总。dev-only，不进任何门禁。
 // 作者：Sam（@sam）
 // 每态带 35s 看门狗强杀，绝不把调用方挂住；缺 out 文件也能出表。
-/* eslint-disable no-undef */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

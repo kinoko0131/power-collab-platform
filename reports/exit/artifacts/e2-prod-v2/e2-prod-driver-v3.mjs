@@ -482,21 +482,6 @@ async function visibleCount(page, selector) {
   return page.locator(selector).locator('visible=true').count();
 }
 
-function visibleFlag(page, selector) {
-  return page.evaluate(
-    (sel) => {
-      const isVis = (node) => {
-        if (!(node instanceof HTMLElement)) return false;
-        if (node.closest('[hidden]') !== null) return false;
-        const rect = node.getBoundingClientRect();
-        return node.offsetParent !== null && rect.width > 0 && rect.height > 0;
-      };
-      return [...document.querySelectorAll(sel)].filter(isVis).length;
-    },
-    selector,
-  );
-}
-
 async function sendMessage(page, text, tag) {
   const probe = await composerProbe(page);
   const loc = page.locator('.pc-prompt__input').locator('visible=true');
@@ -923,10 +908,6 @@ async function driveTurn(page, opts) {
     })
     .catch(() => ({ assistantChars: -1, assistantBytes: -1, visibleAssistantBubbles: 0, system: [] }));
   return out;
-}
-
-function simFor(requests, from, to) {
-  return requests.filter((r) => r.receivedAt >= from - 1_000 && r.receivedAt <= to);
 }
 
 // ---------- 主流程 ----------
