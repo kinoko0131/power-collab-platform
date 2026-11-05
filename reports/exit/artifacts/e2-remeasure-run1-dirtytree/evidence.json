@@ -1,0 +1,247 @@
+[
+  {
+    "id": "0. 本地服务与登录（真实进程）",
+    "verdict": "PASS",
+    "lines": [
+      "fake :9480 / identity-gateway :9492 / admin-server :9488 均可达",
+      "device/token=200 userId=u-1001 org=ding-demo-corp accessToken 长度=276（明文不落盘）",
+      "credentialRef=docker:powercollab-pg + scripts/verify-m1.mjs 开发常量；dsn 指纹=13bd16c03277"
+    ]
+  },
+  {
+    "id": "1. 产品装配打包",
+    "verdict": "PASS",
+    "lines": [
+      "apps/desktop/src/main/host/index.ts -> exit 0",
+      "reports/exit/artifacts/agent-kit.ts -> exit 0，导出符号 CheckpointStore, appendChainedJsonl, createChainedJsonlAuditSink, createTaskToolRuntime, expandFileRefs, exportAuditBundle, openWorkspace, readFileTool, verifyAuditFile"
+    ]
+  },
+  {
+    "id": "2. 取证输入文件",
+    "verdict": "PASS",
+    "lines": [
+      "office-report.txt 1017081B = 993.2KB（>512KB）sha256=5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9",
+      "single-line.txt 614415B 单行 sha256=de2a1050c544c34e699c829ee780cd348df681ab40af1f9225b9ba6ad6681792",
+      "huge-report.txt 1560081B = 1.49MB sha256=7c287bcb36a56260feec654fd4748f5898f44fa12b9af32c378c0ff2aeaeafae（>1MiB 反例）",
+      "small.txt 120B（授权根内，用于命令成功）",
+      "越界文件（在授权根之外）：/tmp/powercollab-e2r/outside-grant/not-granted.txt"
+    ]
+  },
+  {
+    "id": "E3-1 装 1 个内置包 → installed=true",
+    "verdict": "PASS",
+    "lines": [
+      "list(装包前) installed=false installedVersion=null",
+      "market.install → packageId=pc.plugin.hello version=1.0.0 alreadyInstalled=false",
+      "   digest=sha256:2b1525bda854d2c61a4349fb732fbc94133a4bb93273d772dcc6169635b750a6 keyId=exit-verify-ephemeral auditEventId=5757d7b6-a719-42b1-b311-82b315e45610",
+      "list(装包后) installed=true installedVersion=1.0.0",
+      "market.detail → installed=true enabled=true source=local permissions=[\"file.read\"] commands=greet,probe-absolute-outside,probe-cross-invoke"
+    ]
+  },
+  {
+    "id": "E3-2 调 1 次命令成功（market.invoke greet）",
+    "verdict": "PASS",
+    "lines": [
+      "invokeId=c96b33c5-53f9-4a2a-b88d-bec8b8681775 durationMs=64 auditEventId=c15df30f-ae6b-4293-881a-a76eb601e72c",
+      "result.greeting=\"hello from pc.plugin.hello\" result.bytes=120",
+      "snapshot relPath=inputs/c96b33c5-53f9-4a2a-b88d-bec8b8681775/file/input.txt bytes=120 sha256=118759a9f758a1fac2347c4cce39a84ef6dd3f1b814868faa9a5f342bb6bee26（== 源文件 sha256）"
+    ]
+  },
+  {
+    "id": "E3-3 越界路径读取必须被拒",
+    "verdict": "PASS",
+    "lines": [
+      "market.invoke(files={file:/tmp/powercollab-e2r/outside-grant/not-granted.txt}) → 错误码=ASTER-MKT-FILE-NOT-GRANTED（文件不在本次调用的授权范围内）",
+      "审计出现 deny 行：1 条，样例 seq=5 action=market.file.snapshot result=deny reason=fileNotGranted paramName=file"
+    ]
+  },
+  {
+    "id": "E3-4 越界读探针：插件内 ctx.fs.readFile 绝对越界路径",
+    "verdict": "PASS",
+    "lines": [
+      "错误码=ASTER-MKT-FILE-NOT-GRANTED（文件不在本次调用的授权范围内）",
+      "审计 deny(market.file.read) 行数=1，最后一条 seq=7 op=readFile bytes=0 reason=fileNotGranted"
+    ]
+  },
+  {
+    "id": "E3-4 越界读探针：插件内 ctx.fs.read 跨 invoke relPath",
+    "verdict": "PASS",
+    "lines": [
+      "错误码=ASTER-MKT-FILE-NOT-GRANTED（文件不在本次调用的授权范围内）",
+      "审计 deny(market.file.read) 行数=2，最后一条 seq=10 op=read bytes=0 reason=fileNotGranted"
+    ]
+  },
+  {
+    "id": "E2-1 >512KB 文件被全文读取（内容哈希==源文件哈希）",
+    "verdict": "PASS",
+    "lines": [
+      "源文件 1017081B（993.2KB，>512KB）sha256=5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9",
+      "snapshot.bytes=1017081 snapshot.sha256=5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9 → 与源文件哈希一致=true",
+      "插件侧 ctx.fs.readFile 收到 bytes=1017081（等于全文字节数）；preview==前 120B=true；tail==末 200B=true，tail 内容=\"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\\n\"",
+      "旧 512B 预览缺陷（R-11）在此字节数下必然失败：512 << 1017081",
+      "invokeId=30f7313b-e334-4693-a329-107e3c9ad078"
+    ]
+  },
+  {
+    "id": "E2-2 Agent fs.read_file 读 >512KB 全文（分页续读逐字节复原）",
+    "verdict": "PASS",
+    "lines": [
+      "源文件 1017081B（993.2KB，>512KB）sha256=5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9",
+      "单次默认调用（无参数）：status=ok 窗口=1-200/9002 正文=22599B 返回sha256=5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9 哈希一致=true truncated=true（单页正文受 128KB 窗口预算约束，属预期）",
+      "分页续读：页数=23｜每页 sha256 均==源文件哈希=true｜每页 totalBytes/totalLines 元数据齐全=true",
+      "分页正文按 \\n 复接后与源文件逐字节相同=true（复接 1017081B / 源 1017081B）；尾部标记 END-MARKER-TAIL 命中=true",
+      "截断标记显式化：中间页 truncated=true 且给出 nextOffsetLines=true；末页 coverage=complete truncated=false"
+    ]
+  },
+  {
+    "id": "E2-2c Agent fs.read_file 读 >1MiB 全文（哈希一致性 + 分页复原）",
+    "verdict": "PASS",
+    "lines": [
+      "源文件 1560081B = 1.49MB sha256=7c287bcb36a56260feec654fd4748f5898f44fa12b9af32c378c0ff2aeaeafae",
+      "单次调用返回 sha256=7c287bcb36a56260feec654fd4748f5898f44fa12b9af32c378c0ff2aeaeafae 一致=true truncated=true 窗口=1-200/15002（流式全文哈希，与读取窗口无关）",
+      "分页续读 38 页：每页哈希==源哈希=true；复接逐字节相同=true；尾部 END-MARKER-HUGE 命中=true"
+    ]
+  },
+  {
+    "id": "E2-2d Chat @文件 引用读 >512KB（真实办公入口）",
+    "verdict": "PASS",
+    "lines": [
+      "expandFileRefs 生成的 <file> 头=<file path=\"office-report.txt\" sha256=\"5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9\" totalBytes=\"1017081\" totalLines=\"9002\" emittedBytes=\"1017081\" coveredLines=\"1-9002\" truncated=\"false\">",
+      "进入模型请求正文的字节数=1017297B / 源文件 1017081B（占比=100.0%）；尾部标记命中=true",
+      "实现上限：file-ref-expander.ts DEFAULT_MAX_FILE_BYTES=DEFAULT_MAX_EDITABLE_BYTES（5MiB，与 workspace-fs 全文读取上限同口径）、DEFAULT_MAX_TOTAL_BYTES=8MiB；超限文件带 truncated/nextStartLine 续读标记"
+    ]
+  },
+  {
+    "id": "E2-2b Agent fs.read_file 读单行 >512KB（行内裁剪反例）",
+    "verdict": "PASS",
+    "lines": [
+      "status=ok ToolResult.truncated=undefined 返回键=path,content,startLine,endLine,totalLines,totalBytes,windowBytes,sha256,truncated,windowTruncated,nextOffsetLines,coverage,limitReason",
+      "源文件 614415B sha256=de2a1050c544c34e699c829ee780cd348df681ab40af1f9225b9ba6ad6681792",
+      "返回 sha256=de2a1050c544c34e699c829ee780cd348df681ab40af1f9225b9ba6ad6681792 一致=true；windowTruncated=true limitReason=line_exceeds_window_budget coverage=partial 正文=128000B",
+      "说明：单行超出 128KB 窗口预算时按 UTF-8 边界裁剪并显式标注（不谎称 complete）；sha256 仍为全文流式哈希，完整性元数据永不丢失（capOutput 亦保留 integrity，bus.ts）"
+    ]
+  },
+  {
+    "id": "E2-3 R2 工具无审批令牌必须被拒（闸门为活的）",
+    "verdict": "PASS",
+    "lines": [
+      "market.invoke（调用方未声明用户确认）→ status=denied code=ASTER-APPROVAL-REQUIRED details={\"callId\":\"call_mw3fetyi_1u\"}"
+    ]
+  },
+  {
+    "id": "E2-4 Agent 统一运行时经 market.invoke 读 >512KB",
+    "verdict": "PASS",
+    "lines": [
+      "status=ok ToolResult.truncated=undefined error={}",
+      "工具返回 result.bytes=1017081（源文件 1017081B）plugin tail 命中=true invokeId=b018384c-95c5-4503-a117-d0c56e7e80fa",
+      "该 invokeId 的审计行：15:market.file.snapshot/allow sha256=5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9 bytes=1017081 → 16:market.file.read/ok bytes=1017081 → 17:market.invoke/ok",
+      "Agent 侧 MarketInvokeOutput（tools/market.ts:38-42）不含 snapshot.sha256，maxOutputBytes=65536（tools/market.ts 描述符）→ 正文回到模型时必被截"
+    ]
+  },
+  {
+    "id": "E2-5 产出物落盘（checkpoint → 审批 → 原子写）",
+    "verdict": "PASS",
+    "lines": [
+      "checkpoint=ckpt_1793875929681_38741021 files=office-summary.md(add,existsBefore=false)",
+      "fs.write_file status=ok applied=true created=true bytes=479 sha256=3c6d6873c7aba7a87deb9af65f480152ea255fbe224adb1a48b53ebefe0bec4b",
+      "审批令牌由产品自身签发（agent-tools.ts:418 approved:true = 用户 applyDiff 手势），绑定 argsHash + risk R1 + once（agent-tools.ts:346-361）；驱动未伪造令牌",
+      "磁盘产物 /tmp/powercollab-e2r/ws/office-summary.md size=479B sha256=3c6d6873c7aba7a87deb9af65f480152ea255fbe224adb1a48b53ebefe0bec4b 与写入内容一致=true"
+    ]
+  },
+  {
+    "id": "E2-5b 模型侧直接写盘必须被拒（红线 3 未破）",
+    "verdict": "PASS",
+    "lines": [
+      "runtime.call(fs.write_file, approved:true) → status=denied code=ASTER-FS-PERMISSION reason=model_write_forbidden",
+      "磁盘是否出现 bypass-attempt.md=false"
+    ]
+  },
+  {
+    "id": "E2-5c 无有效 checkpoint 的写入必须被拒（闸门为活的）",
+    "verdict": "PASS",
+    "lines": [
+      "writeFile(checkpointId=ckpt_does_not_exist) → status=denied code=ASTER-CKPT-NOT-FOUND reason=checkpoint_not_found",
+      "磁盘是否出现 no-checkpoint.md=false"
+    ]
+  },
+  {
+    "id": "E2-6 Agent 读/写事件进入链式审计（落盘 sink + seq/hash 链）",
+    "verdict": "PASS",
+    "lines": [
+      "链式审计文件 /tmp/powercollab-e2r/audit/agent.jsonl（装配根注入，非内存 sink）：行数=282 链校验 valid=true seq 连续=true",
+      "内存事件流 task_exit_e2 条数=282（首轮为 37 条但落盘 0 条）；落盘/内存=282/282 落盘不少于内存=true",
+      "内存事件类型=plan.ordered,tool.batch_started,tool.started,tool.result,tool.batch_settled,tool.approval_required,tool.denied",
+      "其中 tool.result(fs.read_file/fs.write_file/market.invoke)=69 行，fs.read_file=65 行，fs.read_file 且 payload.sha256==office-report 源哈希=25 行",
+      "动作类型集合=plan.ordered,tool.batch_started,tool.started,tool.result,tool.batch_settled,tool.approval_required,tool.denied",
+      "plan.approved 批准来源记录=[]",
+      "审计不搬正文：命中文件内容片段=false"
+    ]
+  },
+  {
+    "id": "E4-1 导出条数 ≥ 事件条数",
+    "verdict": "PASS",
+    "lines": [
+      "$ pnpm --filter @aster/desktop audit:export -- --source market=/tmp/powercollab-e2r/audit/market.jsonl --source agent=/tmp/powercollab-e2r/audit/agent.jsonl --out /Users/samqiu/Downloads/LocalAgent/reports/exit/artifacts/e2-remeasure/audit-export --app-version 0.1.0",
+      "exit=0 stdout=> @aster/desktop@0.1.0 audit:export /Users/samqiu/Downloads/LocalAgent/apps/desktop\n> node --experimental-strip-types --import ./scripts/ts-resolve.mjs src/main/audit/cli.ts \"--\" \"--source\" \"market=/tmp/powercollab-e2r/audit/market.jsonl\" \"--source\" \"agent=/tmp/powercollab-e2r/audit/agent.jsonl\" \"--",
+      "源事件条数=299（market+agent 两链） 导出条数=299 导出文件=/Users/samqiu/Downloads/LocalAgent/reports/exit/artifacts/e2-remeasure/audit-export/audit-20261105-105209-agent.jsonl,/Users/samqiu/Downloads/LocalAgent/reports/exit/artifacts/e2-remeasure/audit-export/audit-20261105-105209-market.jsonl"
+    ]
+  },
+  {
+    "id": "E4-2 seq/hash 哈希链连续（导出件独立复核）",
+    "verdict": "PASS",
+    "lines": [
+      "--verify audit-20261105-105209-agent.jsonl → exit=0 stdout=> @aster/desktop@0.1.0 audit:export /Users/samqiu/Downloads/LocalAgent/apps/desktop\n> node --experimental-strip-types --import ./scripts/ts-resolve.mjs src/main/audit/cli.ts \"--\" \"--verify\" \"/Users/sa",
+      "--verify audit-20261105-105209-market.jsonl → exit=0 stdout=> @aster/desktop@0.1.0 audit:export /Users/samqiu/Downloads/LocalAgent/apps/desktop\n> node --experimental-strip-types --import ./scripts/ts-resolve.mjs src/main/audit/cli.ts \"--\" \"--verify\" \"/Users/sa"
+    ]
+  },
+  {
+    "id": "E4-2b 篡改反例必须复核失败",
+    "verdict": "PASS",
+    "lines": [
+      "改动导出件第 2 行 result 字段后 --verify → exit=1",
+      "输出=校验失败：第 2 行（HASH_MISMATCH）hash=c11df0bacc036c9021a15bd8d5e7697ae04d0fc5a3cbea595c4cb5d394ee5ee5 与重算结果不一致，记录内容已被修改"
+    ]
+  },
+  {
+    "id": "E4-3 导出件无明文密钥",
+    "verdict": "PASS",
+    "lines": [
+      "扫描 151377B 导出正文；命中明文凭证=无",
+      "密钥型字段名命中=false；绝对路径字段命中=false",
+      "导出样例行（截断）={\"eventId\":\"evt_mw3fetv6_00001\",\"taskId\":\"task_exit_e2\",\"taskSeq\":1,\"type\":\"plan.ordered\",\"payload\":{\"planId\":\"plan_exit_e2\"},\"visibility\":\"internal\",\"createdAt\":1793875929522,\"source\":\"agent\",\"writer"
+    ]
+  },
+  {
+    "id": "E4-3b 明文密钥事件必须被导出拒绝（反例）",
+    "verdict": "PASS",
+    "lines": [
+      "用产品 sink 写入含明文密钥字段 accessToken 的合法链事件（哨兵为随机假值，非真实凭证）：链自身 valid=true 行数=2",
+      "$ pnpm --filter @aster/desktop audit:export -- --source evil=/tmp/powercollab-e2r/audit/evil-secret.jsonl --out /Users/samqiu/Downloads/LocalAgent/reports/exit/artifacts/e2-remeasure/audit-export-evil-refusal",
+      "exit=1 输出=导出失败：导出被拒绝：evil 第 2 行包含疑似密钥字段 accessToken，不会导出明文密钥。",
+      "导出目录残留文件=(空)｜哨兵明文出现在导出目录=false"
+    ]
+  },
+  {
+    "id": "E2-6b Agent 链事件进入导出件（首轮 FAIL-2：0 行 vs 内存 37 行）",
+    "verdict": "PASS",
+    "lines": [
+      "导出源链 /tmp/powercollab-e2r/audit/agent.jsonl 行数=282 → Agent 导出件 audit-20261105-105209-agent.jsonl 行数=282（相等=导出无丢行）",
+      "导出件 fs.*/tool.*/agent.* 行数=281（首轮=0）；其中 tool.result 且 payload.tool=fs.read_file=65 行",
+      "导出件 type 一级分类计数={\"plan\":1,\"tool\":281}",
+      "导出件 fs.read_file 且 payload.sha256==office-report 源哈希行数=25",
+      "导出件链校验 valid=true 总条数=282 错误=(无)"
+    ]
+  },
+  {
+    "id": "E2-7 导出审计件含该链事件且链校验 PASS",
+    "verdict": "PASS",
+    "lines": [
+      "直接宿主链 invokeId=30f7313b-e334-4693-a329-107e3c9ad078 / Agent 工具链 invokeId=b018384c-95c5-4503-a117-d0c56e7e80fa 在市场导出件命中 6 行",
+      "market.file.snapshot(bytes=1017081, sha256=5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9) 命中=true",
+      "market.file.read(result=ok, bytes=1017081) 命中=true",
+      "Agent 侧（经 runtime.call('market.invoke') 发起）市场链行数=3，动作=15:market.file.snapshot/allow → 16:market.file.read/ok → 17:market.invoke/ok",
+      "Agent 链导出件 audit-20261105-105209-agent.jsonl：总行数=282，链校验 valid=true，fs.read_file/fs.write_file/office-summary.md 行数=67，tool.result 且 sha256==office-report 源哈希行数=25",
+      "链上动作顺序=12:market.file.snapshot/allow → 13:market.file.read/ok → 14:market.invoke/ok → 15:market.file.snapshot/allow → 16:market.file.read/ok → 17:market.invoke/ok"
+    ]
+  }
+]

@@ -1,0 +1,5 @@
+office-report.txt  size=1017081B  sha256=5dd296082079f913bf81ed2610dbacd2088b0d1b1922b9e0d127dff887ea7cc9
+single-line.txt  size=614415B  sha256=de2a1050c544c34e699c829ee780cd348df681ab40af1f9225b9ba6ad6681792
+huge-report.txt  size=1560081B  sha256=7c287bcb36a56260feec654fd4748f5898f44fa12b9af32c378c0ff2aeaeafae
+small.txt  size=120B  sha256=118759a9f758a1fac2347c4cce39a84ef6dd3f1b814868faa9a5f342bb6bee26
+outside-grant/not-granted.txt（授权根之外，必须读不到）  size=27B  sha256=8773142b862384914dbeaf59194260ce9695fce9738c993b3b59577c33a25098
