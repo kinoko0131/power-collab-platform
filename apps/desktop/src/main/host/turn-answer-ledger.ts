@@ -12,6 +12,12 @@
  * runStep 只对"已开窗"的回合等待。未开窗（纯集成调用方直接 runStep，没有模型流可等）
  * 立即返回 none，保持原有"无产出即失败"的判定，不把用例拖成超时。
  *
+ * 窗还带一份可见产出基线：会话记录是跨回合累积的，上一回合的落库文本对本回合
+ * 不构成证据（E2 实测 A⑤：第二回合被第一回合的 1434 字符满足，终态在自己的首个
+ * text.delta 之前发出，渲染层退出 busy，"停止"按钮永不渲染）。判据一律取
+ * 「相对本回合开窗时基线的增长」，窗与回合同生命周期，因此不需要给消息加回合标识
+ * （改数据格式要走 ADR，见 spec/17）。
+ *
  * 作者：Sam（@sam）
  */
 
@@ -27,6 +33,8 @@ export type TurnAnswerWait = TurnAnswer | { readonly kind: 'none' } | { readonly
 interface TurnWindow {
   readonly sessionId: string;
   readonly turnId: string;
+  /** 开窗时的可见产出计数，回合级证据 = 相对该基线的增长 */
+  readonly baseline: number;
   /** 已结算事实：先落库再唤醒等待方，避免等待方读到尚未含回答的记录 */
   answer: TurnAnswer | null;
   readonly promised: Promise<TurnAnswer>;
@@ -41,8 +49,10 @@ function keyOf(sessionId: string, turnId: string): string {
 }
 
 export interface TurnAnswerLedger {
-  /** 开一扇窗：同一会话只保留最新回合，旧回合的窗随之丢弃 */
-  open(sessionId: string, turnId: string): void;
+  /** 开一扇窗：同一会话只保留最新回合，旧回合的窗（含基线）随之丢弃 */
+  open(sessionId: string, turnId: string, baseline: number): void;
+  /** 本回合开窗时的产出基线；没有窗时返回 0，判据退化为"有任何可见产出" */
+  baselineOf(sessionId: string, turnId: string): number;
   /** 结算：没有对应窗时静默丢弃（回合已过期或被新回合取代） */
   settle(sessionId: string, turnId: string, answer: TurnAnswer): void;
   /** 等待结算；timeoutMs 必须 > 0，且要显著小于调用方 IPC 通道的超时 */
@@ -72,7 +82,7 @@ export function createTurnAnswerLedger(): TurnAnswerLedger {
   }
 
   return {
-    open(sessionId, turnId) {
+    open(sessionId, turnId, baseline) {
       // 回合可重开（同一会话连续追问）：旧窗不丢弃会让新回合等到一个过期事实
       dropStaleOfSameSession(sessionId, turnId);
       const key = keyOf(sessionId, turnId);
@@ -84,6 +94,7 @@ export function createTurnAnswerLedger(): TurnAnswerLedger {
       const entry: TurnWindow = {
         sessionId,
         turnId,
+        baseline,
         answer: null,
         promised,
         settle: (answer) => {
@@ -94,6 +105,10 @@ export function createTurnAnswerLedger(): TurnAnswerLedger {
       };
       windows.set(key, entry);
       dropOldestWhenFull();
+    },
+
+    baselineOf(sessionId, turnId) {
+      return windows.get(keyOf(sessionId, turnId))?.baseline ?? 0;
     },
 
     settle(sessionId, turnId, answer) {

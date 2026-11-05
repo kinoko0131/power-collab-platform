@@ -784,7 +784,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
 
   /**
    * “打开/检查页面”步骤的真实执行点：由宿主预览端口直执 browser.navigate。
-   * 导航回执进入活动流，既满足 hasVisibleOutput 的 tool.success 判据，
+   * 导航回执进入活动流，既满足 visibleOutputCount 的 tool.success 判据，
    * 也把真实落点地址留给用户/后续回合核对。
    */
   async function runPageStep(
@@ -908,14 +908,23 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
   }
 
   /**
-   * 回合是否已有用户可见产出（助手文本 / 工具回执）——判据只写在这一处。
-   * 纯文本回答没有 artifact，因此"有没有落库的助手文本"就是它唯一的证据。
+   * 可见产出的计量点（落库的助手文本 + 工具成功回执）。
+   * 纯文本回答没有 artifact，"有没有落库的助手文本"就是它唯一的证据。
+   * 会话记录跨回合累积，所以绝对值不构成回合级证据，判据一律取相对开窗基线的增长。
    */
-  function hasVisibleOutput(view: TaskView): boolean {
-    return (
-      view.messages.some((message) => message.role === 'assistant' && message.text.trim() !== '') ||
-      view.activities.some((activity) => activity.kind === 'tool' && activity.status === 'success')
-    );
+  function visibleOutputCount(view: TaskView): number {
+    const texts = view.messages.filter(
+      (message) => message.role === 'assistant' && message.text.trim() !== '',
+    ).length;
+    const receipts = view.activities.filter(
+      (activity) => activity.kind === 'tool' && activity.status === 'success',
+    ).length;
+    return texts + receipts;
+  }
+
+  /** 本回合自己是否已产出用户可见的证据（上一回合的落库文本不算） */
+  function hasTurnOutput(view: TaskView, record: TaskRecord): boolean {
+    return visibleOutputCount(view) > answers.baselineOf(record.sessionId, record.turnId);
   }
 
   const NOT_EXECUTED = {
@@ -938,7 +947,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     at: number,
     signal: AbortSignal,
   ): Promise<StepOutcome> {
-    if (hasVisibleOutput(record.view)) return completeStep(record, step, traceId, at);
+    if (hasTurnOutput(record.view, record)) return completeStep(record, step, traceId, at);
     if (answerWaitMs <= 0) return failStep(record, step, traceId, NOT_EXECUTED, at, true);
     const answer = await answers.wait(record.sessionId, record.turnId, signal, answerWaitMs);
     if (answer.kind === 'cancelled') {
@@ -965,7 +974,9 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     }
     // 模型流自己发过 turn.done 的收尾（answered）不得再由回合补发终态
     const fromStream = answer.kind === 'answered';
-    if (hasVisibleOutput(fresh.view)) {
+    // 基线仍取本回合开窗时的值：等待期间用户可能已发下一回合，那时 fresh 的回合
+    // 已不是本次步骤的回合，用 fresh 自己的标识查基线会退化成 0 而误判为有产出
+    if (hasTurnOutput(fresh.view, record)) {
       return completeStep(fresh, step, traceId, at, [], !fromStream);
     }
     if (answer.kind === 'failed') {
@@ -1386,7 +1397,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       const at = now();
       const turnId = `turn_${createId()}`;
       // 开窗必须早于任何 await：runStep 可能在本函数返回前就进入判据
-      answers.open(record.sessionId, turnId);
+      answers.open(record.sessionId, turnId, visibleOutputCount(record.view));
       // 计划来源必须是真的：send 落库用户消息后立即产出计划，runStep 才有步骤可消费
       const plan = await buildPlan(
         record.view.taskId,
