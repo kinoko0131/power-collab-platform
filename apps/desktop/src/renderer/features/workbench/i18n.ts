@@ -507,6 +507,8 @@ const MESSAGES = {
   'error.recover': '再试一次',
   // 可行动出口：目录移动/改名后重新绑定；未信任时显式允许写入
   'error.rebind': '重新绑定项目路径',
+  // 首次使用从未绑过项目时，「重新绑定」没有对象可绑；这里给出真正可用的第一步
+  'error.pickProject': '选择项目目录',
   'error.trust': '允许写入',
   'error.offline.title': '该功能尚未接通',
   'error.offline.body': '未连接',

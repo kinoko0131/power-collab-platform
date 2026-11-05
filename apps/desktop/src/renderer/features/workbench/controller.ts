@@ -356,6 +356,21 @@ export class WorkbenchController {
   }
 
   /**
+   * 「重新绑定」是否真有一个可绑定的项目。
+   *
+   * 首次使用从未选过目录时，会话没有归属、活动项目为空：此时唯一出口是「选择一个项目目录」，
+   * 而不是「重新绑定」——后者按定义需要一个已存在的项目，点了只会得到"没有可重新绑定的项目"，
+   * 用户卡在没有下一步的死路上。视图按本判定选文案，避免把两件不同的事混成一句。
+   */
+  hasRebindTarget(): boolean {
+    return (
+      (this.rebindTargetId ??
+        this.sessionProjectIdOf(this.state.activeTaskId) ??
+        this.state.activeProjectId) !== null
+    );
+  }
+
+  /**
    * 目录移动/改名后的修复入口：选新目录 → workspace.open(rebindProjectId)
    * → 宿主校验根内仍能命中会话引用文件并迁移归属。
    * 失败时宿主不改旧记录，界面也不改项目列表。

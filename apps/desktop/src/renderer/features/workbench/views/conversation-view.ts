@@ -325,9 +325,22 @@ export function createConversationView(handlers: PageHandlers): ConversationView
     errorSlot.append(card);
   }
 
+  /**
+   * `rebind-project` 有两种真实处境，必须分开：
+   * - 已绑过项目（目录移动/改名）→「重新绑定项目」走带校验的 workspace.open(rebindProjectId)；
+   * - 从未绑过项目（首次使用，会话无归属）→ 没有可重绑的对象，只能「选择项目目录」新建归属。
+   * 把后者也显示成「重新绑定」，用户点下去只会得到"没有可重新绑定的项目"，回合就此卡死。
+   */
   function errorAction(recoverAction: string): { label: string; onClick: () => void } {
-    if (recoverAction === 'rebind-project' && handlers.onRebindProject !== undefined) {
-      return { label: t('error.rebind'), onClick: handlers.onRebindProject };
+    if (recoverAction === 'rebind-project') {
+      // 探针缺席（旧装配）时沿用原出口：未知不等于"没有可绑的对象"
+      const hasTarget = handlers.hasRebindTarget === undefined || handlers.hasRebindTarget();
+      if (hasTarget && handlers.onRebindProject !== undefined) {
+        return { label: t('error.rebind'), onClick: handlers.onRebindProject };
+      }
+      if (handlers.onPickProject !== undefined) {
+        return { label: t('error.pickProject'), onClick: handlers.onPickProject };
+      }
     }
     if (recoverAction === 'trust-workspace' && handlers.onTrustWorkspace !== undefined) {
       return { label: t('error.trust'), onClick: handlers.onTrustWorkspace };

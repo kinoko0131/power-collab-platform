@@ -35,6 +35,12 @@ export interface PageHandlers {
   /** 错误卡片上的可行动出口：目录移动/改名后重新绑定、未信任时允许写入 */
   readonly onRebindProject?: (() => void) | undefined;
   readonly onTrustWorkspace?: (() => void) | undefined;
+  /**
+   * 从未绑过项目时（首次使用）「重新绑定」无从下手，改为选一个项目目录并新建归属。
+   * `hasRebindTarget` 必须每次渲染现取：项目可在本回合之后才被选中。
+   */
+  readonly onPickProject?: (() => void) | undefined;
+  readonly hasRebindTarget?: (() => boolean) | undefined;
   readonly onPage: (page: PageId) => void;
   /** P1 终端：两个入口都在才渲染面板，避免出现没有真实执行的按钮 */
   readonly onRunTerminal?:
