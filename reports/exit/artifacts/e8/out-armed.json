@@ -1,0 +1,134 @@
+{
+  "mode": "armed",
+  "electronVersion": "35.7.5",
+  "chromeVersion": "134.0.6998.205",
+  "fatal": null,
+  "errors": [],
+  "filterAccepted": true,
+  "resolveHostInfo": {
+    "exists": "function",
+    "samples": [
+      {
+        "host": "192.168.0.112",
+        "endpoints": [
+          "192.168.0.112"
+        ]
+      },
+      {
+        "host": "localhost",
+        "endpoints": [
+          "::1",
+          "127.0.0.1"
+        ]
+      },
+      {
+        "host": "127.0.0.1",
+        "endpoints": [
+          "127.0.0.1"
+        ]
+      }
+    ]
+  },
+  "pageDocConnections": 1,
+  "pageDocRequests": 1,
+  "_done": true,
+  "gateArmed": true,
+  "gateFilters": [
+    "http://*/*",
+    "https://*/*",
+    "ws://*/*",
+    "wss://*/*"
+  ],
+  "deliveredCount": 10,
+  "protocolHistogram": {
+    "http:": 6,
+    "ws:": 2,
+    "wss:": 2
+  },
+  "wsDelivered": [
+    {
+      "protocol": "ws:",
+      "url": "ws://192.168.0.112:38002/",
+      "host": "192.168.0.112",
+      "decision": "cancel",
+      "reason": "host-not-allowlisted"
+    },
+    {
+      "protocol": "ws:",
+      "url": "ws://127.0.0.1:38006/",
+      "host": "127.0.0.1",
+      "decision": "allow",
+      "reason": "allowlisted"
+    },
+    {
+      "protocol": "wss:",
+      "url": "wss://192.168.0.112:38010/",
+      "host": "192.168.0.112",
+      "decision": "cancel",
+      "reason": "host-not-allowlisted"
+    },
+    {
+      "protocol": "wss:",
+      "url": "wss://127.0.0.1:38011/",
+      "host": "127.0.0.1",
+      "decision": "allow",
+      "reason": "allowlisted"
+    }
+  ],
+  "deniedRows": [
+    {
+      "event": "preview.egress_denied",
+      "reason": "host-not-allowlisted",
+      "host": "192.168.0.112"
+    },
+    {
+      "event": "preview.egress_denied",
+      "reason": "host-not-allowlisted",
+      "host": "192.168.0.112"
+    },
+    {
+      "event": "preview.egress_denied",
+      "reason": "host-not-allowlisted",
+      "host": "192.168.0.112"
+    },
+    {
+      "event": "preview.egress_denied",
+      "reason": "host-not-allowlisted",
+      "host": "192.168.0.112"
+    },
+    {
+      "event": "preview.egress_denied",
+      "reason": "host-not-allowlisted",
+      "host": "192.168.0.112"
+    },
+    {
+      "event": "preview.egress_denied",
+      "reason": "host-not-allowlisted",
+      "host": "192.168.0.112"
+    }
+  ],
+  "counters": {
+    "page": {
+      "connections": 1,
+      "requests": 1,
+      "bytes": 4
+    },
+    "wsok": {
+      "connections": 1,
+      "requests": 0,
+      "bytes": 517
+    },
+    "wssok": {
+      "connections": 2,
+      "requests": 0,
+      "bytes": 3474
+    },
+    "fetchok": {
+      "connections": 1,
+      "requests": 1,
+      "bytes": 4
+    }
+  },
+  "serverErrors": [],
+  "completed": true
+}
