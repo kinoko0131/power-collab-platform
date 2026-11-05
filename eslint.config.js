@@ -9,7 +9,17 @@ import tseslint from 'typescript-eslint';
  */
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', 'docs/**', 'vendor/**'],
+    // `.qoder/worktrees/**` 是代理/工具在本仓库内创建的隔离工作树（1.2G 的另一份仓库检出）。
+    // 它不是本仓库源码：其中 `docs/acceptance/**` 等文件在根配置里本就免检，被嵌套路径重新计入后
+    // 会产生与本仓库规则无关的红。这里只排除工作树目录本身，`.qoder/` 下若出现真实源码仍会被检查。
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      'coverage/**',
+      'docs/**',
+      'vendor/**',
+      '.qoder/worktrees/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
