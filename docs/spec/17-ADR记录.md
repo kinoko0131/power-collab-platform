@@ -806,6 +806,50 @@
 
 ---
 
+## 29a. ADR-029 计划级闸门停止声称审批权威
+
+**状态**：已定 ｜ 2026-11-05 ｜ Sam（@sam）
+
+**背景**：`agent-tools-plan.ts` 的 `toRuntimePlan()` 无条件下发 `approved: true`；`agent-tools.ts` 的 `recordPlanApprovalEvidence()` 无条件下发 `grantedBy: 'implicit'` 并写入审计事件 `plan.approved`。`assertApprovedPlan()` / `assertStepInApprovedPlan()` 在 `ToolBus.invokeBatch()` 中依赖该布尔字段，形成"自检自足"的空洞闸门——读起来像审批，实为内部常量。两名独立审查员均判"部分关闭，红线3未破"：落盘仍被 per-tool 人工令牌拦住，但审计记录声称了一个不存在的审批权限。下一个开发者会信任它。
+
+**grep 结论**：`TaskPlan.approved`、`PlanApprovalEvidence.grantedBy` 和 `recordPlanApprovalEvidence` 只被空洞闸门（`assertApprovedPlan`/`assertStepInApprovedPlan`）和审计写入消费，没有任何路径真正依赖 `approved: boolean` 作为人类授权凭证来决策"是否落盘"；落盘决策由 `tool-loop.ts` 中 per-tool 人工令牌完成。因此可以安全地取消计划级"已批准"声明，而不引入新的未授权写盘风险。
+
+**选项**
+
+| 选项 | 代价 | 不可逆性 |
+|---|---|---|
+| A（i）：新增 plan 审批 IPC 通道，让用户对 planId 做出真实决定，再写入 `approved: true` | 需新增 IPC 通道契约、渲染层审批 UI、plan-approval 状态机接入；改动范围跨 contracts/renderer/main/agent-runtime 四层 | 契约变更需升版本 |
+| B（ii）：取消计划级"已批准"声明；`TaskPlan` 移除 `approved` 字段；空洞闸门改为纯结构校验（planId 匹配、步骤存在性）；审计写入改为 `plan.ordered`，不再声称任何人工审批 | 改动限于 4 个文件；不新增 IPC；per-tool 令牌路径不变 | 字段删除属于契约破坏性变更，需升 `aster.v1` 版本号 |
+
+**决定**：选 B（选项 ii）。
+
+**理由**：
+1. `TaskPlan.approved: boolean` 始终为 `true`——无消费者能区分"真实人工批准"与"内部常量"，字段不携带任何信息量。
+2. `grantedBy: 'implicit'` 的审计记录违反 AGENTS §7 第 3 条（"禁止硬编码 approved: true"）的字面含义：审计里出现的"批准"实际上来自代码而非人。
+3. Per-tool 人工令牌路径已经工作（经 H-2 修复验证：伪造令牌拒绝、重放阻断、无令牌时写盘失败）；计划级闸门对其无额外约束。
+4. 新增 plan 审批 IPC（选项 A）会让用户多一次手势而无实际安全增益，因为写盘决策点已在 per-tool 层完成。
+
+**实现约束**：
+1. `TaskPlan` 类型移除 `approved: boolean`（`packages/agent-runtime/src/types.ts`）。
+2. `assertApprovedPlan(plan, approvedPlanId)` 改为只验证 `approvedPlanId === plan.planId`（结构匹配），移除 `!plan.approved` 分支（`packages/agent-runtime/src/state/plan.ts`）。
+3. `assertStepInApprovedPlan(plan, stepId)` 改为只验证步骤存在性，移除 `!plan.approved` 分支；函数改名为 `assertStepInPlan()` 以反映新的语义（非"approved"）。
+4. `toRuntimePlan()` 移除 `approved: true`；`PlanApprovalEvidence` 接口与 `ToolPlanView.planApproval` 字段一并移除（`apps/desktop/src/main/host/agent-tools-plan.ts`）。
+5. `agent-tools.ts` 中 `recordPlanApprovalEvidence()` 替换为 `recordPlanOrdering()`，审计事件类型由 `plan.approved` 改为 `plan.ordered`，payload 只含 `planId`，不含 `grantedBy`、`humanDecision`。`plan.ordered` 加入事件白名单（`events/types.ts` 与 `contracts/events.ts`）。
+6. `runtimeTask()` 中的 `approvedPlanId: plan.planId` 保留：这是"当前执行计划指针"，不是人工审批声明；需在注释中说明语义变更。
+
+**安全论证（为何写盘仍然 fail-closed）**：
+- 模型侧唯一写路径 `fs.propose_patch`：不产生磁盘改动，只输出 diff + checkpoint。
+- 实际落盘只走 `fs.write_file`/`fs.apply_patch`，二者均为 R2，需 `requiresApproval !== 'never'` → per-tool 人工令牌 → `approvalService.verify()` 验证 HMAC 签名与 nonce → 通过后才执行。
+- 移除计划级 `approved` 字段后，`assertToolCallable()` 中的 `approvedPlanId === plan.planId` 仍然要求任务记录里必须有与当前计划匹配的执行指针（结构约束），不会放宽任何授权路径。
+
+**影响面**：`packages/agent-runtime/src/types.ts`（TaskPlan 字段）、`state/plan.ts`（两个 assert 函数）、`events/types.ts`（新事件 `plan.ordered`）；`apps/desktop/src/main/host/agent-tools-plan.ts`（移除接口与字段）、`agent-tools.ts`（替换 record 函数）；`contracts/events.ts`（新事件白名单）；`packages/agent-runtime/src/tool-bus/bus.ts`（引用新函数名）；测试夹具（4 文件，移除 `approved: true`）；`TC-AGT-11-A.test.ts`；不新增 IPC 通道。
+
+**回滚方式**：恢复 ADR-029 前的 `TaskPlan.approved` 字段、两个 assert 函数的 `!plan.approved` 分支与 `recordPlanApprovalEvidence()` 函数；从事件白名单移除 `plan.ordered`。
+
+**关联**：ADR-023（审批 fail-closed）；ADR-013（状态机，plan.approved 触发器 T04 保留，语义为"真实人工决定"才触发）；AGENTS §0 第 2 条、§7 第 3 条、§7 第 4 条。
+
+---
+
 ## 30. ADR-021–025 与既有决策的关系
 
 | 新 ADR | 与既有决策的关系 | 类型 | 理由 |
@@ -830,3 +874,4 @@
 | v0.3 | 2026-11-03 | 新增 ADR-026（`ASTER-MODEL-STREAM-MALFORMED` 不可重试）；关系表与版本表顺延为第 28/29 节 | Sam（@sam） |
 | v0.4 | 2026-11-03 | 新增 ADR-027（外部依赖模式改按环境 `modes`、`update-feed` 纳入 `DepKind`）；ADR-026 后的关系表/版本表顺延为第 29/30 节 | Sam（@sam） |
 | v0.5 | 2026-11-03 | 新增 ADR-028（生产禁止公网模型主机、缺私有端点 fail-closed）；关系表/版本表顺延为第 30/31 节 | Sam（@sam） |
+| v0.6 | 2026-11-05 | 新增 ADR-029（计划级闸门停止声称审批权威；TaskPlan 移除 approved 字段；审计事件改为 plan.ordered；空洞闸门降格为结构校验） | Sam（@sam） |
