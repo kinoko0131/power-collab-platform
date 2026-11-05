@@ -84,7 +84,9 @@ export interface TaskPlan {
   readonly version: number;
   readonly goal: string;
   readonly steps: readonly PlanStep[];
-  readonly approved: boolean;
+  // ADR-029：移除 approved 字段。原 `approved: boolean` 始终由代码置为 true，
+  // 无法区分"真实人工批准"与"内部常量"，审计含义为虚假权威声明。
+  // 写盘安全仍由 per-tool 令牌路径保证；计划本身是内部执行顺序，不是授权凭证。
 }
 
 export interface ToolArtifact {

@@ -23,7 +23,7 @@ import {
   type TaskPlan,
 } from '../types.js';
 import { assertToolCallable } from '../state/task-machine.js';
-import { assertApprovedPlan, assertStepInApprovedPlan } from '../state/plan.js';
+import { assertApprovedPlan, assertStepInPlan } from '../state/plan.js';
 import type { ApprovalService } from './approval.js';
 import { type ToolRegistry } from './descriptor.js';
 import {
@@ -243,7 +243,7 @@ export class ToolBus<TContext> {
         return;
       }
       try {
-        assertStepInApprovedPlan(input.plan, call.stepId);
+        assertStepInPlan(input.plan, call.stepId);
       } catch (error) {
         settled.set(call.callId, this.fromError(call, base.indexInBatch, error, 0));
         return;

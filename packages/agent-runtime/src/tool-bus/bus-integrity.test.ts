@@ -39,7 +39,6 @@ const PLAN: TaskPlan = {
   taskId: 'task_1',
   version: 1,
   goal: 'E2 完整性',
-  approved: true,
   steps: [
     {
       stepId: 'step_01',

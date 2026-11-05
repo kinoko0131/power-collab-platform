@@ -33,7 +33,6 @@ const PLAN: TaskPlan = {
   taskId: TASK_ID,
   version: 1,
   goal: '预览内网页面',
-  approved: true,
   steps: [
     {
       stepId: 'step_01',

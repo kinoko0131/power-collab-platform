@@ -18,6 +18,7 @@ export const AGENT_EVENT_TYPES = [
   'task.cancelled',
   'plan.ready',
   'plan.approved',
+  'plan.ordered',
   'plan.rejected',
   'plan.updated',
   'step.started',

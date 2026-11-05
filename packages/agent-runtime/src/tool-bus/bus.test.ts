@@ -36,7 +36,6 @@ const PLAN: TaskPlan = {
   taskId: 'task_1',
   version: 1,
   goal: '测试',
-  approved: true,
   steps: [
     {
       stepId: 'step_01',
