@@ -543,26 +543,39 @@ async function seedUpdateChannels(db: Queryable): Promise<void> {
   }
 }
 
-export async function seedAll(db: Queryable): Promise<void> {
-  // 先删子表再删父表：update_release 引用 update_channel
-  for (const table of [
-    'update_release',
-    'update_channel',
-    'entitlement_grant',
-    'entitlement_request',
-    'license',
-    'role_binding',
-    'member_dept',
-    'member',
-    'department',
-    'org',
-    'package',
-    'template',
-    'audit_event',
-    'session',
-  ]) {
+/**
+ * 清空顺序必须是「子表在前、父表在后」，否则后删的父表会被未清的空子表外键卡住
+ * （0001_init.sql / 0002_update_channels.sql 的外键全是 NO ACTION，没有 ON DELETE CASCADE）。
+ * 原实现把 member 排在 session/template 之前，只要库里存在过一次真实登录（public.session 有行）
+ * 或已有模板行，重放种子就报 23503 `session_user_id_fkey` / `template_owner_user_id_fkey`，
+ * 整个种子事务回滚、exit 1——「全新环境可复现」因此不成立。
+ * 这份顺序由 `test/seed-replay.test.ts` 用 pg_catalog 的真实外键边逐条对账，新增表放错位置即红。
+ */
+export const WIPE_TABLES: readonly string[] = [
+  'update_release', // → update_channel
+  'update_channel',
+  'entitlement_grant', // → entitlement_request / member / org
+  'entitlement_request', // → member / department
+  'license', // 无外键
+  'role_binding', // → member / org
+  'member_dept', // → member / department
+  'session', // → member（登录会话：种子不负责造它，但必须比 member 先清）
+  'template', // → member / department
+  'package', // 无外键
+  'audit_event', // 无外键
+  'member', // → org / department
+  'department', // → org / 自引用 parent_id
+  'org',
+];
+
+async function wipeExistingRows(db: Queryable): Promise<void> {
+  for (const table of WIPE_TABLES) {
     await execute(db, `DELETE FROM ${table}`);
   }
+}
+
+export async function seedAll(db: Queryable): Promise<void> {
+  await wipeExistingRows(db);
   await seedOrganization(db);
   await seedMembers(db);
   await seedLicenses(db);
