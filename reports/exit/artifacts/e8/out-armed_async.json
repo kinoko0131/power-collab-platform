@@ -121,7 +121,7 @@
     "wssok": {
       "connections": 2,
       "requests": 0,
-      "bytes": 3506
+      "bytes": 3410
     },
     "fetchok": {
       "connections": 1,
