@@ -97,6 +97,13 @@ const rendererHtmlPath = path.join(entryDir, '..', 'renderer', 'index.html');
 const agentWorkerPath = path.join(entryDir, '..', 'workers', 'agent', 'index.js');
 const allowedUrlPrefixes = createAllowedUrlPrefixes(rendererHtmlPath);
 
+/**
+ * 文本回答步骤等待模型回合收尾的上限。
+ * 必须显著小于 `agentRunStep.timeoutMs`（120s）：等满超时要以步骤失败收尾，
+ * 而不是让 IPC 先超时、界面看不到错误码。
+ */
+const TURN_ANSWER_WAIT_MS = 90_000;
+
 let mainWindow: BrowserWindow | null = null;
 let supervisor: AgentSupervisor | null = null;
 let revokeHook: RevokeRetryHook | null = null;
@@ -423,6 +430,10 @@ async function start(): Promise<void> {
       mainWindow.webContents.send(FS_EVENTS_CHANNEL, batch);
     },
     ...(market === undefined ? {} : { market }),
+    // 组合根按回合驱动 model.chat，因此文本回答步骤可以等回合收尾再裁决判据；
+    // 90s 留足长回答，同时必须小于 agent.runStep 的 120s IPC 超时，
+    // 否则步骤失败会被 ASTER-TIMEOUT 吞掉、界面看不到错误码。
+    turnAnswerWaitMs: TURN_ANSWER_WAIT_MS,
   });
   hostAdapters = host;
 

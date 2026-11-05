@@ -46,6 +46,11 @@ import {
 } from './plan-proposal.js';
 import type { ModelDiffProposal, ModelDiffRegistry } from './model-diff-registry.js';
 import { applyHunks, buildProposal } from './diff-build.js';
+import {
+  createTurnAnswerLedger,
+  type TurnAnswer,
+  type TurnAnswerLedger,
+} from './turn-answer-ledger.js';
 
 export interface AgentSendInput {
   readonly sessionId: string;
@@ -74,6 +79,13 @@ export interface AgentStreamFailureInput {
   readonly text: string;
   readonly code: string;
   readonly receivedDeltas: number;
+}
+
+/** 模型回合正常收尾的落库入参：与断流入参对称，但不得带 truncated 语义 */
+export interface AgentAssistantTextInput {
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly text: string;
 }
 
 /** 推进单步：返回 StepOutcome，停点语义以 spec/12 §3.2 的迁移与 §6.2 事件为准。 */
@@ -107,6 +119,11 @@ export interface AgentTurnPort {
   revertDiff(input: AgentDiffInput, signal: AbortSignal): Promise<{ readonly ok: true }>;
   /** 断流失败落库：由 model-host 在非取消场景回调；测试桩可省略 */
   recordStreamFailure?(input: AgentStreamFailureInput): Promise<void>;
+  /**
+   * 模型回合正常收尾的助手文本落库：由装配根在 `model.chat` 返回后回调。
+   * 这是纯文本回答唯一的持久化点，缺它就没有"重载会话后仍能看到回答"。
+   */
+  recordAssistantText?(input: AgentAssistantTextInput): Promise<void>;
 }
 
 /** 当前可写工作区：由 workspace-host 提供最近打开且已信任的描述符 */
@@ -229,6 +246,14 @@ export interface AgentTurnHostOptions {
   }) => Promise<{ readonly cancelled: boolean; readonly text: string; readonly forced?: boolean }>;
   readonly now?: () => number;
   readonly createId?: () => string;
+  /**
+   * 文本回答步骤等待回合收尾的上限（毫秒）；缺省 0 = 不等（保持"无产出即失败"）。
+   * 只有真的按回合驱动 `model.chat` 的装配根才能开启：runStep 一定先于该通道出队，
+   * 在 T0 快照上判"无可见产出"会在模型还没吐第一个字时就把回合判死
+   * （详见 turn-answer-ledger.ts 的时间线说明）。
+   * 取值必须显著小于 `agentRunStep.timeoutMs`（120s），否则步骤失败会被 IPC 超时吞掉。
+   */
+  readonly turnAnswerWaitMs?: number;
 }
 
 type PlanStep = NonNullable<TaskView['plan']>['steps'][number];
@@ -410,6 +435,9 @@ function reviewSummaryOf<
 export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPort {
   const now = options.now ?? Date.now;
   const createId = options.createId ?? randomUUID;
+  /** 回合回答窗口：send 开窗，模型收尾/断流/取消结算，runStep 只等已开窗的回合 */
+  const answers: TurnAnswerLedger = createTurnAnswerLedger();
+  const answerWaitMs = options.turnAnswerWaitMs ?? 0;
 
   function emit(
     name: AgentEventName,
@@ -694,13 +722,18 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     return view.plan !== null && view.plan.steps.every((step) => step.status === 'done');
   }
 
-  /** 停点 done：标记步骤完成，必要时收尾任务与回合 */
+  /**
+   * 停点 done：标记步骤完成，必要时收尾任务与回合。
+   * `emitTurnEnded=false` 用于回合已由模型流自己发过 turn.done 的场景——一个回合只
+   * 允许一条终态事件，重复发射会让渲染层把 busy/流式状态收口两次。
+   */
   async function completeStep(
     record: TaskRecord,
     step: PlanStep,
     traceId: string,
     at: number,
     extraActivities: readonly TaskView['activities'][number][] = [],
+    emitTurnEnded = true,
   ): Promise<StepOutcome> {
     const summary = step.acceptance !== '' ? step.acceptance : step.summary;
     const view: TaskView = {
@@ -733,7 +766,7 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     });
     if (completed) {
       emit(TASK_COMPLETED, record, traceId, { taskId: record.view.taskId, summary });
-      emit(TURN_ENDED, record, traceId, { finishReason: 'stop' });
+      if (emitTurnEnded) emit(TURN_ENDED, record, traceId, { finishReason: 'stop' });
     }
     return { kind: 'done', summary };
   }
@@ -872,6 +905,81 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
     emit(STEP_FAILED, record, traceId, { stepId: step.stepId, status: 'failed', error });
     if (terminal) emit(TURN_ENDED, record, traceId, { finishReason: 'failed' });
     return { kind: 'failed', error };
+  }
+
+  /**
+   * 回合是否已有用户可见产出（助手文本 / 工具回执）——判据只写在这一处。
+   * 纯文本回答没有 artifact，因此"有没有落库的助手文本"就是它唯一的证据。
+   */
+  function hasVisibleOutput(view: TaskView): boolean {
+    return (
+      view.messages.some((message) => message.role === 'assistant' && message.text.trim() !== '') ||
+      view.activities.some((activity) => activity.kind === 'tool' && activity.status === 'success')
+    );
+  }
+
+  const NOT_EXECUTED = {
+    code: 'ASTER-NOT-EXECUTED',
+    message: '步骤没有任何用户可见产出（文本/artifact/回执）',
+    recoverAction: 'retry_step',
+  };
+
+  /**
+   * 无停点步骤（gate=none 且非页面地址）的真实执行点就是模型回合本身。
+   * 渲染层先发 runStep 再起 `model.chat`，所以进入时"没有产出"是常态而不是失败：
+   * 已开窗（本回合由装配根驱动模型流）就等收尾，等到文本落库后再按同一判据裁决；
+   * 没开窗或等不到收尾才落 ASTER-NOT-EXECUTED。绝不在流开始前发终态，
+   * 否则渲染层立刻退出 busy，用户连"停止"都点不到。
+   */
+  async function runTextStep(
+    record: TaskRecord,
+    step: PlanStep,
+    traceId: string,
+    at: number,
+    signal: AbortSignal,
+  ): Promise<StepOutcome> {
+    if (hasVisibleOutput(record.view)) return completeStep(record, step, traceId, at);
+    if (answerWaitMs <= 0) return failStep(record, step, traceId, NOT_EXECUTED, at, true);
+    const answer = await answers.wait(record.sessionId, record.turnId, signal, answerWaitMs);
+    if (answer.kind === 'cancelled') {
+      // 取消优先：cancelled 终态与半截消息已由 cancel 落库，步骤不得再改写回合状态或补发事件
+      return {
+        kind: 'failed',
+        error: {
+          code: 'ASTER-MODEL-CANCELLED',
+          message: '回合已被用户中断',
+          recoverAction: 'retry_step',
+        },
+      };
+    }
+    const fresh = await readRecord(record.view.taskId, traceId, 'aster.v1.agent.runStep');
+    if (fresh.view.runtimeStatus !== 'executing') {
+      return {
+        kind: 'failed',
+        error: {
+          code: 'ASTER-TASK-STATE-INVALID',
+          message: '回合已不在执行态（取消或失败优先），步骤不再推进',
+          recoverAction: 'retry_step',
+        },
+      };
+    }
+    // 模型流自己发过 turn.done 的收尾（answered）不得再由回合补发终态
+    const fromStream = answer.kind === 'answered';
+    if (hasVisibleOutput(fresh.view)) {
+      return completeStep(fresh, step, traceId, at, [], !fromStream);
+    }
+    if (answer.kind === 'failed') {
+      return failStep(
+        fresh,
+        step,
+        traceId,
+        { code: answer.code, message: '模型流中断，回合没有完整回答', recoverAction: 'retry_step' },
+        at,
+        true,
+      );
+    }
+    // 收尾已到但记录里仍没有可见文本（空回答）：按既有的确定性失败落终态
+    return failStep(fresh, step, traceId, NOT_EXECUTED, at, true);
   }
 
   /** 停点 diff：真实读取基线、创建 checkpoint、生成提案并发射 diff.proposed */
@@ -1277,6 +1385,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       const record = await readRecord(session.taskId, input.traceId, 'aster.v1.agent.send');
       const at = now();
       const turnId = `turn_${createId()}`;
+      // 开窗必须早于任何 await：runStep 可能在本函数返回前就进入判据
+      answers.open(record.sessionId, turnId);
       // 计划来源必须是真的：send 落库用户消息后立即产出计划，runStep 才有步骤可消费
       const plan = await buildPlan(
         record.view.taskId,
@@ -1390,6 +1500,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
         finishReason: 'cancelled',
         ...(partial?.forced === true ? { forced: true } : {}),
       });
+      // 结算放在终态事件之后：等待中的步骤看到 cancelled 事实时必须让位，不再改写回合
+      answers.settle(input.sessionId, input.turnId, { kind: 'cancelled' });
       return { cancelled: true };
     },
 
@@ -1460,6 +1572,52 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
           ),
         },
       });
+      // 断流不发 turn.done（model-host 以 error 抛出），等待中的步骤要拿到同一事实
+      answers.settle(input.sessionId, input.turnId, { kind: 'failed', code: input.code });
+    },
+
+    /**
+     * 模型回合正常收尾的唯一落库点：文本不进记录，重新加载会话就只剩用户消息，
+     * 且 runStep 的"可见产出"判据永远拿不到证据。
+     * 取消/断流已各自落过半截消息（truncated），这里不得再追加第二条，也不得改写终态。
+     * 结算必须发生在落库之后：等待方醒来时要读到已经含回答的那条记录。
+     */
+    async recordAssistantText(input) {
+      const answer: TurnAnswer = { kind: 'answered', text: input.text };
+      try {
+        const sessions = await options.store.readSessions().catch(() => undefined);
+        const session = sessions?.find((item) => item.id === input.sessionId);
+        if (session === undefined) return;
+        const record = await options.store.readTask(session.taskId).catch(() => null);
+        if (record === null || record.turnId !== input.turnId) return;
+        const status = record.view.runtimeStatus;
+        if (status === 'cancelled' || status === 'failed') return;
+        if (input.text.trim() === '') return;
+        const last = record.view.messages.at(-1);
+        // 幂等：同一回合只留一条助手终稿，重复回调不得产生两个气泡
+        if (last?.role === 'assistant' && last.text === input.text) return;
+        const at = now();
+        await persist({
+          ...record,
+          view: {
+            ...record.view,
+            updatedAt: at,
+            messages: [
+              ...record.view.messages,
+              {
+                id: `msg_${createId()}`,
+                role: 'assistant' as const,
+                text: input.text,
+                at,
+                streaming: false,
+              },
+            ],
+          },
+        });
+      } finally {
+        // 任何分支都要结算：留下未结算的窗口会把 runStep 拖到等待上限才失败
+        answers.settle(input.sessionId, input.turnId, answer);
+      }
     },
 
     async runStep(input, signal) {
@@ -1544,30 +1702,8 @@ export function createAgentTurnHost(options: AgentTurnHostOptions): AgentTurnPor
       if (isHttpTarget(step.target)) {
         return runPageStep(record, step, input.traceId, at);
       }
-      // 判据只写在这一处：用户可见产出（助手文本 / 工具回执 / diff）任一即算有证据。
-      // 纯文本回答没有 artifact，不能因此判失败；三者皆无才落 failed。
-      const hasVisibleOutput =
-        record.view.messages.some(
-          (message) => message.role === 'assistant' && message.text.trim() !== '',
-        ) ||
-        record.view.activities.some(
-          (activity) => activity.kind === 'tool' && activity.status === 'success',
-        );
-      if (hasVisibleOutput) {
-        return completeStep(record, step, input.traceId, at);
-      }
-      return failStep(
-        record,
-        step,
-        input.traceId,
-        {
-          code: 'ASTER-NOT-EXECUTED',
-          message: '步骤没有任何用户可见产出（文本/artifact/回执）',
-          recoverAction: 'retry_step',
-        },
-        at,
-        true,
-      );
+      // 纯文本回答的执行点是模型回合本身：先等收尾，再按可见产出判据裁决
+      return runTextStep(record, step, input.traceId, at, signal);
     },
 
     async applyDiff(input, signal) {

@@ -133,6 +133,12 @@ export interface HostAdapterOptions {
   readonly onMarketChange?: (draft: MarketChangeDraft) => void;
   /** 用户审批网关；注入后 R2 工具调用才有"批准"来源（缺失时按拒绝回灌） */
   readonly approvals?: ApprovalGateway;
+  /**
+   * 文本回答步骤等待模型回合收尾的上限（毫秒）。只有组合根（真的按回合驱动
+   * `model.chat`）才应开启；缺省不开启，runStep 保持"进入即无产出就失败"的老判定，
+   * 让不带模型流的集成调用方不会等满超时。取值必须小于 runStep 通道的 120s 超时。
+   */
+  readonly turnAnswerWaitMs?: number;
 }
 
 export interface MarketAdapterOptions {
@@ -509,6 +515,10 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     ...(options.diffAuditFile === undefined ? {} : { auditDiff }),
     // 计划里的“打开/检查页面”步骤需要真实导航端口；缺省时该步骤显式失败
     ...(options.previewToolPort === undefined ? {} : { preview: options.previewToolPort }),
+    // 只有装配根声明“本宿主按回合驱动 model.chat”时，文本步骤才可以等收尾
+    ...(options.turnAnswerWaitMs === undefined
+      ? {}
+      : { turnAnswerWaitMs: options.turnAnswerWaitMs }),
   });
   // 延迟绑定：model-host 构造时回合端口还不存在，这里补上断流落库通路
   turnsRef.current = turns;
@@ -593,34 +603,52 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
     });
   };
 
+  /**
+   * 一次模型回合的真实执行：无会话上下文或无工具可装配时退化为纯文本回合。
+   * 抽成函数是因为 IPC 端口要在它返回后统一做“回答落库”，两条分支都得走同一收尾。
+   */
+  const runTurnChat = async (input: ModelChatRequest, signal: AbortSignal) => {
+    if (input.sessionId === undefined || input.turnId === undefined) {
+      return modelHost.chat(input, signal);
+    }
+    const runtime = await buildTurnRuntime(input.sessionId, input.turnId);
+    if (runtime === null) return modelHost.chat(input, signal);
+    const loop = createToolLoop({
+      // 每轮都先展开 @引用再交给模型宿主：既有文件引用能力不被工具循环绕过
+      chat: (request, loopSignal) => modelWithFileRefs.chat(request, loopSignal),
+      runtime,
+      ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
+      now,
+      // 模型自主提议 → 登记提案 + 推送 tool.result（渲染层复用既有 diff 卡片）
+      onDiffProposed: (proposal) => {
+        publishModelDiffProposal(
+          { ...proposal, now: now() },
+          {
+            registry: modelDiffs,
+            ...(options.events === undefined ? {} : { events: options.events }),
+          },
+        );
+      },
+    });
+    const outcome = await loop.run(input, signal);
+    return outcome.result;
+  };
+
   const modelWithTools: ModelHost = {
     ...modelHost,
     chat: async (input, signal) => {
-      // 纯文本回合（无 sessionId/turnId 或无可装配工具）不进入循环
-      if (input.sessionId === undefined || input.turnId === undefined) {
-        return modelHost.chat(input, signal);
+      const result = await runTurnChat(input, signal);
+      // 正常收尾的文本必须交回回合端口落库：模型流只推事件，不落记录；
+      // 缺这一步，重载会话只剩用户消息，且 runStep 的“可见产出”判据拿不到证据。
+      // 取消与断流各自已落半截消息（truncated），它们以异常退出，不会走到这里。
+      if (input.sessionId !== undefined && input.turnId !== undefined) {
+        await turns.recordAssistantText?.({
+          sessionId: input.sessionId,
+          turnId: input.turnId,
+          text: result.text,
+        });
       }
-      const runtime = await buildTurnRuntime(input.sessionId, input.turnId);
-      if (runtime === null) return modelHost.chat(input, signal);
-      const loop = createToolLoop({
-        // 每轮都先展开 @引用再交给模型宿主：既有文件引用能力不被工具循环绕过
-        chat: (request, loopSignal) => modelWithFileRefs.chat(request, loopSignal),
-        runtime,
-        ...(options.approvals === undefined ? {} : { approvals: options.approvals }),
-        now,
-        // 模型自主提议 → 登记提案 + 推送 tool.result（渲染层复用既有 diff 卡片）
-        onDiffProposed: (proposal) => {
-          publishModelDiffProposal(
-            { ...proposal, now: now() },
-            {
-              registry: modelDiffs,
-              ...(options.events === undefined ? {} : { events: options.events }),
-            },
-          );
-        },
-      });
-      const outcome = await loop.run(input, signal);
-      return outcome.result;
+      return result;
     },
   };
 
