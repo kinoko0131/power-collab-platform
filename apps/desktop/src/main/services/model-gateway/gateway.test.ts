@@ -8,7 +8,7 @@ import { createDiagnosticsBundle, countPlaintextSecrets } from './diagnostics.js
 import { GatewayError } from './errors.js';
 import { streamChat } from './gateway.js';
 import { SECRET, captureThrow, collectEvents, endpointOf, harnessOf } from './test-support.js';
-import type { AdapterEvent, GatewayChatRequest } from './types.js';
+import type { AdapterEvent, GatewayChatRequest, ProviderRequestPort } from './types.js';
 
 function requestOf(overrides: Partial<GatewayChatRequest> = {}): GatewayChatRequest {
   return {
@@ -298,5 +298,90 @@ describe('模型网关', () => {
     expect(events.at(-1)).toMatchObject({ type: 'gateway.done', finishReason: 'stop' });
     expect(harness.transport.aborted).toBe(false);
     expect(harness.usage[0]).toMatchObject({ status: 'success' });
+  });
+
+  // —— F-MDL-05：用量记录与实际发出模型一致（计量/成本/合规归因）——
+
+  it('项目覆盖（请求模型 ≠ 端点默认）：用量与 started 事件都记实际发出模型', async () => {
+    const harness = harnessOf({ adapter: { events: [usageEvent, textEvent, doneEvent] } });
+    const events = await collectEvents(
+      streamChat(
+        harness.deps,
+        requestOf({ model: 'deepseek-reasoner' }),
+        new AbortController().signal,
+      ),
+    );
+    const sentModel = harness.transport.calls[0]?.['body']?.['model'];
+    // 实际发出的必须是覆盖值，而非端点声明的 deepseek-chat
+    expect(sentModel).toBe('deepseek-reasoner');
+    expect(harness.usage[0]?.['model']).toBe(sentModel);
+    expect(events.find((event) => event.type === 'gateway.started')?.['model']).toBe(sentModel);
+    expect(
+      harness.logs.find((log) => log.code === 'MODEL-REQUEST-START')?.['fields']?.['model'],
+    ).toBe(sentModel);
+  });
+
+  it('请求体模型为空串（非法）时回落端点默认，绝不把空值写进用量', async () => {
+    // 真实适配器会做 `request.model === '' ? endpoint.model` 的回落；
+    // 此处用假适配器直接发出空串，专门验证 resolveSentModel 的兜底：空串不得进入审计。
+    const harness = harnessOf({ adapter: { events: [textEvent, doneEvent] } });
+    await collectEvents(
+      streamChat(harness.deps, requestOf({ model: '' }), new AbortController().signal),
+    );
+    expect(harness.transport.calls[0]?.['body']?.['model']).toBe('');
+    expect(harness.usage[0]?.['model']).toBe('deepseek-chat');
+  });
+
+  it('失败路径同样记实际发出模型：覆盖值不得被端点默认覆盖', async () => {
+    const harness = harnessOf({
+      adapter: {
+        events: [],
+        classifyWith: () =>
+          new GatewayError({
+            code: 'ASTER-MODEL-AUTH',
+            errorClass: 'auth',
+            message: '上游鉴权失败',
+          }),
+      },
+      transport: { status: 401, bodyText: '{"error":{"message":"invalid api key"}}' },
+    });
+    await captureThrow(
+      streamChat(
+        harness.deps,
+        requestOf({ model: 'deepseek-reasoner' }),
+        new AbortController().signal,
+      ),
+    );
+    expect(harness.usage[0]).toMatchObject({
+      model: 'deepseek-reasoner',
+      status: 'error',
+      errorCode: 'ASTER-MODEL-AUTH',
+    });
+  });
+
+  it('请求体模型名非法（空/非字符串）时回落端点默认，绝不写入 undefined', async () => {
+    // 适配器缺陷兜底：请求体 model 缺失合法字符串时，记录仍为端点默认（最低优先级）
+    const brokenAdapter = {
+      buildRequest(): ProviderRequestPort {
+        return {
+          url: 'https://api.deepseek.com/v1/chat/completions',
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: { model: 123 },
+        };
+      },
+      parseStream(): AsyncIterable<AdapterEvent> {
+        return (async function* (): AsyncGenerator<AdapterEvent> {
+          yield doneEvent;
+        })();
+      },
+      classifyError: (): GatewayError =>
+        new GatewayError({ code: 'ASTER-MODEL-UNKNOWN', errorClass: 'unknown', message: 'x' }),
+      estimateTokens: (): number => 1,
+    };
+    const harness = harnessOf({ adapter: { events: [] } });
+    harness.deps.adapters = { create: () => brokenAdapter };
+    await collectEvents(streamChat(harness.deps, requestOf(), new AbortController().signal));
+    expect(harness.usage[0]?.['model']).toBe('deepseek-chat');
   });
 });
