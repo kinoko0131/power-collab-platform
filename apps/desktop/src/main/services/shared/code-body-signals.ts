@@ -120,6 +120,69 @@ export const HARD_CODE_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
+ * 映射体（YAML flow mapping / JSON 对象字面量 / 括号内的 `key: value` 配置摘要）。
+ *
+ * 为什么单独成一条结构判据，而不是往硬证据里再加几条「像配置」的正则：
+ * 这类正文既没有分号也没有 `=`，靠语句终止符与赋值符号的硬证据永远判不到
+ * （`bad config (payroll: {base: 30000, bonusRate: 0.25})` 整条穿过的原因），
+ * 而薪资基数、奖金系数这类业务配置值恰恰是最不该进外发诊断包的东西。
+ *
+ * 判的是「括号里整段都是 `键: 标量` 序列」这个结构，不是键名黑名单：
+ * 换 `payroll` 为任意字段名照命中；三条约束共同把散文挡在门外——
+ * 1) 必须被 `(`/`[`/`{` 与对应闭合符**整段包住**，且紧邻闭合符前不能再有别的词：
+ *    「一句话里带冒号」（`Reason: timeout after 30s`、`(note: see spec/34)`）
+ *    的冒号两侧是自然语言，凑不出「开括号 + 键 + 闭合符」的整段形状；
+ * 2) 值必须是**无空白的标量**（数字/带单位数字/裸词/引号串）：散文的值是短语
+ *    （`(reason: connection refused, retry: 3, host: …)` 里 `connection refused` 含空格，
+ *    第一段就断链），因此这类日志句不会被判成配置体；代价是 `{note: salary policy v2}`
+ *    这种「值里带空格的映射」同样封不住，属已知边界，写在 guard 的注释里；
+ * 3) 至少 2 个成对项，且键必须以字母/`_`/`$` 开头：`(12:30, 13:45)` 这类时间范围
+ *    不会被当成两个配置项。
+ *
+ * 与「保留」一侧的分界：`config summary {mode=encrypted_file, retry=3, window=60s}` 用
+ * logfmt 的紧凑 `k=v`，是运维摘要不是源码；YAML/JSON 的 `k: v` 才是配置正文，
+ * 所以本判据只认 ASCII 冒号形态，`=` 形态一律不参与（全角「：」同样不命中，中文散文安全）。
+ * URL、路径、`file:line:col`、主机名、时间戳已在 PROTECTED_PATTERNS 里被掩码成
+ * 控制字符，标量类取不到它们，因此 `(host: db.internal, port: 5432)` 只会因成对项
+ * 不足或掩码断链而不命中，不会把定位信息摇掉。
+ */
+const MAP_KEY = String.raw`"?[\p{L}$@][\p{L}\p{N}_$@.-]*"?`;
+const MAP_SCALAR = String.raw`(?:-?\d+(?:\.\d+)?[\p{L}%]{0,4}|"[^"\n]{0,60}"|'[^'\n]{0,60}'|[\p{L}$@][\p{L}\p{N}_$@.+-]{0,40})`;
+const MAP_PAIR = String.raw`(?:${MAP_KEY}\s*:\s*${MAP_SCALAR}\s*)`;
+
+/** 括号体内的映射体：开括号 + ≥2 组 `键: 标量` + 闭合括号，整段无其它词 */
+export const FLOW_MAPPING_BODY = new RegExp(
+  String.raw`[(\[{]\s*${MAP_PAIR}(?:,\s*${MAP_PAIR})+[\])}]`,
+  'u',
+);
+
+/**
+ * 同一个映射体去掉外层括号后的形状：整段必须只有 `键: 标量` 序列，不容一个多余词。
+ *
+ * 为什么还要这一条：递归进入括号体后判定文本里已经没有开闭括号可依据，缺它的话
+ * `load profile {tier: gold, quota: 200}` 会退到引擎的「整段兜底剥离」，把 `load profile`
+ * 前缀一起摇掉，违反「保留可排障结构」的取舍。只在括号体内启用（引擎用 inBracket 收口）：
+ * 括号外裸写的 `a: 1, b: 2` 与「一句话里带冒号」同形，放宽就会大面积误伤散文，
+ * 因此那类保持不剥，是登记过的已知残留。
+ */
+export const MAPPING_PAIR_RUN = new RegExp(String.raw`^\s*${MAP_PAIR}(?:,\s*${MAP_PAIR})+$`, 'u');
+
+/**
+ * 「整段就是一个配置映射体」，允许值位上是嵌套的花括号体（`键: {…}`，一层即可）：
+ * 用于决定剥离粒度——命中时整段剥离，而不是只剥最内层括号体。
+ *
+ * 为什么需要：只剥最内层会把 `payroll: {…}` 的键名与花括号留在外发诊断包里，
+ * 键名（`monthlyBase`/`bonusRate` 这类）本身就是业务字段名；整段剥离后剩下的
+ * 只有报错前缀与 `[REDACTED](code N)`，与 SQL/Java 语句体的既有输出形态一致。
+ * 该判据只在「已被判成正文的括号体区间」上使用，且要求整段从第一个键开始、
+ * 到最后一个值结束，散文句子（首词后不是冒号）取不到形状。
+ */
+const MAP_GROUP = String.raw`(?:\{(?:[^{}]|\{[^{}]*\})*\})`;
+const MAP_ITEM = String.raw`(?:${MAP_KEY}\s*:\s*(?:${MAP_GROUP}|${MAP_SCALAR})\s*)`;
+
+export const MAPPING_REGION = new RegExp(String.raw`^\s*(?:${MAP_ITEM}){1,}$`, 'u');
+
+/**
  * 灰区豁免：栈帧行是「结构」而不是「正文」。
  *
  * 为什么单独列：`at Foo.bar (/srv/app/payroll.ts:12:3)` 一旦被当成正文剥掉，诊断包就失去

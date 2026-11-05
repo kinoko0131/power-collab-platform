@@ -159,6 +159,83 @@ describe('代码正文剥离：可排障结构不被摇掉', () => {
   });
 });
 
+describe('代码正文剥离：括号内的配置映射体（YAML flow mapping / JSON 对象字面量）', () => {
+  it('业务配置值被剥离，报错前缀与标记形态保留', () => {
+    expectStripped(
+      'bad config (payroll: {base: 30000, bonusRate: 0.25})',
+      ['base: 30000', 'bonusRate: 0.25', 'payroll: {', '30000'],
+      ['bad config (', '[REDACTED]'],
+    );
+  });
+
+  it('判的是结构而不是键名黑名单：换字段名、换中文键名同样命中', () => {
+    expectStripped('cfg invalid (salaryPlan: {monthlyBase: 30000, bonusRate: 0.25})', [
+      'monthlyBase',
+      'bonusRate',
+    ]);
+    expectStripped('配置解析失败 (薪酬方案: {月度基数: 30000, 奖金系数: 0.25})', [
+      '月度基数',
+      '奖金系数',
+      '薪酬方案',
+    ]);
+  });
+
+  it('JSON 数组体内的业务字段被剥离，帧前缀保留', () => {
+    expectStripped(
+      'rules rejected ([{"name":"baseWage","value":30000},{"name":"bonusRate","value":0.25}])',
+      ['baseWage', 'bonusRate', '30000'],
+      ['rules rejected ([', '[REDACTED]'],
+    );
+  });
+
+  it('逗号后换行的映射体同样命中（YAML 折行写法）', () => {
+    expectStripped('parse error {payroll: {base: 30000,\n bonusRate: 0.25}}', [
+      'base: 30000',
+      'bonusRate: 0.25',
+    ]);
+  });
+
+  it('整条消息就是映射体时只剥括号体，不把 message 摇空', () => {
+    expectStripped(
+      'load profile {tier: gold, quota: 200}',
+      ['tier: gold', 'quota: 200'],
+      ['load profile {', '[REDACTED]'],
+    );
+    expectStripped(
+      'alert fired {rule: cpu_high, threshold: 92}',
+      ['cpu_high', 'threshold: 92'],
+      ['alert fired {'],
+    );
+  });
+
+  it('带冒号的散文、logfmt 摘要与时间范围不误伤（逐字保留）', () => {
+    for (const text of [
+      'gateway upstream latency p95 = 812ms over 4311 requests',
+      'tried 3 attempts before giving up on endpoint dep.deepseek',
+      'Reason: timeout after 30s',
+      'Host: db.internal',
+      'Note: see spec/34',
+      'sync aborted (reason: connection refused, retry: 3, host: hr-svc.internal)',
+      'config summary {mode=encrypted_file, retry=3, window=60s}',
+      'window (12:30, 13:45) skipped',
+      'sync started (tenant: payroll)',
+      'error at boot (see: docs/spec, ref: v1.2) continues',
+      'endpoint cfg (retries: 3, timeout: 30s) applied',
+    ]) {
+      expect(redactText(text), `误伤：${text}`).toBe(text);
+    }
+  });
+
+  it('已知边界：值含空白的映射体与括号外裸写形态保持不剥（放宽即误伤同形散文）', () => {
+    for (const text of [
+      'bad config (payroll: {note: salary policy v2, rate: 0.25})',
+      'resolved settings payroll: 30000, bonusRate: 0.25 in payload',
+    ]) {
+      expect(redactText(text), `边界外误剥：${text}`).toBe(text);
+    }
+  });
+});
+
 describe('stripCodeBodies 单元行为', () => {
   it('无语法标点的文本走快路径原样返回', () => {
     expect(stripCodeBodies('模型请求完成 降级存储 加密')).toBe('模型请求完成 降级存储 加密');

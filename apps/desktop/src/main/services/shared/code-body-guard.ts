@@ -15,7 +15,8 @@
  * 3) fail-closed：灰区（信号不足以定性、但落在括号体内或同一条消息已有代码证据）按
  *    「可能是正文」处理并脱敏——宁可少一段上下文，也不让业务源码出内网。
  *
- * 覆盖面：JS/TS、Python、Java/C#、Go/Rust/C、SQL、Shell、PHP/Ruby 的语句与栈帧形态；
+ * 覆盖面：JS/TS、Python、Java/C#、Go/Rust/C、SQL、Shell、PHP/Ruby 的语句与栈帧形态，
+ * 以及括号内的 YAML/JSON 配置映射体（`键: 标量` 序列，见 FLOW_MAPPING_BODY）；
  * 标识符按 Unicode 字母/数字取类（不用 ASCII-only 的 `\w`），避免中文标识符绕过。
  *
  * 流程：掩码受保护片段 → 按掩码位切块 → 块内按语句终止符切段 → 逐段判定 →
@@ -25,11 +26,14 @@
  */
 import {
   CODE_SCORE,
+  FLOW_MAPPING_BODY,
   FRAME_SHELL,
   GRAY_SCORE,
   GRAY_SKIP_PATTERNS,
   HARD_CODE_PATTERNS,
   MASK_CHAR,
+  MAPPING_PAIR_RUN,
+  MAPPING_REGION,
   MIN_CODE_SPAN,
   PROTECTED_PATTERNS,
   REDACTED_MARK,
@@ -91,6 +95,21 @@ function isCodeText(masked: string, context: { inBracket: boolean; evidence: boo
   // 硬证据排在长度保护之前：`x=1+2;` 这类压缩语句很短，但仍是正文，
   // 用「太短不像正文」放过它就是给绕过留口子；反过来枚举值/ID 不会命中硬证据，不受影响。
   if (isHardCode(masked)) return true;
+  // 括号包住的「键: 标量」映射体（YAML flow mapping / JSON 对象字面量）与硬证据同级：
+  // 它既没有分号也没有 `=`，靠语句终止符那条路永远判不到，而薪资基数、奖金系数这类
+  // 业务配置值正是外发诊断包的禁止项，所以排在长度保护之前（`{a: 1, b: 2}` 只有 12 字符）。
+  // 区分「配置体」与「句子里带冒号」靠的是整段形状，不靠词表（判据三条约束见
+  // code-body-signals.ts 的 FLOW_MAPPING_BODY 注释）：必须「开括号 + ≥2 组 `键:无空白标量`
+  // + 紧邻闭合括号」，于是 `Reason: timeout after 30s`、`(note: see spec/34)` 与
+  // `(reason: connection refused, retry: 3, host: …)` 都不会命中。
+  // 已知上界（不扩大触发面换取「0 命中」）：括号内含多词值的映射体
+  // （`{note: salary policy v2, rate: 0.25}`）与括号外裸写的 `a: 1, b: 2` 仍会保留——
+  // 一旦放宽到这两类，同形的运维散文就会一起被摇掉。
+  if (FLOW_MAPPING_BODY.test(masked)) return true;
+  // 递归进括号体后文本里已无开闭括号：整段就是 `键: 标量` 序列时继续按正文处理。
+  // 只在 inBracket 内启用——缺它 `load profile {tier: gold, quota: 200}` 会走「整段兜底剥离」，
+  // 把 `load profile` 前缀一起摇掉；放宽到括号外裸写形态则与散文同形，会大面积误伤。
+  if (context.inBracket && MAPPING_PAIR_RUN.test(masked)) return true;
   // 括号体内残留语句终止符 + 同一条消息已有硬证据 ⇒ 这是被掩码切碎的另一条语句，
   // 按正文处理，长度不参与判定（`/usr/bin/bash: line 7: <语句>; <语句>` 的绕过点）。
   const failClosedFragment = context.inBracket && context.evidence && masked.includes(';');
@@ -230,6 +249,9 @@ function pickRegion(masked: string, region: Span, evidence: boolean): Span[] {
   if (!isCodeText(text, { inBracket: region.bracket, evidence })) return [];
   const bodies = outerGroupBodies(masked, region.start, region.end, region.depth);
   if (bodies.length === 0) return [region];
+  // 整段本身就是一个配置映射体（`键: 标量` / `键: {…}`）时按整段剥离：
+  // 只递归剥最内层会把 `payroll: {` 这类业务字段名与花括号留在外发文本里。
+  if (MAPPING_REGION.test(text)) return [region];
   if (FRAME_SHELL.test(text) && !isFramePrefixCode(text)) {
     return selectRanges(masked, bodies, evidence);
   }
