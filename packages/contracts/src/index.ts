@@ -30,3 +30,5 @@ export * from './admin-base.js';
 export * from './admin-catalog.js';
 export * from './admin-updates.js';
 export * from './admin-api.js';
+// HKY：命令与键位注册表、冲突检测与配置导出（spec/22 §6、PRD F-HKY-01/02/03；TC-HKY-03-A）
+export * from './commands/index.js';
