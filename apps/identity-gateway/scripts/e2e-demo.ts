@@ -122,11 +122,23 @@ async function loginWithFakeDingtalk(fakeUserId: string): Promise<LoginResult> {
   const confirm = await call('POST', '/auth/device/verify/confirm', {
     form: { user_code: userCode },
   });
+  // 确认腿是同源 200 中间页：CSP form-action 'self' 禁止表单链跨源 302，
+  // 授权跳转改由同源 /proceed 端点发起，页面只给出同源相对路径，不回显带 state 的授权 URL
+  const proceedPath = /url=([^"'>\s]+)/u.exec(confirm.text)?.[1];
   check(
-    `[${fakeUserId}] 确认后跳转钉钉授权`,
-    confirm.status === 302 && typeof confirm.location === 'string',
+    `[${fakeUserId}] 确认页受理并给出同源跳转目标`,
+    confirm.status === 200 && proceedPath !== undefined && proceedPath.startsWith('/auth/'),
   );
-  const authorize = await call('GET', confirm.location ?? '');
+  check(
+    `[${fakeUserId}] 确认页不回显一次性 oauth state`,
+    !confirm.text.includes('state=') && !confirm.text.includes('oauth'),
+  );
+  const proceed = await call('GET', proceedPath ?? '/auth/device/verify/proceed');
+  check(
+    `[${fakeUserId}] proceed 跳转钉钉授权`,
+    proceed.status === 302 && typeof proceed.location === 'string',
+  );
+  const authorize = await call('GET', proceed.location ?? '');
   check(
     `[${fakeUserId}] 假钉钉授权码回调 302`,
     authorize.status === 302 && typeof authorize.location === 'string',

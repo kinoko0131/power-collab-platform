@@ -212,10 +212,17 @@ async function login(fakeUserId) {
   const confirm = await call(BASE.gateway, 'POST', '/auth/device/verify/confirm', {
     form: { user_code: userCode },
   });
+  // 确认腿是同源 200 中间页（页面 CSP form-action 'self' 禁止表单链跨源 302），
+  // 授权跳转由同源 /proceed 端点发起；这里按页面自身给出的目标续接，而不是猜路径。
+  const proceedPath = confirm.text.match(/url=([^"'>\s]+)/u)?.[1] ?? null;
+  const proceed =
+    confirm.status !== 200 || proceedPath === null
+      ? { status: confirm.status, location: null }
+      : await call(BASE.gateway, 'GET', proceedPath);
   const authorize =
-    confirm.location === null || confirm.location === undefined
+    proceed.location === null || proceed.location === undefined
       ? { status: 0, location: null }
-      : await call(confirm.location, 'GET', '');
+      : await call(proceed.location, 'GET', '');
   const callback =
     authorize.location === null
       ? { status: 0, location: null, text: '' }
@@ -224,6 +231,8 @@ async function login(fakeUserId) {
   return {
     verifyStatus: verifyPage.status,
     confirmStatus: confirm.status,
+    proceedPath,
+    proceedStatus: proceed.status,
     authorizeStatus: authorize.status,
     callbackStatus: callback.status,
     pollStatus: polled.status,
@@ -397,12 +406,14 @@ async function main() {
   const loginResult = await login('u-1001');
   const loginOk =
     loginResult.verifyStatus === 200 &&
-    loginResult.confirmStatus === 302 &&
+    loginResult.confirmStatus === 200 &&
+    loginResult.proceedStatus === 302 &&
+    loginResult.authorizeStatus === 302 &&
     loginResult.callbackStatus === 200 &&
     loginResult.pollStatus === 200 &&
     loginResult.accessToken !== '';
   record('4. 钉钉扫码登录（本地 mock 回调）', loginOk, [
-    `verify 页 ${loginResult.verifyStatus} / confirm ${loginResult.confirmStatus} / 假钉钉授权 ${loginResult.authorizeStatus} / 回调 ${loginResult.callbackStatus}`,
+    `verify 页 ${loginResult.verifyStatus} / confirm ${loginResult.confirmStatus} / proceed ${loginResult.proceedStatus} / 假钉钉授权 ${loginResult.authorizeStatus} / 回调 ${loginResult.callbackStatus}`,
     `device/token ${loginResult.pollStatus}，userId=${loginResult.userId || '(空)'}，accessToken 长度=${loginResult.accessToken.length}`,
   ]);
   if (!loginOk) return summarize();

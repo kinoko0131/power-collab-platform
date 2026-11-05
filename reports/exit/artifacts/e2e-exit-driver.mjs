@@ -137,10 +137,19 @@ async function login(fakeUserId) {
   const confirm = await call(BASE.gateway, 'POST', '/auth/device/verify/confirm', {
     form: { user_code: userCode },
   });
-  const authorize = confirm.location ? await call(confirm.location, 'GET', '') : {};
+  // 确认腿返回同源 200 中间页，授权 302 由同源 /proceed 发起（CSP form-action 'self'）
+  const proceedPath = confirm.text.match(/url=([^"'>\s]+)/u)?.[1];
+  const proceed =
+    confirm.status === 200 && proceedPath !== undefined
+      ? await call(BASE.gateway, 'GET', proceedPath)
+      : { status: confirm.status, location: null };
+  const authorize = proceed.location ? await call(proceed.location, 'GET', '') : {};
   const callback = authorize.location ? await call(authorize.location, 'GET', '') : { status: 0 };
   const polled = await call(BASE.gateway, 'POST', '/auth/device/token', { json: { deviceCode } });
   return {
+    confirmStatus: confirm.status,
+    proceedStatus: proceed.status,
+    authorizeStatus: authorize.status,
     callbackStatus: callback.status,
     pollStatus: polled.status,
     accessToken: String(polled.json['tokens']?.['accessToken'] ?? ''),
