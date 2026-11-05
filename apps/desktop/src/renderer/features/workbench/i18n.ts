@@ -212,6 +212,11 @@ const MESSAGES = {
   'plan.reject': '取消计划',
   'plan.approved': '计划已批准',
   'plan.waiting': '等待批准',
+  // ADR-029 同源问题在界面的收尾：自动放行不得声称「已批准」，只陈述「已按此顺序开始执行」
+  'plan.ordered': '无需批准，已开始执行',
+  // 活动行的两条文案：来源不同必须可读区分，共用一句会让审计文本重新变成虚假授权声明
+  'plan.approved.activity': '计划已批准 · 自动执行到下一个 L0',
+  'plan.ordered.activity': '无审批门 · 已按此顺序自动执行到下一个 L0',
 
   'diff.title': '变更',
   'diff.files': '{count} 个文件',

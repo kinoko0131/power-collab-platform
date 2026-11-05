@@ -4,7 +4,9 @@
  * 只做界面投影与本地交互状态，不产生运行时事实：
  * - `toWorkState` 把 spec/12 的 11 个运行时状态映射为 spec/37 的 6 个界面状态；
  * - 审批窗口 300s / 软提醒 90s、预授权 30 分钟全部来自契约常量，不由视图估算；
- * - 自动推进只发生在「计划批准后」与「步骤完成后的下一个 pending 步骤」，
+ * - 计划进入执行态有两条来源：`plan.approved`（真实人工批准）与 `plan.ordered`（无 approval 门
+ *   时的代码自动放行）；两者结构动作相同、provenance 不同，界面标签只由 provenance 驱动；
+ * - 自动推进只发生在「计划进入执行态后」与「步骤完成后的下一个 pending 步骤」，
  *   遇到 approval/diff 由 gateway 返回的事件停在 W-GATE（D-37-01）。
  *
  * 作者：Sam（@sam）
@@ -21,6 +23,7 @@ import type {
   ModelOption,
   PendingApproval,
   Plan,
+  PlanProvenance,
   PlanStep,
   ProjectSummary,
   RuntimeStatus,
@@ -34,6 +37,7 @@ import type {
   WorkState,
   WorkbenchState,
 } from './types.js';
+import { t } from './i18n.js';
 
 /** 审批等待窗口（spec/12 §5.6，硬超时；到期即 denied(reason=timeout)） */
 export const APPROVAL_WINDOW_MS = 300_000;
@@ -65,7 +69,14 @@ export type WorkbenchAction =
   | { readonly type: 'task.created'; readonly task: TaskView }
   | { readonly type: 'task.restored'; readonly task: TaskView }
   | { readonly type: 'plan.ready'; readonly plan: Plan }
+  /** 真实人工批准：唯一能把 provenance 写成 human-approved 的动作 */
   | { readonly type: 'plan.approved'; readonly at: number }
+  /**
+   * 自动放行：计划没有 approval 门时代码直接开始执行。
+   * 结构与 plan.approved 相同（步骤重置 + executing + 启动下一步），差别只在「没有人点过批准」，
+   * 因此必须是独立动作，界面才能按 provenance 显示不同文案（ADR-029 在渲染层的收尾）。
+   */
+  | { readonly type: 'plan.ordered'; readonly at: number }
   | { readonly type: 'plan.rejected'; readonly at: number }
   | {
       readonly type: 'step.completed';
@@ -261,6 +272,34 @@ function advance(task: TaskView, at: number): TaskView {
     'running',
     at,
   );
+}
+
+/**
+ * 计划进入执行态的唯一实现。
+ *
+ * 人工批准与自动放行在「结构动作」上完全一致（步骤全部重置为 pending、置 executing、启动首个
+ * pending 步骤），差异只在授权来源与活动文案。共用同一段实现是刻意的：自动推进若另写一份，
+ * 最先漂移掉的恰恰是步骤重置，而漏掉重置会把上一回合的步骤状态带进新的执行序。
+ */
+function enterExecution(
+  task: TaskView,
+  at: number,
+  provenance: PlanProvenance,
+  activityKey: string,
+): TaskView {
+  if (task.plan === null) return task;
+  const reset = updateSteps(
+    task,
+    task.plan.steps.map((step) => ({ ...step, status: 'pending' as const })),
+    at,
+  );
+  const running: TaskView = {
+    ...reset,
+    runtimeStatus: 'executing',
+    planProvenance: provenance,
+    updatedAt: at,
+  };
+  return advance(addActivity(running, 'note', t(activityKey), 'note', at), at);
 }
 
 function sessionOf(task: TaskView, projectId: string): SessionSummary {
@@ -533,6 +572,9 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
             ...action.plan,
             steps: action.plan.steps.map((step) => ({ ...step, status: 'pending' as const })),
           },
+          // 新计划到达即作废上一份计划的授权来源：否则旧 provenance 会挂在新计划上，
+          // 让界面把「上一轮批准过」误读成「这一轮也批准过」
+          planProvenance: null,
           runtimeStatus: 'awaiting_plan_approval',
           updatedAt: action.plan.createdAt,
         };
@@ -545,23 +587,13 @@ export function reduce(state: WorkbenchState, action: WorkbenchAction): Workbenc
         );
       });
     case 'plan.approved':
-      return mapTask(state, (task) => {
-        if (task.plan === null) return task;
-        const reset = updateSteps(
-          task,
-          task.plan.steps.map((step) => ({ ...step, status: 'pending' as const })),
-          action.at,
-        );
-        const approved: TaskView = { ...reset, runtimeStatus: 'executing', updatedAt: action.at };
-        const noted = addActivity(
-          approved,
-          'note',
-          '计划已批准 · 自动执行到下一个 L0',
-          'note',
-          action.at,
-        );
-        return advance(noted, action.at);
-      });
+      return mapTask(state, (task) =>
+        enterExecution(task, action.at, 'human-approved', 'plan.approved.activity'),
+      );
+    case 'plan.ordered':
+      return mapTask(state, (task) =>
+        enterExecution(task, action.at, 'auto-ordered', 'plan.ordered.activity'),
+      );
     case 'plan.rejected':
       return mapTask(state, (task) => {
         const rejected: TaskView = {

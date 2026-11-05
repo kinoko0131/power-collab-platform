@@ -128,6 +128,16 @@ export interface PlanStep {
   readonly gate: 'none' | 'approval' | 'diff';
 }
 
+/**
+ * 计划进入执行态的授权来源（渲染层内部标记，不是契约字段）。
+ *
+ * 「人工批准」与「无审批门时的代码自动放行」是两件不同的事实：ADR-029 已删除数据层的
+ * 虚假审批声明（TaskPlan.approved 恒为代码自置 true），若界面继续用同一句「计划已批准」
+ * 覆盖两者，自动放行的那条计划会被用户以为自己批准过——误导发生在决策者身上，比数据层更糟。
+ * 因此界面标签只允许由本字段驱动，禁止由「是否处于等待批准态」反推。
+ */
+export type PlanProvenance = 'human-approved' | 'auto-ordered';
+
 export interface Plan {
   readonly planId: string;
   readonly taskId: string;
@@ -296,6 +306,8 @@ export interface TaskView {
   readonly updatedAt: number;
   readonly runtimeStatus: RuntimeStatus;
   readonly plan: Plan | null;
+  /** 计划的授权来源；未知（宿主恢复的历史任务）时界面不得声称任何审批含义 */
+  readonly planProvenance?: PlanProvenance | null;
   readonly messages: readonly ChatMessage[];
   readonly activities: readonly ActivityLine[];
   readonly approvals: readonly ApprovalRecord[];

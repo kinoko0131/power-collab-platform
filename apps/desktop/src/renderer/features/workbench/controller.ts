@@ -540,7 +540,8 @@ export class WorkbenchController {
       return;
     }
     // 计划在 agent.send 内同步生成，plan 事件早于 task.created 到达时会被丢弃；
-    // 以宿主回传的计划为准补一次自动推进（无 approval 门时），避免回合停在计划态
+    // 以宿主回传的计划为准补一次自动推进（无 approval 门时），避免回合停在计划态。
+    // 自动推进走 plan.ordered：这里没有人做过任何批准，界面不得显示「计划已批准」
     const planned = activeTask(this.state);
     if (
       planned !== null &&
@@ -549,7 +550,7 @@ export class WorkbenchController {
       planned.plan !== undefined &&
       !planned.plan.steps.some((step) => step.gate === 'approval')
     ) {
-      this.commit({ type: 'plan.approved', at: this.now() });
+      this.commit({ type: 'plan.ordered', at: this.now() });
       void this.pump();
     }
   }
@@ -575,6 +576,7 @@ export class WorkbenchController {
     }
   }
 
+  /** 唯一的「人工批准」入口：宿主 approvePlan 成功后才把 provenance 记为 human-approved */
   async approvePlan(): Promise<void> {
     const task = activeTask(this.state);
     if (task?.plan === null || task?.plan === undefined) return;
@@ -952,9 +954,10 @@ export class WorkbenchController {
         // 现行运行时不再支持步骤级审批：无 approval 门的计划到达即自动推进，
         // 不走 agent.approve（主进程对该 ID 没有 waiter）。残留 approval 门属旧协议，
         // 保留手动批准入口以便显式暴露，而不是假装已批准。
+        // 自动推进只陈述「已按此顺序开始执行」（plan.ordered）：批准过的说法只能来自 approvePlan()。
         const hasApprovalGate = event.plan.steps.some((step) => step.gate === 'approval');
         if (!hasApprovalGate) {
-          this.commit({ type: 'plan.approved', at });
+          this.commit({ type: 'plan.ordered', at });
           void this.pump();
         }
         break;

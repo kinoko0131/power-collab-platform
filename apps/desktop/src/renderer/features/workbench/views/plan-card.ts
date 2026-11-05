@@ -3,9 +3,20 @@
  * 不套卡片、不使用彩色底；风险与状态由文字 + 图标表达。
  * 作者：Sam（@sam）
  */
-import type { Plan, TaskView } from '../types.js';
+import type { Plan, PlanProvenance, TaskView } from '../types.js';
 import { t } from '../i18n.js';
 import { button, el, icon } from './primitives.js';
+
+/**
+ * 标签只由 provenance 决定：人工批准、代码自动放行、等待人工批准是三件不同的事实。
+ * 由「是否处于等待批准态」反推「已批准」，会把没有人点过的自动放行说成用户批准过；
+ * 来源未知（宿主恢复的历史任务）时留空——宁可少一句，也不写一句两边都成立的模糊话。
+ */
+function planStateLabel(task: TaskView, provenance: PlanProvenance | null): string {
+  if (provenance === 'human-approved') return t('plan.approved');
+  if (provenance === 'auto-ordered') return t('plan.ordered');
+  return task.runtimeStatus === 'awaiting_plan_approval' ? t('plan.waiting') : '';
+}
 
 export interface PlanCardHandlers {
   readonly approve: () => void;
@@ -41,7 +52,7 @@ export function createPlanCard(handlers: PlanCardHandlers): PlanCardView {
 
   let renderedPlanId: string | null = null;
   let renderedStatuses = '';
-  let renderedApprovable: boolean | null = null;
+  let renderedStateKey = '';
 
   function update(task: TaskView): void {
     const plan = task.plan;
@@ -56,12 +67,16 @@ export function createPlanCard(handlers: PlanCardHandlers): PlanCardView {
       renderedStatuses = statuses;
       renderBody(plan);
     }
-    const approvable = task.runtimeStatus === 'awaiting_plan_approval';
-    if (renderedApprovable !== approvable) {
-      renderedApprovable = approvable;
-      actions.hidden = !approvable;
-      state.textContent = approvable ? t('plan.waiting') : t('plan.approved');
-      state.classList.toggle('pc-plan__state--done', !approvable);
+    const provenance = task.planProvenance ?? null;
+    const awaiting = task.runtimeStatus === 'awaiting_plan_approval';
+    // 缓存键必须同时含「是否等待批准」与 provenance：只比前者的话，宿主恢复的历史任务
+    // 被自动推进时（等待态不变、来源由无到有）标签会停在旧值不刷新
+    const stateKey = `${awaiting ? 'awaiting' : 'idle'}:${provenance ?? 'none'}`;
+    if (renderedStateKey !== stateKey) {
+      renderedStateKey = stateKey;
+      actions.hidden = !awaiting;
+      state.textContent = planStateLabel(task, provenance);
+      state.classList.toggle('pc-plan__state--done', provenance !== null);
     }
   }
 
