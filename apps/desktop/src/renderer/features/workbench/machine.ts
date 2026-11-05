@@ -255,7 +255,17 @@ function advance(task: TaskView, at: number): TaskView {
   if (task.plan === null) return task;
   const next = task.plan.steps.find((step) => step.status === 'pending');
   if (next === undefined) {
-    const summary = '全部步骤已完成，变更已应用并保留回退点。';
+    // 收尾措辞只认落盘证据：diffAppliedAt 由宿主的应用回执写入。
+    // 纯文本回答/只读回合没有应用过任何变更，界面不得声称"变更已应用并保留回退点"。
+    const applied = task.diffAppliedAt !== null;
+    // diffRef/diffPreview 是可选字段，缺省即 undefined：必须用空值判定，
+    // 写成 `!== null` 会把「从未提案过」误判成「已提案」
+    const proposed = task.diff !== null || task.diffRef != null || task.diffPreview != null;
+    const summary = applied
+      ? '全部步骤已完成，变更已应用并保留回退点。'
+      : proposed
+        ? '全部步骤已完成，变更已提案但尚未应用。'
+        : '全部步骤已完成，本回合没有产生工作区变更。';
     return addMessage(
       { ...task, runtimeStatus: 'completed', summary, updatedAt: at },
       'assistant',

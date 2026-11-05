@@ -168,4 +168,104 @@ describe('AgentEventHub', () => {
     // 合并后保留较新的 seq，便于前端排序去重
     expect(payload.seq).toBe(2);
   });
+
+  /**
+   * E2 生产态取证 D-1/D-2 的回归用例。
+   * `webContents.send` 是进程内广播：一次发送会命中该进程里所有 `ipcRenderer.on` 监听器。
+   * 因此按「订阅」投递会让同窗口的 N 个订阅产生 N×N 次回调（实测 2 订阅 → 每个消费者收到 2 份，
+   * 回答气泡正文翻倍、终止态重复渲染出两行「已停止」）。投递粒度必须是「发送端」，订阅只做引用计数。
+   */
+  it('同窗口的两次订阅只投递一份（IPC 进程内广播，按订阅投递即重复）', async () => {
+    const hub = new AgentEventHub({ now: () => FIXED_NOW });
+    const { sender, received } = createSender();
+    hub.subscribe(sender);
+    hub.subscribe(sender);
+
+    hub.publish(event('turn.done'));
+    await flush();
+
+    expect(received).toHaveLength(1);
+  });
+
+  /**
+   * E2 生产态实测证据：主进程每次 IPC 事件拿到的 `event.sender` 是新的包装对象，
+   * 只用对象身份去重会在真实窗口里失效（88 次投递 / 44 个唯一 eventId）。
+   * 因此投递键必须取 webContents id，而不是包装对象引用。
+   */
+  it('同一 webContents id 的两个 sender 包装对象仍只投递一份', async () => {
+    const hub = new AgentEventHub({ now: () => FIXED_NOW });
+    const a = createSender();
+    const b = createSender();
+    hub.subscribe({ ...a.sender, id: 7 });
+    hub.subscribe({ ...b.sender, id: 7 });
+
+    hub.publish(event('turn.done'));
+    await flush();
+
+    // 后一次订阅的包装对象承接投递，因此总投递数仍为 1
+    expect(a.received.length + b.received.length).toBe(1);
+  });
+
+  it('不同 webContents id 各自投递一份', async () => {
+    const hub = new AgentEventHub({ now: () => FIXED_NOW });
+    const a = createSender();
+    const b = createSender();
+    hub.subscribe({ ...a.sender, id: 1 });
+    hub.subscribe({ ...b.sender, id: 2 });
+
+    hub.publish(event('plan.proposed'));
+    await flush();
+
+    expect(a.received).toHaveLength(1);
+    expect(b.received).toHaveLength(1);
+  });
+
+  it('同窗口两次订阅下 text.delta 合并成一条正文，不出现翻倍文本', async () => {
+    const hub = new AgentEventHub({ now: () => FIXED_NOW });
+    const { sender, received } = createSender();
+    hub.subscribe(sender);
+    hub.subscribe(sender);
+
+    hub.publish({ ...event('text.delta'), payload: { text: '你' } });
+    hub.publish({ ...event('text.delta'), payload: { text: '好' } });
+    await flush();
+
+    expect(received).toHaveLength(1);
+    const payload = received[0]?.payload as { payload: { text: string } };
+    expect(payload.payload.text).toBe('你好');
+  });
+
+  it('发送端引用计数：退订其一仍继续投递，全部退订才停止', async () => {
+    const hub = new AgentEventHub({ now: () => FIXED_NOW });
+    const { sender, received } = createSender();
+    const first = hub.subscribe(sender);
+    const second = hub.subscribe(sender);
+
+    hub.unsubscribe(first);
+    hub.publish(event('step.started'));
+    await flush();
+    expect(received).toHaveLength(1);
+    expect(hub.hasSubscribers()).toBe(true);
+
+    hub.unsubscribe(second);
+    hub.publish(event('step.finished'));
+    await flush();
+    expect(received).toHaveLength(1);
+    expect(hub.hasSubscribers()).toBe(false);
+  });
+
+  it('不同窗口各自投递一次，互不吞并', async () => {
+    const hub = new AgentEventHub({ now: () => FIXED_NOW });
+    const a = createSender();
+    const b = createSender();
+    hub.subscribe(a.sender);
+    hub.subscribe(b.sender);
+    hub.subscribe(b.sender);
+
+    hub.publish(event('plan.proposed'));
+    await flush();
+
+    expect(a.received).toHaveLength(1);
+    expect(b.received).toHaveLength(1);
+  });
 });

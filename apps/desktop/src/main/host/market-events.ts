@@ -10,7 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { marketEvents, type MarketChangeEvent } from '@aster/contracts';
-import type { IpcEventSender } from '../agent/event-hub.js';
+import { senderKeyOf, type IpcEventSender, type SenderKey } from '../agent/event-hub.js';
 import type { MarketChangeDraft } from './market-host.js';
 
 export interface MarketEventHubOptions {
@@ -18,7 +18,9 @@ export interface MarketEventHubOptions {
 }
 
 export class MarketEventHub {
-  private readonly subscribers = new Map<string, IpcEventSender>();
+  private readonly subscribers = new Map<string, SenderKey>();
+  /** 发送端稳定键 → 投递通道：同窗口多次订阅只投递一份（IPC 在渲染进程内是广播） */
+  private readonly sinks = new Map<SenderKey, { sender: IpcEventSender; refs: number }>();
   private readonly now: () => number;
 
   constructor(options: MarketEventHubOptions = {}) {
@@ -26,13 +28,29 @@ export class MarketEventHub {
   }
 
   subscribe(sender: IpcEventSender): string {
+    const key = senderKeyOf(sender);
+    const existing = this.sinks.get(key);
+    if (existing === undefined) {
+      this.sinks.set(key, { sender, refs: 1 });
+    } else {
+      existing.sender = sender;
+      existing.refs += 1;
+    }
     const subscriptionId = randomUUID();
-    this.subscribers.set(subscriptionId, sender);
+    this.subscribers.set(subscriptionId, key);
     return subscriptionId;
   }
 
   unsubscribe(subscriptionId: string): boolean {
-    return this.subscribers.delete(subscriptionId);
+    const key = this.subscribers.get(subscriptionId);
+    if (key === undefined) return false;
+    this.subscribers.delete(subscriptionId);
+    const sink = this.sinks.get(key);
+    if (sink === undefined) return true;
+    sink.refs -= 1;
+    if (sink.refs > 0) return true;
+    this.sinks.delete(key);
+    return true;
   }
 
   /** 推送变化；已销毁的窗口当场摘除，避免向死发送端反复 send */
@@ -44,17 +62,25 @@ export class MarketEventHub {
       version: draft.version,
       at: this.now(),
     };
-    for (const [subscriptionId, sender] of [...this.subscribers.entries()]) {
-      if (sender.isDestroyed()) {
-        this.subscribers.delete(subscriptionId);
+    for (const [key, sink] of [...this.sinks.entries()]) {
+      if (sink.sender.isDestroyed()) {
+        this.drop(key);
         continue;
       }
-      sender.send(marketEvents.name, event);
+      sink.sender.send(marketEvents.name, event);
     }
   }
 
   /** 测试与回收用：清空全部订阅 */
   dispose(): void {
     this.subscribers.clear();
+    this.sinks.clear();
+  }
+
+  private drop(key: SenderKey): void {
+    this.sinks.delete(key);
+    for (const [subscriptionId, candidate] of this.subscribers) {
+      if (candidate === key) this.subscribers.delete(subscriptionId);
+    }
   }
 }

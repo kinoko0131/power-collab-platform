@@ -52,4 +52,33 @@ describe('MarketEventHub', () => {
     hub.publish({ type: 'installed', packageId: 'pc.plugin.hello', version: '1.0.0' });
     expect(target.events).toHaveLength(0);
   });
+
+  // 与 AgentEventHub 同一口径：`webContents.send` 在渲染进程内是广播，
+  // 按订阅 ID 各发一条会让同窗口的两个消费者都收到两份事件。
+  it('同一窗口的两次订阅只投递一份，退订其一不影响投递', () => {
+    const hub = new MarketEventHub({ now: () => 42 });
+    const target = sender();
+    const first = hub.subscribe(target);
+    hub.subscribe(target);
+
+    hub.publish({ type: 'installed', packageId: 'pc.plugin.hello', version: '1.0.0' });
+    expect(target.events).toHaveLength(1);
+
+    expect(hub.unsubscribe(first)).toBe(true);
+    hub.publish({ type: 'updated', packageId: 'pc.plugin.hello', version: '1.0.1' });
+    expect(target.events).toHaveLength(2);
+  });
+
+  // router 每次 IPC 调用给出新的 sender 包装对象，同窗口只有 id 稳定；
+  // 若退回对象身份去重，同窗口会登记两份、事件被 send 两次。
+  it('同一 webContents id 的两个 sender 包装对象仍只投递一份', () => {
+    const hub = new MarketEventHub({ now: () => 42 });
+    const a = sender();
+    const b = sender();
+    hub.subscribe({ ...a, id: 7 });
+    hub.subscribe({ ...b, id: 7 });
+
+    hub.publish({ type: 'installed', packageId: 'pc.plugin.hello', version: '1.0.0' });
+    expect(a.events.length + b.events.length).toBe(1);
+  });
 });

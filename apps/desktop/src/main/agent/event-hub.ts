@@ -4,8 +4,12 @@
  * 职责：
  * 1. 为宿主/未来 Agent 运行时生成事件信封（eventId、seq、ts）并按 turnId 维护严格 +1 的序号；
  * 2. 对来自运行时的原始事件做契约校验，坏事件丢弃并记录 ASTER-INTERNAL-EVENT-SCHEMA；
- * 3. 按订阅发送端维护有界队列（背压），text.delta 合并、其余事件溢出丢最旧；
+ * 3. 按发送端维护有界队列（背压），text.delta 合并、其余事件溢出丢最旧；
  * 4. renderer 注销订阅或窗口销毁后立即停止推送。
+ *
+ * 投递粒度是发送端而不是订阅 ID：`webContents.send` 在渲染进程内是广播，
+ * 一条消息会命中该进程里所有同名通道监听器，所以同窗口的多个订阅必须共用一条
+ * 投递通道（订阅只做引用计数），否则一次事件会被同一消费者收到 N 份。
  *
  * 作者：Sam（@sam）
  */
@@ -44,10 +48,16 @@ const RUNTIME_TO_PUSH: Partial<Record<AgentEventName, AgentPushEventName>> = {
   'turn.ended': 'turn.done',
 };
 
-/** 只暴露发送与存活判断，避免把 Electron WebContents 泄露到事件层 */
+/**
+ * 只暴露发送与存活判断，避免把 Electron WebContents 泄露到事件层。
+ * `id` 是 webContents 的稳定标识：每次 IPC 事件给出的 sender 包装对象不保证是同一个
+ * JS 引用，只有 id 能稳定判定「同一个窗口」，因此投递去重以 id 为键；
+ * 夹具等没有 id 的实现退化为对象身份。
+ */
 export interface IpcEventSender {
   send(channel: string, payload: unknown): void;
   isDestroyed(): boolean;
+  readonly id?: number;
 }
 
 export interface AgentEventInput {
@@ -66,10 +76,24 @@ export interface AgentEventHubOptions {
 }
 
 interface SubscriberState {
-  readonly sender: IpcEventSender;
+  /** 最近一次订阅拿到的发送端包装对象，投递时用它；同一窗口的多次订阅共用一条通道 */
+  sender: IpcEventSender;
   queue: AgentPushEvent[];
   flushScheduled: boolean;
   dropped: number;
+  /**
+   * 该发送端上的订阅数。投递粒度是「发送端」而不是「订阅」：
+   * `webContents.send` 在渲染进程内是广播，一次发送会命中该进程所有同名监听器，
+   * 按订阅投递会让同窗口 N 个订阅互相放大成 N×N 次回调（E2 实测回答气泡正文翻倍）。
+   */
+  refs: number;
+}
+
+/** 发送端稳定键：优先 webContents id，其次对象身份（无 id 的测试夹具/内部实现） */
+export type SenderKey = string | IpcEventSender;
+
+export function senderKeyOf(sender: IpcEventSender): SenderKey {
+  return typeof sender.id === 'number' ? `wc:${sender.id}` : sender;
 }
 
 const DEFAULT_MAX_QUEUE = 256;
@@ -92,6 +116,8 @@ export class AgentEventHub {
   readonly #logger: Logger | undefined;
   readonly #maxQueue: number;
   readonly #subscribers = new Map<string, SubscriberState>();
+  /** 每个发送端一份队列：投递按发送端稳定键去重，订阅只影响引用计数 */
+  readonly #bySender = new Map<SenderKey, SubscriberState>();
   readonly #lastSeq = new Map<string, number>();
 
   constructor(options: AgentEventHubOptions = {}) {
@@ -100,28 +126,44 @@ export class AgentEventHub {
     this.#maxQueue = options.maxQueue ?? DEFAULT_MAX_QUEUE;
   }
 
-  /** 登记一个发送端；重复订阅各自独立，取消时互不影响。 */
+  /** 登记一个订阅；同一窗口的多次订阅共用一条投递通道，互不影响取消。 */
   subscribe(sender: IpcEventSender): string {
-    const subscriptionId = `sub_${createTraceId()}`;
-    this.#subscribers.set(subscriptionId, {
+    const key = senderKeyOf(sender);
+    const existing = this.#bySender.get(key);
+    const state: SubscriberState = existing ?? {
       sender,
       queue: [],
       flushScheduled: false,
       dropped: 0,
-    });
+      refs: 0,
+    };
+    // 每次 IPC 事件的 sender 可能是新的包装对象，投递始终用最新拿到的那个
+    if (existing !== undefined) state.sender = sender;
+    state.refs += 1;
+    this.#bySender.set(key, state);
+    const subscriptionId = `sub_${createTraceId()}`;
+    this.#subscribers.set(subscriptionId, state);
     return subscriptionId;
   }
 
-  /** 幂等取消；返回是否确实移除了订阅。 */
+  /** 幂等取消；返回是否确实移除了订阅。同一窗口的其它订阅继续接收。 */
   unsubscribe(subscriptionId: string): boolean {
-    return this.#subscribers.delete(subscriptionId);
+    const state = this.#subscribers.get(subscriptionId);
+    if (state === undefined) return false;
+    this.#subscribers.delete(subscriptionId);
+    state.refs -= 1;
+    if (state.refs === 0) {
+      this.#bySender.delete(senderKeyOf(state.sender));
+      state.queue = [];
+    }
+    return true;
   }
 
   /** 是否存在可接收事件的窗口；审批服务据此判断“无应答者立即拒绝”。 */
   hasSubscribers(): boolean {
-    for (const [subscriptionId, state] of this.#subscribers) {
+    for (const state of this.#bySender.values()) {
       if (state.sender.isDestroyed()) {
-        this.#subscribers.delete(subscriptionId);
+        this.#retire(state);
         continue;
       }
       return true;
@@ -184,14 +226,24 @@ export class AgentEventHub {
 
   #accept(event: AgentPushEvent): AgentPushEvent | null {
     this.#lastSeq.set(event.turnId, event.seq);
-    for (const [subscriptionId, state] of this.#subscribers) {
+    for (const state of this.#bySender.values()) {
       if (state.sender.isDestroyed()) {
-        this.#subscribers.delete(subscriptionId);
+        this.#retire(state);
         continue;
       }
       this.#enqueue(state, event);
     }
     return event;
+  }
+
+  /** 窗口销毁：该发送端的投递通道与全部订阅 ID 一起失效。 */
+  #retire(state: SubscriberState): void {
+    this.#bySender.delete(senderKeyOf(state.sender));
+    for (const [subscriptionId, candidate] of this.#subscribers) {
+      if (candidate === state) this.#subscribers.delete(subscriptionId);
+    }
+    state.refs = 0;
+    state.queue = [];
   }
 
   /** 有界队列：text.delta 合并；溢出时优先丢弃最旧的 text.delta，其次丢最旧事件。 */
@@ -237,10 +289,7 @@ export class AgentEventHub {
   #flush(state: SubscriberState): void {
     state.flushScheduled = false;
     if (state.sender.isDestroyed()) {
-      for (const [subscriptionId, candidate] of this.#subscribers) {
-        if (candidate === state) this.#subscribers.delete(subscriptionId);
-      }
-      state.queue = [];
+      this.#retire(state);
       return;
     }
     while (state.queue.length > 0) {

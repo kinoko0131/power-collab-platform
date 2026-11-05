@@ -96,8 +96,14 @@ async function handleInvocation(
       handler(parsedRequest.data, {
         traceId,
         signal: controller.signal,
-        // 事件订阅按发送端登记；只暴露最小 send/isDestroyed，不泄露 WebContents
+        // 事件订阅按发送端登记；只暴露最小 id/send/isDestroyed，不泄露 WebContents。
+        // id 必须透出：event.sender 每次调用是新的包装对象，事件中心只有按
+        // webContents id 去重才能保证「一个窗口一条事件只 send 一次」。
+        // 用取值器保持与 send/isDestroyed 相同的惰性纪律：不订阅就不触碰 sender
         sender: {
+          get id(): number {
+            return event.sender.id;
+          },
           send: (channel: string, payload: unknown): void => {
             if (!event.sender.isDestroyed()) event.sender.send(channel, payload);
           },
