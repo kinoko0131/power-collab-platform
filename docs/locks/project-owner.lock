@@ -1,0 +1,14 @@
+# Sam（@sam）：仅隔离单元租约；不授予 main/GREEN 准入
+coordination: project-owner
+owner: root-project-owner
+taskId: M0-T11
+unitId: product-delivery-traceability
+branch: chore/product-delivery-traceability
+baseSha: 46a46d1706a288eb795ee88c1e2665b23a0cdc4e
+slot: 1
+leaseUntil: 2026-11-06T09:29:19Z
+heartbeatAt: 2026-11-06T07:29:19Z
+pathsWrite: ["docs/prd/01-总PRD.md", "docs/prd/02-功能需求清单.md", "docs/prd/04-技术架构方案.md", "docs/prd/05-实施计划与任务分解.md", "docs/spec/34-需求到验收追踪矩阵.md"]
+decisionCommit: 1baf1b0b59dff597620fa935d619fe74a6d7b4cc
+takenOverFrom: null
+blockedFor: []
