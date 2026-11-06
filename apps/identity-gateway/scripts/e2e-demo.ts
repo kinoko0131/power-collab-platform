@@ -177,10 +177,15 @@ async function main(): Promise<void> {
   await seedDemoEntitlements(pool);
   await pool.query('DELETE FROM idp.rate_limits');
 
-  const fake = spawn(process.execPath, ['--import', tsResolve, fakeServer], {
-    env: { ...process.env, FAKE_DINGTALK_PORT: String(FAKE_PORT) },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
+  // Node 22.15 的类型剥离必须在每个 TS 子进程显式启用；不继承父进程的调试/测试参数。
+  const fake = spawn(
+    process.execPath,
+    ['--experimental-strip-types', '--import', tsResolve, fakeServer],
+    {
+      env: { ...process.env, FAKE_DINGTALK_PORT: String(FAKE_PORT) },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
   await waitFor(`http://127.0.0.1:${FAKE_PORT}/__fake/health`);
 
   const app = buildGateway(config, pool, { logger: createLogger(() => undefined) });
