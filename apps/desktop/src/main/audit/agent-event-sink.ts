@@ -85,14 +85,72 @@ function toEvent(record: Record<string, unknown>): AgentEvent | null {
   };
 }
 
-/** 只搬运事件本身：不拼接文件正文、令牌、密钥，导出前的密钥字段扫描仍由 local-audit 兜底 */
+const ID_METADATA = new Set(['planId', 'batchId', 'callId', 'stepId', 'diffId', 'checkpointId']);
+const HASH_METADATA = new Set(['sha256', 'baselineSha256', 'afterSha256']);
+const NUMBER_METADATA = new Set([
+  'callCount',
+  'durationMs',
+  'ok',
+  'error',
+  'denied',
+  'timeout',
+  'cancelled',
+  'not_executed',
+  'unknown_outcome',
+  'added',
+  'removed',
+  'bytes',
+  'startLine',
+  'endLine',
+  'totalLines',
+  'totalBytes',
+  'windowBytes',
+  'nextOffsetLines',
+]);
+const BOOLEAN_METADATA = new Set(['applied', 'created', 'truncated', 'windowTruncated']);
+const ENUM_METADATA: Readonly<Record<string, RegExp>> = {
+  tool: /^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$/u,
+  code: /^ASTER-[A-Z0-9-]+$/u,
+  reason: /^(?:approval_service_unavailable|checkpoint_required|checkpoint_not_found)$/u,
+  risk: /^R[0-3]$/u,
+  status: /^(?:ok|error|denied|timeout|cancelled|not_executed|unknown_outcome)$/u,
+  coverage: /^(?:complete|partial)$/u,
+  limitReason: /^line_exceeds_window_budget$/u,
+};
+
+function metadataPattern(key: string): RegExp | undefined {
+  if (ID_METADATA.has(key)) return /^[A-Za-z0-9_-]{1,160}$/u;
+  if (HASH_METADATA.has(key)) return /^[a-f0-9]{64}$/u;
+  return ENUM_METADATA[key];
+}
+
+function auditMetadata(payload: AgentEvent['payload']): Record<string, unknown> {
+  const picked: Record<string, unknown> = {};
+  // 工具结果的短正文同样敏感，长度上限不能充当安全边界；只持久化明确的关联与完整性元数据。
+  // 路径、自由文本与未知字段一律不入链，事件信封和任务序号保持不变，保证重放与冷启动续写。
+  for (const [key, value] of Object.entries(payload)) {
+    if (typeof value === 'string' && metadataPattern(key)?.test(value) === true)
+      picked[key] = value;
+    if (
+      typeof value === 'number' &&
+      NUMBER_METADATA.has(key) &&
+      Number.isFinite(value) &&
+      value >= 0
+    )
+      picked[key] = value;
+    if (typeof value === 'boolean' && BOOLEAN_METADATA.has(key)) picked[key] = value;
+  }
+  return picked;
+}
+
+/** 持久审计只记录安全元数据；业务事件仍由原 EventJournal 返回，不改模型回灌和界面语义。 */
 function recordOf(event: AgentEvent, source: string): Record<string, unknown> {
   return {
     eventId: event.eventId,
     taskId: event.taskId,
     taskSeq: event.seq,
     type: event.type,
-    payload: event.payload,
+    payload: auditMetadata(event.payload),
     visibility: event.visibility,
     createdAt: event.createdAt,
     source,

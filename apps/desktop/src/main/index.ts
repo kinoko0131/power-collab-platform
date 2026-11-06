@@ -35,6 +35,7 @@ import { createAutomationHost } from './host/automation-host.js';
 import { MarketEventHub } from './host/market-events.js';
 import { buildMarketWiring } from './market/market-wiring.js';
 import { installAuditExportMenu } from './audit/menu.js';
+import { createDesktopAuditSources } from './audit/paths.js';
 import { createHostAdapters, type HostAdapters } from './host/index.js';
 import { TerminalEventHub } from './terminal/terminal-events.js';
 import { TerminalService } from './terminal/terminal-service.js';
@@ -527,11 +528,7 @@ async function start(): Promise<void> {
   mainWindow = window;
   // 桌面端唯一的审计导出入口：主进程菜单 + 本地哈希链校验，不新增 IPC 通道
   installAuditExportMenu({
-    sources: [
-      { label: 'market', path: path.join(userData, 'market', 'audit', 'market.jsonl') },
-      { label: 'settings', path: path.join(settingsDir, 'settings-audit.jsonl') },
-      { label: 'diff-review', path: path.join(userData, 'audit', 'diff-review.jsonl') },
-    ],
+    sources: createDesktopAuditSources(userData),
     appVersion: app.getVersion(),
     getWindow: () => mainWindow,
     warn: (message) => logger.warn('audit export', { message }),
