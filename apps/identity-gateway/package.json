@@ -6,11 +6,11 @@
   "author": "Sam (@sam)",
   "description": "服务端身份网关：设备码登录事务、会话与 refresh 家族、组织同步、按身份下发市场内容",
   "scripts": {
-    "start": "node --import ./src/ts-resolve.mjs src/main.ts",
-    "migrate": "node --import ./src/ts-resolve.mjs src/migrate-cli.ts",
-    "seed:demo": "node --import ./src/ts-resolve.mjs scripts/seed-demo.ts",
-    "fake-dingtalk": "node --import ./src/ts-resolve.mjs dev/fake-dingtalk/server.ts",
-    "demo": "node --import ./src/ts-resolve.mjs scripts/e2e-demo.ts",
+    "start": "node --experimental-strip-types --import ./src/ts-resolve.mjs src/main.ts",
+    "migrate": "node --experimental-strip-types --import ./src/ts-resolve.mjs src/migrate-cli.ts",
+    "seed:demo": "node --experimental-strip-types --import ./src/ts-resolve.mjs scripts/seed-demo.ts",
+    "fake-dingtalk": "node --experimental-strip-types --import ./src/ts-resolve.mjs dev/fake-dingtalk/server.ts",
+    "demo": "node --experimental-strip-types --import ./src/ts-resolve.mjs scripts/e2e-demo.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --config vitest.config.ts"
   },

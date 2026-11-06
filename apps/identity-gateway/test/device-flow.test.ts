@@ -165,7 +165,9 @@ describe('CSP 与确认腿（E1 缺陷回归）', () => {
     // 页面内不存在任何跨源表单动作/跳转目标（相对路径即同源）
     const actions = [...page.text.matchAll(/(?:action|url|href)="([^"]+)"/gu)].map((m) => m[1]);
     expect(actions.length).toBeGreaterThan(0);
-    expect(actions.every((target) => target.startsWith('/'))).toBe(true);
+    expect(actions.every((target) => typeof target === 'string' && target.startsWith('/'))).toBe(
+      true,
+    );
     expect(page.text).not.toMatch(/action="https?:/u);
   });
 

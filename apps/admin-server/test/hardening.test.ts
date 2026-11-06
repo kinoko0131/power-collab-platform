@@ -6,7 +6,7 @@
  * 作者：Sam（@sam）
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,9 @@ import { createTestDatabase, testDatabaseUrl, type TestDatabase } from './db-hel
 
 const APP_DIR = fileURLToPath(new URL('../', import.meta.url));
 const VERIFIER = fileURLToPath(new URL('../scripts/verify-audit-csv.mjs', import.meta.url));
+const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+  scripts: { start: string };
+};
 
 const DATABASE_URL = testDatabaseUrl();
 
@@ -140,7 +143,10 @@ describe('F1 开发登录默认关闭（开关 + 非生产 + 白名单 三重门
       }),
     ).toThrow(ConfigError);
 
-    const child = spawnSync(process.execPath, ['--import', './src/ts-resolve.mjs', 'src/main.ts'], {
+    // 以实际部署命令为准，避免只修测试参数后生产入口仍无法加载 TS。
+    const [command, ...args] = manifest.scripts.start.split(/\s+/u);
+    expect(command).toBe('node');
+    const child = spawnSync(process.execPath, args, {
       cwd: APP_DIR,
       env: {
         ...process.env,

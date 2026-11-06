@@ -1,0 +1,14 @@
+# Sam（@sam）：仅既有服务启动缺陷候选返工
+module: services
+owner: services_runtime
+taskId: M4-T07
+unitId: services-node22-startup
+branch: fix/services-node22-startup
+baseSha: 514f201cfcc161df5f03cbf25cb31409a62a59a0
+authoritativeMainSha: 46a46d1706a288eb795ee88c1e2665b23a0cdc4e
+leaseUntil: 2026-11-06T15:37:44Z
+heartbeatAt: 2026-11-06T13:37:44Z
+pathsWrite: ["apps/admin-server/src/ts-resolve.mjs", "apps/identity-gateway/src/ts-resolve.mjs", "apps/admin-server/test/runtime-startup.test.ts", "apps/identity-gateway/test/runtime-startup.test.ts", "apps/admin-server/test/hardening.test.ts", "reports/M4-T07/services-node22-startup/**", "apps/admin-server/package.json", "apps/identity-gateway/package.json", "apps/identity-gateway/scripts/e2e-demo.ts", "apps/identity-gateway/test/device-flow.test.ts"]
+sharedWriter: integration
+takenOverFrom: null
+blockedFor: []
