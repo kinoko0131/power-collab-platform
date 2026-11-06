@@ -121,7 +121,8 @@ const ENUM_METADATA: Readonly<Record<string, RegExp>> = {
 function metadataPattern(key: string): RegExp | undefined {
   if (ID_METADATA.has(key)) return /^[A-Za-z0-9_-]{1,160}$/u;
   if (HASH_METADATA.has(key)) return /^[a-f0-9]{64}$/u;
-  return ENUM_METADATA[key];
+  // 未知字段不得沿原型链取到函数，否则过滤过程本身会中断审计写入。
+  return Object.hasOwn(ENUM_METADATA, key) ? ENUM_METADATA[key] : undefined;
 }
 
 function auditMetadata(payload: AgentEvent['payload']): Record<string, unknown> {
@@ -174,8 +175,9 @@ export function createAgentAuditEventSink(
       return counters.get(taskId) ?? 0;
     },
     append(event) {
-      counters.set(event.taskId, event.seq);
       appendChainedJsonl(filePath, recordOf(event, source));
+      // 只有持久化成功才能推进序号，失败时内存状态必须仍与磁盘一致。
+      counters.set(event.taskId, event.seq);
     },
     listByTask(taskId, afterSeq = 0) {
       if (!existsSync(filePath)) return [];

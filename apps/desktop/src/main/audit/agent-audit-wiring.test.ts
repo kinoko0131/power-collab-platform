@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentPushEvent } from '@aster/contracts';
+import type { AgentEvent } from '@aster/agent-runtime';
 import type { Transport } from '@aster/model-provider';
 import { AgentEventHub } from '../agent/event-hub.js';
 import { createHostAdapters, type HostAdapters } from '../host/index.js';
@@ -175,6 +176,18 @@ async function seedDesktopSources() {
   return sources;
 }
 
+function prototypeEvent(payload: AgentEvent['payload']): AgentEvent {
+  return {
+    eventId: 'evt_proto',
+    taskId: 'task_proto',
+    seq: 1,
+    type: 'tool.result',
+    createdAt: 1,
+    visibility: 'internal',
+    payload,
+  };
+}
+
 describe('桌面默认审计接线', () => {
   it('真实回合和用户 apply 均写 userData 链，冷实例续写同一任务序号', async () => {
     const input = await start('fs.propose_patch', {
@@ -308,5 +321,43 @@ describe('桌面默认审计接线', () => {
     expect(
       /installAuditExportMenu\(\{\s*sources: createDesktopAuditSources\(userData\)/u.test(entry),
     ).toBe(true);
+  });
+
+  it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf', 'toLocaleString'])(
+    '未知自有字段 %s 被过滤，连续追加不丢失任务序号',
+    (key) => {
+      const sink = createAgentAuditEventSink(agentFile);
+      const payload = JSON.parse(`{"${key}":"private","callId":"call_3"}`) as Record<
+        string,
+        unknown
+      >;
+      expect(Object.hasOwn(payload, key)).toBe(true);
+      const event = prototypeEvent(payload);
+      expect(() => sink.append(event)).not.toThrow();
+      sink.append({
+        ...event,
+        eventId: 'evt_next',
+        seq: sink.lastSeq(event.taskId) + 1,
+        payload: { callId: 'call_4' },
+      });
+      expect(sink.listByTask(event.taskId).map((item) => item.payload)).toEqual([
+        { callId: 'call_3' },
+        { callId: 'call_4' },
+      ]);
+      expect(sink.listByTask(event.taskId).map((item) => item.seq)).toEqual([1, 2]);
+      expect(verifyAuditFile(agentFile).valid).toBe(true);
+    },
+  );
+
+  it('真实写入失败不推进计数，排除障碍后仍从首个序号落盘', async () => {
+    const sink = createAgentAuditEventSink(agentFile);
+    await mkdir(agentFile, { recursive: true });
+    const event = prototypeEvent({ callId: 'call_3' });
+    expect(() => sink.append(event)).toThrow();
+    expect(sink.lastSeq(event.taskId)).toBe(0);
+    await rm(agentFile, { recursive: true });
+    sink.append({ ...event, seq: sink.lastSeq(event.taskId) + 1 });
+    expect(sink.listByTask(event.taskId).map((item) => item.seq)).toEqual([1]);
+    expect(verifyAuditFile(agentFile).valid).toBe(true);
   });
 });
