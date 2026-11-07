@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "unitId": "services-node22-independent",
+  "taskId": "M4-T07",
+  "verdict": "不通过",
+  "status": "RED",
+  "acceptanceAgent": "/root/services_acceptance",
+  "scope": "Node 22.15 service TypeScript startup fix only; no full services or F-ACC-01/04 admission",
+  "baseSha": "514f201cfcc161df5f03cbf25cb31409a62a59a0",
+  "headSha": "62915af48fe4e7be4a6c89849001792af488efeb",
+  "archivedAtUtc": "2026-11-07T06:27:53.673731+00:00",
+  "executedOn": "2026-11-06 Asia/Shanghai",
+  "archiveRecheckOn": "2026-11-07 Asia/Shanghai",
+  "sameSourceNoTestRerun": true,
+  "checks": {
+    "admin-tests": {
+      "numTotalTests": 70,
+      "numPassedTests": 70,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "identity-tests": {
+      "numTotalTests": 52,
+      "numPassedTests": 52,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "unit-tests": {
+      "numTotalTests": 2132,
+      "numPassedTests": 2132,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "typecheck": {
+      "exitCode": 0
+    },
+    "lint": {
+      "exitCode": 0
+    },
+    "format": {
+      "exitCode": 0
+    },
+    "admin-typecheck": {
+      "exitCode": 0
+    },
+    "identity-typecheck": {
+      "exitCode": 0
+    },
+    "contract": {
+      "exitCode": 0
+    },
+    "security": {
+      "exitCode": 0
+    },
+    "no-skip": {
+      "exitCode": 0
+    },
+    "secrets": {
+      "exitCode": 0
+    },
+    "manifest": {
+      "exitCode": 0
+    },
+    "ipc-ledger": {
+      "exitCode": 0
+    },
+    "tests-lock": {
+      "exitCode": 1
+    }
+  },
+  "entrypoints": {
+    "scriptCount": 9,
+    "demoPassCount": 29,
+    "adminHttpStatus": 401,
+    "identityHealthStatus": 200,
+    "adminAndIdentitySigtermExitCode": 0,
+    "fakeStandaloneSigtermReturnCode": -15,
+    "nestedChildOrphans": 0
+  },
+  "blockingItems": [
+    {
+      "id": "B-01",
+      "description": "tests-lock failed: 102 drift (99 baseline + 3 candidate additions), no ticket or lock mutation by acceptance",
+      "owner": "authorized verifier / integration coordinated by root",
+      "due": "before merge"
+    },
+    {
+      "id": "B-02",
+      "description": "numeric changed-line coverage not established for two apps and blackbox subprocesses; no full module DoD claim",
+      "owner": "authorized verifier / requester for explicit applicable determination",
+      "due": "before independent reacceptance"
+    }
+  ],
+  "driverCorrection": {
+    "initialDriverExitCode": 1,
+    "productFailure": false,
+    "reason": "arbitrary >=30 threshold corrected to actual 29 source checks; initial artifacts retained",
+    "retryArtifact": "entrypoints-retry.json"
+  },
+  "resourceStatus": "DESTROYED",
+  "sourceSha256": {
+    "apps/admin-server/package.json": "8a5f9b6855cc57d8471d55a0c3b29549697c4a8f295070978027545768d30402",
+    "apps/identity-gateway/package.json": "d984cfd2f5f54d88de1238f3669d10c7c0192ec2c8d00ef904689718d66796ca",
+    "apps/admin-server/test/runtime-startup.test.ts": "afe1fc40286784a619ba5dbd729943fc11300d41382d60d3e526e59dfb2f512d",
+    "apps/admin-server/test/hardening.test.ts": "f9d23f6bcba6cf7f426ebf4048e51c18f9969f6202df5fab6a7562792f5c8617",
+    "apps/identity-gateway/test/runtime-startup.test.ts": "596593d954467fbb1a509e5f5d8dc71d4e9432ba88e3d0b81118937962a2b208",
+    "apps/identity-gateway/test/device-flow.test.ts": "bbcc2479e30002a31985f6c72e7be96d73a6b1625d6980e58d7a1f76f5910f54",
+    "apps/identity-gateway/scripts/e2e-demo.ts": "4a1f6d623db17f4ee8f7ba9d72f49e30757b6d96b0a0885bdc7fc2af78952dda"
+  },
+  "files": {
+    "docs/acceptance/services/2026-11-06-node22-startup-independent.md": {
+      "sha256": "e0b63409dc1dca3632a098b8719d435e1281d6a79be28df06914b288faddeb69",
+      "bytes": 9223
+    },
+    "reports/M4-T07/services-node22-independent/admin-full.json": {
+      "sha256": "6691349ddead06fc5062fc5a1f9eb27e8249d6aae4c2e0f7bdb42870b8ca6695",
+      "bytes": 525
+    },
+    "reports/M4-T07/services-node22-independent/admin-tests.json": {
+      "sha256": "f4d3bbe3eb8ec5c6d6d48c57806b1b3f3151605eb06542df13d34dc6904b23bc",
+      "bytes": 25058
+    },
+    "reports/M4-T07/services-node22-independent/admin-typecheck.json": {
+      "sha256": "d87249060e47e32b80cd2e87c48167a8a0b318048f62ee591b26f762417d7b5f",
+      "bytes": 340
+    },
+    "reports/M4-T07/services-node22-independent/base-red-reproduction.json": {
+      "sha256": "ca0803512ddb45c63b34159d93bf9fc2ee99e22fc79ace49fc1535c30fe71091",
+      "bytes": 9695
+    },
+    "reports/M4-T07/services-node22-independent/contract.json": {
+      "sha256": "3f66dd0b7acd4da788289b2adfbbf856a132f791a26fd196bf443c17b6685a1d",
+      "bytes": 1447
+    },
+    "reports/M4-T07/services-node22-independent/entrypoints-driver-correction.json": {
+      "sha256": "e3846c962853e7c802a1084679dcf12e2b15b66cdec85385e1a9dea95378e3b5",
+      "bytes": 371
+    },
+    "reports/M4-T07/services-node22-independent/entrypoints-driver-initial.py": {
+      "sha256": "4a947f85af9a7078335b56a59d0b3bb661dea7af787a4db19d53853409b60201",
+      "bytes": 5328
+    },
+    "reports/M4-T07/services-node22-independent/entrypoints-initial.json": {
+      "sha256": "14d29e988d4ea9a06512a2c0763061dcdd27ca4dcb0617a5c56da84904c24d26",
+      "bytes": 9740
+    },
+    "reports/M4-T07/services-node22-independent/entrypoints-retry.json": {
+      "sha256": "bd6dbd70830c4c93885b01472143dcfcd7f27cad51d1cca11607b7b18db8e070",
+      "bytes": 9740
+    },
+    "reports/M4-T07/services-node22-independent/entrypoints.py": {
+      "sha256": "4cd91b65c72e9093a72b76c7bffc9afda62a70a0dbf9f76fd2d6ebe42f225fb1",
+      "bytes": 5334
+    },
+    "reports/M4-T07/services-node22-independent/environment.json": {
+      "sha256": "2d9835597c28f1cfcd335c0844ceeefb3f25f49378b8bd3d27ade589c0406aa0",
+      "bytes": 363
+    },
+    "reports/M4-T07/services-node22-independent/format.json": {
+      "sha256": "413868857bf8d15abacd196e6ed2f4b7db41f3919ebe8bcfdf7e483b9847170f",
+      "bytes": 322
+    },
+    "reports/M4-T07/services-node22-independent/hash-audit.json": {
+      "sha256": "fd0d34b942395f5a8a7008494ee2c0e03b34e75194a20741f8866f2376f7b566",
+      "bytes": 683
+    },
+    "reports/M4-T07/services-node22-independent/identity-full.json": {
+      "sha256": "4ec9a9c920d902724b2f499401b94d25a35d4a802202c42399323816986b4c36",
+      "bytes": 560
+    },
+    "reports/M4-T07/services-node22-independent/identity-tests.json": {
+      "sha256": "4435201df2f814ed5f1f262d327fe7a7a1b0a8aee4852cc550cd1ee1ff2f39f2",
+      "bytes": 16622
+    },
+    "reports/M4-T07/services-node22-independent/identity-typecheck.json": {
+      "sha256": "77c79bc3332f0799ab6b05bc8cc16aa9454dad64e771ec60f0644f5e7d15ac07",
+      "bytes": 352
+    },
+    "reports/M4-T07/services-node22-independent/independent-negatives.json": {
+      "sha256": "f62292af5dd270461ff5c068572feee863c6d1f69fcb8b3629e4d29c920e5eb9",
+      "bytes": 2853
+    },
+    "reports/M4-T07/services-node22-independent/ipc-ledger.json": {
+      "sha256": "2b50008ba085cfe0806f11989d06dcd7c6d911be320cf5ca5417ce55866b67d0",
+      "bytes": 2766
+    },
+    "reports/M4-T07/services-node22-independent/lint.json": {
+      "sha256": "71c5a39b92df6d6bcb07e87ae7f329efff53657e1186fb7175c6c833b37eaf42",
+      "bytes": 228
+    },
+    "reports/M4-T07/services-node22-independent/manifest.json": {
+      "sha256": "20a4eb42982089acb653373ac44906adb8398ab5d1c0102fc9d4ed8923f19f57",
+      "bytes": 843
+    },
+    "reports/M4-T07/services-node22-independent/no-skip.json": {
+      "sha256": "4788fa73c135bf08c21c9b0d4ea8d587ddf9f4ca509183e19c9281e980105487",
+      "bytes": 559
+    },
+    "reports/M4-T07/services-node22-independent/process-cleanup.json": {
+      "sha256": "07f6d6655ef96f0c70f93e58dc06b5c86635ec9c407e20fde21d7c43edc1ec97",
+      "bytes": 261
+    },
+    "reports/M4-T07/services-node22-independent/resource-cleanup-binding.json": {
+      "sha256": "aafc0898f82fbcddc8f6a4e473a569b2e39b6cc7fa4648214518e330b335771f",
+      "bytes": 402
+    },
+    "reports/M4-T07/services-node22-independent/secrets.json": {
+      "sha256": "1b2b96215d413304064b902ced61ff61db1cfec54b0b180b2fc27788eb494c48",
+      "bytes": 407
+    },
+    "reports/M4-T07/services-node22-independent/security.json": {
+      "sha256": "4c2c42641cabf09d5ff50b4175c7b00968b0f5a18e467bc33e47bc0e19825470",
+      "bytes": 2938
+    },
+    "reports/M4-T07/services-node22-independent/tests-lock-baseline-comparison.json": {
+      "sha256": "d68429d723e524772f79ebcbdc09933916a006e5783594c9720c9e280b0e6e57",
+      "bytes": 11190
+    },
+    "reports/M4-T07/services-node22-independent/tests-lock.json": {
+      "sha256": "54373744dba3981309a086098c625c8e6a607689355eb168c1f413b1f564efd1",
+      "bytes": 20333
+    },
+    "reports/M4-T07/services-node22-independent/typecheck.json": {
+      "sha256": "531aa1889dd7379a8280bf999e248683b0a2cf36f81f2681c35c3c35c3e861c8",
+      "bytes": 287
+    },
+    "reports/M4-T07/services-node22-independent/unit-tests.json": {
+      "sha256": "d4ae4166df04ccfe0a3b16c148c12729ddf4d56940414fe367713a0825e596ea",
+      "bytes": 707043
+    },
+    "reports/M4-T07/services-node22-independent/unit.json": {
+      "sha256": "c0528d443073b84ed17243dc1e400c7512d909d37e747e5dc0a9df2d58b4a7e8",
+      "bytes": 2486
+    }
+  },
+  "finalMarkdownFormatting": {
+    "command": "pnpm exec prettier --check docs/acceptance/services/2026-11-06-node22-startup-independent.md",
+    "exitCode": 0,
+    "stdout": "Checking formatting...\nAll matched files use Prettier code style!\n"
+  },
+  "selfHashMethod": "SHA256 of UTF-8 JSON sorted keys, separators comma/colon, ensure_ascii=False, excluding selfSha256",
+  "selfSha256": "d3f5eb5500c9c46af376f70c39bcf4bd34e06646fcab15d0ef3f89ac9a55757f"
+}

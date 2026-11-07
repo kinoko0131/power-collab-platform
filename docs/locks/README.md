@@ -5,3 +5,5 @@
 | 文件 | 范围 |
 | --- | --- |
 | `services.lock` | M4-T07 / services-node22-startup |
+
+- qa-evidence.lock：仅原样归档独立QA记录和哈希索引；完整原始证据保留QA工作树，不授验收集写入或GREEN。
