@@ -24,6 +24,22 @@ function record(value) {
   );
 }
 
+/** 严格边界只允许可枚举数据属性，避免规范化丢弃隐藏字段或触发 getter。 */
+function plainFields(value, allowed) {
+  return (
+    record(value) &&
+    Reflect.ownKeys(value).every((name) => {
+      const field = Object.getOwnPropertyDescriptor(value, name);
+      return (
+        typeof name === 'string' &&
+        allowed.includes(name) &&
+        field.enumerable &&
+        Object.hasOwn(field, 'value')
+      );
+    })
+  );
+}
+
 function validUrl(value) {
   try {
     const url = new URL(value);
@@ -45,19 +61,23 @@ function validUtc(value) {
 export function ticketProblems(ticket, requireSignature = true) {
   if (!record(ticket)) return ['ticket_not_plain_object'];
   const allowed = [...Object.keys(CHECKS), ...(requireSignature ? ['signature'] : [])];
-  const problems = Object.keys(ticket).some((key) => !allowed.includes(key))
-    ? ['unknown_field']
-    : [];
+  if (!plainFields(ticket, allowed)) return ['unknown_field'];
+  const problems = [];
   for (const [key, check] of Object.entries(CHECKS)) {
     if (!Object.hasOwn(ticket, key) || !check(ticket[key])) problems.push(`invalid_${key}`);
   }
-  if (requireSignature && decodeSignature(ticket.signature) === null)
+  // 签名也必须由票据自身提供；原型上的值不能替缺失字段完成授权。
+  if (
+    requireSignature &&
+    (!Object.hasOwn(ticket, 'signature') || decodeSignature(ticket.signature) === null)
+  )
     problems.push('invalid_signature');
   return problems;
 }
 
 export function canonicalTicket(ticket) {
-  if (!record(ticket)) return null;
+  if (!record(ticket) || ticketProblems(ticket, Object.hasOwn(ticket, 'signature')).length > 0)
+    return null;
   const payload = Object.fromEntries(Object.entries(ticket).filter(([key]) => key !== 'signature'));
   if (ticketProblems(payload, false).length > 0) return null;
   return Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(payload).sort())), 'utf8');
@@ -92,7 +112,7 @@ export function keyIdFor(pem) {
 export function trustedKeyProblems(key) {
   if (!record(key)) return ['key_not_plain_object'];
   const keys = ['algorithm', 'keyId', 'verifierId', 'publicKeyPem'];
-  if (Object.keys(key).length !== keys.length || keys.some((name) => !Object.hasOwn(key, name)))
+  if (!plainFields(key, keys) || Reflect.ownKeys(key).length !== keys.length)
     return ['invalid_key_fields'];
   if (
     key.algorithm !== 'ed25519' ||
@@ -109,7 +129,20 @@ export function trustedKeyProblems(key) {
 export function contextProblems(ticket, key, context) {
   const problems = [...ticketProblems(ticket), ...trustedKeyProblems(key)];
   if (problems.length > 0) return problems;
-  if (!record(context) || !(context.consumedNonces instanceof Set)) return ['invalid_context'];
+  const fields = [
+    'taskId',
+    'reviewedCommit',
+    'artifactSha256',
+    'verifierId',
+    'implementerId',
+    'consumedNonces',
+  ];
+  if (
+    !plainFields(context, fields) ||
+    Reflect.ownKeys(context).length !== fields.length ||
+    !(context.consumedNonces instanceof Set)
+  )
+    return ['invalid_context'];
   for (const field of ['taskId', 'reviewedCommit', 'artifactSha256']) {
     if (context[field] !== ticket[field]) problems.push(`mismatch_${field}`);
   }

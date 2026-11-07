@@ -27,6 +27,10 @@ const SIGNATURE = Buffer.from(
     '5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b',
   'hex',
 ).toString('base64');
+// RFC8032 §7.1 TEST 1 的公开测试材料签署下方合成载荷；只保存公开签名，无私钥。
+// https://www.rfc-editor.org/rfc/rfc8032#section-7.1；该测试身份不进入真实信任根。
+const TICKET_SIGNATURE =
+  '9R+jgMRLVpiG0ToFfvb6t949s/k4RnCE+laJFYxlSoAcnbqQmVwj7mKdTm3Ag6u5wqqR3whV9jH3iQLN+0H3Dg==';
 const pem = (hex) =>
   createPublicKey({
     key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(hex, 'hex').toString('base64url') },
@@ -150,6 +154,74 @@ test('有合法外形不能伪造票据签名，公钥摘要和算法不符也�
   });
 });
 
+test('完整规范票据必须接受真实有效测试签名，任一已签字段改变必须拒绝', () => {
+  const value = { ...ticket(), signature: TICKET_SIGNATURE };
+  assert.deepEqual(verifyTicket(value, KEY, context()), { ok: true, problems: [] });
+  const changed = {
+    schemaVersion: 2,
+    id: 'changed',
+    ticketUrl: 'https://example.test/changed',
+    signedBy: 'verifier:/root/other',
+    signedAt: '2026-11-06T08:00:01Z',
+    keyId: keyIdFor(pem(OTHER)),
+    artifactSha256: 'd'.repeat(64),
+    reviewedCommit: 'e'.repeat(40),
+    taskId: 'M0-T05',
+    nonce: 'f'.repeat(32),
+    signature: SIGNATURE,
+  };
+  for (const [field, replacement] of Object.entries(changed)) {
+    const bound = context();
+    // 即使调用者把上下文一同换成新值，旧签名也不能授权新载荷。
+    if (Object.hasOwn(bound, field)) bound[field] = replacement;
+    assert.equal(verifyTicket({ ...value, [field]: replacement }, KEY, bound).ok, false, field);
+  }
+  assert.equal(
+    verifyTicket(value, KEY, { ...context(), reviewedCommit: 'f'.repeat(40) }).ok,
+    false,
+  );
+  assert.equal(
+    verifyTicket(value, KEY, { ...context(), consumedNonces: new Set([value.nonce]) }).ok,
+    false,
+  );
+});
+
+test('非枚举、Symbol及访问器不能隐藏在严格票据/公钥/上下文边界内', () => {
+  const signed = { ...ticket(), signature: TICKET_SIGNATURE };
+  for (const name of [
+    'unknown',
+    'constructor',
+    'toString',
+    'hasOwnProperty',
+    '__proto__',
+    Symbol('hidden'),
+  ]) {
+    const value = Object.defineProperty({ ...signed }, name, {
+      value: 'hidden',
+      enumerable: false,
+    });
+    assert.ok(ticketProblems(value).length > 0);
+    assert.equal(canonicalTicket(value), null);
+    assert.equal(verifyTicket(value, KEY, context()).ok, false);
+    const key = Object.defineProperty({ ...KEY }, name, { value: 'hidden', enumerable: false });
+    assert.ok(trustedKeyProblems(key).length > 0);
+    const bound = Object.defineProperty(context(), name, { value: 'hidden', enumerable: false });
+    assert.equal(verifyTicket(signed, KEY, bound).ok, false);
+  }
+  const getter = Object.defineProperty({ ...signed }, 'id', {
+    get() {
+      throw new Error('getter called');
+    },
+  });
+  assert.doesNotThrow(() => ticketProblems(getter));
+  assert.equal(canonicalTicket(getter), null);
+  const hidden = Object.defineProperty({ ...signed }, 'id', {
+    value: signed.id,
+    enumerable: false,
+  });
+  assert.ok(ticketProblems(hidden).length > 0);
+});
+
 test('锁必须发现 mjs/cjs 用例、嵌套 support、timing 和夹具', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'pc-governance-'));
   const files = [
@@ -183,5 +255,51 @@ test('锁必须发现 mjs/cjs 用例、嵌套 support、timing 和夹具', () =>
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('每个必填字段缺失、继承、访问器或隐藏时均拒绝，原型签名不得补位', () => {
+  const signed = { ...ticket(), signature: TICKET_SIGNATURE };
+  const boundaries = [
+    ['ticket', signed, ticketProblems],
+    ['key', KEY, trustedKeyProblems],
+    ['context', context(), (value) => contextProblems(signed, KEY, value)],
+  ];
+  for (const [boundary, input, check] of boundaries) {
+    for (const name of Object.keys(input)) {
+      for (const mode of ['missing', 'inherited', 'accessor', 'non-enumerable']) {
+        const value = { ...input };
+        const previous = Object.getOwnPropertyDescriptor(Object.prototype, name);
+        try {
+          if (mode === 'missing' || mode === 'inherited') delete value[name];
+          if (mode === 'inherited') {
+            Object.defineProperty(Object.prototype, name, {
+              value: input[name],
+              configurable: true,
+            });
+          }
+          if (mode === 'accessor') {
+            Object.defineProperty(value, name, {
+              get() {
+                throw new Error('getter invoked');
+              },
+            });
+          }
+          if (mode === 'non-enumerable') {
+            Object.defineProperty(value, name, { value: input[name], enumerable: false });
+          }
+          assert.notDeepEqual(check(value), [], `${boundary}:${name}:${mode}`);
+          if (boundary === 'ticket') {
+            assert.equal(verifyTicket(value, KEY, context()).ok, false, `${name}:${mode}`);
+          }
+        } finally {
+          // 污染仅限本同步反例；无论断言是否失败都恢复共享原型，避免影响其他测试。
+          if (mode === 'inherited') {
+            if (previous) Object.defineProperty(Object.prototype, name, previous);
+            else delete Object.prototype[name];
+          }
+        }
+      }
+    }
   }
 });
