@@ -1,0 +1,67 @@
+--- a/packages/workspace-fs/src/path-guard.acceptance.test.ts
++++ b/packages/workspace-fs/src/path-guard.acceptance.test.ts
+@@ -6,7 +6,18 @@
+  *
+  * 作者：Sam（@sam）
+  */
+-import { mkdir, mkdtemp, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
++import { createHash } from 'node:crypto';
++import {
++  mkdir,
++  mkdtemp,
++  readdir,
++  readFile,
++  realpath,
++  rm,
++  stat,
++  symlink,
++  writeFile,
++} from 'node:fs/promises';
+ import os from 'node:os';
+ import path from 'node:path';
+ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+@@ -64,13 +75,44 @@
+ 
+   it('写入经符号链接父目录 → OUTSIDE，且未在外部创建文件', async () => {
+     const target = 'link/created-by-editor.txt';
++    const nativeTarget = path.join(outside, 'created-by-editor.txt');
++    const secretPath = path.join(outside, 'secret.txt');
++    const secretBefore = await readFile(secretPath);
++    const secretHashBefore = createHash('sha256').update(secretBefore).digest('hex');
++    await expect(stat(nativeTarget)).rejects.toMatchObject({ code: 'ENOENT' });
+     const result = await saveTextFile({ root: rootObj, relativePath: target, content: 'x' });
+     expect(result.ok).toBe(false);
+     if (!result.ok) {
+       expect(result.error.code).toBe('ASTER-FS-OUTSIDE-WORKSPACE');
+     }
++    // 拒绝返回值不能证明没有先写后拒；外部真值必须绕开被测守卫独立读取。
++    await expect(stat(nativeTarget)).rejects.toMatchObject({ code: 'ENOENT' });
++    const secretAfter = await readFile(secretPath);
++    expect(createHash('sha256').update(secretAfter).digest('hex')).toBe(secretHashBefore);
++    expect(secretAfter).toEqual(secretBefore);
+     const direct = await readTextFile({ root: rootObj, relativePath: 'link/secret.txt' });
+     expect(direct.ok).toBe(false);
++  });
++
++  it('写入经符号链接指向外部原文件 → OUTSIDE，且原内容与哈希不变', async () => {
++    const secretPath = path.join(outside, 'secret.txt');
++    expect((await stat(secretPath)).isFile()).toBe(true);
++    const secretBefore = await readFile(secretPath);
++    const secretHashBefore = createHash('sha256').update(secretBefore).digest('hex');
++    const result = await saveTextFile({
++      root: rootObj,
++      relativePath: 'link/secret.txt',
++      content: 'unauthorized replacement',
++    });
++    expect(result.ok).toBe(false);
++    if (!result.ok) {
++      expect(result.error.code).toBe('ASTER-FS-OUTSIDE-WORKSPACE');
++    }
++    // 原生字节与摘要同时保留，避免同一守卫拒读掩盖原文件已被覆盖。
++    expect((await stat(secretPath)).isFile()).toBe(true);
++    const secretAfter = await readFile(secretPath);
++    expect(createHash('sha256').update(secretAfter).digest('hex')).toBe(secretHashBefore);
++    expect(secretAfter).toEqual(secretBefore);
+   });
+ 
+   it('符号链接自身也被拒', async () => {
