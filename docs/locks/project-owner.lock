@@ -2,13 +2,13 @@
 coordination: project-owner
 owner: root-project-owner
 taskId: M0-T11
-unitId: office-capability-preflight
+unitId: governance-functional-split-plan
 branch: chore/product-delivery-traceability
 baseSha: 46a46d1706a288eb795ee88c1e2665b23a0cdc4e
 slot: 1
-leaseUntil: 2026-11-07T08:34:18Z
-heartbeatAt: 2026-11-07T06:34:18Z
-pathsWrite: ["docs/prd/04-技术架构方案.md"]
+leaseUntil: 2026-11-07T08:46:46Z
+heartbeatAt: 2026-11-07T06:46:46Z
+pathsWrite: ["docs/prd/05-实施计划与任务分解.md"]
 decisionCommit: 1baf1b0b59dff597620fa935d619fe74a6d7b4cc
 takenOverFrom: null
 blockedFor: []
