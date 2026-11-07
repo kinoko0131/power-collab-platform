@@ -66,7 +66,11 @@ export function ticketProblems(ticket, requireSignature = true) {
   for (const [key, check] of Object.entries(CHECKS)) {
     if (!Object.hasOwn(ticket, key) || !check(ticket[key])) problems.push(`invalid_${key}`);
   }
-  if (requireSignature && decodeSignature(ticket.signature) === null)
+  // 签名也必须由票据自身提供；原型上的值不能替缺失字段完成授权。
+  if (
+    requireSignature &&
+    (!Object.hasOwn(ticket, 'signature') || decodeSignature(ticket.signature) === null)
+  )
     problems.push('invalid_signature');
   return problems;
 }

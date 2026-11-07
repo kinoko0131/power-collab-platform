@@ -257,3 +257,49 @@ test('锁必须发现 mjs/cjs 用例、嵌套 support、timing 和夹具', () =>
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('每个必填字段缺失、继承、访问器或隐藏时均拒绝，原型签名不得补位', () => {
+  const signed = { ...ticket(), signature: TICKET_SIGNATURE };
+  const boundaries = [
+    ['ticket', signed, ticketProblems],
+    ['key', KEY, trustedKeyProblems],
+    ['context', context(), (value) => contextProblems(signed, KEY, value)],
+  ];
+  for (const [boundary, input, check] of boundaries) {
+    for (const name of Object.keys(input)) {
+      for (const mode of ['missing', 'inherited', 'accessor', 'non-enumerable']) {
+        const value = { ...input };
+        const previous = Object.getOwnPropertyDescriptor(Object.prototype, name);
+        try {
+          if (mode === 'missing' || mode === 'inherited') delete value[name];
+          if (mode === 'inherited') {
+            Object.defineProperty(Object.prototype, name, {
+              value: input[name],
+              configurable: true,
+            });
+          }
+          if (mode === 'accessor') {
+            Object.defineProperty(value, name, {
+              get() {
+                throw new Error('getter invoked');
+              },
+            });
+          }
+          if (mode === 'non-enumerable') {
+            Object.defineProperty(value, name, { value: input[name], enumerable: false });
+          }
+          assert.notDeepEqual(check(value), [], `${boundary}:${name}:${mode}`);
+          if (boundary === 'ticket') {
+            assert.equal(verifyTicket(value, KEY, context()).ok, false, `${name}:${mode}`);
+          }
+        } finally {
+          // 污染仅限本同步反例；无论断言是否失败都恢复共享原型，避免影响其他测试。
+          if (mode === 'inherited') {
+            if (previous) Object.defineProperty(Object.prototype, name, previous);
+            else delete Object.prototype[name];
+          }
+        }
+      }
+    }
+  }
+});
