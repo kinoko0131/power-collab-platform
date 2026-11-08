@@ -1,0 +1,63 @@
+{
+  "taskId": "M3-T10",
+  "relatedTaskIds": [
+    "M0-T04"
+  ],
+  "reqs": [
+    "F-AGT-06"
+  ],
+  "module": "agent",
+  "unitId": "checkpoint-helper-assets",
+  "status": "PENDING-FIX",
+  "baseSha": "fcc30a14c15c6919a75d57dffc0b313606e2217e",
+  "claim": "ops/claims/M3-T10-checkpoint-helper-assets.json",
+  "oldPathDeleted": "packages/agent-runtime/src/checkpoint/checkpoint-crash-helper.mjs",
+  "scope": "Only relocate existing dev-only helper, adjust test URL and helper product relative import; no production or semantic change.",
+  "sourceSha256": {
+    "packages/agent-runtime/src/checkpoint/checkpoint.test.ts": "cf5f08d74ff83b837d04b17bb57c1d59ab8e8c3b1426157c4f4bc1199b16e8c2",
+    "packages/agent-runtime/src/checkpoint/test-support/checkpoint-crash-helper.mjs": "132bd2a00bcb27cde10678e9471dd75b41e49e4fbdc93cd68ea92e43e76bece0"
+  },
+  "normal": {
+    "passed": 13,
+    "failed": 0,
+    "pending": 0,
+    "report": "normal.json"
+  },
+  "directWriteMutation": {
+    "passed": 11,
+    "failed": 2,
+    "pending": 0,
+    "failures": [
+      "partial-write target SHA after SIGKILL",
+      "before-rename target SHA after SIGKILL"
+    ],
+    "report": "mutant.json",
+    "events": "checks.json/mutationEvents"
+  },
+  "collector": "GR01 1d47e09 frozen original CLI run in isolated temporary Git fixture, expected exit1 with new helper reason:new; old location is negative control and not collected. Actual old path absent. Full CLI stdout/stderr and exact collector hash in checks.json. Fixture removed; real workspace Git and lock untouched.",
+  "collectorLimitation": "New location collection was proved through the exact collector CLI against staged fixture assets; real branch asset collection after integration staging remains independent QA work. This does not assert a refreshed or valid global lock.",
+  "checks": {
+    "format": 0,
+    "lint": 0,
+    "packageTypecheck": 2,
+    "rootTypecheck": 0,
+    "realGlobalLockVerify": 1
+  },
+  "packageTypecheckFailure": "Existing dependency declarations: Vite/Rollup TS2430 and missing Worker TS2304. No config or dependency change; canonical root typecheck passed.",
+  "globalState": "Original overall RED retained; no G0/G1/G2 pass, signature, GREEN or main admission asserted.",
+  "cleanup": "No helper Node processes; no production references; only two import-path substitutions; evidence in checks.json.",
+  "rollback": "Restore helper old location and the two prior import references; no product or data format change.",
+  "reproduction": {
+    "normal": "corepack pnpm exec vitest run --config vitest.config.ts packages/agent-runtime/src/checkpoint/checkpoint.test.ts",
+    "mutation": "NODE_OPTIONS='--import ./reports/M3-T10/checkpoint-helper-assets/direct-write-mutation.mjs' R01_MUTATION_REPORT=reports/M3-T10/checkpoint-helper-assets/review-mutation-events.jsonl corepack pnpm exec vitest run --config vitest.config.ts packages/agent-runtime/src/checkpoint/checkpoint.test.ts"
+  },
+  "artifactSha256": {
+    "checks.json": "6343511813221916e3a3a2664f2bfa21d3b357fb91a1275ca16472be7d437e4b",
+    "direct-write-mutation.mjs": "b4eb206201efb7e0adbd55c4fe21a8c4cd8aa5c5d46b2512950b8afa7c15de31",
+    "mutant.json": "5123ca1968dd32542142bb3d25b61d56ff53e9e89408985d554074dfcf632df6",
+    "normal.json": "b8e632736dae4ffaab47359bc22a0417f1b651d76b80eea6772ac0cf88e11dcb"
+  },
+  "outputRedaction": "Only actual repair-worktree absolute prefixes are replaced by ${WORKTREE}; all assertion contents, counters and raw CLI outputs preserved.",
+  "frozenAt": "2026-11-07T06:53:37.517154+00:00",
+  "implementerGitWrites": "None to real workspace; only authorized disposable collector fixture git init/add, no commits."
+}

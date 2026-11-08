@@ -1,12 +1,11 @@
-# Sam（@sam）：checkpoint既有验收缺陷候选返工
+# Sam（@sam）：仅helper纳管位置的小返工；原fcc快照不改
 module: agent
 owner: checkpoint_repair
 taskId: M3-T10
-unitId: checkpoint-crash-proof
-baseSha: 514f201cfcc161df5f03cbf25cb31409a62a59a0
-authoritativeMainSha: 46a46d1706a288eb795ee88c1e2665b23a0cdc4e
-workspace: /Users/samqiu/Downloads/powercollab-checkpoint-crash-repair
-leaseUntil: 2026-11-07T08:26:30Z
-heartbeatAt: 2026-11-07T06:26:30Z
-pathsWrite: ["packages/agent-runtime/src/checkpoint/checkpoint.test.ts", "packages/agent-runtime/src/checkpoint/checkpoint-crash-helper.mjs", "reports/M3-T10/checkpoint-crash-proof/**"]
+unitId: checkpoint-helper-assets
+baseSha: fcc30a14c15c6919a75d57dffc0b313606e2217e
+candidateBaseSha: 514f201cfcc161df5f03cbf25cb31409a62a59a0
+leaseUntil: 2026-11-08T05:27:13Z
+heartbeatAt: 2026-11-08T03:27:13Z
+pathsWrite: ["packages/agent-runtime/src/checkpoint/checkpoint.test.ts", "packages/agent-runtime/src/checkpoint/checkpoint-crash-helper.mjs", "packages/agent-runtime/src/checkpoint/test-support/checkpoint-crash-helper.mjs", "reports/M3-T10/checkpoint-helper-assets/**"]
 blockedFor: []

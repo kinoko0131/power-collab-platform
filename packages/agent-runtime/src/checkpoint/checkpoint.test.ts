@@ -298,7 +298,7 @@ describe('Checkpoint 存储', () => {
       await writeFile(target, oldBytes);
       await writeFile(outside, outsideBytes);
       const child = fork(
-        fileURLToPath(new URL('./checkpoint-crash-helper.mjs', import.meta.url)),
+        fileURLToPath(new URL('./test-support/checkpoint-crash-helper.mjs', import.meta.url)),
         [target, stage],
         { execArgv: ['--experimental-transform-types'], silent: true },
       );
