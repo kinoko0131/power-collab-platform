@@ -1,0 +1,172 @@
+{
+  "schemaVersion": "r02-side-effect-proof/1",
+  "taskId": "M1-T02",
+  "unitId": "side-effect-proof",
+  "module": "workspace-core",
+  "actualPackage": "@aster/workspace-fs",
+  "reqs": [
+    "F-WKS-02",
+    "F-WKS-03"
+  ],
+  "implementer": "pathguard_repair",
+  "handoff": "待验收",
+  "status": "RED",
+  "acceptanceVerdict": null,
+  "createdAt": "2026-11-07T06:48:35.546791+00:00",
+  "workspace": "/Users/samqiu/Downloads/powercollab-pathguard-side-effect-repair",
+  "branch": "fix/workspace-core-side-effect-proof",
+  "candidateBaseSha": "514f201cfcc161df5f03cbf25cb31409a62a59a0",
+  "authoritativeMainSha": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e",
+  "policy": "59 section4 existing-defect isolated candidate repair only; not new capability/GREEN/main admission",
+  "originalTestSha256": "e87427f3e8f969250756457c652632300ebdc5ae2a66534b445017c16ca3da36",
+  "updatedTestSha256": "01ee5b2b91fa11955058ac0f38bd66b7576cb615cfa7d4feb06d1863637d4920",
+  "change": "Preserve existing OUTSIDE and other assertions; native stat proves external target absent; native read bytes and independent SHA256 prove original secret unchanged after creation refusal and original-file write refusal.",
+  "env": {
+    "node": "22.15.0",
+    "pnpm": "9.12.3",
+    "vitest": "2.1.9",
+    "os": "darwin",
+    "arch": "arm64",
+    "toolchainPath": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin"
+  },
+  "results": [
+    {
+      "check": "old test with real write-before-rejection mutation",
+      "exit": 0,
+      "passed": 15,
+      "failed": 0,
+      "proof": "Native stat/read verified external creation, but old assertions did not detect it.",
+      "raw": "old-mutation.log"
+    },
+    {
+      "check": "new target creation mutation, final full file",
+      "exit": 1,
+      "passed": 15,
+      "failed": 1,
+      "skipped": 0,
+      "proof": "Original OUTSIDE assertions hold; native stat absence assertion fails.",
+      "raw": "create-red.log"
+    },
+    {
+      "check": "original secret overwrite mutation, final full file",
+      "exit": 1,
+      "passed": 15,
+      "failed": 1,
+      "skipped": 0,
+      "proof": "Original OUTSIDE assertions hold; independent SHA256 equality fails.",
+      "raw": "overwrite-red.log"
+    },
+    {
+      "check": "unmodified product workspace-fs tests",
+      "exit": 0,
+      "files": 9,
+      "passed": 95,
+      "failed": 0,
+      "skipped": 0,
+      "raw": "validation.log"
+    },
+    {
+      "check": "workspace-fs typecheck, scoped ESLint/Prettier, mutation config Prettier",
+      "exit": 0,
+      "raw": "validation.log"
+    },
+    {
+      "check": "gate:no-skip",
+      "exit": 0,
+      "hits": 0,
+      "raw": "validation.log"
+    },
+    {
+      "check": "gate:tests-lock --verify",
+      "exit": 1,
+      "raw": "validation.log",
+      "note": "Existing broad drift plus this precise test change; lock untouched. G0/global gates not declared passed."
+    }
+  ],
+  "secretSha256": {
+    "original": "2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b",
+    "overwriteMutation": "295d4777cee2385f095410c6ded1f61d65251d06732b1f1f84815ae0630110bc"
+  },
+  "reproduce": {
+    "cwd": "/Users/samqiu/Downloads/powercollab-pathguard-side-effect-repair",
+    "product": [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--config",
+      "vitest.config.ts",
+      "packages/workspace-fs"
+    ],
+    "mutation": [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--config",
+      "reports/M1-T02/path-guard-side-effect-proof/mutation.config.ts",
+      "packages/workspace-fs/src/path-guard.acceptance.test.ts"
+    ],
+    "mutationEnvironmentValues": [
+      "R02_SIDE_EFFECT_TARGET=link/created-by-editor.txt",
+      "R02_SIDE_EFFECT_TARGET=link/secret.txt"
+    ],
+    "oldGap": "Use original candidate test bytes (SHA above) with the same memory-only transform; old-mutation.log captures pre-edit run.",
+    "readRaw": [
+      "python3",
+      "-c",
+      "import tarfile; t=tarfile.open('reports/M1-T02/path-guard-side-effect-proof/raw-output.tar.gz'); print(t.extractfile('validation.log').read().decode())"
+    ]
+  },
+  "rawArchive": {
+    "path": "reports/M1-T02/path-guard-side-effect-proof/raw-output.tar.gz",
+    "sha256": "4dfb9427eb781f03edef807c9bd060dd25a5ad2fd3a6ea51a47ca75cc8f4558d",
+    "verifiedByteExact": true,
+    "members": {
+      "old-mutation.log": "742be27ecbc5609e59c15d54658dd58e3bc92131a443338920de5af463603a1c",
+      "create-red.log": "1e2e5f6d2d6502902c7ed89bf027b59257078b7caa2d33f50dad9a9e8e13a0a7",
+      "overwrite-red.log": "50cb850f6e7b4f26294cb05b0dd2ea0815fcfc31cde06f5bfef87acac1dd43b7",
+      "validation.log": "ed7c441865a781735073cf7e8f2248b5f765e2ed143acd3ece328849847152a0"
+    }
+  },
+  "artifactHashes": {
+    "packages/workspace-fs/src/path-guard.acceptance.test.ts": "01ee5b2b91fa11955058ac0f38bd66b7576cb615cfa7d4feb06d1863637d4920",
+    "reports/M1-T02/path-guard-side-effect-proof/mutation.config.ts": "cf2c5f490359b6ff8309542b5a38fc6913b4a2fc13b3dd35a343fa2b386d85eb",
+    "reports/M1-T02/path-guard-side-effect-proof/old-gap.log": "e45f726dd0016e7a2d8b1c6e0557b14774d7d2e6bfccdb193a257ad3abfa29ec",
+    "reports/M1-T02/path-guard-side-effect-proof/verify-evidence.py": "90675db53be2708acb49e61983be23d8264ab3e052bda7f24470cd642aa8ecc7",
+    "reports/M1-T02/path-guard-side-effect-proof/test-change.patch": "7c003d271ecfb0be7727522a52ceb0c70cd3834391854b5ac71fcd5403dcf5f3"
+  },
+  "scope": {
+    "productionWrites": 0,
+    "dependencyChanges": 0,
+    "sharedConfigChanges": 0,
+    "testsLockChanges": 0,
+    "gitOperations": 0,
+    "dbOrPackageOperations": 0
+  },
+  "limitations": [
+    "Not an independent acceptance record; no self approval/signature.",
+    "No full G0/global, coverage, DB, E2E or packaging claim; tests-lock remains red.",
+    "Earlier targeted mutation reruns in raw logs list unselected tests; final full-file mutation runs and product run execute all tests."
+  ],
+  "rollback": "Only test assertions and report artifacts changed; production implementation unchanged. Integration owner may discard this precise uncommitted patch before any commit, or use reviewed revert after integration.",
+  "sourceDiff": {
+    "baselineBytesVerifiedBySha256": true,
+    "patch": "reports/M1-T02/path-guard-side-effect-proof/test-change.patch",
+    "addedLines": 43,
+    "deletedLines": 1,
+    "effectiveAddedLines": 40,
+    "effectiveDeletedLines": 1
+  },
+  "decodedArchiveScan": {
+    "command": [
+      "python3",
+      "reports/M1-T02/path-guard-side-effect-proof/verify-evidence.py"
+    ],
+    "exit": 0,
+    "archiveMembers": 4,
+    "verifiedBytes": 41490,
+    "secretPatternHits": 0,
+    "note": "Pattern scan of all decoded raw text; synthetic fixture labels and hashes are not real credentials."
+  }
+}
