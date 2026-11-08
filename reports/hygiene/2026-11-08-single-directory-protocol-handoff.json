@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "taskId": "M0-T11",
+  "unitId": "single-directory-protocol-qa",
+  "createdAt": "2026-11-08T15:57:38Z",
+  "implementationOwner": "root-project-owner",
+  "implementationState": "PENDING-ACCEPTANCE/read-only",
+  "qaOwner": "verifier:single-directory-protocol",
+  "qaClaim": "ops/claims/M0-T11-single-directory-protocol-qa.json",
+  "headSha": "514f201cfcc161df5f03cbf25cb31409a62a59a0",
+  "branch": "chore/v1-baseline-integ-s3",
+  "frozenStatePath": "ops/claims/M0-T11-single-directory-protocol-frozen-state.json",
+  "frozenStateSha256": "3619381c43d2e996ed2094f641b9a99bcc8dbf8fca89c55bcc4540023032b46b",
+  "frozenQAInputFingerprint": "35e4bea14f18be93cd9e71609133104058571d81bd891518081219b2f355c0d5",
+  "frozenSourceFileCount": 2196,
+  "frozenSourceTreeSha256": "a0f31a6ad489117eb00cf357767d987b5b679544a33064b294a6c77cd49418f8",
+  "frozenDirtyFingerprint": "6b7a22b3af1cad4df47cd5da2e793425a4f196616ea56fee492c7a2098c388b5",
+  "initialReportUnchangedSha256": "c18797d98dcc5fd29cd9bd33bc5c26057e96163e2dcae98404434650eac428ba",
+  "scopeDelta": {
+    "35-并行开发与文件所有权.md": {
+      "added": 10,
+      "deleted": 1,
+      "beforeLines": 930,
+      "afterLines": 939
+    },
+    "33-Agent自运行开发与自验证规范.md": {
+      "added": 2,
+      "deleted": 0,
+      "beforeLines": 1066,
+      "afterLines": 1068
+    }
+  },
+  "qaWritePaths": [
+    "docs/acceptance/2026-11-08-single-directory-protocol.md",
+    "reports/hygiene/2026-11-08-single-directory-protocol-qa.json"
+  ],
+  "leaseUntil": "2026-11-08T17:57:38Z",
+  "heartbeatAt": "2026-11-08T15:57:38Z",
+  "heartbeatIntervalMinutes": 15,
+  "newRuntimeMetadataFingerprint": "9f5451c4691b5ad95a09b504cddf63be4a4c8adbebb2b1704fdeb0f970cb33a6",
+  "originalBaselineNonScopeFilesUnchanged": true,
+  "directoryCreated": false,
+  "sourceOrGitWritesByIntegration": false,
+  "acceptanceVerdict": null,
+  "disclaimer": "Only workflow documentation handoff; not product evidence/GREEN or real-service acceptance",
+  "integrationSync": {
+    "owner": "integration:single-directory-sync",
+    "claimPath": "ops/claims/M0-T11-single-directory-integration-sync.json",
+    "startedAt": "2026-11-08T16:10:44Z",
+    "leaseUntil": "2026-11-08T18:10:44Z",
+    "plannedBranch": "chore/single-directory-resume",
+    "baselineHead": "514f201cfcc161df5f03cbf25cb31409a62a59a0",
+    "dirtyFingerprint": "0e70445f999d5275bdb0877a250038dc75089477b6134ed70b1a0b5bff3c14cf",
+    "localFullSnapshot": "ops/claims/M0-T11-single-directory-integration-sync-state.json",
+    "scope": "Five-file documentation and evidence-summary sync; prior fields retain QA-handoff-time meaning",
+    "qaVerdict": "不通过 / RED; tests-lock drift=99; full-workspace scope=70; full G0 not run",
+    "portability": "Local full machine inventory is not committed; this summary is not a portable complete evidence gate",
+    "existingDirtyPreserved": "Per-file lstat kind/mode/SHA256 and dirty status recorded before sync; rechecked before and after commit"
+  }
+}
