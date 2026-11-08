@@ -56,7 +56,7 @@ fs.rename = async (source, destination) => {
 };
 syncBuiltinESMExports();
 
-const { atomicWriteFile } = await import('../fs/io.ts');
+const { atomicWriteFile } = await import('../../fs/io.ts');
 await atomicWriteFile(target, Buffer.from(`${'B'.repeat(200_000)}\n`));
 // 未到达握手就返回应当让父测试失败，不能误认为完成了一次崩溃注入。
 process.exit(3);
