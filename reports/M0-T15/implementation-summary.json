@@ -1,0 +1,54 @@
+{
+  "taskId": "M0-T15",
+  "status": "PENDING-ACCEPTANCE",
+  "baseSha": "bcc2bd260825683c1a316132e5f6eb14e96227bb",
+  "equivalentFrozenHead": "1d47e09181449722a00403a0dcc6a732c3b48aee",
+  "collectorByteEqual": true,
+  "sourceSha256": "57e2c3fc4eef8ff3b352ab73939c97aaaa0b90d1e7bb78dc0688b1243d94e625",
+  "testsSha256": "caf485f4681683cfda967374cce3f8bcdbb111f0f1b38cc9128e69c74fe03937",
+  "directCases": 3,
+  "controlledFixtureAssets": 22,
+  "fixtureTestFiles": 8,
+  "negativeAssertions": [
+    "non-assets excluded",
+    "helper byte change -> changed",
+    "old-root asset removal -> missing"
+  ],
+  "killedMutants": [
+    "old collector",
+    "collect everything",
+    "collect nothing"
+  ],
+  "productSelfTestPreserved": [
+    "positive",
+    "assertionChange",
+    "thresholdRegression",
+    "snapshotChange",
+    "negative"
+  ],
+  "scopedClassifierCoveredRanges": 10,
+  "scopedClassifierTotalRanges": 10,
+  "commands": {
+    "direct": 0,
+    "lint": 0,
+    "g0": 1,
+    "unit698": 0,
+    "contract27": 0,
+    "security50": 0
+  },
+  "g0Failure": {
+    "gate": "tests-lock",
+    "locked": 23,
+    "checked": 150,
+    "drift": 131
+  },
+  "localRawManifest": "ops/evidence/M0-T15/summary.json",
+  "rawManifestSha256": "60ddae0bb5e642fec403c1dc335b2f62cd84ad5d75be37c726c17d25d46326d7",
+  "limitations": [
+    "whole legacy CLI numeric coverage not claimed",
+    "no actual tests.lock/keyring/ticket update or GR02 activation",
+    "independent QA pending; total restoration remains RED"
+  ],
+  "independentAcceptance": null,
+  "green": false
+}

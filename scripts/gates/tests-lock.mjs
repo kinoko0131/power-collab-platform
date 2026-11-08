@@ -43,7 +43,11 @@ const LOCK_NAME = 'tests.lock.json';
 // 夹具/占位/性能目录整体锁定
 const ASSET_DIRS = ['test/', 'fixtures/', 'perf/'];
 // 任意目录下的测试文件（与 g1 / test:e2e 的收集集合一致）
-const TEST_FILE_SUFFIX = /\.(test|spec)\.(ts|tsx|mts|cts|js|jsx)$/;
+const TEST_FILE_SUFFIX = /\.(test|spec)\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+// 用例可通过 helper/timing/夹具变弱；只锁断言文件不能保护实际测试行为。
+const NESTED_ASSETS = /(^|\/)(test|tests|__tests__|fixtures|__fixtures__|test-support)\//;
+const TEST_SUPPORT = /(^|\/)(test-support|test-helpers|timing)\.[^/]+$/;
+const RUNNER_CONFIG = /(^|\/)vitest(\.[^/]+)?\.config\.(ts|mts|cts|js|mjs|cjs)$/;
 // 额外锁定文件：阈值配置与覆盖率阈值所在配置（O-5：改小阈值必须触发漂移）
 const EXTRA_FILES = ['ops/gates/thresholds.yaml', 'vitest.config.ts'];
 // 快照目录与快照后缀（CR-09：vitest -u 会静默重写 .snap，必须入锁）
@@ -81,6 +85,7 @@ function listTracked(root) {
 /** 是否为测试资产：任意目录的测试文件、`__snapshots__` 下的快照，或 test/ fixtures/ perf/ 下的受控文件 */
 function isTestAsset(file) {
   if (TEST_FILE_SUFFIX.test(file)) return true;
+  if (NESTED_ASSETS.test(file) || TEST_SUPPORT.test(file) || RUNNER_CONFIG.test(file)) return true;
   // CR-09：快照可被 `vitest -u` 静默重写，必须与测试文件同等纳入锁定集合
   if (SNAPSHOT_DIR.test(file) && SNAPSHOT_SUFFIX.test(file)) return true;
   return ASSET_DIRS.some((dir) => file.startsWith(dir));

@@ -1,10 +1,10 @@
-# Sam（@sam）：M0-T14完整策略及回归，不重置原安全轮次
+# Sam（@sam）：M0-T15完整资产收集及正反发现测试
 module: release-engineering
 owner: integration
-taskId: M0-T14
-unitId: strict-ticket-policy
-baseSha: fde3d620b34773a75b27a19467f3004be5865043
-leaseUntil: 2026-11-08T05:36:33Z
-heartbeatAt: 2026-11-08T03:36:33Z
-pathsWrite: ["scripts/gates/verifier-ticket-policy.mjs", "scripts/gates/__tests__/verifier-ticket-policy.test.mjs", "reports/M0-T14/**"]
+taskId: M0-T15
+unitId: complete-test-asset-discovery
+baseSha: bcc2bd260825683c1a316132e5f6eb14e96227bb
+leaseUntil: 2026-11-08T05:45:17Z
+heartbeatAt: 2026-11-08T03:45:17Z
+pathsWrite: ["scripts/gates/tests-lock.mjs", "scripts/gates/__tests__/tests-lock-assets.test.mjs", "reports/M0-T15/**"]
 blockedFor: []
