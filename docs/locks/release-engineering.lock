@@ -1,0 +1,10 @@
+# Sam（@sam）：M0-T13真实功能拆分，不重置原安全轮次
+module: release-engineering
+owner: integration
+taskId: M0-T13
+unitId: ed25519-public-key-primitives
+baseSha: 46a46d1706a288eb795ee88c1e2665b23a0cdc4e
+leaseUntil: 2026-11-08T05:27:13Z
+heartbeatAt: 2026-11-08T03:27:13Z
+pathsWrite: ["scripts/gates/verifier-ticket-crypto.mjs", "scripts/gates/__tests__/verifier-ticket-crypto.test.mjs", "reports/M0-T13/**"]
+blockedFor: []
