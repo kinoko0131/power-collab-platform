@@ -1,3 +1,3 @@
 # 协调租约
 
-- release-engineering.lock：M0-T13公开密码学原语与完整正负测试；无签署或锁更新授权。
+- release-engineering.lock：M0-T14完整策略与回归；无真实签署、锁更新或GR02授权。
