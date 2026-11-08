@@ -1,0 +1,17 @@
+{
+  "taskId": "M0-T14",
+  "status": "PENDING-ACCEPTANCE",
+  "baseSha": "fde3d620b34773a75b27a19467f3004be5865043",
+  "equivalentFrozenHead": "1d47e09181449722a00403a0dcc6a732c3b48aee",
+  "policySha256": "3e3443630a2f9741e2e34d726be177f7787ea208ee4676763ce3162630cb25b3",
+  "testsSha256": "70eacfbf53c6fc0a2688845d8184a65fcb90fb84299f591156987782a65f6c1f",
+  "directCases": 7,
+  "productLinePct": 98.64,
+  "productBranchPct": 96.43,
+  "mutantsKilled": 3,
+  "localRawManifest": "ops/evidence/M0-T14/summary.json",
+  "rawManifestSha256": "304875cc3b967eec57f56b5320fe1eedf72b730ce09f32a1658526b080d6a351",
+  "g0ExitCode": 1,
+  "independentAcceptance": null,
+  "admission": "No GR02, actual roots/tickets/lock changes, main merge or GREEN"
+}
