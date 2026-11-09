@@ -1,16 +1,18 @@
 # 安装与首次运行
 
-> 文档编号：install ｜ 版本：v0.1 ｜ 作者：Sam（@sam） ｜ 日期：2026-11-03
-> 适用产物：`PowerCollab-<version>-<arch>.dmg` / `PowerCollab-<version>-<arch>.zip`
-> 打包配置：`apps/desktop/electron-builder.config.cjs`；构建入口：根 `package.json` 的 `dist:mac` / `pack`
+> 文档编号：install ｜ 版本：v0.2 ｜ 作者：Sam（@sam） ｜ 日期：2026-11-09
+> 适用产物：`PowerCollab-<version>-<arch>.dmg` / `.zip`（macOS）、Windows `nsis/x64` 安装程序
+> 打包配置：`apps/desktop/electron-builder.config.cjs`；构建入口：根 `package.json` 的 `dist:mac` / `dist:win` / `pack`
+> **出口状态**：E0「能安装」当前为 `DEFERRED`——macOS 曾有本地实跑取证，但干净机「安装→启动→卸载残留 diff」、Windows 实机与未签名/未公证标注尚未完成（spec/51 §4.3 E0）。本文是操作说明，不构成验收结论。
 
 ## 1. 前置条件
 
 | 项 | 要求 |
 |---|---|
-| 系统 | macOS 12 及以上（当前本机构建为 arm64；x64 需在对应架构上构建） |
+| 系统 | macOS 12 及以上（本机构建为 arm64；x64 需在对应架构上构建）；Windows `nsis/x64` 已配置但**无实机验证** |
 | 磁盘 | 安装包约 100 MB，安装后应用约 250 MB |
 | 权限 | 首次打开需在「系统设置 → 隐私与安全性」放行（未签名产物） |
+| 凭证 | 无真实钉钉/模型凭证时，仅开发态产物可走契约级仿真回放；**发布态产物已剥离仿真实现**（见 §8.1） |
 
 ## 2. 安装步骤
 
@@ -37,9 +39,11 @@ shasum -a 256 PowerCollab-<version>-<arch>.dmg
 
 ## 3. 首次运行
 
-启动后进入现有桌面壳页面，展示版本、健康状态、Agent 状态与 Ping 往返。
+启动后进入登录页（`apps/desktop/src/renderer/features/auth/`）；无真实钉钉凭证时，开发态产物可走契约级仿真完成设备码/扫码链路回放，发布态产物则必须配置真实凭证。登录后进入工作台（会话、计划、审批卡、diff、设置、六态）。
 
-本基线尚未合入登录页（K2）；登录、工作区与模型设置页在 K2/K3 合入后提供。当前可通过「Agent 状态 = ready」与「健康状态 = ok」确认主进程、渲染进程与 Agent 子进程均已就绪。
+工作区与模型配置页面已提供：`apps/desktop/src/renderer/features/workbench/views/settings-model-page.ts`、`settings-view.ts`。可通过「Agent 状态 = ready」与「健康状态 = ok」确认主进程、渲染进程与 Agent 子进程均已就绪。
+
+> 旧版手册中「K2/K3 未合入，尚无登录页与模型设置页」的表述已失效；对应页面与测试均已入库。真实租户凭证的 `G-REAL` 全套验证仍为 `DEFERRED`（`AGENTS.md` §13.6）。
 
 ## 4. Gatekeeper 与未签名产物
 
@@ -81,13 +85,13 @@ spctl --assess --type execute "/Applications/电力协作平台.app"
 | 未签名版（本机 `dist:mac` 构建或内网分发） | 任意位置，如 `apps/desktop/release/mac-arm64/电力协作平台.app` | 同上，仍为 `~/Library/Application Support/电力协作平台/` |
 | Chromium 配置、缓存与本地状态 | — | 上述目录内的 `Cache/`、`Code Cache/`、`Local Storage/` 等子目录 |
 
-目录名取自 `apps/desktop/package.json` 的 `productName`（电力协作平台），修改产品名会导致数据目录切换。工作区文件本身保存在用户选择的项目目录，不在上述数据目录内。
+目录名取自 `apps/desktop/electron-builder.config.cjs` 的 `productName`（电力协作平台；`appId=com.powercollab.desktop`），修改产品名会导致数据目录切换。工作区文件本身保存在用户选择的项目目录，不在上述数据目录内。
 
 ## 6. 模型 API Key 配置
 
-> 当前基线（K3 未合入）尚未提供模型设置页面，以下为按规范预留的配置位置。
+> 模型设置页面已提供；真实凭证的连通性/鉴权/能力探测/计量准确性验证仍为 `DEFERRED`。
 
-- **应用内入口（K3 合入后）**：设置 → 模型服务 → 添加端点 → 填写 API Key。
+- **应用内入口**：设置 → 模型服务 → 添加端点 → 填写 API Key（代码落点 `settings-model-page.ts`，写路径经 `settings/src/policy-gate.ts` 守卫）。
 - **存储位置**：只写系统钥匙串，不写任何配置文件。按 `docs/spec/10` §6.1 与 `docs/spec/14`：钥匙串服务名 `com.aster.desktop`，条目 `model.key.<endpointId>`。
 - **禁止**：把 Key 写入 `.env`、工作区文件、日志、遥测或诊断包；仓库与安装包内不得出现明文 Key。
 
@@ -117,9 +121,20 @@ rm -rf "$HOME/Library/Logs/电力协作平台"
 pnpm install --frozen-lockfile
 pnpm run pack      # dir 模式，快速验证，输出 apps/desktop/release/mac-<arch>/
 pnpm dist:mac      # 产出 dmg + zip，输出 apps/desktop/release/
+pnpm dist:win      # 产出 Windows nsis/x64 安装程序（无实机验证）
 ```
 
 `apps/desktop/release/` 已在 `.gitignore` 中排除，不提交构建产物。
+
+### 8.1 发布态仿真剥离（构建者必读）
+
+`pack` / `dist:mac` / `dist:win` 均以 `ASTER_EXCLUDE_SIMULATION=1` 重建 bundle，并在 `electron-builder` 之前执行 `node ../../scripts/gates/simulation-exclusion-guard.mjs`；**漏剥离即出不了包**。判定口径与取证见 `AGENTS.md` §13.3、`scripts/gates/simulation-exclusion-guard.mjs`、`reports/exit/artifacts/simulation-exclusion-2026-11-05/`。
+
+开发态 `dist`（`pnpm dev:desktop` 或 `pnpm build`）允许含仿真实现，**不得作为发布产物或安全结论依据**。安装包级复核由发布负责人执行：
+
+```bash
+node scripts/gates/package-hygiene.mjs --require-simulation-exclusion --bundle <.app>
+```
 
 签名开关（可选）：
 
