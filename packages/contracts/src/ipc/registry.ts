@@ -7,27 +7,75 @@
 import { z, type ZodTypeAny } from 'zod';
 import { AppErrorSchema } from '../errors.js';
 import type { IpcResult } from '../result.js';
-import { agentPing } from './agent.js';
+import {
+  agentApplyDiff,
+  agentApprove,
+  agentCancel,
+  agentPing,
+  agentRevertDiff,
+  agentRunStep,
+  agentSend,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
+} from './agent.js';
 import { appGetVersion, appHealth } from './app.js';
+import { accountGet } from './account.js';
+import { automationApply, automationList, automationRuns, automationRun } from './automation.js';
+import { authLogin, authLoginCancel, authLogout, authMe, authStartupState } from './auth.js';
+import {
+  projectList,
+  sessionCreate,
+  sessionList,
+  sessionLoad,
+  sessionRename,
+  sessionUpdate,
+} from './product.js';
+import {
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
+} from './preview.js';
 import type { AnyIpcChannel } from './channel.js';
 import {
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsSubscribeEvents,
+  fsUnsubscribeEvents,
   fsUnwatch,
   fsWatch,
   modelChat,
+  modelList,
+  modelRemove,
+  modelSave,
   settingsGet,
-  settingsSave,
+  settingsSet,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
+  workspacePickFolder,
   workspaceRemoveRecent,
   workspaceSetTrust,
 } from './host.js';
+import {
+  marketDetail,
+  marketEvents,
+  marketInstall,
+  marketInvoke,
+  marketList,
+  marketSetEnabled,
+  marketDownload,
+  marketUninstall,
+  marketUpdate,
+} from './market.js';
+import { skillsLoad } from './skills.js';
+import { terminalCancel, terminalRun, terminalSubscribe, terminalUnsubscribe } from './terminal.js';
+import { updateCheck, updateDownload, updateInstall, updateStatus } from './update.js';
 
 /**
- * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model。
+ * 通道登记顺序：M0 基座（app/agent）→ M1 workspace/file → M3 settings/model → K8 update
+ * → M1 市场最小闭环（list/install/invoke）。
  * 数组内只允许标识符，注释必须放在数组外：`gate:ipc-ledger` 按顶层逗号切分，
  * 行内注释会被当作无法解析的通道定义。
  */
@@ -35,19 +83,71 @@ export const IPC_CHANNELS = [
   appGetVersion,
   appHealth,
   agentPing,
+  authLogin,
+  authLogout,
+  authMe,
+  authLoginCancel,
+  authStartupState,
+  accountGet,
+  projectList,
+  sessionList,
+  sessionCreate,
+  sessionRename,
+  sessionUpdate,
+  sessionLoad,
   workspaceOpen,
   workspaceCreate,
   workspaceListRecent,
   workspaceRemoveRecent,
   workspaceSetTrust,
+  workspacePickFolder,
   fsReadDir,
   fsReadFile,
   fsSave,
   fsWatch,
   fsUnwatch,
+  fsSubscribeEvents,
+  fsUnsubscribeEvents,
   settingsGet,
-  settingsSave,
+  settingsSet,
   modelChat,
+  modelList,
+  modelSave,
+  modelRemove,
+  agentSend,
+  agentCancel,
+  agentApprove,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
+  agentRunStep,
+  agentApplyDiff,
+  agentRevertDiff,
+  updateCheck,
+  updateStatus,
+  updateDownload,
+  updateInstall,
+  marketList,
+  marketInstall,
+  marketInvoke,
+  marketDetail,
+  marketUninstall,
+  marketUpdate,
+  marketSetEnabled,
+  marketDownload,
+  marketEvents,
+  skillsLoad,
+  terminalRun,
+  terminalCancel,
+  terminalSubscribe,
+  terminalUnsubscribe,
+  automationList,
+  automationApply,
+  automationRun,
+  automationRuns,
+  previewNavigate,
+  previewScreenshot,
+  previewConsole,
+  previewOpenArtifact,
 ] as const;
 
 export type RegisteredChannel = (typeof IPC_CHANNELS)[number];

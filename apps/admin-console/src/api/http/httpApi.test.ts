@@ -18,12 +18,49 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 
 let fetchMock: ReturnType<typeof vi.fn>;
 let calls: Array<{ url: string; init: RequestInit | undefined }>;
+/** 各用例可覆盖的成功响应体；缺省为旧版占位体，用于证明消费侧不再盲信它 */
+let defaultBody: unknown;
+
+const DECISION_INPUT = {
+  requestId: 'REQ/01',
+  decision: 'allow' as const,
+  reason: '工作需要使用',
+  actorId: 'u1',
+  actorName: '张三',
+};
+
+const LEGAL_GRANT = {
+  grantId: 'g-1',
+  requestId: 'REQ/01',
+  userId: 'u-2',
+  userName: '李四',
+  resourceType: 'plugin',
+  resourceId: 'r-1',
+  resourceLabel: '审计插件',
+  effect: 'allow',
+  scope: { orgId: 'org-1', deptIds: ['d-1'] },
+  grantedAt: '2026-11-09T00:00:00.000Z',
+  expiresAt: '2027-11-09T00:00:00.000Z',
+  grantedBy: 'u1',
+};
+
+function decisionBody(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    requestId: 'REQ/01',
+    status: 'approved',
+    effectiveAt: '2026-11-09T00:00:00.000Z',
+    auditEventId: 'evt-1',
+    grant: LEGAL_GRANT,
+    ...overrides,
+  };
+}
 
 beforeEach(() => {
   calls = [];
+  defaultBody = { ok: true };
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), init });
-    return jsonResponse({ ok: true });
+    return jsonResponse(defaultBody);
   });
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -48,6 +85,9 @@ describe('HttpAdminApi', () => {
     await api.listMembers({ q: 'zhang', status: 'active', limit: 20, cursor: '' });
     expect(calls[0]?.url).toBe(`${BASE}/admin/members?q=zhang&status=active&limit=20`);
     calls.length = 0;
+    await api.listEntitlementRequests();
+    expect(calls[0]?.url).toBe(`${BASE}/admin/entitlements/requests`);
+    calls.length = 0;
     await api.listPackages({ type: 'skill', q: 'pdf', category: '', limit: 10 });
     expect(calls[0]?.url).toContain('/market/packages?type=skill&q=pdf&limit=10');
     calls.length = 0;
@@ -60,6 +100,7 @@ describe('HttpAdminApi', () => {
 
   it('写接口使用 POST 并序列化 JSON，且自动附加 Content-Type', async () => {
     calls.length = 0;
+    defaultBody = decisionBody({});
     await api.decideEntitlement({
       requestId: 'REQ/01',
       decision: 'allow',
@@ -73,12 +114,86 @@ describe('HttpAdminApi', () => {
       'application/json',
     );
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+      requestId: 'REQ/01',
       decision: 'allow',
       reason: '工作需要使用',
+      actorId: 'u1',
+      actorName: '张三',
     });
   });
 
-  it('导出与未认证审计事件同样走 POST', async () => {
+  it('审批回执违约时明确失败，不把非法成功体当作已批准（ADR-033）', async () => {
+    // 旧版占位体：过去会被 `as T` 直接当成成功，UI 随即展示「审批成功」
+    defaultBody = { ok: true };
+    await expect(api.decideEntitlement(DECISION_INPUT)).rejects.toMatchObject({
+      code: 'INVALID_DECISION_RESPONSE',
+    });
+
+    const badBodies = [
+      decisionBody({ grant: null }), // 批准却无生效对象
+      decisionBody({ status: 'denied', grant: LEGAL_GRANT }), // 拒绝却发生效对象
+      decisionBody({ grant: { ...LEGAL_GRANT, effect: 'deny' } }), // effect 违约
+      decisionBody({ grant: { ...LEGAL_GRANT, scope: undefined } }), // 缺嵌套 scope
+      decisionBody({ status: 'pending' }), // 审批操作回执不应该是待决
+    ];
+    for (const body of badBodies) {
+      defaultBody = body;
+      await expect(api.decideEntitlement(DECISION_INPUT)).rejects.toMatchObject({
+        code: 'INVALID_DECISION_RESPONSE',
+      });
+    }
+
+    // 合法正例仍放行，避免守卫退化成「一律拒绝」
+    defaultBody = decisionBody({});
+    await expect(api.decideEntitlement(DECISION_INPUT)).resolves.toMatchObject({
+      status: 'approved',
+    });
+    defaultBody = decisionBody({ status: 'denied', grant: null });
+    await expect(api.decideEntitlement(DECISION_INPUT)).resolves.toMatchObject({
+      status: 'denied',
+      grant: null,
+    });
+  });
+
+  it('E6 写路径逐一对齐 admin-server 路由（POST + JSON 体）', async () => {
+    calls.length = 0;
+    await api.createMember({ userId: 'u-new', name: '新成员', deptId: 'dept-it' });
+    expect(calls[0]?.url).toBe(`${BASE}/admin/members`);
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({ userId: 'u-new' });
+
+    calls.length = 0;
+    await api.assignMemberRoles('u 01', { roles: ['ADM-AUD'], reason: '内控需要' });
+    expect(calls[0]?.url).toBe(`${BASE}/admin/members/u%2001/roles`);
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+      roles: ['ADM-AUD'],
+      reason: '内控需要',
+    });
+
+    calls.length = 0;
+    await api.createPackage({
+      packageId: 'pc.new',
+      type: 'plugin',
+      displayNameZh: '新插件',
+      summaryZh: '摘要',
+      latestVersion: '1.0.0',
+      category: '安全',
+    });
+    expect(calls[0]?.url).toBe(`${BASE}/market/packages`);
+    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({ packageId: 'pc.new' });
+
+    calls.length = 0;
+    await api.disablePackage('pkg ocr');
+    expect(calls[0]?.url).toBe(`${BASE}/market/packages/pkg%20ocr/disable`);
+    expect(calls[0]?.init?.method).toBe('POST');
+
+    calls.length = 0;
+    await api.addAuditNote('Q4 复查批注内容');
+    expect(calls[0]?.url).toBe(`${BASE}/admin/audit/notes`);
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ note: 'Q4 复查批注内容' });
+  });
+
+  it('导出改为 GET + 查询参数（不携带请求体），未认证审计事件仍走 POST', async () => {
     calls.length = 0;
     await api.logAuthEvent({ route: '/audit' });
     expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({
@@ -93,11 +208,11 @@ describe('HttpAdminApi', () => {
       actor: { userId: 'u1' } as never,
       role: 'ADM-AUD',
     });
-    expect(calls[0]?.url).toBe(`${BASE}/admin/audit/export`);
-    expect(JSON.parse(String(calls[0]?.init?.body))).toMatchObject({
-      format: 'csv',
-      purpose: '季度合规检查',
-    });
+    expect(calls[0]?.url).toBe(
+      `${BASE}/admin/audit/export?purpose=${encodeURIComponent('季度合规检查')}&role=ADM-AUD&result=deny`,
+    );
+    expect(calls[0]?.init?.method).toBeUndefined();
+    expect(calls[0]?.init?.body).toBeUndefined();
   });
 
   it('4xx/5xx 抛出 HttpApiError 并保留错误码、traceId', async () => {

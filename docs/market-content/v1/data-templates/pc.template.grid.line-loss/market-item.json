@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.template.grid.line-loss",
+  "id": "pc.template.grid.line-loss",
+  "kind": "template",
+  "name": "线损分析数据模板",
+  "version": "1.0.0",
+  "summary": "四分线损字段定义、线损率与管理线损公式、判定阈值与脏数据清洗规则"
+}

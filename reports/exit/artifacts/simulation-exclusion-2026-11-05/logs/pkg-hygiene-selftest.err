@@ -1,0 +1,4 @@
+[simulation-exclusion-guard] 期望 release；剥离标记 0 次；载荷命中 mock-auth-code=1, synthetic-=2, fixtures/mock/=1, cassette miss=1, simulated upstream timeout=1；接缝 import 2 条；违规 6 项 → FAIL
+[simulation-exclusion-guard] 期望 development；剥离标记 0 次；载荷命中 mock-auth-code=1, synthetic-=2, fixtures/mock/=1, cassette miss=1, simulated upstream timeout=1；接缝 import 2 条；违规 0 项 → PASS
+[egress-bundle-guard] 来源过滤器 4 条；产物缺失 0 条（无）；来源缺协议 0 条；标记 6/6 命中；违规 0 项 → PASS
+[package-hygiene] 自测 PASS（7 条判定）

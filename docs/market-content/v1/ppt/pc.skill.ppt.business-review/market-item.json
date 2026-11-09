@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.ppt.business-review",
+  "id": "pc.skill.ppt.business-review",
+  "kind": "skill",
+  "name": "经营分析汇报（月度/季度）",
+  "version": "1.0.0",
+  "summary": "按量—价—费—本—利组织结论先行的经营分析大纲与逐页文案，强制口径、基准与缺数标注"
+}

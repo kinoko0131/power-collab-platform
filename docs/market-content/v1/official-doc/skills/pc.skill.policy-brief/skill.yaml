@@ -1,0 +1,60 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.policy-brief
+name:
+  zh-CN: 上级文件解读
+version: 1.0.0
+summary:
+  zh-CN: 把上级文件拆成谁做什么、什么时候、留什么痕迹的落实清单
+description:
+  zh-CN: 仅在上级文件全文可提供且本单位部门职责已明确时，解读文件并拆解落实任务，逐条区分原文要求与本单位动作，明确谁做什么、什么时候、留什么痕迹，不编造条款号与时限；仅有摘要或口头要求时不适用。
+whenToUse:
+  - 解读上级文件并拆解本单位落实任务
+  - 区分上级原文要求与本单位具体动作
+  - 为文件要求明确责任部门、时限与留痕
+  - 判断上级条款对本单位是否适用
+whenNotToUse:
+  - 只有文件摘要或口头传达时先索取全文
+  - 本单位部门职责尚未明确时不适用
+  - 起草上报公文而非解读上级文件时用公文起草
+scope:
+  - market
+defaultScope: market
+tags:
+  - 上级文件
+  - 政策解读
+  - 落实清单
+  - 任务分解
+  - 留痕
+category: doc
+classification: L2
+inputs:
+  - name: policyText
+    type: string
+    required: true
+    desc: 上级文件全文，缺全文时先回问
+  - name: deptDuties
+    type: string
+    required: true
+    desc: 本单位部门职责与分工
+  - name: orgContext
+    type: string
+    required: false
+    desc: 本单位现状、已有措施与时限依据
+outputs:
+  - name: plan
+    type: markdown
+    desc: 落实清单，含责任部门、时限、留痕与不适用条款
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: max_key_points
+    type: number
+    default: 5
+    desc: 文件要点摘要条数上限
+    needsBusinessConfirmation: true

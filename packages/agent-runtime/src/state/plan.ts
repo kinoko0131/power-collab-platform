@@ -56,20 +56,26 @@ export function assertPlanReady(plan: TaskPlan): void {
 }
 
 /**
- * INV-07：批准只对当时的 planId 有效；旧批准不得复用到新计划。
+ * INV-07 修订（ADR-029）：approvedPlanId 为"当前执行计划指针"（结构事实），不是人工审批凭证。
+ * 本函数只验证结构匹配：taskRecord 的执行指针必须与传入 plan.planId 一致。
+ * 移除原 `!plan.approved` 分支：原 approved 字段始终由代码置为 true，无法携带任何人工授权含义。
  */
 export function assertApprovedPlan(plan: TaskPlan, approvedPlanId: string | null): void {
-  if (approvedPlanId === null || approvedPlanId !== plan.planId || !plan.approved) {
+  if (approvedPlanId === null || approvedPlanId !== plan.planId) {
     throw new AgentRuntimeError('ASTER-APPROVAL-REQUIRED', {
-      reason: 'plan_not_approved',
+      reason: 'plan_pointer_mismatch',
       planId: plan.planId,
     });
   }
 }
 
-/** spec/13 §10：工具调用必须属于已批准计划中的步骤 */
-export function assertStepInApprovedPlan(plan: TaskPlan, stepId: string): void {
-  if (!plan.approved || !plan.steps.some((step) => step.stepId === stepId)) {
+/**
+ * spec/13 §10 + ADR-029：工具调用必须属于当前计划中的步骤（结构存在性校验）。
+ * 原 `assertStepInApprovedPlan` 已改名：移除 `!plan.approved` 分支后函数不再检查"审批状态"，
+ * 只做计划结构层步骤存在性验证；若将来引入真实人工计划审批应走新 IPC，不复活此字段。
+ */
+export function assertStepInPlan(plan: TaskPlan, stepId: string): void {
+  if (!plan.steps.some((step) => step.stepId === stepId)) {
     throw new AgentRuntimeError('ASTER-PLAN-STEP-NOT-FOUND', {
       planId: plan.planId,
       stepId,

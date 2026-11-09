@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "node",
+      "expected": ">=22.15.0 <23",
+      "actual": "v22.23.2",
+      "ok": true
+    },
+    {
+      "name": "pnpm",
+      "expected": ">=9.12.0 <9.13",
+      "actual": "9.12.3",
+      "ok": true
+    },
+    {
+      "name": "electron",
+      "expected": "35.7.5",
+      "actual": "35.7.5",
+      "ok": true
+    },
+    {
+      "name": "vitest",
+      "expected": "2.1.9",
+      "actual": "2.1.9",
+      "ok": true
+    },
+    {
+      "name": "playwright",
+      "expected": "1.48.2",
+      "actual": "1.48.2",
+      "ok": true
+    }
+  ]
+}
+[doctor] OK   node: expected=>=22.15.0 <23 actual=v22.23.2
+[doctor] OK   pnpm: expected=>=9.12.0 <9.13 actual=9.12.3
+[doctor] OK   electron: expected=35.7.5 actual=35.7.5
+[doctor] OK   vitest: expected=2.1.9 actual=2.1.9
+[doctor] OK   playwright: expected=1.48.2 actual=1.48.2

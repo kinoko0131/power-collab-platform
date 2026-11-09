@@ -1,0 +1,16 @@
+# Sam（@sam）：R02仅准备，尚未派实现
+module: workspace-core
+owner: pathguard_repair
+taskId: M1-T02
+unitId: side-effect-proof
+baseSha: 514f201cfcc161df5f03cbf25cb31409a62a59a0
+authoritativeMainSha: 46a46d1706a288eb795ee88c1e2665b23a0cdc4e
+workspace: /Users/samqiu/Downloads/powercollab-pathguard-side-effect-repair
+leaseUntil: 2026-11-07T08:41:09Z
+heartbeatAt: 2026-11-07T06:41:09Z
+pathsWrite: ["packages/workspace-fs/src/path-guard.acceptance.test.ts", "reports/M1-T02/path-guard-side-effect-proof/**"]
+blockedFor: []
+semanticModule: workspace-core
+actualPackage: @aster/workspace-fs
+actualDirectory: packages/workspace-fs
+# spec35目录与候选物理目录存在差异；只按59§4既有精确测试返工，不授新包/反向依赖/生产权限，也不新增业务模块。

@@ -1,0 +1,80 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90m/Users/samqiu/Downloads/LocalAgent[39m
+
+ [32m✓[39m reports/merge/evidence/model-egress-evidence.test.ts [2m([22m[2m1 test[22m[2m)[22m[90m 20[2mms[22m[39m
+[90mstdout[2m | reports/merge/evidence/model-egress-evidence.test.ts[2m > [22m[2m模型出网策略证据[2m > [22m[2m输出生产/开发 profile 下的放行与拒绝结果
+[22m[39m{
+  "hostPolicy": {
+    "production_cloud": false,
+    "production_cloudSubdomain": false,
+    "production_publicIPv4": false,
+    "production_loopback": true,
+    "production_lan192": true,
+    "production_lan10": true,
+    "production_lan172": true,
+    "production_allowlistedDomain": true,
+    "dev_cloud": true,
+    "private_localhost": true,
+    "private_publicIp": false
+  },
+  "productionCloudList": {
+    "models": []
+  },
+  "productionCloud": {
+    "code": "ASTER-MODEL-EGRESS-DENIED",
+    "transportCalls": 0,
+    "details": {
+      "channel": "aster.v1.model.chat",
+      "modelId": "cloud",
+      "host": "api.deepseek.com",
+      "profile": "production"
+    }
+  },
+  "productionEmptyList": {
+    "models": []
+  },
+  "productionEmpty": {
+    "code": "ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED"
+  },
+  "productionPrivateList": {
+    "models": [
+      {
+        "id": "private",
+        "displayName": "private",
+        "provider": "openai-compatible",
+        "isDefault": true
+      }
+    ]
+  },
+  "productionPrivate": {
+    "ok": true,
+    "text": "ok",
+    "modelId": "private"
+  },
+  "devList": {
+    "models": [
+      {
+        "id": "deepseek",
+        "displayName": "DeepSeek Chat",
+        "provider": "deepseek",
+        "isDefault": true
+      },
+      {
+        "id": "deepseek-reasoner",
+        "displayName": "DeepSeek Reasoner",
+        "provider": "deepseek",
+        "isDefault": false
+      }
+    ]
+  },
+  "devCloudValidation": {
+    "allowed": true
+  }
+}
+
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m   Start at [22m 15:25:12
+[2m   Duration [22m 312ms[2m (transform 96ms, setup 0ms, collect 132ms, tests 20ms, environment 0ms, prepare 34ms)[22m
+

@@ -1,0 +1,1838 @@
+{
+  "schemaVersion": "1.0",
+  "taskId": "K3-AUTH",
+  "runId": "20261103T034421Z-d329876",
+  "milestone": "K3",
+  "status": "PENDING-ACCEPTANCE",
+  "reqs": [
+    "F-ACC-01",
+    "F-ACC-04",
+    "F-ACC-05",
+    "F-ACC-06",
+    "F-ACC-08"
+  ],
+  "claim": {
+    "claimPath": "reports/K3-auth/claims/K3-AUTH.json",
+    "pathsWrite": [
+      "apps/desktop/src/main/services/auth/**",
+      "apps/desktop/src/main/services/settings/**",
+      "apps/desktop/src/main/services/shared/**",
+      "apps/desktop/src/main/services/model-gateway/redaction.ts",
+      "apps/desktop/src/main/index.ts",
+      "fixtures/mock/dingtalk-oidc/**",
+      "config/external-deps.manifest.json",
+      "packages/contracts/src/errors.ts",
+      "reports/K3-auth/**"
+    ],
+    "pathsRead": [
+      "packages/contracts/src/**",
+      "docs/spec/27*,30*,31*,33*"
+    ],
+    "leaseUntil": "2026-11-03T09:00:00Z"
+  },
+  "implementer": {
+    "id": "sam-trae-agent",
+    "model": "deepseek-v4.1-flash",
+    "startedAt": "2026-11-02T23:00:00Z"
+  },
+  "git": {
+    "branch": "feat/auth-identity",
+    "baseSha": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e",
+    "headSha": "d329876663c4512dcdae3720471d169ffb12c75f",
+    "baseGreenTag": null
+  },
+  "env": {
+    "os": "macos",
+    "arch": "arm64",
+    "node": "v22.23.2",
+    "pnpm": "9.12.3",
+    "electron": "35.0.0",
+    "vitest": "2.1.9",
+    "environmentId": "macos-local"
+  },
+  "changedFiles": [
+    {
+      "path": "apps/desktop/src/main/index.ts",
+      "changeType": "modified",
+      "sha256": "1cf5f8c9f36db3c96640b297779d5657094f1fbbf6af0c67b49c8a0dda5e035f",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": false
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/auth-core.test.ts",
+      "changeType": "added",
+      "sha256": "670790acae9843abb5b0228324755be05243035bdda597b5bae055abf88c52f3",
+      "additions": 205,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/auth-errors.ts",
+      "changeType": "added",
+      "sha256": "6f786dda6ce5b342ef855815ebe48f0d605f05f1a13ba36e1c39b27b6522c084",
+      "additions": 192,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/auth-service.test.ts",
+      "changeType": "added",
+      "sha256": "91edd6cf1f09effad52ca17956c08a4398453cde90ace890bd12b38ed9d9ce41",
+      "additions": 337,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/auth-service.ts",
+      "changeType": "added",
+      "sha256": "940192166dbff9f92483ed625ac97939f294bbb1d6b10cabe0ee0c2c0db361dc",
+      "additions": 245,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/dependency-errors.ts",
+      "changeType": "added",
+      "sha256": "394970ae35aa4eee63770c1a0088335e2fae64906142c049d0f6f91529d736cd",
+      "additions": 27,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/dependency-registry.test.ts",
+      "changeType": "added",
+      "sha256": "8821baa434873e5e0359adcce3e0eb730f6093380a3652212e54767c8a1b9357",
+      "additions": 426,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/dependency-registry.ts",
+      "changeType": "added",
+      "sha256": "7f67d464ff26298f94f3e304429fb148b5701b746f839a1a8925f469e0da8e5f",
+      "additions": 330,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/diagnostics.test.ts",
+      "changeType": "added",
+      "sha256": "88e64429a1f53593c2e61b71332f7b886dfe2db1ce6ad73abca6a5f94f7a977b",
+      "additions": 113,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/diagnostics.ts",
+      "changeType": "added",
+      "sha256": "7913fe68183d41bbe5c7a25b29d6227ec28b9e374be0c64e6e7737d96e22aa85",
+      "additions": 114,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/fixture-profile.test.ts",
+      "changeType": "added",
+      "sha256": "d3aa906699319048200cfd6f587d7b32aa77da812415cc2349642145d78063af",
+      "additions": 131,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/fixture-profile.ts",
+      "changeType": "added",
+      "sha256": "09af6d990e80a3d56d7f22347440cd4fda0cc2a920271ac29e640da2f7c408b3",
+      "additions": 219,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/index.ts",
+      "changeType": "added",
+      "sha256": "bd2ec8023f33fb3e2ff053051aecb81122b0453b5c4c2da4ba436d3ac4826c78",
+      "additions": 47,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/loopback.ts",
+      "changeType": "added",
+      "sha256": "abb9b8be0dd92fdb4359282f3874679c90b72a448b3b44b8b6bbf8eced880b8f",
+      "additions": 150,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/mock-transport.ts",
+      "changeType": "added",
+      "sha256": "34af2c1148afb864e8b6eec99e05b450b848c1c315613fc8728ae11d9ef54f72",
+      "additions": 167,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/oidc-adapter.ts",
+      "changeType": "added",
+      "sha256": "62d99b40ab18a7333ff452e53aa5a3f7c6d5a82a9b54371a9d516eff99cc8e13",
+      "additions": 348,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/oidc.test.ts",
+      "changeType": "added",
+      "sha256": "7bd207205f44d56057fb79d550b5a87602999c23df28f0717df9bdfba5ff9cd8",
+      "additions": 509,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/org-store.ts",
+      "changeType": "added",
+      "sha256": "b3512ecde23c67b61e94bb4d1929a8987aeb2326291d560451f741f5507e6685",
+      "additions": 57,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/org-sync.test.ts",
+      "changeType": "added",
+      "sha256": "7153bb32fea4e5c46b117ec258da26b35ad468b6599819b66f88b824ee383892",
+      "additions": 284,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/org-sync.ts",
+      "changeType": "added",
+      "sha256": "c45d27b5e8e6a1babed32672616d726eabf6647c4b9868e3c480e5e0ac7ae66e",
+      "additions": 178,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/pkce.ts",
+      "changeType": "added",
+      "sha256": "c1e87e5831ff6c75b5ee80c4310f727c49754cf6638f68957953a652094e94c6",
+      "additions": 29,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/real-mode.test.ts",
+      "changeType": "added",
+      "sha256": "94e54d8433fb711eccf49bde0da558144c5130bbf78cedf6ea2ac01b34ef84fd",
+      "additions": 286,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/redaction.ts",
+      "changeType": "added",
+      "sha256": "edee602add66ea8f5c71728d6239050f6be556879ca8dce10bd48949ddee4dff",
+      "additions": 30,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/session-manager.ts",
+      "changeType": "added",
+      "sha256": "a9416621fd3b87cf75cbb29d048d5e797e1fd393b12ac7ad2235c0b643a7d99d",
+      "additions": 182,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/session-restore.test.ts",
+      "changeType": "added",
+      "sha256": "e472cf078c14188a16d3fe475d23496d5edd89f2fa9fc4ecf0c1bb5be950003c",
+      "additions": 244,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/transport.ts",
+      "changeType": "added",
+      "sha256": "f9625a6191e6cb3f5eb95cf32ea64ecb43f9f4735790560136673d426c84ca78",
+      "additions": 83,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/auth/types.ts",
+      "changeType": "added",
+      "sha256": "0f80d96278cf6162c2963dafba01a3708df3f7b405f7d180ffa144a99d8db981",
+      "additions": 145,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/model-gateway/redaction.ts",
+      "changeType": "modified",
+      "sha256": "2489de3540a99e1843ad7f2dac059acbd12bc90c9942e4bb27c0620d77761fe9",
+      "additions": 6,
+      "deletions": 75,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/settings/api-key-settings.ts",
+      "changeType": "added",
+      "sha256": "996dcd3e389fb314c19cbedcc59c36d0ca2697beb1460768ffecafed7f54de55",
+      "additions": 240,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/settings/electron-safe-storage.test.ts",
+      "changeType": "added",
+      "sha256": "8b43e4bfba0d68bff6a70d787fb6aba14e592412a6feb1d771dd4961d04d8359",
+      "additions": 47,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/settings/electron-safe-storage.ts",
+      "changeType": "added",
+      "sha256": "a46f5c379829d7f10e8cbf5e9bd1561d00cb33523f7350a6d8391384dd9f78e7",
+      "additions": 18,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/settings/secret-store.test.ts",
+      "changeType": "added",
+      "sha256": "6c6aded0f3b84bec1be36f6b923140183754bfdef08a55cfc99ce7ee78723962",
+      "additions": 311,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/settings/secret-store.ts",
+      "changeType": "added",
+      "sha256": "b788c8984807fafaa22a8bfd958c47b854d96ee8e6377cdc2f94ce71863c7944",
+      "additions": 228,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/settings/secret-types.ts",
+      "changeType": "added",
+      "sha256": "041802294bb40fb180247b051369c6d208cf58850ec134926423e2c52e41e2ed",
+      "additions": 58,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/settings/settings-service.ts",
+      "changeType": "modified",
+      "sha256": "fddc0f418880cf15af9472de1c5a1d152d8b15fb5c19f2422398a579a4b352d9",
+      "additions": 3,
+      "deletions": 2,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/shared/redaction.test.ts",
+      "changeType": "added",
+      "sha256": "7016d4a59e48851e8feee1cdcfc3ab7b3e135dee5ea697b03f5ec5c29ddb229e",
+      "additions": 29,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "apps/desktop/src/main/services/shared/redaction.ts",
+      "changeType": "added",
+      "sha256": "bac8fc05339d706e64c422f1130d75f5f68d88cef81b1645ec9c54a6043e5a4f",
+      "additions": 89,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "config/external-deps.manifest.json",
+      "changeType": "added",
+      "sha256": "82db3acbfcd5af9759ff61c9815d189853914e7b96e74bc5983977782460f89e",
+      "additions": 15,
+      "deletions": 0,
+      "inClaimScope": false
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/cassette.jsonl",
+      "changeType": "added",
+      "sha256": "323a149a4b6e3146b9f1046f2886d63080ecb20a2e97cf6ca5fdedfb4a85bb81",
+      "additions": 14,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/cancelled.json",
+      "changeType": "added",
+      "sha256": "f221da5f7a1d1f4f290cb3a8a69c7c55bd6756941350781e01f5cf0a050041db",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/clock-skew.json",
+      "changeType": "added",
+      "sha256": "20b29330998fcea817c8dba7104d89dcaae74f17867c7f7cba3e9dc30c47c924",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/code-expired.json",
+      "changeType": "added",
+      "sha256": "9e7b1622956f9b483ccd619c2028c80f813b4101a4bf11b2f707b65aca16948a",
+      "additions": 10,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/cursor-missing.json",
+      "changeType": "added",
+      "sha256": "ece35bcc671281d48369d1b6365126cd05209c70248199b2ca52f0075d2ebd66",
+      "additions": 17,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/forced-logout.json",
+      "changeType": "added",
+      "sha256": "459d23f41e680dfb0c4cbe9b1ce7047c80adab1d3200a82007158fd7d956fed7",
+      "additions": 10,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/org-permission.json",
+      "changeType": "added",
+      "sha256": "8822bd63a7d62c7cc6d686d32c82023b5f8ef0a3fd47c8ee3e99e2d4c325604e",
+      "additions": 10,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/rate-limit.json",
+      "changeType": "added",
+      "sha256": "41d6f272db187c76cd29d51d38d44af7d4fbb4ef01e30c1df42b154f8993dbf2",
+      "additions": 10,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/server-error.json",
+      "changeType": "added",
+      "sha256": "208140eeb503e410d638da1524c87cb0f5d571d4156406d121d250466bf7f530",
+      "additions": 10,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/state-mismatch.json",
+      "changeType": "added",
+      "sha256": "2e2274e18144be853b345470b8a98e5ec28fc2cdfe1c7df87eb42fabe2036710",
+      "additions": 5,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/faults/timeout.json",
+      "changeType": "added",
+      "sha256": "659b20784fc6f4ab20e067a3d69eca7c8a4c04df946561c2cdd2d15cb1a5916f",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/manifest.json",
+      "changeType": "added",
+      "sha256": "41a21edf98f917cb1e215eca6b8b80fcef2879087bad45cae8d588e20ed7e00b",
+      "additions": 28,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/schema/error.json",
+      "changeType": "added",
+      "sha256": "b210af7ffd34148564a75418ab7e35efcdda487179e9f39b34d748fb733ed6d2",
+      "additions": 22,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/schema/stream-frame.json",
+      "changeType": "added",
+      "sha256": "529582a2a371b631d3f09076bafed91f026709d10e9b5d54f524f8935b0037ff",
+      "additions": 12,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/schema/success.json",
+      "changeType": "added",
+      "sha256": "68a5e1dcdf08ad3debdb5fc61a77cd15dbe2714fdba059ec08a3500a87a11eea",
+      "additions": 13,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "fixtures/mock/dingtalk-oidc/dingtalk-v1/timing.json",
+      "changeType": "added",
+      "sha256": "7f7223ced2b1a426c1dc5fa219ab5313a41eb2e6599bb977bc20b61aa0bc2a37",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "packages/contracts/src/errors.ts",
+      "changeType": "modified",
+      "sha256": "7b069df34300328c6572a00b91f1118d742f7c6375c5377526d8f5db3b82874c",
+      "additions": 51,
+      "deletions": 0,
+      "inClaimScope": false
+    },
+    {
+      "path": "packages/model-provider/test/contract-alignment.test.ts",
+      "changeType": "modified",
+      "sha256": "e11f8cce19f533e07bc3bfbe90b21619989bf20b14d3fb0b99f4683504a58dd9",
+      "additions": 3,
+      "deletions": 2,
+      "inClaimScope": false
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/contract-requests.md",
+      "changeType": "added",
+      "sha256": "8f5134283dd29ab30eb1356a6dceb80a9fdaf90c4d4005830361b4ae753b2f58",
+      "additions": 82,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/hashes.json",
+      "changeType": "added",
+      "sha256": "8b5411e326afd861bb81cfd258f14212c7c4aecbc13cc1e31692018a0c0d947f",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-doctor.log",
+      "changeType": "added",
+      "sha256": "4bbdea60af1499e1d41ecd81993d6302d0ef967b55d56458e5154cf8ff8d0844",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-format.log",
+      "changeType": "added",
+      "sha256": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20",
+      "additions": 2,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-hook-audit.log",
+      "changeType": "added",
+      "sha256": "6c2d7fc2ad9e94776f8c2368640391354559f3141a09b94b5cd4be34addacbae",
+      "additions": 90,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-ipc-ledger.log",
+      "changeType": "added",
+      "sha256": "0dc66ca836c3c438ea966127c1d046ca90516883476b6635c5eb4d76f3480174",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-lint.log",
+      "changeType": "added",
+      "sha256": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-no-skip.log",
+      "changeType": "added",
+      "sha256": "0c899a91946202b7d2cf90f4ac8bb35f07f5d85906bdae27816b6c36887d6f08",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-scope.log",
+      "changeType": "added",
+      "sha256": "a873806140d4e42fdc8d43f69fe6a9d4529bcdcece8d145686c7a008f13ca4e7",
+      "additions": 9,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-secrets.log",
+      "changeType": "added",
+      "sha256": "757951e978757a4b8aae628e4ebecd9391bc373fa5941165198bafcebe0803fb",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-tests-lock.log",
+      "changeType": "added",
+      "sha256": "4950025e2cb63b9f1a1971426df0d3f56e11bff1d3e7488f08d867f00a5e934b",
+      "additions": 660,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g0-typecheck.log",
+      "changeType": "added",
+      "sha256": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g1-unit.log",
+      "changeType": "added",
+      "sha256": "d3acf00406d186f2a5215e13cd7e94de8ecb38ca31fc8c6d7f0a572cc5f1cf50",
+      "additions": 98,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g2-coverage.log",
+      "changeType": "added",
+      "sha256": "a6a57e0196e16550eac36322293e53150bcafe7169e8635c7348e9c5646fb90c",
+      "additions": 314,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/logs/g3-e2e.log",
+      "changeType": "added",
+      "sha256": "b26feb1a389468252d4928da11c72c2bf80e106e501dde1896de80e5cf536ab5",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/report.json",
+      "changeType": "added",
+      "sha256": "4c1327438f0ea0a312d7081a997b5c7d8fc92edbbd90c81a6f2ca128bb752350",
+      "additions": 933,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T013500Z-27267be/report.md",
+      "changeType": "added",
+      "sha256": "faf5ebc968bcd3840ac9e4f8896f059c531408e5125d127549c3868b61582c8c",
+      "additions": 70,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/contract-requests.md",
+      "changeType": "added",
+      "sha256": "8f5134283dd29ab30eb1356a6dceb80a9fdaf90c4d4005830361b4ae753b2f58",
+      "additions": 82,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/hashes.json",
+      "changeType": "added",
+      "sha256": "1a951fb45dc4a86a2153f38c03cd20123653de1578ba08a28d56ece69cbb747d",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-doctor.log",
+      "changeType": "added",
+      "sha256": "c69f23708a20c877bf80c1705f5646bc8ad25e80ce4165af834da9027e92a4ba",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-format.log",
+      "changeType": "added",
+      "sha256": "97006d25962759a9c781c607445358e8f8ab32bb86ecd50188dd1b8241f221be",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-hook-audit.log",
+      "changeType": "added",
+      "sha256": "a4bd8fc51b61ed1753412456f82083d48095cddb775122e021298885177bb416",
+      "additions": 80,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-ipc-ledger.log",
+      "changeType": "added",
+      "sha256": "7304154d91bd798942f700787c1541f622ed823ab0fa9f2b148ece1a2ddce898",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-lint.log",
+      "changeType": "added",
+      "sha256": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-no-skip.log",
+      "changeType": "added",
+      "sha256": "f9568d682b1a479f6d280bc1ffd7962958d662b6e90b2b042050c44f10e1cafa",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-scope.log",
+      "changeType": "added",
+      "sha256": "8ca47006780e41b9510d08a744ed75c8740f44d4983a17ad893d4cab89575050",
+      "additions": 147,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-secrets.log",
+      "changeType": "added",
+      "sha256": "73d3556056842a1fb5362e8fa474df8462238e55fc40a11f77a14a4f5ff88194",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-tests-lock.log",
+      "changeType": "added",
+      "sha256": "49ecf2adb25adfa8c9273b3c41d4f42b4b5612ef20348496623ebe4f5a97526f",
+      "additions": 715,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g0-typecheck.log",
+      "changeType": "added",
+      "sha256": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g1-unit.log",
+      "changeType": "added",
+      "sha256": "c762efbc19a1c5bdf5d0050467c008211aa773699cff744c3d4fccc7414c1d19",
+      "additions": 117,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g2-coverage.log",
+      "changeType": "added",
+      "sha256": "7f0d7a8ba9fc9a2f62685c94cc8f88092eff619773f4cd88874cf32dab526d91",
+      "additions": 382,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/logs/g3-e2e.log",
+      "changeType": "added",
+      "sha256": "f0e95fa80084555f8dae2f8423a00129f9bac18a3685da3f9982ce101848e809",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/report.json",
+      "changeType": "added",
+      "sha256": "e036df70717021da049ef1307b79d315e1889677814b1e31af9ed2192950af82",
+      "additions": 1070,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T020942Z-cbf7e3c/report.md",
+      "changeType": "added",
+      "sha256": "f7172b9229a189549354ecd7658cae5f3010d4e2f1fe6a1eabc8f0f4568c8ef4",
+      "additions": 71,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/contract-requests.md",
+      "changeType": "added",
+      "sha256": "8f5134283dd29ab30eb1356a6dceb80a9fdaf90c4d4005830361b4ae753b2f58",
+      "additions": 82,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/hashes.json",
+      "changeType": "added",
+      "sha256": "62048f96be6aa624fb23f5f88500218765fa5a0418a5f75ff6f031e2e2e65bbc",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-doctor.log",
+      "changeType": "added",
+      "sha256": "c69f23708a20c877bf80c1705f5646bc8ad25e80ce4165af834da9027e92a4ba",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-format.log",
+      "changeType": "added",
+      "sha256": "97006d25962759a9c781c607445358e8f8ab32bb86ecd50188dd1b8241f221be",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-hook-audit.log",
+      "changeType": "added",
+      "sha256": "fe045a51f72f19ba748aeba8a68c2c514a158bcf846c6e84e30be9825d4483dd",
+      "additions": 60,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-ipc-ledger.log",
+      "changeType": "added",
+      "sha256": "7304154d91bd798942f700787c1541f622ed823ab0fa9f2b148ece1a2ddce898",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-lint.log",
+      "changeType": "added",
+      "sha256": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-no-skip.log",
+      "changeType": "added",
+      "sha256": "f9568d682b1a479f6d280bc1ffd7962958d662b6e90b2b042050c44f10e1cafa",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-scope.log",
+      "changeType": "added",
+      "sha256": "197f631bfa54fe6eb44aae09a7f9b9d8981ae7ca09dd189227c7e599c2d4f5a3",
+      "additions": 183,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-secrets.log",
+      "changeType": "added",
+      "sha256": "73d3556056842a1fb5362e8fa474df8462238e55fc40a11f77a14a4f5ff88194",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-tests-lock.log",
+      "changeType": "added",
+      "sha256": "49ecf2adb25adfa8c9273b3c41d4f42b4b5612ef20348496623ebe4f5a97526f",
+      "additions": 715,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g0-typecheck.log",
+      "changeType": "added",
+      "sha256": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g1-unit.log",
+      "changeType": "added",
+      "sha256": "efdb0c3633a09e1280490eba00527535cb2dabba5175f9ab2b9f21a9626fdd6f",
+      "additions": 118,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g2-coverage.log",
+      "changeType": "added",
+      "sha256": "9615b110776da03bc6e3f5659433fa32c32d39666201f073c94d4433ae7ac36d",
+      "additions": 382,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/logs/g3-e2e.log",
+      "changeType": "added",
+      "sha256": "9d9656386b7c218e1073c4ec2223114e7451c63fd64e9a89632584bcb79d0662",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/report.json",
+      "changeType": "added",
+      "sha256": "5c84b9938cfef3b6943948ab303546aa35004e7c8d34af432feac0a874d3f57e",
+      "additions": 1222,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T023645Z-adedead/report.md",
+      "changeType": "added",
+      "sha256": "a3debf39ebea4728ae893c70ef40de2b56b124f0578a027e177fddf78cd62f13",
+      "additions": 63,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/contract-requests.md",
+      "changeType": "added",
+      "sha256": "828dfe749c91beaffa2f12cb414039cbceaaf58715857acf94c55d06d060b775",
+      "additions": 84,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/hashes.json",
+      "changeType": "added",
+      "sha256": "aa6ef85333b69a85eb23525e841fa4a163d07d6ac1aa77f952017269c7ebc172",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-doctor.log",
+      "changeType": "added",
+      "sha256": "c69f23708a20c877bf80c1705f5646bc8ad25e80ce4165af834da9027e92a4ba",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-format.log",
+      "changeType": "added",
+      "sha256": "97006d25962759a9c781c607445358e8f8ab32bb86ecd50188dd1b8241f221be",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-hook-audit.log",
+      "changeType": "added",
+      "sha256": "fc3b4bec5adad384f774de4108b721826a70a709c4b0cfd03d0403cc31438d52",
+      "additions": 50,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-ipc-ledger.log",
+      "changeType": "added",
+      "sha256": "7304154d91bd798942f700787c1541f622ed823ab0fa9f2b148ece1a2ddce898",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-lint.log",
+      "changeType": "added",
+      "sha256": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-no-skip.log",
+      "changeType": "added",
+      "sha256": "f9568d682b1a479f6d280bc1ffd7962958d662b6e90b2b042050c44f10e1cafa",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-scope.log",
+      "changeType": "added",
+      "sha256": "2524f42add50fcd2ba8b61452efd9120b182364ca3041eb95469bf258eaca61f",
+      "additions": 217,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-secrets.log",
+      "changeType": "added",
+      "sha256": "73d3556056842a1fb5362e8fa474df8462238e55fc40a11f77a14a4f5ff88194",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-tests-lock.log",
+      "changeType": "added",
+      "sha256": "49ecf2adb25adfa8c9273b3c41d4f42b4b5612ef20348496623ebe4f5a97526f",
+      "additions": 715,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g0-typecheck.log",
+      "changeType": "added",
+      "sha256": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g1-unit.log",
+      "changeType": "added",
+      "sha256": "6006bf747cf4268a56c10d5dbca3f1f974cc426676617c6aff32775c94dc4fab",
+      "additions": 135,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g2-coverage.log",
+      "changeType": "added",
+      "sha256": "251bd5d5a3160e26f90f0290401b6012cc34d58b7bff11689d12532ec2ad48b0",
+      "additions": 400,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/logs/g3-e2e.log",
+      "changeType": "added",
+      "sha256": "e0031ba6d334e7edc537db45b61d0ff155beba8795f6adec4314abe8a2875f73",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/report.json",
+      "changeType": "added",
+      "sha256": "9b236a82ff81311c74b9297974ee60e317c2006b3713e057aa5c98adb533605e",
+      "additions": 1352,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024526Z-c83839e/report.md",
+      "changeType": "added",
+      "sha256": "b41bfaba54e27c0964e0a29b433e048134a405ce5f4f7700e578982c02f2c99b",
+      "additions": 62,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/contract-requests.md",
+      "changeType": "added",
+      "sha256": "828dfe749c91beaffa2f12cb414039cbceaaf58715857acf94c55d06d060b775",
+      "additions": 84,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/hashes.json",
+      "changeType": "added",
+      "sha256": "f7d6fc55e63d2efba5dd69fc637df90c81594205fab1d14c7bc1334b45e15d53",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-doctor.log",
+      "changeType": "added",
+      "sha256": "c69f23708a20c877bf80c1705f5646bc8ad25e80ce4165af834da9027e92a4ba",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-format.log",
+      "changeType": "added",
+      "sha256": "97006d25962759a9c781c607445358e8f8ab32bb86ecd50188dd1b8241f221be",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-hook-audit.log",
+      "changeType": "added",
+      "sha256": "f1515a6ad4877b8280e7a01ae332806881338f7b1da6f861d4e64675a6f82f08",
+      "additions": 60,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-ipc-ledger.log",
+      "changeType": "added",
+      "sha256": "7304154d91bd798942f700787c1541f622ed823ab0fa9f2b148ece1a2ddce898",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-lint.log",
+      "changeType": "added",
+      "sha256": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-no-skip.log",
+      "changeType": "added",
+      "sha256": "f9568d682b1a479f6d280bc1ffd7962958d662b6e90b2b042050c44f10e1cafa",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-scope.log",
+      "changeType": "added",
+      "sha256": "7a32313bbb1da8a74aad0e4d899c3a76b4dda1e069a2d84cbad2c52d52873ed6",
+      "additions": 251,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-secrets.log",
+      "changeType": "added",
+      "sha256": "73d3556056842a1fb5362e8fa474df8462238e55fc40a11f77a14a4f5ff88194",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-tests-lock.log",
+      "changeType": "added",
+      "sha256": "49ecf2adb25adfa8c9273b3c41d4f42b4b5612ef20348496623ebe4f5a97526f",
+      "additions": 715,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g0-typecheck.log",
+      "changeType": "added",
+      "sha256": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g1-unit.log",
+      "changeType": "added",
+      "sha256": "bdca4125a12453bdfdd53e8c6d1c32ac0cb4dd62dee84049419542a1e4c49067",
+      "additions": 135,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g2-coverage.log",
+      "changeType": "added",
+      "sha256": "e2c7099bfeb9241fa6a0923b4f780c9419d4baf0880a32cd52eb4600cb770870",
+      "additions": 400,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/logs/g3-e2e.log",
+      "changeType": "added",
+      "sha256": "f10b0c7b20c02c9376aaa0412d3458dd232a807cf1e20cdac14449a3be28b9fd",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/report.json",
+      "changeType": "added",
+      "sha256": "c928a2f9fbeb10653a5093626eade9f289ea3396d6ef3b50075c9866181e194b",
+      "additions": 1495,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T024858Z-2ae575e/report.md",
+      "changeType": "added",
+      "sha256": "92388c93674d957b54da0cbcd555dbcd38d003e7b857caddde7230cc25d350e9",
+      "additions": 69,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/contract-requests.md",
+      "changeType": "added",
+      "sha256": "09389eddbac4fb395f1d08b0479f188f7ade4f920390b1023a35b3f89f2d9642",
+      "additions": 87,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/hashes.json",
+      "changeType": "added",
+      "sha256": "a51953b3747c1d49a8070b18b3353c170df81edf371547e960030eaf6c51fa22",
+      "additions": 20,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-doctor.log",
+      "changeType": "added",
+      "sha256": "c69f23708a20c877bf80c1705f5646bc8ad25e80ce4165af834da9027e92a4ba",
+      "additions": 40,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-format.log",
+      "changeType": "added",
+      "sha256": "97006d25962759a9c781c607445358e8f8ab32bb86ecd50188dd1b8241f221be",
+      "additions": 6,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-hook-audit.log",
+      "changeType": "added",
+      "sha256": "db0a51fad54b2a3b3831b31fe65f2dfbc3461487c33dbecceb98dfaab029afbe",
+      "additions": 45,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-ipc-ledger.log",
+      "changeType": "added",
+      "sha256": "7304154d91bd798942f700787c1541f622ed823ab0fa9f2b148ece1a2ddce898",
+      "additions": 25,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-lint.log",
+      "changeType": "added",
+      "sha256": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-no-skip.log",
+      "changeType": "added",
+      "sha256": "e88db5e707913c8935021ec01f62ace8f212b1cb1b06a09e5d998ad1e1885e36",
+      "additions": 16,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-scope.log",
+      "changeType": "added",
+      "sha256": "ebd78af6b3dba6b5c19f535e7be704828ee6002de487fc7ccf73ad032e7a94bc",
+      "additions": 295,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-secrets.log",
+      "changeType": "added",
+      "sha256": "40cf4b9d03f9ce793fe312ca97490595cdebf064314f43384e65c7d2ca787d0d",
+      "additions": 7,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-tests-lock.log",
+      "changeType": "added",
+      "sha256": "49ecf2adb25adfa8c9273b3c41d4f42b4b5612ef20348496623ebe4f5a97526f",
+      "additions": 715,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g0-typecheck.log",
+      "changeType": "added",
+      "sha256": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0",
+      "additions": 4,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g1-unit.log",
+      "changeType": "added",
+      "sha256": "6892cccacd6a66a47ea626dcf2fcc9a1702e44f62b32ed3e5fa74a88e3ac8384",
+      "additions": 135,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g2-coverage.log",
+      "changeType": "added",
+      "sha256": "80bc5c83206876927c5bc65286748ce839fd52f445a8adeb9877b7b5bbeab31b",
+      "additions": 400,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/logs/g3-e2e.log",
+      "changeType": "added",
+      "sha256": "3e32bc228e3856a71ed88660bfc622eb178bc9a300c2f87a8a8b13f68ffd28f7",
+      "additions": 21,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/report.json",
+      "changeType": "added",
+      "sha256": "b93b378de967ac83831b49fa5598061faa8e1cfa335e618ac5eb4fac8f1a9f5a",
+      "additions": 1702,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/20261103T034106Z-4ed0bc4/report.md",
+      "changeType": "added",
+      "sha256": "79f743195ae4ff5d171ebf9b9a9380b4c1b19eec554b3e18dc52205bdfe6ffd3",
+      "additions": 73,
+      "deletions": 0,
+      "inClaimScope": true
+    },
+    {
+      "path": "reports/K3-auth/claims/K3-AUTH.json",
+      "changeType": "added",
+      "sha256": "2006347bcaa4d8d2ee11fb9b2f6ff6e285a2abcb62c87267e361afb8d2760f75",
+      "additions": 22,
+      "deletions": 0,
+      "inClaimScope": true
+    }
+  ],
+  "gates": [
+    {
+      "id": "G0-FORMAT",
+      "name": "格式检查",
+      "command": "corepack pnpm format:check",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:42.208Z",
+      "durationMs": 1850,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-format.log",
+      "logSha256": "97006d25962759a9c781c607445358e8f8ab32bb86ecd50188dd1b8241f221be"
+    },
+    {
+      "id": "G0-LINT",
+      "name": "静态检查",
+      "command": "corepack pnpm lint",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:44.060Z",
+      "durationMs": 1568,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-lint.log",
+      "logSha256": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c"
+    },
+    {
+      "id": "G0-TYPECHECK",
+      "name": "类型检查",
+      "command": "corepack pnpm typecheck",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:45.628Z",
+      "durationMs": 2147,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-typecheck.log",
+      "logSha256": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0"
+    },
+    {
+      "id": "G0-NO-SKIP",
+      "name": "禁止跳过用例",
+      "command": "node scripts/gates/no-skip.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:47.775Z",
+      "durationMs": 60,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-no-skip.log",
+      "logSha256": "e88db5e707913c8935021ec01f62ace8f212b1cb1b06a09e5d998ad1e1885e36"
+    },
+    {
+      "id": "G0-SECRETS",
+      "name": "密钥扫描",
+      "command": "node scripts/gates/secrets.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:47.836Z",
+      "durationMs": 53,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-secrets.log",
+      "logSha256": "40cf4b9d03f9ce793fe312ca97490595cdebf064314f43384e65c7d2ca787d0d"
+    },
+    {
+      "id": "G0-HOOK-AUDIT",
+      "name": "钩子审计",
+      "command": "node scripts/gates/hook-audit.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:47.889Z",
+      "durationMs": 41,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-hook-audit.log",
+      "logSha256": "db0a51fad54b2a3b3831b31fe65f2dfbc3461487c33dbecceb98dfaab029afbe"
+    },
+    {
+      "id": "G0-TESTS-LOCK",
+      "name": "测试资产锁定",
+      "command": "node scripts/gates/tests-lock.mjs --verify",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:47.930Z",
+      "durationMs": 42,
+      "timeoutMs": 600000,
+      "exitCode": 1,
+      "result": "fail",
+      "failureClass": "PRE-EXISTING-DRIFT",
+      "logPath": "logs/g0-tests-lock.log",
+      "logSha256": "49ecf2adb25adfa8c9273b3c41d4f42b4b5612ef20348496623ebe4f5a97526f"
+    },
+    {
+      "id": "G0-SCOPE",
+      "name": "变更范围",
+      "command": "node scripts/gates/scope.mjs --claim reports/K3-auth/claims/K3-AUTH.json --diff origin/main...HEAD",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:47.972Z",
+      "durationMs": 37,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-scope.log",
+      "logSha256": "73a7814313147c9ae47c8f2bf9e17719d578274b333f433b52cbb18f11fef339"
+    },
+    {
+      "id": "G0-DOCTOR",
+      "name": "环境自检",
+      "command": "node scripts/gates/doctor.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:48.009Z",
+      "durationMs": 144,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-doctor.log",
+      "logSha256": "c69f23708a20c877bf80c1705f5646bc8ad25e80ce4165af834da9027e92a4ba"
+    },
+    {
+      "id": "G0-IPC-LEDGER",
+      "name": "IPC 台账",
+      "command": "node scripts/gates/ipc-ledger.mjs",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:48.154Z",
+      "durationMs": 27,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g0-ipc-ledger.log",
+      "logSha256": "7304154d91bd798942f700787c1541f622ed823ab0fa9f2b148ece1a2ddce898"
+    },
+    {
+      "id": "G1",
+      "name": "单元测试",
+      "command": "corepack pnpm test:unit",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:48.181Z",
+      "durationMs": 3923,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g1-unit.log",
+      "logSha256": "b175b1156d5a96c0061b03fcb6be424fcb5095f8452f7f7a9bc3465fe6275415"
+    },
+    {
+      "id": "G2",
+      "name": "全仓覆盖率",
+      "command": "corepack pnpm test:coverage",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:52.104Z",
+      "durationMs": 4878,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g2-coverage.log",
+      "logSha256": "3e5a34138621e2cf7294fff2d8d708103e35cba2f9ef681d166761a37ccfc07a"
+    },
+    {
+      "id": "G3",
+      "name": "端到端冒烟",
+      "command": "corepack pnpm test:e2e",
+      "cwd": ".",
+      "startedAt": "2026-11-03T03:43:56.982Z",
+      "durationMs": 2293,
+      "timeoutMs": 600000,
+      "exitCode": 0,
+      "result": "pass",
+      "logPath": "logs/g3-e2e.log",
+      "logSha256": "905911215b02f3c9f7e997c7e0886debb2e6de75f955fc62b164d83708c6649b"
+    }
+  ],
+  "cases": [
+    {
+      "tcId": "TC-ACC-01-A",
+      "title": "钉钉 OIDC 正常登录：授权 URL/PKCE/state/回环/token/用户/组织/会话",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 6,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-01-B",
+      "title": "真实传输等价性：本地 HTTP 回放与 mock 逐字段一致（含完整登录编排）",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 5,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-05-A",
+      "title": "登录失败路径：state 不匹配、code 过期、超时、取消、429、503、时钟偏移、离职",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 12,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-05-B",
+      "title": "AUTH-2001…2012 与 ORG-3001…3004 唯一映射（码/HTTP/可重试/恢复动作）",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 12,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-06-A",
+      "title": "组织同步：部门树 BFS、成员分页去重、失败保留旧快照、游标不推进",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 8,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-06-B",
+      "title": "依赖注册表：优先级链、生产禁 mock、真实缺凭证、deferred/非法 mode",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 7,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-06-D",
+      "title": "运行形态决定环境（fail-closed）：打包恒 production、忽略 development 并 warn、删 default 仍 real、未打包默认 development、不可判定按 production、production+mock 必抛",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 6,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-04-A",
+      "title": "重启恢复：仅凭加密库 refreshToken 恢复会话，内存无旧 accessToken",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 8,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-04-B",
+      "title": "密钥轮换：旧密文回填后指纹校验失败，旧密文不可解密",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 3,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-SEC-01-A",
+      "title": "safeStorage 加密往返、篡改密文、后端不匹配、Keychain 锁定/不可用",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 10,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-SEC-01-B",
+      "title": "API Key 写入/读取/轮换/删除，settings 与审计文件 0 明文",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 6,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-08-A",
+      "title": "脱敏三出口（日志/异常/诊断包）已知密钥 0 明文",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 5,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-08-B",
+      "title": "共享脱敏单一实现：auth 与 M3 同函数；无前缀密钥命中，uuid/路径/域名不误伤",
+      "gate": "G1",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 3,
+      "evidencePath": "logs/g1-unit.log"
+    },
+    {
+      "tcId": "TC-ACC-06-C",
+      "title": "全仓覆盖率达标：lines ≥90、branches ≥80",
+      "gate": "G2",
+      "status": "pass",
+      "durationMs": 8,
+      "assertionCount": 4,
+      "evidencePath": "logs/g1-unit.log"
+    }
+  ],
+  "coverage": {
+    "scope": "全仓（apps/desktop/src/main/services 等），阈值 lines 90 / branches 80（diffLines 80）；精确整数仅记录、不作门禁基准",
+    "lines": {
+      "covered": 16957,
+      "total": 18116,
+      "pct": 93.6
+    },
+    "branches": {
+      "covered": 3755,
+      "total": 4492,
+      "pct": 83.59
+    },
+    "functions": {
+      "covered": 922,
+      "total": 1005,
+      "pct": 91.74
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 80,
+      "diffLines": 80
+    },
+    "pass": true
+  },
+  "artifacts": [
+    {
+      "type": "log",
+      "path": "logs/g0-format.log",
+      "sha256": "97006d25962759a9c781c607445358e8f8ab32bb86ecd50188dd1b8241f221be",
+      "bytes": 149
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-lint.log",
+      "sha256": "e474ab448332d4494f6435f42bc97f98b2e3578d6f427a1252996504b8b0872c",
+      "bytes": 65
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-typecheck.log",
+      "sha256": "356e161eb5983d2549fe93d8513b11da6c99a1bbb2a773ee513ce5013d34cdd0",
+      "bytes": 120
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-no-skip.log",
+      "sha256": "e88db5e707913c8935021ec01f62ace8f212b1cb1b06a09e5d998ad1e1885e36",
+      "bytes": 256
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-secrets.log",
+      "sha256": "40cf4b9d03f9ce793fe312ca97490595cdebf064314f43384e65c7d2ca787d0d",
+      "bytes": 126
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-hook-audit.log",
+      "sha256": "db0a51fad54b2a3b3831b31fe65f2dfbc3461487c33dbecceb98dfaab029afbe",
+      "bytes": 1172
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-tests-lock.log",
+      "sha256": "49ecf2adb25adfa8c9273b3c41d4f42b4b5612ef20348496623ebe4f5a97526f",
+      "bytes": 25487
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-scope.log",
+      "sha256": "73a7814313147c9ae47c8f2bf9e17719d578274b333f433b52cbb18f11fef339",
+      "bytes": 20848
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-doctor.log",
+      "sha256": "c69f23708a20c877bf80c1705f5646bc8ad25e80ce4165af834da9027e92a4ba",
+      "bytes": 869
+    },
+    {
+      "type": "log",
+      "path": "logs/g0-ipc-ledger.log",
+      "sha256": "7304154d91bd798942f700787c1541f622ed823ab0fa9f2b148ece1a2ddce898",
+      "bytes": 637
+    },
+    {
+      "type": "log",
+      "path": "logs/g1-unit.log",
+      "sha256": "b175b1156d5a96c0061b03fcb6be424fcb5095f8452f7f7a9bc3465fe6275415",
+      "bytes": 16255
+    },
+    {
+      "type": "log",
+      "path": "logs/g2-coverage.log",
+      "sha256": "3e5a34138621e2cf7294fff2d8d708103e35cba2f9ef681d166761a37ccfc07a",
+      "bytes": 34731
+    },
+    {
+      "type": "log",
+      "path": "logs/g3-e2e.log",
+      "sha256": "905911215b02f3c9f7e997c7e0886debb2e6de75f955fc62b164d83708c6649b",
+      "bytes": 978
+    },
+    {
+      "type": "report",
+      "path": "contract-requests.md",
+      "sha256": "09389eddbac4fb395f1d08b0479f188f7ade4f920390b1023a35b3f89f2d9642",
+      "bytes": 6127
+    },
+    {
+      "type": "report",
+      "path": "report.md",
+      "sha256": "04ab9384518b890a9a71fb23d4c1c5443fcd062fda9b588255c544003e475261",
+      "bytes": 5472
+    }
+  ],
+  "hashes": {
+    "testsLockSha256": "991a4d744048af887227c4e2b3156e58694a54d552b1ed75f9ea448778bb4292",
+    "bundleSelfSha256": "72b0d3a701b5dbe117b80f54957026b70172d3fc7bffbee96fa65936025c8fbc"
+  },
+  "signoff": {
+    "implementer": {
+      "id": "sam-trae-agent",
+      "at": "2026-11-03T03:44:24.138Z",
+      "sig": "sam-at-local-k3-auth"
+    },
+    "acceptance": null
+  },
+  "amendments": [
+    {
+      "id": "K3-AMD-01",
+      "at": "2026-11-03T03:44:24.138Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "tests.lock.json 在 origin/main 已漂移（locked=23 / checked=160，drift 141 = 137 new + 4 changed），本任务不修改不签名",
+      "scope": "G0-TESTS-LOCK"
+    },
+    {
+      "id": "K3-AMD-02",
+      "at": "2026-11-03T03:44:24.138Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "headSha 为代码提交；证据包自身在随后提交入库，故 changedFiles 不含本包新增文件（与上一轮同一口径）",
+      "field": "git.headSha",
+      "verification": "git diff --name-only 46a46d1...d329876 = 159 个文件，全部为 K3 自有文件与既往 reports"
+    },
+    {
+      "id": "K3-AMD-03",
+      "at": "2026-11-03T03:44:24.138Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "验收实测 B2 fail-open：未设 ASTER_ENV 时 envName 缺省 development 命中 modes.development=mock，default:real 永不可达，打包生产端会用 mock 身份源。已改为运行形态驱动（isPackaged 恒 production）+ modes[env] ?? default ?? real + 终局守卫 production+mock 抛错，并补 5 条断言",
+      "field": "mode 解析链",
+      "correctedValue": "resolveEnvName(explicitEnv, isPackaged) + fail-closed 兜底 real + 终局守卫"
+    },
+    {
+      "id": "K3-AMD-04",
+      "at": "2026-11-03T03:44:24.138Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "第二轮复核指出残余 fail-open：isPackaged 不可判定时按未打包处理会回落 development→mock。已改为不可判定按 production 处理并记 ASTER-DEP-PACKAGED-UNKNOWN，补第 6 条断言；同时合入 origin/main=01c62f9",
+      "field": "运行形态不可判定分支",
+      "correctedValue": "unknown → packaged(true) + warn"
+    },
+    {
+      "id": "K3-AMD-05",
+      "at": "2026-11-03T03:44:24.138Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "上一包 head=c83839e 入库后 origin/main 前进至 46a46d1（仅 docs/PROGRESS.md），已合并为 2ae575e 并在此 HEAD 重跑全量门禁、重采本包；tests.lock.json 未修改未签名",
+      "scope": "合并与重采"
+    },
+    {
+      "id": "K3-AMD-06",
+      "at": "2026-11-03T03:44:24.138Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "F1（唯一阻塞）：末端兜底被改成无条件 real，导致显式 isPackaged:false 且未落 manifest 的裸开发被判为 production 并抛 ASTER-DEP-CREDENTIAL-MISSING。已改为按 envName 兜底（production→real、其他→mock），并补两条回归用例。同轮补齐三件硬前置（contracts 16 码、config manifest、configManifestPath 生产接线）",
+      "field": "resolveMode 末端兜底",
+      "originalValue": "'real'",
+      "correctedValue": "envName === 'production' ? 'real' : 'mock'",
+      "integrationOwnerScope": [
+        "packages/contracts/src/errors.ts（AUTH-2001…2012 / ORG-3001…3004，16 码）",
+        "config/external-deps.manifest.json（新增）",
+        "apps/desktop/src/main/index.ts（装配处接线）"
+      ]
+    },
+    {
+      "id": "K3-AMD-07",
+      "at": "2026-11-03T03:44:24.138Z",
+      "signedBy": "sam-trae-agent",
+      "reason": "证据纪律修正：a948c14 曾原位改写三个已发布旧包（K3-AMD-04.at 02:36:45.227Z → 02:45:26.862Z、正文被替换、bundleSelfSha256 重算）。已按 2daa7b8 恢复原字节并在各包追加 K3-AMD-06 记录 originalValue/correctedValue；bundleSelfSha256 重算显式记录，非静默替换。另修正 93.56%→93.57% 并改为只报百分比阈值",
+      "scope": "既有证据包（3 恢复 + 2 百分比修正）",
+      "bundleSelfSha256": {
+        "20261103T013500Z-27267be": {
+          "from": "b5d7dd2693c3",
+          "to": "8b5411e326af"
+        },
+        "20261103T020942Z-cbf7e3c": {
+          "from": "4f9cf2e68d4a",
+          "to": "1a951fb45dc4"
+        },
+        "20261103T023645Z-adedead": {
+          "from": "f860fe928fb6",
+          "to": "62048f96be6a"
+        },
+        "20261103T024526Z-c83839e": {
+          "from": "67a7188e9649",
+          "to": "aa6ef85333b6"
+        },
+        "20261103T024858Z-2ae575e": {
+          "from": "defd8a8e9bd7",
+          "to": "f7d6fc55e63d"
+        }
+      }
+    }
+  ]
+}

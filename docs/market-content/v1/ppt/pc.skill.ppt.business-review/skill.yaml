@@ -1,0 +1,93 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段仅在发布时由 manifest.json 承载，源资产不伪造 signature。
+schemaVersion: "1.0"
+id: pc.skill.ppt.business-review
+name:
+  zh-CN: 经营分析汇报（月度/季度）
+version: 1.0.0
+summary:
+  zh-CN: 按量—价—费—本—利组织结论先行的经营分析大纲与逐页文案，强制口径、基准与缺数标注
+description:
+  zh-CN: 把月度或季度经营数据组织成结论先行的汇报大纲与逐页文案，按量—价—费—本—利闭环展开；每个数字必须带口径、期间与基准，缺数标注来源，不编造目标值与行业均值。
+whenToUse:
+  - 生成月度或季度经营分析汇报大纲与逐页文案
+  - 把财务快报与营销数据组织成量—价—费—本—利结构
+  - 给经营指标补齐同比、环比、预算基准与偏差说明
+  - 把供电所数据整理成量—价—费—损—服汇报
+whenNotToUse:
+  - 只做数据清洗或报表计算时转入数据处理流程
+  - 需要审计结论或正式决算数据时转财务复核
+  - 撰写项目立项或可研汇报时用立项/可研 Skill
+scope:
+  - market
+defaultScope: market
+tags:
+  - 经营分析
+  - 月度汇报
+  - 季度汇报
+  - 量价费本利
+  - 供电企业
+  - 结论先行
+category: office
+classification: L2
+inputs:
+  - name: period
+    type: string
+    required: true
+    desc: 汇报期间与累计口径，如 2026 年 9 月、1—9 月
+  - name: metrics
+    type: json
+    required: true
+    desc: 售电量、电价、收入、成本、利润、回收率、线损率等原始数值及口径
+  - name: benchmarks
+    type: json
+    required: false
+    desc: 预算、考核目标、同期值与分单位数据
+  - name: constraints
+    type: string
+    required: false
+    desc: 时长、页数上限、汇报对象与禁用表述
+outputs:
+  - name: outline
+    type: markdown
+    desc: 页序与每页结论句的大纲
+  - name: slides
+    type: markdown
+    desc: 逐页文案，含数据来源与缺数标注
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: default_duration_min
+    type: number
+    default: 15
+    desc: 未提供汇报时长时的起草基准（分钟）
+    needsBusinessConfirmation: true
+  - key: default_slide_cap
+    type: number
+    default: 12
+    desc: 未提供页数上限时的起草基准（页）
+    needsBusinessConfirmation: true
+  - key: deviation_alert_pp
+    type: number
+    default: 1.0
+    desc: 指标偏差达到该值（百分点）时在结论页与风险页高亮
+    needsBusinessConfirmation: true
+  - key: materiality_revenue_wan
+    type: number
+    default: 500
+    desc: 收入类偏差判定为“重大”的提示门槛（万元）
+    needsBusinessConfirmation: true
+  - key: line_loss_warning_pp
+    type: number
+    default: 0.3
+    desc: 线损率环比变化的预警阈值（百分点）
+    needsBusinessConfirmation: true
+  - key: recovery_target_pct
+    type: number
+    default: 96.0
+    desc: 电费回收率的参考目标（%），不替代正式考核值
+    needsBusinessConfirmation: true

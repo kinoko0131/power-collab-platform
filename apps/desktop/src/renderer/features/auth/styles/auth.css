@@ -1,0 +1,185 @@
+/**
+ * 登录页：白底为主，蓝色只出现在主按钮与进度环。
+ * 无遮罩、无背景插画；入场只做一次 180ms 位移淡入。
+ * 作者：Sam（@sam）
+ */
+
+.pc-auth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 48px 24px;
+  /* 顶部极浅蓝色晕染：提供质感但不抢内容 */
+  background: radial-gradient(
+      1200px 560px at 50% -12%,
+      rgb(42 92 150 / 7%),
+      rgb(42 92 150 / 0%) 62%
+    ),
+    var(--pc-bg);
+  color: var(--pc-text);
+}
+
+.pc-auth__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(380px, calc(100vw - 48px));
+  text-align: center;
+  animation: pc-auth-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 120px 外框保证品牌位四周净空 ≥24px，进度环不侵入留白 */
+.pc-auth__brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 4px;
+}
+
+/* L-01：品牌位只用图形标记（60px），产品名仅由 H1 承担 */
+.pc-auth__logo {
+  position: relative;
+  z-index: 1;
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+
+.pc-auth__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--pc-text);
+}
+
+.pc-auth__body {
+  margin: 10px 0 0;
+  max-width: 320px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--pc-text-2);
+}
+
+/* L-05：正文为空时隐藏，不留间距 */
+.pc-auth__body[hidden] {
+  display: none;
+}
+
+.pc-auth__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 224px;
+  margin-top: 26px;
+}
+
+.pc-auth__primary {
+  height: 40px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+/* 取消是等待期唯一出口，保持可见边框，不做纯文字链 */
+.pc-auth__secondary {
+  height: 34px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+.pc-auth__hint {
+  margin: 18px 0 0;
+  max-width: 300px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--pc-text-3);
+}
+
+/* 离线与错误：文字用可读的警示色，不额外铺底色，保持白底克制 */
+.pc-auth[data-tone='warning'] .pc-auth__body {
+  color: var(--pc-amber-text);
+}
+
+.pc-auth[data-tone='danger'] .pc-auth__body {
+  color: var(--pc-danger);
+}
+
+/* 进度环：绕品牌位外圈旋转；品牌位本身不旋转、不做 shimmer */
+.pc-auth__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  animation: pc-auth-ring-rotate 1.6s linear infinite;
+}
+
+.pc-auth__ringtrack {
+  stroke: var(--pn-color-border-subtle);
+  stroke-width: 1.5;
+}
+
+.pc-auth__ringarc {
+  stroke: var(--pn-brand-deep, var(--pc-brand));
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@keyframes pc-auth-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pc-auth-ring-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 偏好降级：全部静止 */
+@media (prefers-reduced-motion: reduce) {
+  .pc-auth__panel {
+    animation: none;
+  }
+
+  .pc-auth__ring {
+    animation: none;
+  }
+}
+
+[data-pc-motion='reduced'] .pc-auth__panel,
+[data-pc-motion='reduced'] .pc-auth__ring {
+  animation: none;
+}
+
+/* `?screen=auth` 的视觉预览；生产启动不会挂载该容器 */
+.pc-auth-preview {
+  position: relative;
+  min-height: 100vh;
+}
+
+.pc-auth-preview__note {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  padding: 4px 8px;
+  border: 1px solid var(--pc-border);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 10.5px;
+  color: var(--pc-text-3);
+}

@@ -1,0 +1,6 @@
+
+> powercollab@0.1.0 g0 /Users/samqiu/Downloads/LocalAgent
+> prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json
+
+Checking formatting...
+All matched files use Prettier code style!

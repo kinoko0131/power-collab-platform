@@ -1,0 +1,90 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1（内容层元数据，作者写）
+schemaVersion: "1.0"
+id: pc.template.official.minutes
+name:
+  zh-CN: 会议纪要模板
+version: 1.0.0
+summary:
+  zh-CN: 区分讨论与决定、议定事项落到责任人的会议纪要骨架
+description:
+  zh-CN: 会议纪要骨架，含首部要素、议题与议定事项、待办清单、待确认事项；讨论意见注明发言人，未形成结论的议题不得替会议作决定。
+category:
+  primary: TPL-C-04
+  secondary: [TPL-F-01]
+classification: L3
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+inputs:
+  - name: meeting_name
+    type: string
+    required: true
+    desc: 会议名称与届次
+outputs:
+  - name: document
+    type: markdown
+    desc: 按骨架填写的公文或方案正文
+variables:
+  - key: org_name
+    label:
+      zh-CN: 单位全称
+    type: text
+    required: true
+    placeholder: "如：XX供电公司"
+  - key: meeting_name
+    label:
+      zh-CN: 会议名称
+    type: text
+    required: true
+    placeholder: "如：总经理办公会"
+  - key: meeting_no
+    label:
+      zh-CN: 会议届次
+    type: text
+    required: false
+    placeholder: "如：2026年第6次"
+  - key: meeting_time
+    label:
+      zh-CN: 会议时间
+    type: text
+    required: true
+    placeholder: "如：2026-06-01 上午"
+  - key: meeting_place
+    label:
+      zh-CN: 会议地点
+    type: text
+    required: true
+  - key: host
+    label:
+      zh-CN: 主持人
+    type: person
+    required: true
+    help: "含职务"
+  - key: attendees
+    label:
+      zh-CN: 参会人员
+    type: table
+    required: true
+    columns: [姓名, 部门]
+    help: "列：姓名、部门"
+  - key: observers
+    label:
+      zh-CN: 列席人员
+    type: text
+    required: false
+  - key: recorder
+    label:
+      zh-CN: 记录人
+    type: person
+    required: true
+  - key: todos
+    label:
+      zh-CN: 待办事项
+    type: table
+    required: true
+    columns: [事项, 责任部门, 责任人, 完成时限, 交付证据]
+    help: "列：事项、责任部门、责任人、完成时限、交付证据"
+renderEngine: md-v1
+tags: [会议纪要, 议定事项, 待办]
+changeNote: v1 初始版本，由散装骨架转为正式模板资产

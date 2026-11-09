@@ -1,0 +1,32 @@
+
+> powercollab@0.1.0 gate:repo-hygiene /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/repo-hygiene.mjs
+
+仓库整洁度检查（gate:repo-hygiene）
+规范：docs/规范/仓库结构与文件生命周期.md
+
+[错误：根目录白名单] 0 项
+[错误：临时产物入库] 0 项
+[错误：目录索引缺失] 1 项
+  - 缺少目录索引：docs/design/README.md
+[告警：索引未列出子项] 2 项
+  - docs/README.md 未列出同层子项（1）：design
+  - docs/acceptance/README.md 未列出同层子项（12）：CHAT、HKY、HLP、INL、PRV、SET、TLM、TRM、_support、acceptance-debt.json、v1、v1-验收说明.md
+[告警：文档超过 800 行] 11 项
+  - 文档超过 800 行（1269）：docs/p0-behavior-contract.md（建议按章拆分或补目录）
+  - 文档超过 800 行（1440）：docs/prd/01-总PRD.md（建议按章拆分或补目录）
+  - 文档超过 800 行（985）：docs/prd/04-技术架构方案.md（建议按章拆分或补目录）
+  - 文档超过 800 行（882）：docs/research/48-市场与生态治理对标.md（建议按章拆分或补目录）
+  - 文档超过 800 行（894）：docs/spec/12-Agent运行时协议.md（建议按章拆分或补目录）
+  - 文档超过 800 行（1068）：docs/spec/15-数据模型与接口清单.md（建议按章拆分或补目录）
+  - 文档超过 800 行（877）：docs/spec/17-ADR记录.md（建议按章拆分或补目录）
+  - 文档超过 800 行（1064）：docs/spec/33-Agent自运行开发与自验证规范.md（建议按章拆分或补目录）
+  - 文档超过 800 行（927）：docs/spec/35-并行开发与文件所有权.md（建议按章拆分或补目录）
+  - 文档超过 800 行（879）：docs/spec/45-企业运营后台与账户体系.md（建议按章拆分或补目录）
+  - 文档超过 800 行（2019）：docs/spec/47-企业管理式Agent市场架构.md（建议按章拆分或补目录）
+[告警：孤立文档] 2 项
+  - 未被引用且未被索引：docs/design/UI-审查-冗余标签与文案.md
+  - 未被引用且未被索引：docs/design/UI-文案与层级约束.md
+
+结果：错误 1 项，告警 15 项 —— 未通过
+ ELIFECYCLE  Command failed with exit code 1.

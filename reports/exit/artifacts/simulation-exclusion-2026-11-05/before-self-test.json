@@ -1,0 +1,81 @@
+{
+  "ok": true,
+  "mode": "self-test",
+  "cases": [
+    {
+      "name": "发布产物：有剥离标记且仿真载荷为 0 → PASS",
+      "expect": "PASS",
+      "actual": "PASS",
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "发布产物：无剥离标记（未用出包脚本构建）→ FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "reasons": [
+        "simulation-exclusion-marker-missing"
+      ]
+    },
+    {
+      "name": "发布产物：仿真载荷在场（合成授权码 + 合成凭证）→ FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "reasons": [
+        "simulation-payload-in-package"
+      ]
+    },
+    {
+      "name": "替身价值导入仿真实现（仿真随替身回到包内）→ FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "reasons": [
+        "simulation-stub-imports-simulation"
+      ]
+    },
+    {
+      "name": "业务代码绕过接缝直连仿真模块 → FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "reasons": [
+        "simulation-direct-import"
+      ]
+    },
+    {
+      "name": "接缝被掏空（不再 import 仿真实现）→ FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "reasons": [
+        "simulation-seam-not-a-funnel"
+      ]
+    },
+    {
+      "name": "开发态产物反证：载荷齐备且无剥离标记 → PASS",
+      "expect": "PASS",
+      "actual": "PASS",
+      "pass": true,
+      "reasons": []
+    },
+    {
+      "name": "开发态产物缺载荷（规则失去判红能力的现场）→ FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "reasons": [
+        "simulation-payload-absent-in-development-bundle"
+      ]
+    },
+    {
+      "name": "真实仓库产物形态对账（apps/desktop/dist/main/index.js：发布态已剥离 或 开发态含仿真，二者必居其一）",
+      "expect": "PASS",
+      "actual": "PASS(development)",
+      "pass": true,
+      "reasons": []
+    }
+  ]
+}

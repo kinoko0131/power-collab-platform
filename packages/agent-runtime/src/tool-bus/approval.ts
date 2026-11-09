@@ -37,6 +37,51 @@ function base64url(value: string | Buffer): string {
   return Buffer.from(value).toString('base64url');
 }
 
+/**
+ * 可预测密钥的已知形态：`aster-desktop-<sessionId>-<taskId>` 这类由可外传标识拼出的模板。
+ * sessionId/taskId 会随 AgentEvent 投影给渲染层、进日志、进工具上下文，
+ * 因此任何包含该前缀、或包含调用方 taskId 的密钥都视为"未持有秘密"，直接拒绝构造。
+ */
+const DERIVED_SECRET_TEMPLATE = 'aster-desktop-';
+
+/**
+ * 一次性令牌的 nonce 存储端口。
+ *
+ * 必须是"跨工具批次存活"的结构：运行时每个 apply 批次新建一个 ToolBus/ApprovalService，
+ * 若集合是实例字段，则同一个 once 令牌在下一批次必然重放成功（H-1 的第二半）。
+ * 宿主可注入会话级实现；默认实现按 expiresAt 淘汰，避免长会话无界增长（L-2）。
+ */
+export interface ApprovalNonceStore {
+  has(nonce: string): boolean;
+  add(nonce: string, expiresAt: number): void;
+}
+
+/** 淘汰上限：5 分钟 TTL 内消费 4096 个令牌在真实产品里不可达，越界时按最早过期优先丢弃 */
+const NONCE_RETENTION_MAX = 4096;
+
+export function createExpiringNonceStore(now: () => number = () => Date.now()): ApprovalNonceStore {
+  const entries = new Map<string, number>();
+  const dropExpired = (): void => {
+    const at = now();
+    for (const [nonce, expiresAt] of entries) {
+      if (expiresAt <= at) entries.delete(nonce);
+    }
+  };
+  return {
+    has: (nonce) => entries.has(nonce),
+    add: (nonce, expiresAt) => {
+      entries.set(nonce, expiresAt);
+      dropExpired();
+      // 只有在"全部未过期却仍越界"时才会丢未过期项；此时丢弃的最早过期项距失效已不足一个 TTL
+      while (entries.size > NONCE_RETENTION_MAX) {
+        const oldest = entries.keys().next();
+        if (oldest.done === true) break;
+        entries.delete(oldest.value);
+      }
+    },
+  };
+}
+
 function payloadOf(token: string): ApprovalTokenPayload {
   const [body] = token.split('.');
   if (body === undefined) {
@@ -53,22 +98,36 @@ export class ApprovalService {
   private readonly secret: string;
   private readonly now: () => number;
   private readonly ttlMs: number;
-  private readonly consumed = new Set<string>();
+  private readonly consumed: ApprovalNonceStore;
 
   constructor(options: {
     readonly secret: string;
     readonly now?: () => number;
     readonly ttlMs?: number;
+    readonly nonces?: ApprovalNonceStore;
   }) {
     if (options.secret.length < 16) {
       throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'approval_secret_too_short' });
     }
+    // 密钥必须来自不可外传的高熵随机量：拒绝已知派生模板，杜绝"知道 ID 就能签令牌"
+    if (options.secret.includes(DERIVED_SECRET_TEMPLATE)) {
+      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'approval_secret_derived' });
+    }
     this.secret = options.secret;
     this.now = options.now ?? (() => Date.now());
     this.ttlMs = options.ttlMs ?? 300_000;
+    this.consumed = options.nonces ?? createExpiringNonceStore(this.now);
+  }
+
+  /** 密钥里不得混入本次绑定的 taskId：标识符会进日志与渲染层投影，等同明文密钥 */
+  private assertSecretPrivate(taskId: string): void {
+    if (taskId.length > 0 && this.secret.includes(taskId)) {
+      throw new AgentRuntimeError('ASTER-INTERNAL', { reason: 'approval_secret_derived' });
+    }
   }
 
   issue(binding: ApprovalBinding, scope: ApprovalScope = 'once'): IssuedApproval {
+    this.assertSecretPrivate(binding.taskId);
     const issuedAt = this.now();
     const payload: ApprovalTokenPayload = {
       ...binding,
@@ -127,7 +186,7 @@ export class ApprovalService {
       if (this.consumed.has(payload.nonce)) {
         throw new AgentRuntimeError('ASTER-APPROVAL-REPLAY', { callId: binding.callId });
       }
-      this.consumed.add(payload.nonce);
+      this.consumed.add(payload.nonce, payload.expiresAt);
     }
     return payload;
   }

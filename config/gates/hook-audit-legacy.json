@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-04T00:04:56Z",
+  "createdBy": "Sam (@sam)",
+  "validatedAt": "82509e56da77129259de6eb11c06a94f5a77c188",
+  "note": "一次性 legacy 清单：只收纳 post-merge 钩子落地之前的历史无记录提交，逐条具名，不提供任何范围豁免。validatedAt 仅记录核对时的集成线 HEAD，不参与判定。每条 sha 必须是本地真实存在的提交且带非空 reason，否则 legacy-invalid（strict 下 fail）。修改本文件（含增删任何条目）必须持 verifier 签名的票据。",
+  "entries": [
+    {
+      "sha": "1bd062609fda0ce446f72c23becb9194a6bf7758",
+      "reason": "post-merge 钩子新增前产生的 merge 提交（合入 fix/gates-really-run），无记录来源"
+    },
+    {
+      "sha": "a78793e1b2b3a55c3fcce083d4929a2231974898",
+      "reason": "同上（合入 fix/spec-ipc-ledger-44，发生在 post-merge 落地前）"
+    },
+    {
+      "sha": "82509e56da77129259de6eb11c06a94f5a77c188",
+      "reason": "同上（合入 fix/admin-server-test-port，发生在 post-merge 落地前）"
+    },
+    {
+      "sha": "ed1a52f6b823c51f5487b096bbab6de6837a87a5",
+      "reason": "在 gate 分支 worktree 提交，旧钩子把日志写进该 worktree 的 $GIT_DIR，共享日志里查不到"
+    },
+    {
+      "sha": "6a8adc58acc3ee186a745c236a118137db72cac8",
+      "reason": "同上（gate 分支 worktree 内的提交，记录未落到共享日志）"
+    }
+  ]
+}

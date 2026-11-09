@@ -221,6 +221,54 @@ describe('fs.propose_patch / fs.apply_patch', () => {
     expect(await readFile(join(workspace, 'a.ts'), 'utf8')).toBe('const a = 1;\n');
   });
 
+  it('多文件 propose：单 checkpoint 覆盖全部路径，任一文件失败则整批不产出', async () => {
+    await writeFile(join(workspace, 'a.ts'), 'const a = 1;\n', 'utf8');
+    await writeFile(join(workspace, 'b.ts'), 'const b = 1;\n', 'utf8');
+    const proposed = (
+      await proposePatchTool.execute(
+        context(),
+        {
+          files: [
+            { path: 'a.ts', edits: [{ find: '1', replace: '2' }] },
+            { path: 'b.ts', edits: [{ find: '1', replace: '3' }] },
+          ],
+        },
+        invocation(),
+      )
+    ).result as Record<string, unknown>;
+    const files = proposed['files'] as readonly Record<string, unknown>[];
+    expect(files.map((file) => file['path'])).toEqual(['a.ts', 'b.ts']);
+    expect(files.every((file) => file['baselineSha256'] !== file['afterSha256'])).toBe(true);
+    expect(proposed['applied']).toBe(false);
+    // 提议阶段两个文件都不落盘
+    expect(await readFile(join(workspace, 'a.ts'), 'utf8')).toBe('const a = 1;\n');
+    expect(await readFile(join(workspace, 'b.ts'), 'utf8')).toBe('const b = 1;\n');
+    // 一个 checkpoint 必须同时覆盖两个路径，后续逐文件落盘才能通过校验
+    const store = new CheckpointStore({
+      workspaceRoot: workspace,
+      checkpointRoot,
+      now: () => 1000,
+    });
+    const manifest = await store.get(proposed['checkpointId'] as string);
+    expect(manifest?.files.map((file) => file.path).sort()).toEqual(['a.ts', 'b.ts']);
+
+    // 反例：第二个文件找不到锚点 → 整批失败，不产生半个提案、也不写盘
+    await expect(
+      proposePatchTool.execute(
+        context(),
+        {
+          files: [
+            { path: 'a.ts', edits: [{ find: '1', replace: '2' }] },
+            { path: 'b.ts', edits: [{ find: 'missing', replace: '3' }] },
+          ],
+        },
+        invocation(),
+      ),
+    ).rejects.toThrow(AgentRuntimeError);
+    expect(await readFile(join(workspace, 'a.ts'), 'utf8')).toBe('const a = 1;\n');
+    expect(await readFile(join(workspace, 'b.ts'), 'utf8')).toBe('const b = 1;\n');
+  });
+
   it('无效 checkpoint、基线漂移、find 多处命中均失败', async () => {
     await writeFile(join(workspace, 'a.ts'), 'x x\n', 'utf8');
     // 反例：完全不携带 checkpointId，工具层必须直接拒绝写盘

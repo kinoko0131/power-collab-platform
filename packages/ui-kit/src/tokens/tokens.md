@@ -45,6 +45,23 @@
 
 完整色表（含 success / error / warning / info / accent-review 的 hover、active、subtle、border，diff 七项，密级四级，L 形态阶梯）见 21 §1。
 
+### 3.1 品牌标记色（`--pn-brand-*`）
+
+来源：自有 logo 透明 PNG 逐像素统计（标记区不透明像素 147,992 个），详见 `reports/K2-ui/report.md` §1。**不是**从第三方产品取色。
+
+| Token | Light | Dark | 用途 | 白底对比度【实测】 |
+|---|---|---|---|---|
+| `--pn-brand-deep` | #05427E | #05427E | 标记最深蓝、小尺寸单色标记 | **10.06:1** |
+| `--pn-brand-primary` | #1569B1 | #47A0D9 | 标记主蓝、图形描边 | **5.70:1**（深色下 5.70） |
+| `--pn-brand-light` | #47A0D9 | #8FB3DA | 渐变高光 | 2.88:1（深色下 7.52） |
+| `--pn-brand-leaf` | #68A73D | #A0C548 | 叶片点缀 | 2.92:1（深色下 8.25） |
+| `--pn-brand-surface` | #EAF3FB | #EAF3FB | 应用图标底板 | 1.12:1（仅作底） |
+| `--pn-brand-line` | #05427E33 | #47A0D933 | 标记容器描边 | 20% α，仅装饰 |
+| `--pn-brand-gradient-start` | #2E89C9 | #2E89C9 | 渐变亮端（对角采样） | 3.79:1 |
+| `--pn-brand-gradient-end` | #05427E | #05427E | 渐变暗端 | 10.06:1 |
+
+**载文规则（硬约束）**：只有 `--pn-brand-deep`（10.06:1）与 `--pn-brand-primary`（5.70:1）达到 AA，可用于文字；`--pn-brand-light`（2.88:1）与 `--pn-brand-leaf`（2.92:1）**只能做图形、标记、图标**，不得承载文字，也不得单独作为按钮底色。主按钮与链接继续使用 `--pn-color-brand` / `--pn-color-brand-text`（#2A5C96，6.84:1），不因"统一"改成 logo 亮端。
+
 **tint 三档的载文规则**：只做徽标/胶囊底色，禁止作正文背景。浅色实测 `tint-8` 上语义文字 4.35–5.85（`warning` 4.35 未达 AA，须换 `fg-primary`）；`tint-12` 4.03–5.42、`tint-16` 3.71–4.98，多数低于 4.5，因此 **12/16 档只配 `fg-primary`**（11.56–12.57）。完整矩阵见 21 §1.4。
 
 ## 4. 动效 token

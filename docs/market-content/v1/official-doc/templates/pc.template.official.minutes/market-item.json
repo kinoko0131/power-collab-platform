@@ -1,0 +1,8 @@
+{
+  "id": "pc.template.official.minutes",
+  "packageId": "pc.template.official.minutes",
+  "name": "会议纪要模板",
+  "version": "1.0.0",
+  "summary": "区分讨论与决定、议定事项落到责任人的会议纪要骨架",
+  "kind": "template"
+}

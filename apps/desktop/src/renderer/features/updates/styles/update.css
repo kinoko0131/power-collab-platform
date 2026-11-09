@@ -1,0 +1,297 @@
+/* 「更新就绪」常驻浮层：白底 + 品牌蓝点缀，非模态、不遮挡编辑器。
+   颜色只引用 token，不引入参考截图里的绿色。
+   作者：Sam（@sam） */
+
+.pc-update {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 36;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon text close'
+    'icon text action';
+  column-gap: 12px;
+  row-gap: 8px;
+  width: 360px;
+  padding: 14px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-bg);
+  box-shadow: var(--pc-shadow-2);
+  animation: pc-update-in var(--pc-duration-base) ease-out;
+}
+
+.pc-update__icon {
+  grid-area: icon;
+  align-self: center;
+  width: 36px;
+  height: 36px;
+  color: var(--pc-brand);
+}
+
+.pc-update__ring {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+
+.pc-update__ring circle {
+  fill: none;
+  stroke-width: 2;
+}
+
+.pc-update__ring-track {
+  stroke: var(--pc-border-strong);
+}
+
+.pc-update__ring-value {
+  stroke: var(--pc-brand);
+  stroke-linecap: butt;
+}
+
+.pc-update__glyph {
+  fill: none;
+  stroke: var(--pc-brand);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* checking / 未知进度的安装：弧线缓慢旋转，不闪动 */
+.pc-update__ring--spin {
+  transform-origin: 18px 18px;
+  animation: pc-update-spin 1.4s linear infinite;
+}
+
+.pc-update[data-tone='warning'] .pc-update__ring-value,
+.pc-update[data-tone='warning'] .pc-update__glyph {
+  stroke: var(--pc-amber-text);
+}
+
+.pc-update[data-tone='warning'] .pc-update__icon {
+  color: var(--pc-amber-text);
+}
+
+.pc-update__text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.pc-update__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--pc-text);
+}
+
+.pc-update__body {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--pc-text-3);
+  overflow-wrap: anywhere;
+}
+
+.pc-update__close {
+  grid-area: close;
+  align-self: start;
+  justify-self: end;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  color: var(--pc-text-3);
+}
+
+.pc-update__close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pc-update__action {
+  grid-area: action;
+  align-self: end;
+  justify-self: end;
+  min-width: 64px;
+  height: 30px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+.pc-update__action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* W-RUN 期间的静默标记：不弹卡片，只在侧栏底部留一个小胶囊 */
+.pc-update__marker {
+  position: fixed;
+  left: 14px;
+  bottom: 44px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 272px;
+  padding: 5px 10px;
+  border: 1px solid var(--pc-border);
+  border-radius: 999px;
+  background: var(--pc-bg);
+  box-shadow: var(--pc-shadow-1);
+  font-size: 11px;
+  color: var(--pc-text-3);
+}
+
+.pc-update__marker-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pc-brand);
+}
+
+.pc-update__marker-text {
+  white-space: nowrap;
+}
+
+.pc-update__marker-brand .pc-brandslot__text {
+  font-weight: 600;
+  color: var(--pc-text-2);
+}
+
+/* 品牌槽：图片存在时显示图片，缺失时显示文字标（由组件决定显隐） */
+.pc-brandslot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pc-brandslot__image {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.pc-brandslot__text {
+  font-size: 11px;
+  color: var(--pc-text-3);
+  white-space: nowrap;
+}
+
+/* `?screen=update` 的视觉预览；生产界面不会挂载该容器 */
+.pc-update-preview {
+  height: 100%;
+  overflow: auto;
+  padding: 32px 36px 48px;
+  background: var(--pc-bg-soft);
+}
+
+.pc-update-preview__head {
+  max-width: 760px;
+  margin: 0 0 24px;
+}
+
+.pc-update-preview__head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--pc-text);
+}
+
+.pc-update-preview__head p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--pc-text-3);
+}
+
+.pc-update-preview__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 24px 20px;
+  align-items: start;
+}
+
+.pc-update-preview__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pc-update-preview__label {
+  font-size: 12px;
+  color: var(--pc-text-2);
+}
+
+.pc-update-preview .pc-update {
+  position: static;
+  width: 100%;
+  animation: none;
+}
+
+/* 单态截图：用 300px 侧栏 + 白画布模拟工作区，浮层保持右下常驻位置 */
+.pc-update-preview--single {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  padding: 0;
+  background: var(--pc-bg);
+}
+
+.pc-update-preview__rail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 300px;
+  background: var(--pc-sidebar-bg);
+  border-right: 1px solid var(--pc-sidebar-line);
+}
+
+.pc-update-preview__single-note {
+  position: fixed;
+  left: 324px;
+  bottom: 42px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--pc-text-3);
+}
+
+.pc-update-preview--single .pc-update {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 360px;
+}
+
+/* 预览中把静默标记放回侧栏底部，避免 fixed 定位跑出画布 */
+.pc-update-preview__marker {
+  position: absolute;
+  left: 14px;
+  bottom: 44px;
+}
+
+@keyframes pc-update-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pc-update-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-update,
+  .pc-update__ring--spin {
+    animation: none;
+  }
+}

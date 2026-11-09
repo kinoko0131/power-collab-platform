@@ -1,0 +1,9 @@
+{
+  "id": "TL-20261104-hermetic-b-5525248",
+  "ticketUrl": "https://example.invalid/tickets/TL-20261104-hermetic-b-5525248",
+  "signedBy": "verifier:sam",
+  "signedAt": "2026-11-04T02:51:40.033Z",
+  "keyId": "ed25519-4cc47f09cde6c1fd",
+  "artifactSha256": "f36bd007662bd73c884494098e9a477a85c982b855086115493822769843ceb5",
+  "signature": "3RyRthXeP96nflE+gykvG1ULmz1qBmt3/zfBqlQ97QV2h9OXfkAHDT+rmqG8RRVO8+XHnDJ7/EyLJ9A4FdGpBA=="
+}

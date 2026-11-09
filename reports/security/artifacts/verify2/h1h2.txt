@@ -1,0 +1,27 @@
+secret length => 43
+secret contains sessionId? => false
+secret contains legacy template? => false
+same session same secret (session-scoped) => true
+different session different secret => true
+H-1a legacy-derived secret constructor => REJECTED:应用内部错误
+H-1b token forged with OLD derivable secret => REJECTED:ASTER-APPROVAL-INVALID
+H-1c first verify in new batch instance => ok
+H-1c replay across batches => REJECTED:ASTER-APPROVAL-REPLAY
+H-1c replay in other session => REJECTED:ASTER-APPROVAL-INVALID
+H-1c verify after expiry => REJECTED:ASTER-APPROVAL-EXPIRED
+H2 propose status => ok
+H2 checkpointId present => true
+H2 disk after propose (must be baseline) => UNCHANGED
+H2 model call fs.write_file => denied {"reason":"model_write_forbidden","tool":"fs.write_file"}
+H2 model call fs.apply_patch => denied {"reason":"model_write_forbidden","tool":"fs.apply_patch"}
+H2 model call fs.write_file approved:true => denied {"reason":"model_write_forbidden","tool":"fs.write_file"}
+H2 forge ApprovalService with legacy secret => CTOR-REJECTED(no token minting possible)
+H2 bus.invokeBatch with forged legacy-secret token => denied ASTER-APPROVAL-INVALID {"reason":"signature_mismatch","callId":"forged_call"}
+H2 disk after all model-side attempts (must still be baseline) => UNCHANGED-FAIL-CLOSED
+H2 writeFile without valid checkpoint => denied ASTER-CKPT-NOT-FOUND {"reason":"checkpoint_not_found"}
+H2 b.txt must not exist => ABSENT
+proposed output keys => ["path","diffId","checkpointId","baselineSha256","afterSha256","diff","added","removed","applied","afterContent"]
+H2 user-approved writeFile => ok err=undefined "" applied=true
+H2 disk after user apply => two
+
+H2 NOTE => toRuntimePlan approved:true 仍在（agent-tools.ts:220），grantedBy=implicit 落 plan.approved 审计

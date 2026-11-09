@@ -7,8 +7,9 @@
 import { z, type ZodTypeAny } from 'zod';
 import type { ErrorCode } from '../errors.js';
 
-/** 通道名固定为 aster.v1.<namespace>.<method>，禁止动态拼接 */
-export const IPC_CHANNEL_NAME_PATTERN = /^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*$/;
+/** 通道名固定为 aster.v1.<namespace>.<method>[.<sub>]，禁止动态拼接；第三段仅用于可调用对象上的子操作 */
+export const IPC_CHANNEL_NAME_PATTERN =
+  /^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)?$/;
 
 export const TRACE_ID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 export const TraceIdSchema = z.string().regex(TRACE_ID_PATTERN, 'traceId 必须是 26 位 ULID');
@@ -25,6 +26,32 @@ export const IPC_PERMISSIONS = [
   'settings.read',
   'settings.write',
   'model.invoke',
+  // K3 身份登录：读会话与发起/退出登录分离
+  'auth.read',
+  'auth.write',
+  'model.read',
+  // K1 产品面通道（K2 消费）：项目、会话、Agent 回合与审批
+  'project.read',
+  'session.read',
+  'session.write',
+  'agent.write',
+  'agent.approve',
+  // P1 终端：读取事件与执行命令分离，执行需显式权限
+  'terminal.read',
+  'terminal.execute',
+  // K8 客户端更新：检查只读，下载/安装需写权限
+  'update.read',
+  'update.write',
+  // M1 市场：列表只读；安装与调用写入本地状态，权限分离
+  'market.read',
+  'market.write',
+  'market.invoke',
+  // 自动化：定义读写与运行分离；运行会消耗模型，归入写权限
+  'automation.read',
+  'automation.write',
+  // P7 二期内置预览：截图/控制台只读，导航与打开产物属于写动作
+  'preview.read',
+  'preview.write',
 ] as const;
 export type IpcPermission = (typeof IPC_PERMISSIONS)[number];
 
@@ -49,8 +76,12 @@ export type AnyIpcChannel = IpcChannelDefinition;
  * 定义通道并做静态不变量检查。
  * 名称或超时非法属于程序缺陷（不是业务失败），因此直接抛异常以尽早暴露。
  */
-export function defineIpcChannel<Req extends ZodTypeAny, Res extends ZodTypeAny>(definition: {
-  name: string;
+export function defineIpcChannel<
+  Name extends string,
+  Req extends ZodTypeAny,
+  Res extends ZodTypeAny,
+>(definition: {
+  name: Name;
   version: 1;
   request: Req;
   response: Res;
@@ -58,7 +89,7 @@ export function defineIpcChannel<Req extends ZodTypeAny, Res extends ZodTypeAny>
   timeoutMs: number;
   permission: IpcPermission;
   idempotent: boolean;
-}): IpcChannelDefinition<Req, Res> {
+}): IpcChannelDefinition<Req, Res> & { readonly name: Name } {
   if (!IPC_CHANNEL_NAME_PATTERN.test(definition.name)) {
     throw new Error(`IPC 通道名不符合 aster.v1.<namespace>.<method>：${definition.name}`);
   }

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "baselineSha": "5b828ac56da54f204fb55789ed6979d420252394",
+  "note": "基线及其祖先提交豁免 hook-audit 缺失记录：启用共享日志前的历史提交，记录分散在各 worktree 的 .git 里，无法回溯补齐。基线之后的新提交缺记录即违规（strict 退 1）。",
+  "updatedAt": "2026-11-04",
+  "author": "Sam (@sam)"
+}

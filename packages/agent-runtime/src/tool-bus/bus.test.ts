@@ -36,7 +36,6 @@ const PLAN: TaskPlan = {
   taskId: 'task_1',
   version: 1,
   goal: '测试',
-  approved: true,
   steps: [
     {
       stepId: 'step_01',
@@ -130,6 +129,56 @@ describe('Tool Bus 批次调度', () => {
     expect(events()).toContain('tool.batch_started');
     expect(events()).toContain('tool.batch_settled');
     expect(events().filter((type) => type === 'tool.result')).toHaveLength(2);
+  });
+
+  it('P0-5 maxOutputBytes 在执行层截断并显式标记 truncated', async () => {
+    const { bus } = busWith([
+      {
+        name: 'fs.read_file',
+        descriptor: { maxOutputBytes: 64 },
+        run: async () => ({ content: 'y'.repeat(1_024) }),
+      },
+    ]);
+    const outcome = await bus.invokeBatch({
+      batchId: 'batch_1',
+      task: TASK,
+      plan: PLAN,
+      calls: [call(0, 'fs.read_file', { path: 'a.txt' })],
+    });
+    const result = outcome.results[0];
+    if (result === undefined) throw new Error('结果缺失');
+    expect(result.truncated).toBe(true);
+    expect(result.metrics.bytesOut).toBe(64);
+    const output = result.output as {
+      truncated: boolean;
+      reason: string;
+      originalBytes: number;
+      preview: string;
+    };
+    expect(output.truncated).toBe(true);
+    expect(output.reason).toBe('max_output_bytes');
+    expect(output.originalBytes).toBeGreaterThan(64);
+    expect(output.preview.length).toBeLessThanOrEqual(64);
+  });
+
+  it('P0-5 未超 maxOutputBytes 的输出保持原样且不标记', async () => {
+    const { bus } = busWith([
+      {
+        name: 'fs.read_file',
+        descriptor: { maxOutputBytes: 1_024 },
+        run: async () => ({ content: 'ok' }),
+      },
+    ]);
+    const outcome = await bus.invokeBatch({
+      batchId: 'batch_1',
+      task: TASK,
+      plan: PLAN,
+      calls: [call(0, 'fs.read_file', { path: 'a.txt' })],
+    });
+    const result = outcome.results[0];
+    if (result === undefined) throw new Error('结果缺失');
+    expect(result.truncated).toBeUndefined();
+    expect(result.output).toEqual({ content: 'ok' });
   });
 
   it('exclusive 是全局屏障：之前调用全部完成，之后调用不得提前开始', async () => {

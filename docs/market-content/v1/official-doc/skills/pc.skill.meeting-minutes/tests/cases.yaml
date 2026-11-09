@@ -1,0 +1,54 @@
+# 触发用例：4 应触发 + 4 不应触发；input 为真实业务口语，不含技能名与元指令
+cases:
+  - id: "M-01"
+    kind: trigger
+    input: "这是今早总经理办公会的速记，帮我整理成纪要"
+    expect:
+      skill: pc.skill.meeting-minutes
+      matchedRule: whenToUse[0]
+  - id: "M-02"
+    kind: trigger
+    input: "把会上说的几件事列成待办，谁负责、什么时候完成都写上"
+    expect:
+      skill: pc.skill.meeting-minutes
+      matchedRule: whenToUse[1]
+  - id: "M-03"
+    kind: trigger
+    input: "这个会讨论了半天，你帮我分清楚哪些是讨论、哪些是定了的"
+    expect:
+      skill: pc.skill.meeting-minutes
+      matchedRule: whenToUse[2]
+  - id: "M-04"
+    kind: trigger
+    input: "专题会的录音转成文字了，帮我改成正式的会议纪要"
+    expect:
+      skill: pc.skill.meeting-minutes
+      matchedRule: whenToUse[3]
+  - id: "M-05"
+    kind: no-trigger
+    input: "帮我把这段会议录音转成文字"
+    expect:
+      skill: pc.skill.meeting-minutes
+      matchedRule: null
+    reason: "只要求转写，不要求区分决议或生成待办"
+  - id: "M-06"
+    kind: no-trigger
+    input: "写一份下周开安全例会的通知"
+    expect:
+      skill: pc.skill.meeting-minutes
+      matchedRule: null
+    reason: "产出是会议通知，属于公文起草"
+  - id: "M-07"
+    kind: no-trigger
+    input: "把这份纪要润色一下，只改措辞"
+    expect:
+      skill: pc.skill.meeting-minutes
+      matchedRule: null
+    reason: "已有成稿，诉求是文字润色而非从记录生成"
+  - id: "M-08"
+    kind: no-trigger
+    input: "整理一下这个月的部门工作总结"
+    expect:
+      skill: pc.skill.meeting-minutes
+      matchedRule: null
+    reason: "产出是工作总结，不是会议纪要"

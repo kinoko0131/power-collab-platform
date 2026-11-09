@@ -60,6 +60,8 @@ export interface ModelEndpoint {
   dataClass: 'private' | 'public';
   headers?: Readonly<Record<string, string>>;
   enabled: boolean;
+  /** true=baseUrl 即完整请求地址（不再追加协议路径） */
+  fullUrl?: boolean;
 }
 
 export type ChatRole = 'system' | 'user' | 'assistant' | 'tool';

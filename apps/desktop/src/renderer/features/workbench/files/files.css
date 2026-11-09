@@ -1,0 +1,353 @@
+/**
+ * 文件面板样式（新增模块专用）。
+ * 复用 shared/workbench.css 的 pn-tree 与 shared/editor-pane.css 的 pn-editor 视觉语言，
+ * 这里只补充工作台内的布局与 @ 候选层。
+ * 作者：Sam（@sam）
+ */
+
+/* 工作台改为「文件面板 + 主区」两栏；原 hero/work 收进 main，保持原有内部布局 */
+.pc-workbench {
+  display: flex;
+  align-items: stretch;
+}
+
+.pc-workbench__main {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.pc-files {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 72%;
+  height: 100%;
+  min-height: 0;
+  border-right: 1px solid var(--pc-border);
+  background: var(--pc-bg);
+}
+
+.pc-files[hidden] {
+  display: none;
+}
+
+.pc-files__rail {
+  display: flex;
+  flex: 0 0 232px;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--pc-border-soft);
+  background: var(--pc-bg-soft);
+}
+
+.pc-files__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--pc-border-soft);
+}
+
+.pc-files__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--pc-text-3);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pc-files__refresh {
+  padding: 2px 6px;
+  border: 1px solid var(--pc-border);
+  border-radius: 6px;
+  background: var(--pc-bg);
+  color: var(--pc-text-2);
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.pc-files__refresh:hover {
+  border-color: var(--pc-border-strong);
+  color: var(--pc-text);
+}
+
+.pc-files__tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pc-files__editor {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pc-files__editor[hidden] {
+  display: none;
+}
+
+.pc-files__tabs {
+  border-bottom: 1px solid var(--pc-border-soft);
+}
+
+.pc-files__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--pc-border-soft);
+}
+
+.pc-files__toolbar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.pc-files__state {
+  color: var(--pc-text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.pc-files__save {
+  padding: 4px 12px;
+  border: 1px solid var(--pc-border-strong);
+  border-radius: 6px;
+  background: var(--pc-bg);
+  color: var(--pc-text);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.pc-files__save:disabled {
+  color: var(--pc-text-3);
+  cursor: not-allowed;
+}
+
+.pc-files__conflict {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--pc-border-soft);
+  background: var(--pc-del-bg);
+}
+
+.pc-files__conflict[hidden] {
+  display: none;
+}
+
+.pc-files__conflict-title {
+  margin: 0 0 4px;
+  color: var(--pc-danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pc-files__conflict-body {
+  margin: 0 0 8px;
+  color: var(--pc-text-2);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.pc-files__conflict-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.pc-files__action {
+  padding: 4px 10px;
+  border: 1px solid var(--pc-border-strong);
+  border-radius: 6px;
+  background: var(--pc-bg);
+  color: var(--pc-text);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.pc-files__action.is-danger {
+  border-color: var(--pc-danger);
+  color: var(--pc-danger);
+}
+
+.pc-files__pane {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/*
+ * 编辑器正文：gutter + 高亮 pre + 透明 textarea 三层叠加。
+ * 三层共享同一套字体/行高/内边距，滚动由 textarea 驱动并同步到另外两层。
+ */
+.pn-editor__surface {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pc-bg);
+}
+
+.pn-editor__gutter {
+  grid-column: 1;
+  grid-row: 1;
+  box-sizing: border-box;
+  padding: 12px 8px 12px 12px;
+  border-right: 1px solid var(--pc-border);
+  overflow: hidden;
+  color: var(--pc-text);
+  opacity: 0.45;
+  font-family: var(--pn-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+}
+
+.pn-editor__highlight,
+.pn-editor__textarea {
+  grid-column: 2;
+  grid-row: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  outline: none;
+  font-family: var(--pn-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.6;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+
+.pn-editor__highlight {
+  z-index: 1;
+  pointer-events: none;
+  background: transparent;
+  color: var(--pc-text);
+}
+
+.pn-editor__textarea {
+  z-index: 2;
+  resize: none;
+  background: transparent;
+  /* 文字透明，真实 glyph 由底层 pre 提供；光标仍用前景色 */
+  color: transparent;
+  caret-color: var(--pc-text);
+}
+
+.pn-editor__surface--readonly .pn-editor__textarea {
+  caret-color: transparent;
+}
+
+.pn-token--keyword {
+  color: #8250df;
+}
+
+.pn-token--string {
+  color: #0a7d4f;
+}
+
+.pn-token--comment {
+  color: var(--pc-text);
+  opacity: 0.6;
+}
+
+.pn-token--number {
+  color: #b35900;
+}
+
+.pn-token--type,
+.pn-token--tag {
+  color: #0a5fd6;
+}
+
+/* @ 文件引用候选 */
+.pc-prompt__mention {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% + 8px);
+  left: 8px;
+  z-index: 40;
+}
+
+.pc-mention {
+  max-height: 260px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--pc-border);
+  border-radius: 10px;
+  background: var(--pc-bg);
+  box-shadow: var(--pc-shadow-2);
+}
+
+.pc-mention[hidden] {
+  display: none;
+}
+
+.pc-mention__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pc-mention__row:hover,
+.pc-mention__row.is-active {
+  background: var(--pc-bg-hover);
+}
+
+.pc-mention__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pc-text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-mention__kind {
+  color: var(--pc-text-3);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.pc-mention__empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--pc-text-3);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* 窄屏：文件面板收窄，编辑器优先 */
+@media (max-width: 900px) {
+  .pc-files__rail {
+    flex-basis: 180px;
+  }
+
+  .pc-files {
+    max-width: 82%;
+  }
+}

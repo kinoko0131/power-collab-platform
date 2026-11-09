@@ -1,0 +1,351 @@
+/* 插件市场：列表与详情两栏，窄窗叠加。层级由排版表达，不写说明句。
+   作者：Sam（@sam） */
+.pc-market {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pc-bg);
+}
+
+.pc-market .pc-pagehead {
+  flex: none;
+}
+
+.pc-market__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 28px 40px;
+}
+
+.pc-market__layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 360px) minmax(320px, 1fr);
+  gap: 28px;
+  align-items: start;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* 筛选条：全部为本地过滤，不改列表数据来源 */
+.pc-market__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: 1080px;
+  margin: 0 auto 14px;
+}
+
+.pc-market__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  min-width: 200px;
+  padding: 0 11px;
+  border: 1px solid var(--pc-border);
+  border-radius: 999px;
+  background: var(--pc-bg-soft);
+}
+
+.pc-market__search .pc-icon {
+  flex: none;
+  color: var(--pc-text-3);
+}
+
+.pc-market__searchinput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pc-text);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.pc-market__kinds {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--pc-border-soft);
+  border-radius: 999px;
+}
+
+.pc-market__kind {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pc-text-3);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pc-market__kind:hover {
+  color: var(--pc-text);
+}
+
+.pc-market__kind[aria-pressed='true'] {
+  background: var(--pc-bg-hover);
+  color: var(--pc-text);
+}
+
+.pc-market__only {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pc-text-3);
+  font-size: 12px;
+}
+
+.pc-market__list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--pc-border-soft);
+}
+
+.pc-market__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--pc-border-soft);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.pc-market__row:hover {
+  background: var(--pc-bg-hover);
+}
+
+.pc-market__row.is-selected {
+  background: var(--pc-bg-hover);
+  box-shadow: inset 2px 0 0 var(--pc-brand);
+}
+
+.pc-market__rowmain {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pc-market__rowmain strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pc-market__rowmain span {
+  overflow: hidden;
+  color: var(--pc-text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-market__tags {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.pc-market__tag {
+  padding: 1px 7px;
+  border: 1px solid var(--pc-border);
+  border-radius: 999px;
+  color: var(--pc-text-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.pc-market__tag--installed {
+  border-color: #cfe5d9;
+  background: var(--pc-add-bg);
+  color: var(--pc-add);
+}
+
+.pc-market__detail {
+  position: sticky;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--pc-border-soft);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-bg-soft);
+}
+
+.pc-market__name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pc-market__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.pc-market__facts dt {
+  color: var(--pc-text-3);
+  font-size: 12px;
+}
+
+.pc-market__facts dd {
+  margin: 0;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.pc-market__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pc-market__field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pc-market__label {
+  color: var(--pc-text-3);
+  font-size: 12px;
+}
+
+.pc-market__error {
+  margin: 0;
+  color: var(--pc-danger);
+  font-size: 12px;
+}
+
+.pc-market__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pc-border-soft);
+}
+
+.pc-market__subtitle {
+  margin: 0;
+  color: var(--pc-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pc-market__json {
+  max-height: 220px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--pc-border-soft);
+  border-radius: 6px;
+  background: #fff;
+  font-family: var(--pc-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 详情抽屉：列表行选中后从右侧展开；字段只来自 market.detail */
+.pc-market__drawerhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-market__close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+.pc-market__manage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pc-market__toggle[aria-pressed='true'],
+.pc-market__toggle {
+  min-width: 56px;
+}
+
+.pc-market__danger {
+  border-color: var(--pc-danger);
+  background: transparent;
+  color: var(--pc-danger);
+}
+
+.pc-market__danger:hover:not(:disabled) {
+  background: var(--pc-danger);
+  color: #fff;
+}
+
+.pc-market__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--pc-danger);
+  border-radius: var(--pc-radius-lg);
+  background: var(--pc-bg);
+}
+
+.pc-market__confirm p {
+  margin: 0;
+  color: var(--pc-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pc-market__confirmrow {
+  display: flex;
+  gap: 8px;
+}
+
+.pc-market__muted {
+  margin: 0;
+  color: var(--pc-text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pc-market__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 32px 0;
+  color: var(--pc-text-3);
+}
+
+.pc-market__empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .pc-market__layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .pc-market__detail {
+    position: static;
+  }
+}

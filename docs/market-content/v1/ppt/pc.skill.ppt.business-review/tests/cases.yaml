@@ -1,0 +1,55 @@
+# 依据 docs/spec/24-Skills规范.md §2.4；8 条 = 4 trigger + 4 no-trigger。
+# 用例刻意写成业务口语，不含 skill 名与“请调用”类元指令，避免用元指令测触发。
+cases:
+  - id: T-01
+    kind: trigger
+    input: 下周一要给公司领导汇报这个月经营情况，帮我搭个汇报的骨架
+    expect:
+      skill: pc.skill.ppt.business-review
+      matchedRule: whenToUse[0]
+  - id: T-02
+    kind: trigger
+    input: 财务快报和营销的数据都在这了，帮我按电量、电价、成本、利润理成一份汇报
+    expect:
+      skill: pc.skill.ppt.business-review
+      matchedRule: whenToUse[1]
+  - id: T-03
+    kind: trigger
+    input: 这几个指标只有今年的数，帮我把同比环比和跟预算差多少写进汇报里
+    expect:
+      skill: pc.skill.ppt.business-review
+      matchedRule: whenToUse[2]
+  - id: T-04
+    kind: trigger
+    input: 这是我们供电所这个月的数，帮我做一版给县公司汇报的片子
+    expect:
+      skill: pc.skill.ppt.business-review
+      matchedRule: whenToUse[3]
+  - id: N-01
+    kind: no-trigger
+    input: 帮我查一下这个月售电量和去年比差多少
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 这是取数与口径查询，不产出汇报大纲与逐页文案，属数据处理而非经营分析汇报。
+  - id: N-02
+    kind: no-trigger
+    input: 帮我写一份关于召开月度经营分析会的通知
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 要的是公文通知，属行文而非汇报内容；PPT 与公文最易互误触发，此处应走公文起草。
+  - id: N-03
+    kind: no-trigger
+    input: 帮我把这个变电站扩建项目的投资估算和两个方案比一下
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 属项目立项/可研的方案比选，应触发同批的立项/可研 Skill，不是经营分析。
+  - id: N-04
+    kind: no-trigger
+    input: 帮我把这份安全日活动记录整理成三条要点
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 是文本摘要压缩，不生成汇报页序与结论句；宣讲/培训类 Skill 同样不应触发。

@@ -198,7 +198,8 @@ const ACTION_REQUIRES: Record<AdminAction, PermissionLevel[]> = {
   write: ['W', 'C', 'F'],
   approve: ['F'],
   delete: ['F'],
-  export: ['R', 'W', 'C', 'F'],
+  // 导出对齐服务端 report.export 门槛：R/W 只能查看，C/F 才能导出（ADM-AUD 起）
+  export: ['C', 'F'],
 };
 
 const ROLE_RANK: Record<RoleId, number> = {
@@ -357,6 +358,17 @@ export function checkPermission(
     reasonCode: 'OK',
     reasonText: '矩阵允许；仍需通过许可（entitlement）与策略（policy）判定才可执行。',
   };
+}
+
+/** 从用户角色中挑出真正具备该动作权限的最小角色，避免多角色时误报 403。 */
+export function pickRoleForAction(
+  roles: RoleId[],
+  resource: ResourceId,
+  action: AdminAction,
+  matrix: PermissionMatrix = PERMISSION_MATRIX,
+): RoleId | null {
+  const candidates = roles.filter((role) => roleCan(getCell(matrix, role, resource).level, action));
+  return candidates.sort(compareRole)[0] ?? null;
 }
 
 /** 角色排序：用于「最小必要角色」提示与授予越级校验。 */

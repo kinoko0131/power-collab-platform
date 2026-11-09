@@ -1,0 +1,23 @@
+# R03 M2-T01 独立QA交接
+
+- UTC：2026-11-08T16:57:51Z；实现者已停止；集成仅冻结与登记metadata，不执行QA或实现。
+- 基线 `a81b1bac08881cbd8c4e44cc505d048f6a6463f7`；分支 `chore/endpoint-denial-proof-M2-T01`；原始测试blob3200e5ac091516a5b36c462ea599e6dd80383ec8。
+- QA owner verifier:endpoint-denial-proof；claim `ops/claims/M2-T01-endpoint-denial-proof-qa.json`；lease至 `2026-11-08T18:57:51Z`；心跳15分钟。
+- 精确写范围仅 `docs/acceptance/2026-11-09-endpoint-denial-proof.md`；不授权计划外JSON，新增机器侧车须先说明必要性。
+- 测试SHA256 `d1f34fc05251b02a306bedaaf733f5d9e0de8712bfabae7f3a994bbea5b966d1`。
+- 实施JSON SHA256 `bc07354626c4fbb66655e3b1cad65379bdf0c135fcc518e02caacc558c4052c8`；329行原样保留，不压缩、不迁移测试/日志或丢失证据。
+- 原2206基线文件仅指定测试变化，新增实施JSON；其余2205原文件逐项保留，70项原dirty及生产/HEAD/index不变。
+- 源+实施记录物理保守349行（测试+16/-4，JSON+329），非空计348行；完整单位连验收≤400有效行/≤10文件。
+- 验收按保守余量51有效行安排；必要证据不能容纳则报告流程需拆解，禁止单行压缩、移走日志/测试或省略必要证据。
+- 实施结果仅作为复现输入，不移用结论：原测试silent变体6/6exit0；改后正常7/7；四故障exit1失败1/2/2/1。
+- 实施记录保留首次矩阵wrapper误期望2而实际1导致exit1，再修统计；QA须独立复验，不把预期红故障当PASS。
+- 实施记录全局tests-lock100=原99+本测试1；scope72/in2/out70；完整G0未跑，仍RED，不更新测试锁、签名或阈值。
+- CLI：固定Node /Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node；pnpm /Users/samqiu/.local/bin/pnpm 9.12.3。
+- 真实产品模块与原始/新测试通过真实导入复验；详细CLI、故障模板、计数、清理结果见329行实施JSON；QA独立构造恶意变体。
+- 已获用户授权仅系统临时区短期测试夹具且结束清理；不得复制项目、建工作树/新永久目录或修改生产与实现测试。
+- 冻结文件列完整files/dirty/索引哈希及算法；tree=sorted path NUL kind NUL 四位八进制mode NUL contentSha256 LF的UTF-8 SHA256。
+- 枚举git ls-files --cached --others --exclude-standard -z，符号链接只哈希目标；QA输出为唯一排除项，ignored archive/node_modules不扫描。
+- dirty=git status --porcelain=v1 -z --untracked-files=all的status/path/kind/mode/contentSha256，按path排序canonical JSON(sort_keys=true,ensure_ascii=false,separators=(comma,colon))后SHA256。
+- 精确冻结清单 `ops/claims/M2-T01-endpoint-denial-proof-qa-frozen-state.json`；临时夹具、源码不变、删测/跳过检查及必要固定工具链门禁由独立QA实跑。
+- 只交付待验收；实现方不自签，QA三态判定并如实记录全局红；未提交/推送/合并/打标/发版。
+- metadata准备偏差：首次冻结枚举误用list减set，TypeError退出1，未运行QA/写源/更改索引；停在integration prep租约，修正集合表达式后从该明确状态续办，不复用实现者身份。

@@ -1,0 +1,98 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段仅在发布时由 manifest.json 承载，源资产不伪造 signature。
+schemaVersion: "1.0"
+id: pc.skill.ppt.safety-day
+name:
+  zh-CN: 安全生产日活动 / 安全宣讲
+version: 1.0.0
+summary:
+  zh-CN: 按本期问题—两票三制—反违章正误—作业流程—风险管控—行动闭环组织安全日活动课件，缺数不编指标
+description:
+  zh-CN: 把安全日活动或班组宣讲组织成课件大纲与逐页文案，按本期问题、两票三制要点、反违章正误、作业流程、风险管控、行动闭环展开；比例必须有分母，缺分母只列事实，不编条款号、事故案例与考核指标。
+whenToUse:
+  - 生成安全生产日活动课件与逐页宣讲文案
+  - 把本期两票抽查与违章问题整理成正误对比
+  - 按两票三制与四不两直组织安全宣讲
+  - 为班组会准备风险管控与行动项页面
+whenNotToUse:
+  - 需要出具事故调查报告或处罚决定时转安监流程
+  - 无正式事故通报却要求复盘具体事故时不做案例页
+  - 做业务技能培训课件时用培训 Skill
+scope:
+  - market
+defaultScope: market
+tags:
+  - 安全日活动
+  - 安全宣讲
+  - 两票三制
+  - 四不两直
+  - 反违章
+  - 供电所
+category: office
+classification: L2
+inputs:
+  - name: topic
+    type: string
+    required: true
+    desc: 活动主题、时间、对象与活动时长
+  - name: tickets
+    type: json
+    required: false
+    desc: 本期工作票与操作票抽查份数及不合格事实
+  - name: hazards
+    type: json
+    required: false
+    desc: 隐患清单、整改状态与期限
+  - name: bulletins
+    type: string
+    required: false
+    desc: 正式事故或未遂通报原文，可脱敏
+outputs:
+  - name: outline
+    type: markdown
+    desc: 页序与每页结论句的大纲
+  - name: slides
+    type: markdown
+    desc: 逐页文案，含分母、依据与待确认项
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: default_duration_min
+    type: number
+    default: 90
+    desc: 未提供活动时长时的起草基准（分钟）
+    needsBusinessConfirmation: true
+  - key: ticket_sample_scope
+    type: string
+    default: 全部抽查份数
+    desc: 两票合格率的分母口径
+    needsBusinessConfirmation: true
+  - key: hazard_close_days
+    type: number
+    default: 3
+    desc: 未提供整改期限时的默认提示（工作日），页面须标“示例期限”
+    needsBusinessConfirmation: true
+  - key: action_close_days
+    type: number
+    default: 3
+    desc: 未提供行动项时限时的默认提示（工作日），页面须标“示例期限”
+    needsBusinessConfirmation: true
+  - key: max_risk_items
+    type: number
+    default: 5
+    desc: 风险页可容纳的最大条数
+    needsBusinessConfirmation: false
+  - key: max_action_items
+    type: number
+    default: 5
+    desc: 行动项页可容纳的最大条数
+    needsBusinessConfirmation: false
+  - key: tool_test_cycle_display
+    type: boolean
+    default: false
+    desc: 是否在课件写出安全工器具试验周期月数；未注入本单位规定时保持 false
+    needsBusinessConfirmation: false

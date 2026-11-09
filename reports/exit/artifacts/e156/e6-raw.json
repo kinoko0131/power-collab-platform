@@ -1,0 +1,970 @@
+{
+  "loginSuper": {
+    "sessionStatus": 302,
+    "me": {
+      "user": {
+        "userId": "u-super",
+        "personId": "P0001",
+        "name": "张启明",
+        "title": "首席信息官",
+        "primaryDeptId": "dept-hq",
+        "primaryDeptName": "集团总部",
+        "deptIds": [
+          "dept-hq"
+        ],
+        "roles": [
+          "ADM-SUPER"
+        ]
+      },
+      "org": {
+        "orgId": "org-hy",
+        "name": "华源能源集团",
+        "status": "active",
+        "includeChildren": true,
+        "syncedAt": "2026-11-03T08:13:27.116Z",
+        "syncDelaySeconds": 300
+      },
+      "licenses": [],
+      "loginAt": "2026-11-04T19:06:26.639Z"
+    },
+    "cookieKeys": [
+      "pc_admin_session"
+    ]
+  },
+  "reads": {
+    "members": {
+      "status": 200,
+      "text": "{\"items\":[{\"userId\":\"u-aud\",\"personId\":\"P0006\",\"name\":\"陈静\",\"primaryDeptId\":\"dept-hq\",\"primaryDeptName\":\"集团总部\",\"deptIds\":[\"dept-hq\"],\"deptNames\":[\"集团总部\"],\"title\":\"审计专员\",\"status\":\"active\",\"roles\":[\"ADM-AUD\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[{\"resourceType\":\"audit\",\"resourceId\":\"audit\",\"label\":\"审计查看\",\"effect\":\"allow\",\"reason\":\"审计角色默认许可\"}]},{\"userId\":\"u-aud-denied\",\"personId\":\"P0007\",\"name\":\"赵敏\",\"primaryDeptId\":\"dept-hq\",\"primaryDeptName\":\"集团总部\",\"deptIds\":[\"dept-hq\"],\"deptNames\":[\"集团总部\"],\"title\":\"审计专员（轮岗观察）\",\"status\":\"active\",\"roles\":[\"ADM-AUD\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[{\"resourceType\":\"audit\",\"resourceId\":\"audit\",\"label\":\"审计查看\",\"effect\":\"allow\",\"reason\":\"审计角色默认许可\"},{\"resourceType\":\"audit\",\"resourceId\":\"audit\",\"label\":\"审计查看\",\"effect\":\"deny\",\"reason\":\"轮岗期间暂停审计查看权（合规要求）\"}]},{\"userId\":\"u-dept\",\"personId\":\"P0003\",\"name\":\"王强\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"deptIds\":[\"dept-it\"],\"deptNames\":[\"信息技术部\"],\"title\":\"信息技术部经理\",\"status\":\"active\",\"roles\":[\"ADM-DEPT\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[{\"resourceType\":\"entitlement\",\"resourceId\":\"entitlement\",\"label\":\"许可审批（本部门）\",\"effect\":\"allow\",\"reason\":\"部门管理员默认许可\"}]},{\"userId\":\"u-exit-e6-1793818384700\",\"personId\":\"u-exit-e6-1793818384700\",\"name\":\"出口取证-1793818384700\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"deptIds\":[\"dept-it\"],\"deptNames\":[\"信息技术部\"],\"title\":\"取证账号\",\"status\":\"active\",\"roles\":[\"ADM-AUD\"],\"joinedAt\":\"2026-11-04T18:53:04.706Z\",\"lastSyncedAt\":\"2026-11-04T18:53:04.725Z\",\"entitlements\":[{\"resourceType\":\"audit\",\"resourceId\":\"audit\",\"label\":\"审计查看\",\"effect\":\"allow\",\"reason\":\"审计角色默认许可\"}]},{\"userId\":\"u-exit-e6-1793818666170\",\"personId\":\"u-exit-e6-1793818666170\",\"name\":\"出口取证-1793818666170\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"deptIds\":[\"dept-it\"],\"deptNames\":[\"信息技术部\"],\"title\":\"取证账号\",\"status\":\"active\",\"roles\":[\"ADM-AUD\"],\"joinedAt\":\"2026-11-04T18:57:46.177Z\",\"lastSyncedAt\":\"2026-11-04T18:57:46.195Z\",\"entitlements\":[{\"resourceType\":\"audit\",\"resourceId\":\"audit\",\"label\":\"审计查看\",\"effect\":\"allow\",\"reason\":\"审计角色默认许可\"}]},{\"userId\":\"u-left\",\"personId\":\"P0010\",\"name\":\"钱伟\",\"primaryDeptId\":\"dept-fin\",\"primaryDeptName\":\"财务部\",\"deptIds\":[\"dept-fin\"],\"deptNames\":[\"财务部\"],\"title\":\"离职人员\",\"status\":\"left\",\"roles\":[],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[]},{\"userId\":\"u-ops\",\"personId\":\"P0009\",\"name\":\"刘洋\",\"primaryDeptId\":\"dept-ops\",\"primaryDeptName\":\"生产运营部\",\"deptIds\":[\"dept-ops\"],\"deptNames\":[\"生产运营部\"],\"title\":\"生产运营工程师\",\"status\":\"active\",\"roles\":[\"ADM-USER\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[]},{\"userId\":\"u-org\",\"personId\":\"P0002\",\"name\":\"李慧\",\"primaryDeptId\":\"dept-hq\",\"primaryDeptName\":\"集团总部\",\"deptIds\":[\"dept-hq\"],\"deptNames\":[\"集团总部\"],\"title\":\"组织管理员\",\"status\":\"active\",\"roles\":[\"ADM-ORG\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[]},{\"userId\":\"u-rev\",\"personId\":\"P0005\",\"name\":\"郑凯\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"deptIds\":[\"dept-it\"],\"deptNames\":[\"信息技术部\"],\"title\":\"评审专家\",\"status\":\"active\",\"roles\":[\"ADM-REV\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[]},{\"userId\":\"u-super\",\"personId\":\"P0001\",\"name\":\"张启明\",\"primaryDeptId\":\"dept-hq\",\"primaryDeptName\":\"集团总部\",\"deptIds\":[\"dept-hq\"],\"deptNames\":[\"集团总部\"],\"title\":\"首席信息官\",\"status\":\"active\",\"roles\":[\"ADM-SUPER\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[]},{\"userId\":\"u-tpl\",\"personId\":\"P0004\",\"name\":\"孙倩\",\"primaryDeptId\":\"dept-ops\",\"primaryDeptName\":\"生产运营部\",\"deptIds\":[\"dept-ops\"],\"deptNames\":[\"生产运营部\"],\"title\":\"模板管理员\",\"status\":\"active\",\"roles\":[\"ADM-TPL\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[{\"resourceType\":\"template\",\"resourceId\":\"template\",\"label\":\"模板管理\",\"effect\":\"allow\",\"reason\":\"模板管理员授权\"}]},{\"userId\":\"u-user\",\"personId\":\"P0008\",\"name\":\"周洋\",\"primaryDeptId\":\"dept-it-ai\",\"primaryDeptName\":\"智能应用组\",\"deptIds\":[\"dept-it-ai\"],\"deptNames\":[\"智能应用组\"],\"title\":\"智能应用工程师\",\"status\":\"active\",\"roles\":[\"ADM-USER\"],\"joinedAt\":\"2025-09-29T08:18:27.116Z\",\"lastSyncedAt\":\"2026-11-03T08:13:27.116Z\",\"entitlements\":[]}],\"total\":12,\"nextCursor\":null}",
+      "json": {
+        "items": [
+          {
+            "userId": "u-aud",
+            "personId": "P0006",
+            "name": "陈静",
+            "primaryDeptId": "dept-hq",
+            "primaryDeptName": "集团总部",
+            "deptIds": [
+              "dept-hq"
+            ],
+            "deptNames": [
+              "集团总部"
+            ],
+            "title": "审计专员",
+            "status": "active",
+            "roles": [
+              "ADM-AUD"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": [
+              {
+                "resourceType": "audit",
+                "resourceId": "audit",
+                "label": "审计查看",
+                "effect": "allow",
+                "reason": "审计角色默认许可"
+              }
+            ]
+          },
+          {
+            "userId": "u-aud-denied",
+            "personId": "P0007",
+            "name": "赵敏",
+            "primaryDeptId": "dept-hq",
+            "primaryDeptName": "集团总部",
+            "deptIds": [
+              "dept-hq"
+            ],
+            "deptNames": [
+              "集团总部"
+            ],
+            "title": "审计专员（轮岗观察）",
+            "status": "active",
+            "roles": [
+              "ADM-AUD"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": [
+              {
+                "resourceType": "audit",
+                "resourceId": "audit",
+                "label": "审计查看",
+                "effect": "allow",
+                "reason": "审计角色默认许可"
+              },
+              {
+                "resourceType": "audit",
+                "resourceId": "audit",
+                "label": "审计查看",
+                "effect": "deny",
+                "reason": "轮岗期间暂停审计查看权（合规要求）"
+              }
+            ]
+          },
+          {
+            "userId": "u-dept",
+            "personId": "P0003",
+            "name": "王强",
+            "primaryDeptId": "dept-it",
+            "primaryDeptName": "信息技术部",
+            "deptIds": [
+              "dept-it"
+            ],
+            "deptNames": [
+              "信息技术部"
+            ],
+            "title": "信息技术部经理",
+            "status": "active",
+            "roles": [
+              "ADM-DEPT"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": [
+              {
+                "resourceType": "entitlement",
+                "resourceId": "entitlement",
+                "label": "许可审批（本部门）",
+                "effect": "allow",
+                "reason": "部门管理员默认许可"
+              }
+            ]
+          },
+          {
+            "userId": "u-exit-e6-1793818384700",
+            "personId": "u-exit-e6-1793818384700",
+            "name": "出口取证-1793818384700",
+            "primaryDeptId": "dept-it",
+            "primaryDeptName": "信息技术部",
+            "deptIds": [
+              "dept-it"
+            ],
+            "deptNames": [
+              "信息技术部"
+            ],
+            "title": "取证账号",
+            "status": "active",
+            "roles": [
+              "ADM-AUD"
+            ],
+            "joinedAt": "2026-11-04T18:53:04.706Z",
+            "lastSyncedAt": "2026-11-04T18:53:04.725Z",
+            "entitlements": [
+              {
+                "resourceType": "audit",
+                "resourceId": "audit",
+                "label": "审计查看",
+                "effect": "allow",
+                "reason": "审计角色默认许可"
+              }
+            ]
+          },
+          {
+            "userId": "u-exit-e6-1793818666170",
+            "personId": "u-exit-e6-1793818666170",
+            "name": "出口取证-1793818666170",
+            "primaryDeptId": "dept-it",
+            "primaryDeptName": "信息技术部",
+            "deptIds": [
+              "dept-it"
+            ],
+            "deptNames": [
+              "信息技术部"
+            ],
+            "title": "取证账号",
+            "status": "active",
+            "roles": [
+              "ADM-AUD"
+            ],
+            "joinedAt": "2026-11-04T18:57:46.177Z",
+            "lastSyncedAt": "2026-11-04T18:57:46.195Z",
+            "entitlements": [
+              {
+                "resourceType": "audit",
+                "resourceId": "audit",
+                "label": "审计查看",
+                "effect": "allow",
+                "reason": "审计角色默认许可"
+              }
+            ]
+          },
+          {
+            "userId": "u-left",
+            "personId": "P0010",
+            "name": "钱伟",
+            "primaryDeptId": "dept-fin",
+            "primaryDeptName": "财务部",
+            "deptIds": [
+              "dept-fin"
+            ],
+            "deptNames": [
+              "财务部"
+            ],
+            "title": "离职人员",
+            "status": "left",
+            "roles": [],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": []
+          },
+          {
+            "userId": "u-ops",
+            "personId": "P0009",
+            "name": "刘洋",
+            "primaryDeptId": "dept-ops",
+            "primaryDeptName": "生产运营部",
+            "deptIds": [
+              "dept-ops"
+            ],
+            "deptNames": [
+              "生产运营部"
+            ],
+            "title": "生产运营工程师",
+            "status": "active",
+            "roles": [
+              "ADM-USER"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": []
+          },
+          {
+            "userId": "u-org",
+            "personId": "P0002",
+            "name": "李慧",
+            "primaryDeptId": "dept-hq",
+            "primaryDeptName": "集团总部",
+            "deptIds": [
+              "dept-hq"
+            ],
+            "deptNames": [
+              "集团总部"
+            ],
+            "title": "组织管理员",
+            "status": "active",
+            "roles": [
+              "ADM-ORG"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": []
+          },
+          {
+            "userId": "u-rev",
+            "personId": "P0005",
+            "name": "郑凯",
+            "primaryDeptId": "dept-it",
+            "primaryDeptName": "信息技术部",
+            "deptIds": [
+              "dept-it"
+            ],
+            "deptNames": [
+              "信息技术部"
+            ],
+            "title": "评审专家",
+            "status": "active",
+            "roles": [
+              "ADM-REV"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": []
+          },
+          {
+            "userId": "u-super",
+            "personId": "P0001",
+            "name": "张启明",
+            "primaryDeptId": "dept-hq",
+            "primaryDeptName": "集团总部",
+            "deptIds": [
+              "dept-hq"
+            ],
+            "deptNames": [
+              "集团总部"
+            ],
+            "title": "首席信息官",
+            "status": "active",
+            "roles": [
+              "ADM-SUPER"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": []
+          },
+          {
+            "userId": "u-tpl",
+            "personId": "P0004",
+            "name": "孙倩",
+            "primaryDeptId": "dept-ops",
+            "primaryDeptName": "生产运营部",
+            "deptIds": [
+              "dept-ops"
+            ],
+            "deptNames": [
+              "生产运营部"
+            ],
+            "title": "模板管理员",
+            "status": "active",
+            "roles": [
+              "ADM-TPL"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": [
+              {
+                "resourceType": "template",
+                "resourceId": "template",
+                "label": "模板管理",
+                "effect": "allow",
+                "reason": "模板管理员授权"
+              }
+            ]
+          },
+          {
+            "userId": "u-user",
+            "personId": "P0008",
+            "name": "周洋",
+            "primaryDeptId": "dept-it-ai",
+            "primaryDeptName": "智能应用组",
+            "deptIds": [
+              "dept-it-ai"
+            ],
+            "deptNames": [
+              "智能应用组"
+            ],
+            "title": "智能应用工程师",
+            "status": "active",
+            "roles": [
+              "ADM-USER"
+            ],
+            "joinedAt": "2025-09-29T08:18:27.116Z",
+            "lastSyncedAt": "2026-11-03T08:13:27.116Z",
+            "entitlements": []
+          }
+        ],
+        "total": 12,
+        "nextCursor": null
+      },
+      "contentType": "application/json; charset=utf-8"
+    },
+    "packages": {
+      "status": 200,
+      "text": "{\"items\":[{\"packageId\":\"pc.exit.e6.1793818666170\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"出口取证插件-1793818666170\"},\"summary\":{\"zh-CN\":\"E6 出口取证创建的真实写入包\"},\"latestVersion\":\"1.0.0\",\"publisher\":{\"id\":\"u-super\",\"name\":\"张启明\",\"verified\":false},\"classification\":\"internal\",\"downloads\":0,\"rating\":0,\"updatedAt\":\"2026-11-04T18:57:46.209Z\",\"status\":\"deprecated\",\"tags\":[],\"compatible\":true,\"category\":\"办公\",\"signature\":{\"status\":\"unsigned\",\"keyId\":\"key-pending\"},\"visibility\":{\"scope\":\"org\",\"deptIds\":[],\"roles\":[]},\"source\":null},{\"packageId\":\"pc.exit.e6.1793818384700\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"出口取证插件-1793818384700\"},\"summary\":{\"zh-CN\":\"E6 出口取证创建的真实写入包\"},\"latestVersion\":\"1.0.0\",\"publisher\":{\"id\":\"u-super\",\"name\":\"张启明\",\"verified\":false},\"classification\":\"internal\",\"downloads\":0,\"rating\":0,\"updatedAt\":\"2026-11-04T18:53:04.739Z\",\"status\":\"deprecated\",\"tags\":[],\"compatible\":true,\"category\":\"办公\",\"signature\":{\"status\":\"unsigned\",\"keyId\":\"key-pending\"},\"visibility\":{\"scope\":\"org\",\"deptIds\":[],\"roles\":[]},\"source\":null},{\"packageId\":\"pkg-ocr\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"图纸 OCR 识别\",\"en-US\":\"Drawing OCR\"},\"summary\":{\"zh-CN\":\"识别电力图纸盖章与文字\",\"en-US\":\"OCR for stamped drawings\"},\"latestVersion\":\"1.4.2\",\"publisher\":{\"id\":\"u-super\",\"name\":\"信息中心\",\"verified\":true},\"classification\":\"internal\",\"downloads\":1820,\"rating\":4.6,\"updatedAt\":\"2026-10-31T08:18:27.116Z\",\"status\":\"published\",\"tags\":[\"ocr\",\"图纸\"],\"compatible\":true,\"category\":\"document\",\"signature\":{\"status\":\"verified\",\"keyId\":\"key-2026\"},\"visibility\":{\"scope\":\"dept\",\"deptIds\":[\"dept-it\",\"dept-ops\"],\"roles\":[\"ADM-SUPER\",\"ADM-DEPT\"]},\"source\":null}],\"total\":3,\"nextCursor\":null}",
+      "json": {
+        "items": [
+          {
+            "packageId": "pc.exit.e6.1793818666170",
+            "type": "plugin",
+            "displayName": {
+              "zh-CN": "出口取证插件-1793818666170"
+            },
+            "summary": {
+              "zh-CN": "E6 出口取证创建的真实写入包"
+            },
+            "latestVersion": "1.0.0",
+            "publisher": {
+              "id": "u-super",
+              "name": "张启明",
+              "verified": false
+            },
+            "classification": "internal",
+            "downloads": 0,
+            "rating": 0,
+            "updatedAt": "2026-11-04T18:57:46.209Z",
+            "status": "deprecated",
+            "tags": [],
+            "compatible": true,
+            "category": "办公",
+            "signature": {
+              "status": "unsigned",
+              "keyId": "key-pending"
+            },
+            "visibility": {
+              "scope": "org",
+              "deptIds": [],
+              "roles": []
+            },
+            "source": null
+          },
+          {
+            "packageId": "pc.exit.e6.1793818384700",
+            "type": "plugin",
+            "displayName": {
+              "zh-CN": "出口取证插件-1793818384700"
+            },
+            "summary": {
+              "zh-CN": "E6 出口取证创建的真实写入包"
+            },
+            "latestVersion": "1.0.0",
+            "publisher": {
+              "id": "u-super",
+              "name": "张启明",
+              "verified": false
+            },
+            "classification": "internal",
+            "downloads": 0,
+            "rating": 0,
+            "updatedAt": "2026-11-04T18:53:04.739Z",
+            "status": "deprecated",
+            "tags": [],
+            "compatible": true,
+            "category": "办公",
+            "signature": {
+              "status": "unsigned",
+              "keyId": "key-pending"
+            },
+            "visibility": {
+              "scope": "org",
+              "deptIds": [],
+              "roles": []
+            },
+            "source": null
+          },
+          {
+            "packageId": "pkg-ocr",
+            "type": "plugin",
+            "displayName": {
+              "zh-CN": "图纸 OCR 识别",
+              "en-US": "Drawing OCR"
+            },
+            "summary": {
+              "zh-CN": "识别电力图纸盖章与文字",
+              "en-US": "OCR for stamped drawings"
+            },
+            "latestVersion": "1.4.2",
+            "publisher": {
+              "id": "u-super",
+              "name": "信息中心",
+              "verified": true
+            },
+            "classification": "internal",
+            "downloads": 1820,
+            "rating": 4.6,
+            "updatedAt": "2026-10-31T08:18:27.116Z",
+            "status": "published",
+            "tags": [
+              "ocr",
+              "图纸"
+            ],
+            "compatible": true,
+            "category": "document",
+            "signature": {
+              "status": "verified",
+              "keyId": "key-2026"
+            },
+            "visibility": {
+              "scope": "dept",
+              "deptIds": [
+                "dept-it",
+                "dept-ops"
+              ],
+              "roles": [
+                "ADM-SUPER",
+                "ADM-DEPT"
+              ]
+            },
+            "source": null
+          }
+        ],
+        "total": 3,
+        "nextCursor": null
+      },
+      "contentType": "application/json; charset=utf-8"
+    },
+    "audit": {
+      "status": 200,
+      "text": "{\"items\":[{\"eventId\":\"evt_2f504ade-c70b-43d2-b46a-0a2a4c0e5a1b\",\"at\":\"2026-11-04T18:57:46.365Z\",\"actor\":{\"id\":\"u-user\",\"name\":\"周洋\",\"role\":\"ADM-USER\"},\"orgId\":\"org-hy\",\"action\":\"authz.reject\",\"actionLabel\":\"授权拒绝\",\"targetType\":\"endpoint\",\"targetId\":\"/api/v1/admin/audit/export\",\"targetLabel\":\"report:export\",\"result\":\"deny\",\"detail\":\"角色 ADM-USER 不具备审计导出权限（需要 C 或 F）\",\"traceId\":\"76e481fb-a870-439d-a608-f2c0a30a0b45\",\"prevHash\":\"4a8aa0c31f45e6e3bb50c0e242e8bdcbe6a2a52b1a65c4f86621000f4a77884d\",\"hash\":\"e6e65a0f11bed1590140a515118420c200b00312b4efff4dabe18c83247784c4\"},{\"eventId\":\"evt_7b42633e-6c4f-454b-9f89-7c245b07a04f\",\"at\":\"2026-11-04T18:57:46.350Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"audit.export\",\"actionLabel\":\"审计导出\",\"targetType\":\"audit\",\"targetId\":\"export\",\"targetLabel\":\"审计事件导出\",\"result\":\"allow\",\"detail\":\"用途：exit-e6-evidence；导出 283 条；声明角色 ADM-SUPER\",\"traceId\":\"17b1cf4f-b537-42a8-bd9d-f4ecb2992798\",\"prevHash\":\"a2e2ccc499337b476f1ab2fa9f13630f753d5077ef81285225c31fe83eb93878\",\"hash\":\"4a8aa0c31f45e6e3bb50c0e242e8bdcbe6a2a52b1a65c4f86621000f4a77884d\"},{\"eventId\":\"evt_4cc05163-1886-4a7c-8513-126e31e28197\",\"at\":\"2026-11-04T18:57:46.325Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"market.install\",\"actionLabel\":\"插件安装\",\"targetType\":\"plugin\",\"targetId\":\"pc.plugin.exit-e6\",\"targetLabel\":\"pc.plugin.exit-e6@9.9.9\",\"result\":\"allow\",\"detail\":\"验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"traceId\":\"8dbf68c4-269c-49f8-b50c-8cc785451dc2\",\"prevHash\":\"3019540866492402d45a12dacf0423a28c6f420fc6bff57936e8fb8c8e65e973\",\"hash\":\"a2e2ccc499337b476f1ab2fa9f13630f753d5077ef81285225c31fe83eb93878\"},{\"eventId\":\"evt_0a31ef7a-4bc7-45ce-acac-82ed159931a7\",\"at\":\"2026-11-04T18:57:46.218Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"audit.note\",\"actionLabel\":\"记录审计批注\",\"targetType\":\"audit\",\"targetId\":\"68defb8c-72e7-4b4f-b5be-6d83a78255a5\",\"targetLabel\":\"人工审计批注\",\"result\":\"allow\",\"detail\":\"E6 出口取证批注 1793818666170：三页写路径已打通\",\"traceId\":\"68defb8c-72e7-4b4f-b5be-6d83a78255a5\",\"prevHash\":\"26113c73080cce12c6c6c76c19e516a41656c728c904adff11de6c587bbbe9c4\",\"hash\":\"3019540866492402d45a12dacf0423a28c6f420fc6bff57936e8fb8c8e65e973\"},{\"eventId\":\"evt_ecd0d4dd-9a2a-4742-8792-2b531bae6ce3\",\"at\":\"2026-11-04T18:57:46.210Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"market.package.disable\",\"actionLabel\":\"下架市场包\",\"targetType\":\"package\",\"targetId\":\"pc.exit.e6.1793818666170\",\"targetLabel\":\"出口取证插件-1793818666170\",\"result\":\"allow\",\"detail\":\"{\\\"before\\\":\\\"published\\\",\\\"after\\\":\\\"deprecated\\\"}\",\"traceId\":\"91c010ba-20ef-49ad-b2b4-0185d241c662\",\"prevHash\":\"97f12e087cd7c28cef2cde5811ad811e81db5cb875e48cd122871fd6aa889442\",\"hash\":\"26113c73080cce12c6c6c76c19e516a41656c728c904adff11de6c587bbbe9c4\"},{\"eventId\":\"evt_0c79e281-914a-4834-aadd-143b61c08af9\",\"at\":\"2026-11-04T18:57:46.204Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"market.package.create\",\"actionLabel\":\"上架市场包\",\"targetType\":\"package\",\"targetId\":\"pc.exit.e6.1793818666170\",\"targetLabel\":\"出口取证插件-1793818666170\",\"result\":\"allow\",\"detail\":\"{\\\"before\\\":null,\\\"after\\\":{\\\"packageId\\\":\\\"pc.exit.e6.1793818666170\\\",\\\"type\\\":\\\"plugin\\\",\\\"displayName\\\":{\\\"zh-CN\\\":\\\"出口取证插件-1793818666170\\\"},\\\"summary\\\":{\\\"zh-CN\\\":\\\"E6 出口取证创建的真实写入包\\\"},\\\"latestVersion\\\":\\\"1.0.0\\\",\\\"publisher\\\":{\\\"id\\\":\\\"u-super\\\",\\\"name\\\":\\\"张启明\\\",\\\"verified\\\":false},\\\"classification\\\":\\\"internal\\\",\\\"downloads\\\":0,\\\"rating\\\":0,\\\"updatedAt\\\":\\\"2026-11-04T18:57:46.203Z\\\",\\\"status\\\":\\\"published\\\",\\\"tags\\\":[],\\\"compatible\\\":true,\\\"category\\\":\\\"办公\\\",\\\"signature\\\":{\\\"status\\\":\\\"unsigned\\\",\\\"keyId\\\":\\\"key-pending\\\"},\\\"visibility\\\":{\\\"scope\\\":\\\"org\\\",\\\"deptIds\\\":[],\\\"roles\\\":[]},\\\"source\\\":null}}\",\"traceId\":\"b7c56cc6-acc5-4c46-ab49-b50be349acf3\",\"prevHash\":\"e90bde1d9f2e5d3c3e0c44e10d834dbcdf0ca9bb8202ec10921169b13bb63f6b\",\"hash\":\"97f12e087cd7c28cef2cde5811ad811e81db5cb875e48cd122871fd6aa889442\"},{\"eventId\":\"evt_c44bc31f-01cf-47c1-9cbf-d707fc162e97\",\"at\":\"2026-11-04T18:57:46.196Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"member.roles.update\",\"actionLabel\":\"调整成员角色\",\"targetType\":\"member\",\"targetId\":\"u-exit-e6-1793818666170\",\"targetLabel\":\"出口取证-1793818666170\",\"result\":\"allow\",\"detail\":\"exit-e6 取证角色调整；{\\\"before\\\":[],\\\"after\\\":[\\\"ADM-AUD\\\"]}\",\"traceId\":\"dc5ccf40-7718-45c5-8787-2511ac3bd6be\",\"prevHash\":\"67844747b00129a0182d41874e08f74790048ef9cb2de7ed08e0315d3edfdda6\",\"hash\":\"e90bde1d9f2e5d3c3e0c44e10d834dbcdf0ca9bb8202ec10921169b13bb63f6b\"},{\"eventId\":\"evt_317cfae4-0f86-4440-b90a-8cac30495923\",\"at\":\"2026-11-04T18:57:46.178Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"member.create\",\"actionLabel\":\"新建成员\",\"targetType\":\"member\",\"targetId\":\"u-exit-e6-1793818666170\",\"targetLabel\":\"出口取证-1793818666170\",\"result\":\"allow\",\"detail\":\"{\\\"before\\\":null,\\\"after\\\":{\\\"userId\\\":\\\"u-exit-e6-1793818666170\\\",\\\"personId\\\":\\\"u-exit-e6-1793818666170\\\",\\\"orgId\\\":\\\"org-hy\\\",\\\"name\\\":\\\"出口取证-1793818666170\\\",\\\"title\\\":\\\"取证账号\\\",\\\"primaryDeptId\\\":\\\"dept-it\\\",\\\"primaryDeptName\\\":\\\"信息技术部\\\",\\\"status\\\":\\\"active\\\",\\\"joinedAt\\\":\\\"2026-11-04T18:57:46.177Z\\\",\\\"lastSyncedAt\\\":\\\"2026-11-04T18:57:46.177Z\\\"}}\",\"traceId\":\"87976c17-11a9-42b6-8659-9d70444b8905\",\"prevHash\":\"17066539c7c43c298e4b6480731af8e2b921578f64decaa66924887c6a732e8f\",\"hash\":\"67844747b00129a0182d41874e08f74790048ef9cb2de7ed08e0315d3edfdda6\"},{\"eventId\":\"evt_4c0f68aa-cc6d-48b5-bf8b-119e1dcf183e\",\"at\":\"2026-11-04T18:53:04.863Z\",\"actor\":{\"id\":\"u-user\",\"name\":\"周洋\",\"role\":\"ADM-USER\"},\"orgId\":\"org-hy\",\"action\":\"authz.reject\",\"actionLabel\":\"授权拒绝\",\"targetType\":\"endpoint\",\"targetId\":\"/api/v1/admin/audit/export\",\"targetLabel\":\"report:export\",\"result\":\"deny\",\"detail\":\"角色 ADM-USER 不具备审计导出权限（需要 C 或 F）\",\"traceId\":\"b180aa05-198d-4bc8-8473-4781e1208229\",\"prevHash\":\"e9b2799e4878e854a234099a0d0144cd644b1abf32a2cc87b0bb0470672bf51b\",\"hash\":\"17066539c7c43c298e4b6480731af8e2b921578f64decaa66924887c6a732e8f\"},{\"eventId\":\"evt_8295260c-0656-471c-9812-f7e09c3ed48f\",\"at\":\"2026-11-04T18:53:04.849Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"audit.export\",\"actionLabel\":\"审计导出\",\"targetType\":\"audit\",\"targetId\":\"export\",\"targetLabel\":\"审计事件导出\",\"result\":\"allow\",\"detail\":\"用途：exit-e6-evidence；导出 275 条；声明角色 ADM-SUPER\",\"traceId\":\"67c40744-7372-4b9e-ad98-dd6a8bd94be7\",\"prevHash\":\"b2b29bba07c54657734da3db0d043713df61565e843f8c9fb68d4764734f7a0b\",\"hash\":\"e9b2799e4878e854a234099a0d0144cd644b1abf32a2cc87b0bb0470672bf51b\"},{\"eventId\":\"evt_db68fd59-2e37-442c-9f9e-0723d5edff3c\",\"at\":\"2026-11-04T18:53:04.826Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"market.install\",\"actionLabel\":\"插件安装\",\"targetType\":\"plugin\",\"targetId\":\"pc.plugin.exit-e6\",\"targetLabel\":\"pc.plugin.exit-e6@9.9.9\",\"result\":\"allow\",\"detail\":\"验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"traceId\":\"d4f084b4-8592-4883-8d2d-8d013adef592\",\"prevHash\":\"a2cfee2976790a38cb1c1c1dc9a25fa7d299a91af96ce53df1828a0004297b11\",\"hash\":\"b2b29bba07c54657734da3db0d043713df61565e843f8c9fb68d4764734f7a0b\"},{\"eventId\":\"evt_3db43035-e75c-4e00-830b-27f96334ff14\",\"at\":\"2026-11-04T18:53:04.745Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"audit.note\",\"actionLabel\":\"记录审计批注\",\"targetType\":\"audit\",\"targetId\":\"9dc626b7-7eaf-4ff4-a77a-78cbc0802851\",\"targetLabel\":\"人工审计批注\",\"result\":\"allow\",\"detail\":\"E6 出口取证批注 1793818384700：三页写路径已打通\",\"traceId\":\"9dc626b7-7eaf-4ff4-a77a-78cbc0802851\",\"prevHash\":\"865fb72bd425957b79b3ebd09a1346c9756b595ab1a174fcbbb250791d94fe76\",\"hash\":\"a2cfee2976790a38cb1c1c1dc9a25fa7d299a91af96ce53df1828a0004297b11\"},{\"eventId\":\"evt_fc829dd5-1216-46ac-8ff3-40aeac1c6fa9\",\"at\":\"2026-11-04T18:53:04.740Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"market.package.disable\",\"actionLabel\":\"下架市场包\",\"targetType\":\"package\",\"targetId\":\"pc.exit.e6.1793818384700\",\"targetLabel\":\"出口取证插件-1793818384700\",\"result\":\"allow\",\"detail\":\"{\\\"before\\\":\\\"published\\\",\\\"after\\\":\\\"deprecated\\\"}\",\"traceId\":\"bb127082-eaa8-4ede-988d-b99132ed9faf\",\"prevHash\":\"04dcdd6a994888da2e2a9d6f60037535ccbec124ccc36ee3c7ca81a67c990ee5\",\"hash\":\"865fb72bd425957b79b3ebd09a1346c9756b595ab1a174fcbbb250791d94fe76\"},{\"eventId\":\"evt_8a919d8a-1037-494f-a3d1-49422238dc99\",\"at\":\"2026-11-04T18:53:04.734Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"market.package.create\",\"actionLabel\":\"上架市场包\",\"targetType\":\"package\",\"targetId\":\"pc.exit.e6.1793818384700\",\"targetLabel\":\"出口取证插件-1793818384700\",\"result\":\"allow\",\"detail\":\"{\\\"before\\\":null,\\\"after\\\":{\\\"packageId\\\":\\\"pc.exit.e6.1793818384700\\\",\\\"type\\\":\\\"plugin\\\",\\\"displayName\\\":{\\\"zh-CN\\\":\\\"出口取证插件-1793818384700\\\"},\\\"summary\\\":{\\\"zh-CN\\\":\\\"E6 出口取证创建的真实写入包\\\"},\\\"latestVersion\\\":\\\"1.0.0\\\",\\\"publisher\\\":{\\\"id\\\":\\\"u-super\\\",\\\"name\\\":\\\"张启明\\\",\\\"verified\\\":false},\\\"classification\\\":\\\"internal\\\",\\\"downloads\\\":0,\\\"rating\\\":0,\\\"updatedAt\\\":\\\"2026-11-04T18:53:04.733Z\\\",\\\"status\\\":\\\"published\\\",\\\"tags\\\":[],\\\"compatible\\\":true,\\\"category\\\":\\\"办公\\\",\\\"signature\\\":{\\\"status\\\":\\\"unsigned\\\",\\\"keyId\\\":\\\"key-pending\\\"},\\\"visibility\\\":{\\\"scope\\\":\\\"org\\\",\\\"deptIds\\\":[],\\\"roles\\\":[]},\\\"source\\\":null}}\",\"traceId\":\"278f5b7f-60f8-42b4-a728-42a78ab13ece\",\"prevHash\":\"cf290bcaefb28b26cde3b86a6a68577b23d1f0f82bf187ae6ba42ca77111137a\",\"hash\":\"04dcdd6a994888da2e2a9d6f60037535ccbec124ccc36ee3c7ca81a67c990ee5\"},{\"eventId\":\"evt_1aab017d-7eed-4168-bfde-ae802b3014e3\",\"at\":\"2026-11-04T18:53:04.726Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"member.roles.update\",\"actionLabel\":\"调整成员角色\",\"targetType\":\"member\",\"targetId\":\"u-exit-e6-1793818384700\",\"targetLabel\":\"出口取证-1793818384700\",\"result\":\"allow\",\"detail\":\"exit-e6 取证角色调整；{\\\"before\\\":[],\\\"after\\\":[\\\"ADM-AUD\\\"]}\",\"traceId\":\"bd088780-cdf4-4838-a146-afebbb7adf4a\",\"prevHash\":\"9d3fa2bd2c0510173b6b64a3a2b6d03690f03b12c42b54f457fe779b1ef72bb5\",\"hash\":\"cf290bcaefb28b26cde3b86a6a68577b23d1f0f82bf187ae6ba42ca77111137a\"},{\"eventId\":\"evt_6739a68c-3b40-4e10-9145-f98a05ab33df\",\"at\":\"2026-11-04T18:53:04.709Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"member.create\",\"actionLabel\":\"新建成员\",\"targetType\":\"member\",\"targetId\":\"u-exit-e6-1793818384700\",\"targetLabel\":\"出口取证-1793818384700\",\"result\":\"allow\",\"detail\":\"{\\\"before\\\":null,\\\"after\\\":{\\\"userId\\\":\\\"u-exit-e6-1793818384700\\\",\\\"personId\\\":\\\"u-exit-e6-1793818384700\\\",\\\"orgId\\\":\\\"org-hy\\\",\\\"name\\\":\\\"出口取证-1793818384700\\\",\\\"title\\\":\\\"取证账号\\\",\\\"primaryDeptId\\\":\\\"dept-it\\\",\\\"primaryDeptName\\\":\\\"信息技术部\\\",\\\"status\\\":\\\"active\\\",\\\"joinedAt\\\":\\\"2026-11-04T18:53:04.706Z\\\",\\\"lastSyncedAt\\\":\\\"2026-11-04T18:53:04.706Z\\\"}}\",\"traceId\":\"8105f5e8-1955-47e9-b8ac-6ac422b55305\",\"prevHash\":\"cdf5740fadd4e9dcb2a43d794fb761447f0d68098513ef8b31b224cb0c7da9cd\",\"hash\":\"9d3fa2bd2c0510173b6b64a3a2b6d03690f03b12c42b54f457fe779b1ef72bb5\"},{\"eventId\":\"evt_db3100b3-3489-445b-8837-23ac71a2424e\",\"at\":\"2026-11-04T18:17:55.987Z\",\"actor\":{\"id\":\"u-user\",\"name\":\"周洋\",\"role\":\"ADM-USER\"},\"orgId\":\"org-hy\",\"action\":\"authz.reject\",\"actionLabel\":\"授权拒绝\",\"targetType\":\"endpoint\",\"targetId\":\"/api/v1/admin/audit/export\",\"targetLabel\":\"report:export\",\"result\":\"deny\",\"detail\":\"角色 ADM-USER 不具备审计导出权限（需要 C 或 F）\",\"traceId\":\"c22ac19f-0ef0-4e02-b9ab-509a9173635e\",\"prevHash\":\"e5d54859c9c811323b1db832e4e78286f9e072cfbb69dd5c6bcdfa86cc49a47e\",\"hash\":\"cdf5740fadd4e9dcb2a43d794fb761447f0d68098513ef8b31b224cb0c7da9cd\"},{\"eventId\":\"evt_23ab2258-538e-43a5-a334-25977362210d\",\"at\":\"2026-11-04T18:17:55.970Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"audit.export\",\"actionLabel\":\"审计导出\",\"targetType\":\"audit\",\"targetId\":\"export\",\"targetLabel\":\"审计事件导出\",\"result\":\"allow\",\"detail\":\"用途：exit-e6-evidence；导出 267 条；声明角色 ADM-SUPER\",\"traceId\":\"e8d62501-cf0d-4d9e-8749-b0d2d340f7db\",\"prevHash\":\"6e346353dee38a15b5f94eb679c599107981c90298dc22d47405048584668441\",\"hash\":\"e5d54859c9c811323b1db832e4e78286f9e072cfbb69dd5c6bcdfa86cc49a47e\"},{\"eventId\":\"evt_656d8f28-2251-4b53-87d2-a938e395363a\",\"at\":\"2026-11-04T18:17:55.945Z\",\"actor\":{\"id\":\"u-super\",\"name\":\"张启明\",\"role\":\"ADM-SUPER\"},\"orgId\":\"org-hy\",\"action\":\"market.install\",\"actionLabel\":\"插件安装\",\"targetType\":\"plugin\",\"targetId\":\"pc.plugin.exit-e6\",\"targetLabel\":\"pc.plugin.exit-e6@9.9.9\",\"result\":\"allow\",\"detail\":\"验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"traceId\":\"016413dc-53af-4d5a-8f0a-18ef3e643941\",\"prevHash\":\"4373c6df68bda101574ca9300b4a9b1df3c4dbeae33b44580f92df79661d75bd\",\"hash\":\"6e346353dee38a15b5f94eb679c599107981c90298dc22d47405048584668441\"},{\"eventId\":\"evt_6f8ba635-9a76-4a21-aefa-174bf645421c\",\"at\":\"2026-11-04T18:15:29.575Z\",\"actor\":{\"id\":\"u-user\",\"name\":\"周洋\",\"role\":\"ADM-USER\"},\"orgId\":\"org-hy\",\"action\":\"authz.reject\",\"actionLabel\":\"授权拒绝\",\"targetType\":\"endpoint\",\"targetId\":\"/api/v1/admin/audit/export\",\"targetLabel\":\"report:export\",\"result\":\"deny\",\"detail\":\"角色 ADM-USER 不具备审计导出权限（需要 C 或 F）\",\"traceId\":\"619ed296-d3ef-4d0f-aa71-9a12195ff3b7\",\"prevHash\":\"89f87c509f5242dada48a23ab11e0b2a5db926c4068fbc1dd97e31834b874412\",\"hash\":\"4373c6df68bda101574ca9300b4a9b1df3c4dbeae33b44580f92df79661d75bd\"}],\"nextCursor\":\"20\",\"chainValid\":true,\"snapshotAt\":\"2026-11-04T19:06:26.694Z\"}",
+      "json": {
+        "items": [
+          {
+            "eventId": "evt_2f504ade-c70b-43d2-b46a-0a2a4c0e5a1b",
+            "at": "2026-11-04T18:57:46.365Z",
+            "actor": {
+              "id": "u-user",
+              "name": "周洋",
+              "role": "ADM-USER"
+            },
+            "orgId": "org-hy",
+            "action": "authz.reject",
+            "actionLabel": "授权拒绝",
+            "targetType": "endpoint",
+            "targetId": "/api/v1/admin/audit/export",
+            "targetLabel": "report:export",
+            "result": "deny",
+            "detail": "角色 ADM-USER 不具备审计导出权限（需要 C 或 F）",
+            "traceId": "76e481fb-a870-439d-a608-f2c0a30a0b45",
+            "prevHash": "4a8aa0c31f45e6e3bb50c0e242e8bdcbe6a2a52b1a65c4f86621000f4a77884d",
+            "hash": "e6e65a0f11bed1590140a515118420c200b00312b4efff4dabe18c83247784c4"
+          },
+          {
+            "eventId": "evt_7b42633e-6c4f-454b-9f89-7c245b07a04f",
+            "at": "2026-11-04T18:57:46.350Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "audit.export",
+            "actionLabel": "审计导出",
+            "targetType": "audit",
+            "targetId": "export",
+            "targetLabel": "审计事件导出",
+            "result": "allow",
+            "detail": "用途：exit-e6-evidence；导出 283 条；声明角色 ADM-SUPER",
+            "traceId": "17b1cf4f-b537-42a8-bd9d-f4ecb2992798",
+            "prevHash": "a2e2ccc499337b476f1ab2fa9f13630f753d5077ef81285225c31fe83eb93878",
+            "hash": "4a8aa0c31f45e6e3bb50c0e242e8bdcbe6a2a52b1a65c4f86621000f4a77884d"
+          },
+          {
+            "eventId": "evt_4cc05163-1886-4a7c-8513-126e31e28197",
+            "at": "2026-11-04T18:57:46.325Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "market.install",
+            "actionLabel": "插件安装",
+            "targetType": "plugin",
+            "targetId": "pc.plugin.exit-e6",
+            "targetLabel": "pc.plugin.exit-e6@9.9.9",
+            "result": "allow",
+            "detail": "验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "traceId": "8dbf68c4-269c-49f8-b50c-8cc785451dc2",
+            "prevHash": "3019540866492402d45a12dacf0423a28c6f420fc6bff57936e8fb8c8e65e973",
+            "hash": "a2e2ccc499337b476f1ab2fa9f13630f753d5077ef81285225c31fe83eb93878"
+          },
+          {
+            "eventId": "evt_0a31ef7a-4bc7-45ce-acac-82ed159931a7",
+            "at": "2026-11-04T18:57:46.218Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "audit.note",
+            "actionLabel": "记录审计批注",
+            "targetType": "audit",
+            "targetId": "68defb8c-72e7-4b4f-b5be-6d83a78255a5",
+            "targetLabel": "人工审计批注",
+            "result": "allow",
+            "detail": "E6 出口取证批注 1793818666170：三页写路径已打通",
+            "traceId": "68defb8c-72e7-4b4f-b5be-6d83a78255a5",
+            "prevHash": "26113c73080cce12c6c6c76c19e516a41656c728c904adff11de6c587bbbe9c4",
+            "hash": "3019540866492402d45a12dacf0423a28c6f420fc6bff57936e8fb8c8e65e973"
+          },
+          {
+            "eventId": "evt_ecd0d4dd-9a2a-4742-8792-2b531bae6ce3",
+            "at": "2026-11-04T18:57:46.210Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "market.package.disable",
+            "actionLabel": "下架市场包",
+            "targetType": "package",
+            "targetId": "pc.exit.e6.1793818666170",
+            "targetLabel": "出口取证插件-1793818666170",
+            "result": "allow",
+            "detail": "{\"before\":\"published\",\"after\":\"deprecated\"}",
+            "traceId": "91c010ba-20ef-49ad-b2b4-0185d241c662",
+            "prevHash": "97f12e087cd7c28cef2cde5811ad811e81db5cb875e48cd122871fd6aa889442",
+            "hash": "26113c73080cce12c6c6c76c19e516a41656c728c904adff11de6c587bbbe9c4"
+          },
+          {
+            "eventId": "evt_0c79e281-914a-4834-aadd-143b61c08af9",
+            "at": "2026-11-04T18:57:46.204Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "market.package.create",
+            "actionLabel": "上架市场包",
+            "targetType": "package",
+            "targetId": "pc.exit.e6.1793818666170",
+            "targetLabel": "出口取证插件-1793818666170",
+            "result": "allow",
+            "detail": "{\"before\":null,\"after\":{\"packageId\":\"pc.exit.e6.1793818666170\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"出口取证插件-1793818666170\"},\"summary\":{\"zh-CN\":\"E6 出口取证创建的真实写入包\"},\"latestVersion\":\"1.0.0\",\"publisher\":{\"id\":\"u-super\",\"name\":\"张启明\",\"verified\":false},\"classification\":\"internal\",\"downloads\":0,\"rating\":0,\"updatedAt\":\"2026-11-04T18:57:46.203Z\",\"status\":\"published\",\"tags\":[],\"compatible\":true,\"category\":\"办公\",\"signature\":{\"status\":\"unsigned\",\"keyId\":\"key-pending\"},\"visibility\":{\"scope\":\"org\",\"deptIds\":[],\"roles\":[]},\"source\":null}}",
+            "traceId": "b7c56cc6-acc5-4c46-ab49-b50be349acf3",
+            "prevHash": "e90bde1d9f2e5d3c3e0c44e10d834dbcdf0ca9bb8202ec10921169b13bb63f6b",
+            "hash": "97f12e087cd7c28cef2cde5811ad811e81db5cb875e48cd122871fd6aa889442"
+          },
+          {
+            "eventId": "evt_c44bc31f-01cf-47c1-9cbf-d707fc162e97",
+            "at": "2026-11-04T18:57:46.196Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "member.roles.update",
+            "actionLabel": "调整成员角色",
+            "targetType": "member",
+            "targetId": "u-exit-e6-1793818666170",
+            "targetLabel": "出口取证-1793818666170",
+            "result": "allow",
+            "detail": "exit-e6 取证角色调整；{\"before\":[],\"after\":[\"ADM-AUD\"]}",
+            "traceId": "dc5ccf40-7718-45c5-8787-2511ac3bd6be",
+            "prevHash": "67844747b00129a0182d41874e08f74790048ef9cb2de7ed08e0315d3edfdda6",
+            "hash": "e90bde1d9f2e5d3c3e0c44e10d834dbcdf0ca9bb8202ec10921169b13bb63f6b"
+          },
+          {
+            "eventId": "evt_317cfae4-0f86-4440-b90a-8cac30495923",
+            "at": "2026-11-04T18:57:46.178Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "member.create",
+            "actionLabel": "新建成员",
+            "targetType": "member",
+            "targetId": "u-exit-e6-1793818666170",
+            "targetLabel": "出口取证-1793818666170",
+            "result": "allow",
+            "detail": "{\"before\":null,\"after\":{\"userId\":\"u-exit-e6-1793818666170\",\"personId\":\"u-exit-e6-1793818666170\",\"orgId\":\"org-hy\",\"name\":\"出口取证-1793818666170\",\"title\":\"取证账号\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"status\":\"active\",\"joinedAt\":\"2026-11-04T18:57:46.177Z\",\"lastSyncedAt\":\"2026-11-04T18:57:46.177Z\"}}",
+            "traceId": "87976c17-11a9-42b6-8659-9d70444b8905",
+            "prevHash": "17066539c7c43c298e4b6480731af8e2b921578f64decaa66924887c6a732e8f",
+            "hash": "67844747b00129a0182d41874e08f74790048ef9cb2de7ed08e0315d3edfdda6"
+          },
+          {
+            "eventId": "evt_4c0f68aa-cc6d-48b5-bf8b-119e1dcf183e",
+            "at": "2026-11-04T18:53:04.863Z",
+            "actor": {
+              "id": "u-user",
+              "name": "周洋",
+              "role": "ADM-USER"
+            },
+            "orgId": "org-hy",
+            "action": "authz.reject",
+            "actionLabel": "授权拒绝",
+            "targetType": "endpoint",
+            "targetId": "/api/v1/admin/audit/export",
+            "targetLabel": "report:export",
+            "result": "deny",
+            "detail": "角色 ADM-USER 不具备审计导出权限（需要 C 或 F）",
+            "traceId": "b180aa05-198d-4bc8-8473-4781e1208229",
+            "prevHash": "e9b2799e4878e854a234099a0d0144cd644b1abf32a2cc87b0bb0470672bf51b",
+            "hash": "17066539c7c43c298e4b6480731af8e2b921578f64decaa66924887c6a732e8f"
+          },
+          {
+            "eventId": "evt_8295260c-0656-471c-9812-f7e09c3ed48f",
+            "at": "2026-11-04T18:53:04.849Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "audit.export",
+            "actionLabel": "审计导出",
+            "targetType": "audit",
+            "targetId": "export",
+            "targetLabel": "审计事件导出",
+            "result": "allow",
+            "detail": "用途：exit-e6-evidence；导出 275 条；声明角色 ADM-SUPER",
+            "traceId": "67c40744-7372-4b9e-ad98-dd6a8bd94be7",
+            "prevHash": "b2b29bba07c54657734da3db0d043713df61565e843f8c9fb68d4764734f7a0b",
+            "hash": "e9b2799e4878e854a234099a0d0144cd644b1abf32a2cc87b0bb0470672bf51b"
+          },
+          {
+            "eventId": "evt_db68fd59-2e37-442c-9f9e-0723d5edff3c",
+            "at": "2026-11-04T18:53:04.826Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "market.install",
+            "actionLabel": "插件安装",
+            "targetType": "plugin",
+            "targetId": "pc.plugin.exit-e6",
+            "targetLabel": "pc.plugin.exit-e6@9.9.9",
+            "result": "allow",
+            "detail": "验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "traceId": "d4f084b4-8592-4883-8d2d-8d013adef592",
+            "prevHash": "a2cfee2976790a38cb1c1c1dc9a25fa7d299a91af96ce53df1828a0004297b11",
+            "hash": "b2b29bba07c54657734da3db0d043713df61565e843f8c9fb68d4764734f7a0b"
+          },
+          {
+            "eventId": "evt_3db43035-e75c-4e00-830b-27f96334ff14",
+            "at": "2026-11-04T18:53:04.745Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "audit.note",
+            "actionLabel": "记录审计批注",
+            "targetType": "audit",
+            "targetId": "9dc626b7-7eaf-4ff4-a77a-78cbc0802851",
+            "targetLabel": "人工审计批注",
+            "result": "allow",
+            "detail": "E6 出口取证批注 1793818384700：三页写路径已打通",
+            "traceId": "9dc626b7-7eaf-4ff4-a77a-78cbc0802851",
+            "prevHash": "865fb72bd425957b79b3ebd09a1346c9756b595ab1a174fcbbb250791d94fe76",
+            "hash": "a2cfee2976790a38cb1c1c1dc9a25fa7d299a91af96ce53df1828a0004297b11"
+          },
+          {
+            "eventId": "evt_fc829dd5-1216-46ac-8ff3-40aeac1c6fa9",
+            "at": "2026-11-04T18:53:04.740Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "market.package.disable",
+            "actionLabel": "下架市场包",
+            "targetType": "package",
+            "targetId": "pc.exit.e6.1793818384700",
+            "targetLabel": "出口取证插件-1793818384700",
+            "result": "allow",
+            "detail": "{\"before\":\"published\",\"after\":\"deprecated\"}",
+            "traceId": "bb127082-eaa8-4ede-988d-b99132ed9faf",
+            "prevHash": "04dcdd6a994888da2e2a9d6f60037535ccbec124ccc36ee3c7ca81a67c990ee5",
+            "hash": "865fb72bd425957b79b3ebd09a1346c9756b595ab1a174fcbbb250791d94fe76"
+          },
+          {
+            "eventId": "evt_8a919d8a-1037-494f-a3d1-49422238dc99",
+            "at": "2026-11-04T18:53:04.734Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "market.package.create",
+            "actionLabel": "上架市场包",
+            "targetType": "package",
+            "targetId": "pc.exit.e6.1793818384700",
+            "targetLabel": "出口取证插件-1793818384700",
+            "result": "allow",
+            "detail": "{\"before\":null,\"after\":{\"packageId\":\"pc.exit.e6.1793818384700\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"出口取证插件-1793818384700\"},\"summary\":{\"zh-CN\":\"E6 出口取证创建的真实写入包\"},\"latestVersion\":\"1.0.0\",\"publisher\":{\"id\":\"u-super\",\"name\":\"张启明\",\"verified\":false},\"classification\":\"internal\",\"downloads\":0,\"rating\":0,\"updatedAt\":\"2026-11-04T18:53:04.733Z\",\"status\":\"published\",\"tags\":[],\"compatible\":true,\"category\":\"办公\",\"signature\":{\"status\":\"unsigned\",\"keyId\":\"key-pending\"},\"visibility\":{\"scope\":\"org\",\"deptIds\":[],\"roles\":[]},\"source\":null}}",
+            "traceId": "278f5b7f-60f8-42b4-a728-42a78ab13ece",
+            "prevHash": "cf290bcaefb28b26cde3b86a6a68577b23d1f0f82bf187ae6ba42ca77111137a",
+            "hash": "04dcdd6a994888da2e2a9d6f60037535ccbec124ccc36ee3c7ca81a67c990ee5"
+          },
+          {
+            "eventId": "evt_1aab017d-7eed-4168-bfde-ae802b3014e3",
+            "at": "2026-11-04T18:53:04.726Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "member.roles.update",
+            "actionLabel": "调整成员角色",
+            "targetType": "member",
+            "targetId": "u-exit-e6-1793818384700",
+            "targetLabel": "出口取证-1793818384700",
+            "result": "allow",
+            "detail": "exit-e6 取证角色调整；{\"before\":[],\"after\":[\"ADM-AUD\"]}",
+            "traceId": "bd088780-cdf4-4838-a146-afebbb7adf4a",
+            "prevHash": "9d3fa2bd2c0510173b6b64a3a2b6d03690f03b12c42b54f457fe779b1ef72bb5",
+            "hash": "cf290bcaefb28b26cde3b86a6a68577b23d1f0f82bf187ae6ba42ca77111137a"
+          },
+          {
+            "eventId": "evt_6739a68c-3b40-4e10-9145-f98a05ab33df",
+            "at": "2026-11-04T18:53:04.709Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "member.create",
+            "actionLabel": "新建成员",
+            "targetType": "member",
+            "targetId": "u-exit-e6-1793818384700",
+            "targetLabel": "出口取证-1793818384700",
+            "result": "allow",
+            "detail": "{\"before\":null,\"after\":{\"userId\":\"u-exit-e6-1793818384700\",\"personId\":\"u-exit-e6-1793818384700\",\"orgId\":\"org-hy\",\"name\":\"出口取证-1793818384700\",\"title\":\"取证账号\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"status\":\"active\",\"joinedAt\":\"2026-11-04T18:53:04.706Z\",\"lastSyncedAt\":\"2026-11-04T18:53:04.706Z\"}}",
+            "traceId": "8105f5e8-1955-47e9-b8ac-6ac422b55305",
+            "prevHash": "cdf5740fadd4e9dcb2a43d794fb761447f0d68098513ef8b31b224cb0c7da9cd",
+            "hash": "9d3fa2bd2c0510173b6b64a3a2b6d03690f03b12c42b54f457fe779b1ef72bb5"
+          },
+          {
+            "eventId": "evt_db3100b3-3489-445b-8837-23ac71a2424e",
+            "at": "2026-11-04T18:17:55.987Z",
+            "actor": {
+              "id": "u-user",
+              "name": "周洋",
+              "role": "ADM-USER"
+            },
+            "orgId": "org-hy",
+            "action": "authz.reject",
+            "actionLabel": "授权拒绝",
+            "targetType": "endpoint",
+            "targetId": "/api/v1/admin/audit/export",
+            "targetLabel": "report:export",
+            "result": "deny",
+            "detail": "角色 ADM-USER 不具备审计导出权限（需要 C 或 F）",
+            "traceId": "c22ac19f-0ef0-4e02-b9ab-509a9173635e",
+            "prevHash": "e5d54859c9c811323b1db832e4e78286f9e072cfbb69dd5c6bcdfa86cc49a47e",
+            "hash": "cdf5740fadd4e9dcb2a43d794fb761447f0d68098513ef8b31b224cb0c7da9cd"
+          },
+          {
+            "eventId": "evt_23ab2258-538e-43a5-a334-25977362210d",
+            "at": "2026-11-04T18:17:55.970Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "audit.export",
+            "actionLabel": "审计导出",
+            "targetType": "audit",
+            "targetId": "export",
+            "targetLabel": "审计事件导出",
+            "result": "allow",
+            "detail": "用途：exit-e6-evidence；导出 267 条；声明角色 ADM-SUPER",
+            "traceId": "e8d62501-cf0d-4d9e-8749-b0d2d340f7db",
+            "prevHash": "6e346353dee38a15b5f94eb679c599107981c90298dc22d47405048584668441",
+            "hash": "e5d54859c9c811323b1db832e4e78286f9e072cfbb69dd5c6bcdfa86cc49a47e"
+          },
+          {
+            "eventId": "evt_656d8f28-2251-4b53-87d2-a938e395363a",
+            "at": "2026-11-04T18:17:55.945Z",
+            "actor": {
+              "id": "u-super",
+              "name": "张启明",
+              "role": "ADM-SUPER"
+            },
+            "orgId": "org-hy",
+            "action": "market.install",
+            "actionLabel": "插件安装",
+            "targetType": "plugin",
+            "targetId": "pc.plugin.exit-e6",
+            "targetLabel": "pc.plugin.exit-e6@9.9.9",
+            "result": "allow",
+            "detail": "验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "traceId": "016413dc-53af-4d5a-8f0a-18ef3e643941",
+            "prevHash": "4373c6df68bda101574ca9300b4a9b1df3c4dbeae33b44580f92df79661d75bd",
+            "hash": "6e346353dee38a15b5f94eb679c599107981c90298dc22d47405048584668441"
+          },
+          {
+            "eventId": "evt_6f8ba635-9a76-4a21-aefa-174bf645421c",
+            "at": "2026-11-04T18:15:29.575Z",
+            "actor": {
+              "id": "u-user",
+              "name": "周洋",
+              "role": "ADM-USER"
+            },
+            "orgId": "org-hy",
+            "action": "authz.reject",
+            "actionLabel": "授权拒绝",
+            "targetType": "endpoint",
+            "targetId": "/api/v1/admin/audit/export",
+            "targetLabel": "report:export",
+            "result": "deny",
+            "detail": "角色 ADM-USER 不具备审计导出权限（需要 C 或 F）",
+            "traceId": "619ed296-d3ef-4d0f-aa71-9a12195ff3b7",
+            "prevHash": "89f87c509f5242dada48a23ab11e0b2a5db926c4068fbc1dd97e31834b874412",
+            "hash": "4373c6df68bda101574ca9300b4a9b1df3c4dbeae33b44580f92df79661d75bd"
+          }
+        ],
+        "nextCursor": "20",
+        "chainValid": true,
+        "snapshotAt": "2026-11-04T19:06:26.694Z"
+      },
+      "contentType": "application/json; charset=utf-8"
+    }
+  },
+  "writeResults": [
+    "members POST /admin/members → HTTP 201 响应={\"userId\":\"u-exit-e6-1793819186697\",\"personId\":\"u-exit-e6-1793819186697\",\"name\":\"出口取证-1793819186697\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"deptId",
+    "members 读回 GET /admin/members?q=u-exit-e6-1793819186697 → HTTP 200 命中=true",
+    "members POST /admin/members/{userId}/roles → HTTP 200 回显 ADM-AUD=true 响应={\"userId\":\"u-exit-e6-1793819186697\",\"personId\":\"u-exit-e6-1793819186697\",\"name\":\"出口取证-1793819186697\",\"primaryDeptId\":\"dept-it\",\"primaryDeptName\":\"信息技术部\",\"deptId",
+    "packages POST /market/packages → HTTP 201 响应={\"packageId\":\"pc.exit.e6.1793819186697\",\"type\":\"plugin\",\"displayName\":{\"zh-CN\":\"出口取证插件-1793819186697\"},\"summary\":{\"zh-CN\":\"E6 出口取证创建的真实写入包\"},\"latestVersion\":\"1.",
+    "packages POST /market/packages/{id}/disable → HTTP 200 回显 deprecated=true",
+    "packages 读回 GET /market/packages → HTTP 200 命中=true 状态=deprecated",
+    "audit POST /admin/audit/notes → HTTP 200 响应={\"ok\":true,\"eventId\":\"evt_02d086be-5732-4637-9537-7463f8c038c0\"}",
+    "Postgres 直查：member(u-exit-e6-1793819186697)=1 行，package(pc.exit.e6.1793819186697).status=deprecated",
+    "审计留痕增量：audit.note=1 market.package.create=1 market.package.disable=1 member.create=1 member.roles.update=1"
+  ],
+  "auditWriteSchemaErrors": "ok",
+  "auditWrite": {
+    "writeResponse": {
+      "status": 200,
+      "text": "{\"ok\":true}",
+      "json": {
+        "ok": true
+      },
+      "contentType": "application/json; charset=utf-8"
+    },
+    "newest": [
+      {
+        "row": {
+          "at": "2026-11-04T18:12:38.277Z",
+          "seq": 262,
+          "hash": "65d2749c9aa27d9121412bf0de791df48f8ff0ae03d8e1e4d7dded9b5b31b736",
+          "action": "market.install",
+          "detail": "验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "org_id": "org-hy",
+          "result": "allow",
+          "actor_id": "u-super",
+          "event_id": "evt_dfb16eb1-2d0f-493e-a65a-d3fd08fcfbd8",
+          "trace_id": "1f1f82b6-6143-4144-aa88-e50aff176c87",
+          "prev_hash": "ed91475cb69af3f33293d6d859ba8f1151984fe1667bc92422bde9d89e336baf",
+          "target_id": "pc.plugin.exit-e6",
+          "actor_name": "张启明",
+          "actor_role": "ADM-SUPER",
+          "target_type": "plugin",
+          "action_label": "插件安装",
+          "target_label": "pc.plugin.exit-e6@9.9.9"
+        }
+      },
+      {
+        "row": {
+          "at": "2026-11-04T18:13:07.485Z",
+          "seq": 263,
+          "hash": "201d37b221d7252028836a80f5a4cac63b31416a5e24ddf1588c891d7068c899",
+          "action": "market.install",
+          "detail": "验签通过：keyId=exit-e6；digest=sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "org_id": "org-hy",
+          "result": "allow",
+          "actor_id": "u-super",
+          "event_id": "evt_66e726a5-570a-4559-9fb9-47fabd8fef00",
+          "trace_id": "7125b19c-9ca9-4e97-bbc4-7d1a4ef8feb8",
+          "prev_hash": "65d2749c9aa27d9121412bf0de791df48f8ff0ae03d8e1e4d7dded9b5b31b736",
+          "target_id": "pc.plugin.exit-e6",
+          "actor_name": "张启明",
+          "actor_role": "ADM-SUPER",
+          "target_type": "plugin",
+          "action_label": "插件安装",
+          "target_label": "pc.plugin.exit-e6@9.9.9"
+        }
+      }
+    ],
+    "hit": true
+  },
+  "exportAllowed": {
+    "status": 200,
+    "contentType": "application/json; charset=utf-8",
+    "head": "{\"filename\":\"audit-2026-11-04.csv\",\"csv\":\"\\\"seq\\\",\\\"eventId\\\",\\\"orgId\\\",\\\"at\\\",\\\"actorId\\\",\\\"actorName\\\",\\\"actorRole\\\",\\\"action\\\",\\\"actionLabel\\\",\\\"targetType\\\",\\\"targetId\\\",\\\"targetLabel\\\",\\\"result\\\",\\\"detail\\\",\\\"traceId\\\",\\\"prevHash\\\",\\\"hash\\\"\\n\\\"1\\\",\\\"evt_fdd9d08a-146c-4b86-ab6a-5c27071e5ac3\\\",\\\""
+  },
+  "exportDenied": {
+    "status": 403,
+    "body": {
+      "code": "SCOPE_DENIED",
+      "message": "角色 ADM-USER 不具备审计导出权限（需要 C 或 F）"
+    },
+    "roles": [
+      "ADM-USER"
+    ]
+  }
+}

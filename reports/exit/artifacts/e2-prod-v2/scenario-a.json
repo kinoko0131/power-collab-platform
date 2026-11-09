@@ -1,0 +1,428 @@
+{
+  "streaming": {
+    "tag": "a-stream",
+    "promptChars": 23,
+    "interruptRequested": false,
+    "sendClickedAt": 1793875992611,
+    "composerDomCount": 2,
+    "composerVisibleCount": 1,
+    "pickedComposerIndex": 0,
+    "pickedComposerContainer": "pc-hero(empty-state.ts)",
+    "composerProbe": [
+      {
+        "index": 0,
+        "container": "pc-hero(empty-state.ts)",
+        "visible": true,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      },
+      {
+        "index": 1,
+        "container": "pc-chat__composer(conversation-view.ts)",
+        "visible": false,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      }
+    ],
+    "sendDomCount": 2,
+    "sendVisibleCount": 1,
+    "cancelClickedAt": null,
+    "cancelDeltasAtClick": null,
+    "stopControlFirstSeenMs": null,
+    "stopControlPolls": 0,
+    "planApprovalClicked": false,
+    "turnDurationMs": 7812,
+    "deltaEvents": 54,
+    "firstDeltaAt": 1793875993340,
+    "lastDeltaAt": 1793875999888,
+    "firstDeltaLatencyMs": 729,
+    "streamSpanMs": 6548,
+    "distinctDomGrowth": 28,
+    "domSamples": 74,
+    "terminalEvent": {
+      "at": 1793875992656,
+      "type": "turn.done",
+      "finishReason": "failed"
+    },
+    "eventTypes": [
+      "plan.proposed",
+      "plan.proposed",
+      "step.started",
+      "step.started",
+      "step.finished",
+      "turn.done:failed",
+      "step.finished",
+      "turn.done:failed",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta"
+    ],
+    "errorEvents": [],
+    "ipcCalls": [],
+    "stopModeTail": [
+      [
+        1793875998894,
+        0,
+        "send"
+      ],
+      [
+        1793875998993,
+        0,
+        "send"
+      ],
+      [
+        1793875999094,
+        0,
+        "send"
+      ],
+      [
+        1793875999195,
+        0,
+        "send"
+      ],
+      [
+        1793875999292,
+        0,
+        "send"
+      ],
+      [
+        1793875999395,
+        0,
+        "send"
+      ],
+      [
+        1793875999495,
+        0,
+        "send"
+      ],
+      [
+        1793875999593,
+        0,
+        "send"
+      ],
+      [
+        1793875999693,
+        0,
+        "send"
+      ],
+      [
+        1793875999793,
+        0,
+        "send"
+      ],
+      [
+        1793875999893,
+        0,
+        "send"
+      ],
+      [
+        1793875999995,
+        0,
+        "send"
+      ]
+    ],
+    "busyStillSet": false,
+    "postCancelDeltaCount": null,
+    "postCancelDeltaWindowMs": null,
+    "sessionView": {
+      "sessionId": "sess_06346b2f-249a-4f83-a68e-4ab8e4bd8279",
+      "runtimeStatus": "failed",
+      "cancelledAt": null,
+      "lastErrorCode": "ASTER-NOT-EXECUTED",
+      "messages": [
+        {
+          "role": "user",
+          "chars": 23,
+          "bytes": 69,
+          "truncated": false
+        }
+      ]
+    },
+    "domText": {
+      "assistantChars": 1878,
+      "assistantBytes": 4198,
+      "visibleAssistantBubbles": 1,
+      "system": []
+    }
+  },
+  "interruption": {
+    "tag": "a-cancel",
+    "promptChars": 21,
+    "interruptRequested": true,
+    "sendClickedAt": 1793876000440,
+    "composerDomCount": 2,
+    "composerVisibleCount": 1,
+    "pickedComposerIndex": 1,
+    "pickedComposerContainer": "pc-chat__composer(conversation-view.ts)",
+    "composerProbe": [
+      {
+        "index": 0,
+        "container": "pc-hero(empty-state.ts)",
+        "visible": false,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      },
+      {
+        "index": 1,
+        "container": "pc-chat__composer(conversation-view.ts)",
+        "visible": true,
+        "disabled": false,
+        "ariaLabel": "任务输入"
+      }
+    ],
+    "sendDomCount": 2,
+    "sendVisibleCount": 1,
+    "cancelClickedAt": null,
+    "cancelDeltasAtClick": null,
+    "stopControlFirstSeenMs": null,
+    "stopControlPolls": 0,
+    "planApprovalClicked": false,
+    "turnDurationMs": 6705,
+    "deltaEvents": 78,
+    "firstDeltaAt": 1793876000638,
+    "lastDeltaAt": 1793876006946,
+    "firstDeltaLatencyMs": 198,
+    "streamSpanMs": 6308,
+    "distinctDomGrowth": 25,
+    "domSamples": 65,
+    "terminalEvent": {
+      "at": 1793876000474,
+      "type": "turn.done",
+      "finishReason": "failed"
+    },
+    "eventTypes": [
+      "plan.proposed",
+      "plan.proposed",
+      "step.started",
+      "step.started",
+      "step.finished",
+      "turn.done:failed",
+      "step.finished",
+      "turn.done:failed",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "turn.done:stop",
+      "turn.done:stop",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta",
+      "text.delta"
+    ],
+    "errorEvents": [],
+    "ipcCalls": [],
+    "stopModeTail": [
+      [
+        1793876005793,
+        0,
+        "send"
+      ],
+      [
+        1793876005895,
+        0,
+        "send"
+      ],
+      [
+        1793876005995,
+        0,
+        "send"
+      ],
+      [
+        1793876006094,
+        0,
+        "send"
+      ],
+      [
+        1793876006195,
+        0,
+        "send"
+      ],
+      [
+        1793876006295,
+        0,
+        "send"
+      ],
+      [
+        1793876006395,
+        0,
+        "send"
+      ],
+      [
+        1793876006495,
+        0,
+        "send"
+      ],
+      [
+        1793876006595,
+        0,
+        "send"
+      ],
+      [
+        1793876006696,
+        0,
+        "send"
+      ],
+      [
+        1793876006795,
+        0,
+        "send"
+      ],
+      [
+        1793876006893,
+        0,
+        "send"
+      ]
+    ],
+    "busyStillSet": false,
+    "postCancelDeltaCount": null,
+    "postCancelDeltaWindowMs": null,
+    "sessionView": {
+      "sessionId": "sess_06346b2f-249a-4f83-a68e-4ab8e4bd8279",
+      "runtimeStatus": "failed",
+      "cancelledAt": null,
+      "lastErrorCode": "ASTER-NOT-EXECUTED",
+      "messages": [
+        {
+          "role": "user",
+          "chars": 23,
+          "bytes": 69,
+          "truncated": false
+        },
+        {
+          "role": "user",
+          "chars": 21,
+          "bytes": 63,
+          "truncated": false
+        }
+      ]
+    },
+    "domText": {
+      "assistantChars": 660,
+      "assistantBytes": 1460,
+      "visibleAssistantBubbles": 2,
+      "system": []
+    }
+  }
+}

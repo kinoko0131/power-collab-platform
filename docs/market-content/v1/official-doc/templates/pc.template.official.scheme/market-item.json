@@ -1,0 +1,8 @@
+{
+  "id": "pc.template.official.scheme",
+  "packageId": "pc.template.official.scheme",
+  "name": "专项/技术方案模板",
+  "version": "1.0.0",
+  "summary": "按现状、问题、目标、措施、里程碑、风险、预算七段展开的方案骨架",
+  "kind": "template"
+}

@@ -1,0 +1,93 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1（内容层元数据，作者写）
+schemaVersion: "1.0"
+id: pc.template.official.report
+name:
+  zh-CN: 报告模板
+version: 1.0.0
+summary:
+  zh-CN: 向上级汇报工作或答复询问的报告骨架
+description:
+  zh-CN: 报告类公文骨架，含基本情况、主要工作与成效、存在问题、下一步措施；强制不夹带请示事项，结尾固定“特此报告”。
+category:
+  primary: TPL-C-01
+  secondary: [TPL-F-01]
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+inputs:
+  - name: matter
+    type: string
+    required: true
+    desc: 报告事项与时间范围
+outputs:
+  - name: document
+    type: markdown
+    desc: 按骨架填写的公文或方案正文
+variables:
+  - key: issuing_org
+    label:
+      zh-CN: 发文机关全称
+    type: text
+    required: true
+    placeholder: "如：XX供电公司"
+    help: "与印章名称一致"
+  - key: matter
+    label:
+      zh-CN: 报告事项
+    type: text
+    required: true
+    placeholder: "写清范围与时间"
+    help: "如：2026年上半年安全生产情况"
+  - key: addressee
+    label:
+      zh-CN: 主送机关全称
+    type: text
+    required: true
+    placeholder: "上级机关"
+  - key: basis
+    label:
+      zh-CN: 报告依据
+    type: text
+    required: true
+    placeholder: "上级要求或工作安排"
+    help: "写全称"
+  - key: basic_info
+    label:
+      zh-CN: 基本情况
+    type: text
+    required: true
+    placeholder: "时间、范围、对象、统计口径"
+    help: "写清统计时点"
+  - key: works
+    label:
+      zh-CN: 主要工作与成效
+    type: table
+    required: true
+    columns: [工作, 完成程度, 可验证结果, 数据来源]
+    help: "列：工作、完成程度、可验证结果、数据来源"
+  - key: problems
+    label:
+      zh-CN: 存在问题
+    type: table
+    required: true
+    columns: [问题, 原因, 影响]
+    help: "列：问题、原因、影响"
+  - key: measures
+    label:
+      zh-CN: 下一步措施
+    type: table
+    required: true
+    columns: [措施, 责任部门, 完成时限]
+    help: "列：措施、责任部门、完成时限"
+  - key: attachments
+    label:
+      zh-CN: 附件
+    type: table
+    required: false
+    columns: [附件名称, 份数]
+    help: "列：附件名称、份数"
+renderEngine: md-v1
+tags: [公文, 报告, 上行文]
+changeNote: v1 初始版本，由散装骨架转为正式模板资产

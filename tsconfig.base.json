@@ -19,7 +19,11 @@
     "baseUrl": ".",
     "paths": {
       "@aster/contracts": ["packages/contracts/src/index.ts"],
-      "@aster/agent-runtime": ["packages/agent-runtime/src/index.ts"]
+      "@aster/agent-runtime": ["packages/agent-runtime/src/index.ts"],
+      "@aster/editor-host": ["packages/editor-host/src/index.ts"],
+      "@aster/workspace-fs": ["packages/workspace-fs/src/index.ts"],
+      "@aster/extension-host": ["packages/extension-host/src/index.ts"],
+      "@aster/model-provider": ["packages/model-provider/src/index.ts"]
     }
   }
 }

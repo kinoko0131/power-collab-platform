@@ -1,0 +1,115 @@
+# 依据 docs/spec/24-Skills规范.md §2；signature 待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.grid.reliability
+name:
+  zh-CN: 供电可靠性指标计算
+version: 1.0.0
+summary:
+  zh-CN: 按 DL/T 836 通用定义计算 SAIDI/SAIFI/CAIDI/ASAI/MAIFI，校验口径并对比目标值
+description:
+  zh-CN: 按 DL/T 836《供电系统供电可靠性评价规程》的通用指标定义计算 SAIDI、SAIFI、CAIDI、ASAI、MAIFI、ENS，校验事件有效性与统计口径，单列存疑事件并对比目标值。标准分部与版本、阈值和目标值统一从 config 读取，未配置时留空或使用示例默认值并标注“示例值，需业务确认”。
+whenToUse:
+  - 按 DL/T 836 通用定义计算供电可靠性指标
+  - 校验事件口径并剔除无效或越界事件
+  - 对比目标值给出达标与偏差结论
+  - 分析可靠性指标的同比环比变化
+whenNotToUse:
+  - 只汇总可靠性报表时改用可靠性模板
+  - 分析设备缺陷时改用缺陷定级
+  - 编排停电计划与时户数时改用停电计划编排
+scope:
+  - market
+defaultScope: market
+tags:
+  - 可靠性
+  - SAIDI
+  - SAIFI
+  - ASAI
+  - DL/T 836
+  - 指标计算
+category: data
+classification: L2
+inputs:
+  - name: period_start
+    type: string
+    required: true
+    desc: 统计期开始时间（含时区）
+  - name: period_end
+    type: string
+    required: true
+    desc: 统计期结束时间（含时区）
+  - name: period_hours
+    type: number
+    required: true
+    desc: 统计期小时数，日历年通常为 8760
+  - name: total_users
+    type: number
+    required: true
+    desc: 统计口径内的总用户数（分母）
+  - name: user_scope
+    type: string
+    required: true
+    desc: 中压用户/低压用户/混合，混合须分列
+  - name: events
+    type: json
+    required: true
+    desc: 事件 ID、起止、停电用户数、类型、原因与是否短时
+  - name: baseline
+    type: json
+    required: false
+    desc: 上年同期或上期指标
+outputs:
+  - name: metrics
+    type: markdown
+    desc: 指标结果表与计算明细
+  - name: validation
+    type: markdown
+    desc: 口径校验、剔除记录与存疑事件
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: std_dlt836_part
+    type: string
+    default: ""
+    desc: DL/T 836 适用分部号，留空表示按通用定义，需业务确认
+    needsBusinessConfirmation: true
+  - key: std_version
+    type: string
+    default: ""
+    desc: DL/T 836 现行受控版本号，留空表示以企业现行受控文件为准
+    needsBusinessConfirmation: true
+  - key: momentary_threshold_min
+    type: number
+    default: 3
+    desc: 短时停电判定阈值（分钟）
+    needsBusinessConfirmation: true
+  - key: target_saidi_h
+    type: number
+    default: 3.0
+    desc: SAIDI 年度目标值（小时/户·年）
+    needsBusinessConfirmation: true
+  - key: target_saifi
+    type: number
+    default: 1.0
+    desc: SAIFI 年度目标值（次/户·年）
+    needsBusinessConfirmation: true
+  - key: target_asai_pct
+    type: number
+    default: 99.9
+    desc: ASAI 年度目标值（百分比）
+    needsBusinessConfirmation: true
+  - key: include_curtailment
+    type: boolean
+    default: false
+    desc: 限电与避峰事件是否计入可靠性统计
+    needsBusinessConfirmation: true
+  - key: include_natural_disaster
+    type: boolean
+    default: false
+    desc: 自然灾害事件是否计入可靠性统计
+    needsBusinessConfirmation: true

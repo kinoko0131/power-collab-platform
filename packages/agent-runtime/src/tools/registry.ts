@@ -4,6 +4,7 @@
  *
  * 作者：Sam（@sam）
  */
+import { validateToolDescriptorPolicy, type ErrorCode } from '@aster/contracts';
 import { AgentRuntimeError } from '../errors.js';
 import {
   assertDescriptor,
@@ -13,6 +14,7 @@ import {
 } from '../tool-bus/descriptor.js';
 import { applyPatchTool } from './apply-patch.js';
 import { askUserTool } from './ask-user.js';
+import { BROWSER_EXECUTORS, BROWSER_TOOL_NAMES } from './browser.js';
 import type { ToolContext } from './context.js';
 import { grepTool } from './grep-search.js';
 import { listDirTool } from './list-dir.js';
@@ -46,16 +48,50 @@ export const FIRST_BATCH_EXECUTORS: readonly ToolExecutor<ToolContext>[] = [
   askUserTool,
 ];
 
+/**
+ * 描述符「风险×副作用×审批」自洽在注册边界的机器校验（AGENTS §7 红线 3）。
+ * 不自洽即拒绝注册（宁可启动失败），具体违例码放进 details 供上层区分排查；
+ * 码清单与 contracts 登记一字不差，禁止在这里悄悄放行新形态。
+ */
+const POLICY_REJECT_CODES: readonly ErrorCode[] = [
+  'ASTER-TOOL-DESC-APPROVAL-INCOHERENT',
+  'ASTER-TOOL-DESC-EGRESS-OPTOUT',
+];
+
+function assertDescriptorPolicyCoherence(descriptor: ToolDescriptor): void {
+  const violation = validateToolDescriptorPolicy(descriptor, `registry.${descriptor.name}`);
+  if (violation === null) return;
+  if (!POLICY_REJECT_CODES.includes(violation.code)) {
+    throw new AgentRuntimeError('ASTER-INTERNAL', {
+      reason: 'policy_code_unregistered',
+      tool: descriptor.name,
+    });
+  }
+  throw new AgentRuntimeError('ASTER-INTERNAL', {
+    reason: 'tool_descriptor_policy_violation',
+    policyCode: violation.code,
+    tool: descriptor.name,
+  });
+}
+
 export class StaticToolRegistry implements ToolRegistry<ToolContext> {
   private readonly tools: ReadonlyMap<string, ToolExecutor<ToolContext>>;
 
-  constructor(executors: readonly ToolExecutor<ToolContext>[]) {
+  /**
+   * `allowedNames` 必须显式传入：首批注册表继续锁定 8 个名字，
+   * 浏览器工具走独立白名单，避免为了新增能力放宽首批断言。
+   */
+  constructor(
+    executors: readonly ToolExecutor<ToolContext>[],
+    allowedNames: readonly string[] = FIRST_BATCH_TOOL_NAMES,
+  ) {
     const map = new Map<string, ToolExecutor<ToolContext>>();
     for (const executor of executors) {
       assertDescriptor(executor.descriptor);
-      if (!(FIRST_BATCH_TOOL_NAMES as readonly string[]).includes(executor.descriptor.name)) {
+      assertDescriptorPolicyCoherence(executor.descriptor);
+      if (!allowedNames.includes(executor.descriptor.name)) {
         throw new AgentRuntimeError('ASTER-INTERNAL', {
-          reason: 'tool_not_in_first_batch',
+          reason: 'tool_not_allowed',
           tool: executor.descriptor.name,
         });
       }
@@ -87,7 +123,7 @@ export class StaticToolRegistry implements ToolRegistry<ToolContext> {
 export function createFirstBatchRegistry(
   executors: readonly ToolExecutor<ToolContext>[] = FIRST_BATCH_EXECUTORS,
 ): StaticToolRegistry {
-  const registry = new StaticToolRegistry(executors);
+  const registry = new StaticToolRegistry(executors, FIRST_BATCH_TOOL_NAMES);
   if (registry.list().length !== FIRST_BATCH_TOOL_NAMES.length) {
     throw new AgentRuntimeError('ASTER-INTERNAL', {
       reason: 'first_batch_incomplete',
@@ -96,4 +132,14 @@ export function createFirstBatchRegistry(
     });
   }
   return registry;
+}
+
+/**
+ * 浏览器工具注册（P7 二期）：独立白名单，不改变首批 8 个的断言。
+ * 只有注入了预览端口才应构建；无端口时装配层不得注册这三条工具。
+ */
+export function createBrowserRegistry(
+  executors: readonly ToolExecutor<ToolContext>[] = BROWSER_EXECUTORS,
+): StaticToolRegistry {
+  return new StaticToolRegistry(executors, BROWSER_TOOL_NAMES);
 }

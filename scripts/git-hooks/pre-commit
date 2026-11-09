@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# pre-commit 钩子：保护 main、保护验收物料（test/ fixtures/ perf/）、校验提交信息格式
-# 放行条件：ALLOW_VERIFIER_WRITE=1（仅限明确的验收物料变更）
+# pre-commit 钩子：保护 main、保护验收物料（test/ fixtures/ perf/ + tests.lock.json + 审计基线）
+# 放行条件：验收方已签名且已进入 HEAD 历史的票据（由 scripts/gates/verifier-ticket.mjs 校验）
+# ALLOW_VERIFIER_WRITE 不再是放行条件，仅写入审计留痕供 hook-audit 告警
 # 作者：Sam（@sam）
 
 set -uo pipefail
@@ -9,7 +10,11 @@ PROTECTED_BRANCH="main"
 status=0
 
 git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
-audit_dir="$git_dir/hook-audit"
+# 共享审计目录：同一克隆的所有 worktree 共用 $git_common_dir/hook-audit，
+# 否则各 worktree 各写各的 .git，合并后的集成线看不到彼此记录（hook-audit 恒空转）。
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+[ -z "$common_dir" ] && common_dir="$git_dir"
+audit_dir="$common_dir/hook-audit"
 
 # 0) 先清掉上一次中止提交残留的痕迹（O-6 加固：陈旧痕迹不得被后续提交误消费）
 #    注：aborted.json 由 commit-msg 在中止时写入，用于让 post-commit 判定"中止后换内容提交"（F-01）
@@ -33,28 +38,24 @@ if [ "$current_branch" = "$PROTECTED_BRANCH" ]; then
   fi
 fi
 
-# 2) 保护验收物料目录，防止开发方自行修改验收标准/用例
+# 2) 受保护路径统一走票据闸门（见下方 3b 的 verifier-ticket.mjs）
+#    这里只负责收集受保护路径（用于审计计数与失败提示），不再做任何放行判定。
 #    只校验暂存区（含新增、修改、删除），未暂存改动不影响本次提交
 staged_files="$(git diff --cached --name-only --diff-filter=ACMRD 2>/dev/null || true)"
 protected_hits=""
+protected_count=0
 while IFS= read -r path; do
   [ -z "$path" ] && continue
   case "$path" in
-    test/*|fixtures/*|perf/*)
-      protected_hits="${protected_hits}${path}\n" ;;
+    test/*|fixtures/*|perf/*|tests.lock.json|config/gates/hook-audit-baseline.json|config/gates/hook-audit-legacy.json)
+      protected_hits="${protected_hits}${path}\n"
+      protected_count=$((protected_count + 1)) ;;
   esac
 done <<< "$staged_files"
 
-if [ -n "$protected_hits" ]; then
-  if [ "${ALLOW_VERIFIER_WRITE:-0}" = "1" ]; then
-    echo "[pre-commit] ALLOW_VERIFIER_WRITE=1，放行验收物料变更：" >&2
-    printf "%b" "$protected_hits" >&2
-  else
-    echo "[pre-commit] 拒绝修改验收物料目录（test/ fixtures/ perf/）：" >&2
-    printf "%b" "$protected_hits" >&2
-    echo "[pre-commit] 验收物料只能由验收方在独立分支变更；确需变更请设置 ALLOW_VERIFIER_WRITE=1" >&2
-    status=1
-  fi
+# ALLOW_VERIFIER_WRITE 保留但仅作审计信号：即使设为 1，也不能单独放行受保护路径
+if [ "${ALLOW_VERIFIER_WRITE:-0}" = "1" ] && [ "$protected_count" -gt 0 ]; then
+  echo "[pre-commit] ALLOW_VERIFIER_WRITE=1 已记入审计，但不再是放行条件；受保护路径仍须带已签名历史票据" >&2
 fi
 
 # 3) 提交信息格式校验由 commit-msg 钩子承担
@@ -64,15 +65,20 @@ if [ ! -x "$(dirname "$0")/commit-msg" ]; then
   echo "[pre-commit] 警告：未找到可执行的 commit-msg 钩子，提交信息格式将不被校验" >&2
 fi
 
-# 3b) tests.lock.json 票据闸门（spec/33 §6.2.5 结构性防复发）
-#     变更锁必须携带 reports/tickets/<id>.json（ticketUrl/signedBy/signedAt/artifactSha256）；
-#     内容与权威基线完全一致（去签署回退）直接放行。尾注校验由 commit-msg 承担。
+# 3b) 受保护路径票据闸门（统一入口）
+#     test/ fixtures/ perf/ tests.lock.json 使用同一道校验：票据必须已签名（Ed25519，
+#     公钥登记于 fixtures/gates/verifier-keys.json）且已存在于 HEAD 历史，禁止同提交自填。
+#     唯一例外：信任环首次登记（HEAD 中 keys 为空且暂存只含该文件）的 bootstrap。
 #     校验器按钩子自身所在目录解析（core.hooksPath 可能是绝对路径，被复用到临时仓库做演练）
 hook_dir="$(cd "$(dirname "$0")" && pwd)"
 if ! vt_out="$(node "$hook_dir/../gates/verifier-ticket.mjs" --staged 2>&1)"; then
-  echo "[pre-commit] tests.lock.json 变更被拒绝：缺少 verifier 票据或票据无效" >&2
+  echo "[pre-commit] 受保护路径（test/ fixtures/ perf/ tests.lock.json config/gates/hook-audit-baseline.json config/gates/hook-audit-legacy.json）变更被拒绝：缺少有效 verifier 票据" >&2
+  if [ -n "$protected_hits" ]; then
+    echo "[pre-commit] 本次暂存的受保护路径：" >&2
+    printf "%b" "$protected_hits" >&2
+  fi
   echo "[pre-commit] 详情：$vt_out" >&2
-  echo "[pre-commit] 锁文件只能由验收方在 test/<taskId>-acceptance 分支重签（spec/33 §6.2）" >&2
+  echo "[pre-commit] 票据须由验收方签名并先提交到历史；ALLOW_VERIFIER_WRITE 不再放行" >&2
   status=1
 fi
 
@@ -85,9 +91,11 @@ if [ "$status" -eq 0 ] && [ -n "$git_dir" ]; then
   pending_tree="$(git write-tree 2>/dev/null || true)"
   # index mtime 仅作审计参考（提交后 git 会刷新 index，不能作为失配判定条件）
   index_mtime="$(stat -c %Y "$git_dir/index" 2>/dev/null || stat -f %m "$git_dir/index" 2>/dev/null || echo 0)"
-  printf '{"ts":"%s","branch":"%s","hookPath":"%s","tree":"%s","indexMtime":"%s","hooks":["pre-commit"]}\n' \
+  printf '{"ts":"%s","branch":"%s","hookPath":"%s","tree":"%s","indexMtime":"%s","hooks":["pre-commit"],"allowVerifierWrite":%s,"protectedCount":%s}\n' \
     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$current_branch" "$(cd "$(dirname "$0")" && pwd)" \
-    "$pending_tree" "$index_mtime" > "$audit_dir/pending.json"
+    "$pending_tree" "$index_mtime" \
+    "$([ "${ALLOW_VERIFIER_WRITE:-0}" = "1" ] && echo true || echo false)" "$protected_count" \
+    > "$audit_dir/pending.json"
 fi
 
 if [ "$status" -ne 0 ]; then

@@ -1,0 +1,13 @@
+
+ ✓ apps/desktop/src/main/security.test.ts (4 tests) 3ms
+ ✓ apps/desktop/src/security/renderer-isolation.test.ts (4 tests) 13ms
+ ✓ apps/desktop/src/main/window.test.ts (18 tests) 4ms
+ ✓ apps/desktop/src/main/ipc/handlers.test.ts (10 tests) 6ms
+ ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 8ms
+
+ Test Files  5 passed (5)
+      Tests  57 passed (57)
+   Start at  23:30:42
+   Duration  466ms (transform 272ms, setup 0ms, collect 580ms, tests 32ms, environment 0ms, prepare 265ms)
+
+EXIT=

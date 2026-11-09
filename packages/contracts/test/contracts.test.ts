@@ -7,29 +7,72 @@
 import { describe, expect, it } from 'vitest';
 import {
   AGENT_EVENT_NAMES,
+  AGENT_PUSH_EVENT_NAMES,
+  AgentPushEventSchema,
   DEPRECATED_ERROR_CODES,
   ERROR_CODES,
   ERROR_REGISTRY,
   IPC_CHANNELS,
   IPC_PERMISSIONS,
+  agentApprove,
+  agentApplyDiff,
+  agentCancel,
   agentPing,
+  agentRevertDiff,
+  agentRunStep,
+  agentSend,
+  agentSubscribeEvents,
+  agentUnsubscribeEvents,
   appGetVersion,
+  automationApply,
+  automationRun,
+  automationRuns,
   createAppError,
   createIpcResultSchema,
   createTraceId,
   fsReadDir,
   fsReadFile,
   fsSave,
+  fsSubscribeEvents,
+  fsUnsubscribeEvents,
   fsUnwatch,
   fsWatch,
   isAgentEventName,
   isAppError,
+  marketDetail,
+  marketDownload,
+  marketEvents,
+  marketInstall,
+  marketInvoke,
+  marketList,
+  marketSetEnabled,
+  marketUninstall,
+  marketUpdate,
   modelChat,
+  modelList,
+  modelRemove,
+  modelSave,
+  previewConsole,
+  previewNavigate,
+  previewOpenArtifact,
+  previewScreenshot,
+  projectList,
+  sessionCreate,
+  sessionList,
+  sessionLoad,
+  sessionRename,
+  sessionUpdate,
   settingsGet,
-  settingsSave,
+  settingsSet,
+  skillsLoad,
+  terminalCancel,
+  terminalRun,
+  terminalSubscribe,
+  terminalUnsubscribe,
   workspaceCreate,
   workspaceListRecent,
   workspaceOpen,
+  workspacePickFolder,
   workspaceRemoveRecent,
   workspaceSetTrust,
   type AnyIpcChannel,
@@ -87,48 +130,165 @@ function validRequestFor(channel: AnyIpcChannel): Record<string, unknown> {
       };
     case fsWatch.name:
       return { traceId: VALID_TRACE_ID, workspaceId: VALID_WORKSPACE_ID, paths: ['src'] };
-    case settingsGet.name:
+    case workspacePickFolder.name:
       return { traceId: VALID_TRACE_ID };
-    case settingsSave.name:
+    case projectList.name:
+    case sessionList.name:
+      return { traceId: VALID_TRACE_ID };
+    case sessionLoad.name:
+      return { traceId: VALID_TRACE_ID, taskId: 'task-1' };
+    case sessionCreate.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        name: '新会话',
+        skillPackageIds: ['pc.skill.json'],
+      };
+    case sessionRename.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        sessionId: 's-1',
+        name: '改名',
+      };
+    case sessionUpdate.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        sessionId: 's-1',
+        skillPackageIds: ['pc.skill.json', 'pc.skill.zh'],
+      };
+    case agentSend.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', content: '你好' };
+    case agentCancel.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', turnId: 't-1' };
+    case agentApprove.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        approvalId: 'a-1',
+        decision: 'approved',
+        scope: 'once',
+      };
+    case agentSubscribeEvents.name:
+      return { traceId: VALID_TRACE_ID };
+    case agentUnsubscribeEvents.name:
+      return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
+    case agentRunStep.name:
+      return { traceId: VALID_TRACE_ID, taskId: 'task-1', stepId: 'step-1' };
+    case agentApplyDiff.name:
+    case agentRevertDiff.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        taskId: 'task-1',
+        diffId: 'diff-1',
+        checkpointId: 'ckpt-1',
+      };
+    case marketInstall.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello' };
+    case marketInvoke.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        packageId: 'pc.plugin.hello',
+        commandId: 'greet',
+      };
+    case marketList.name:
+    case marketDetail.name:
+    case marketUninstall.name:
+    case marketUpdate.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello' };
+    case marketSetEnabled.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello', enabled: true };
+    case marketDownload.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.plugin.hello' };
+    case marketEvents.name:
+      return { traceId: VALID_TRACE_ID };
+    case skillsLoad.name:
+      return { traceId: VALID_TRACE_ID, packageId: 'pc.skill.official-doc.draft' };
+    case fsSubscribeEvents.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        workspaceId: '0123456789abcdef0123456789abcdef',
+      };
+    case fsUnsubscribeEvents.name:
+      return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
+    case terminalRun.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', command: 'pwd' };
+    case terminalCancel.name:
+      return { traceId: VALID_TRACE_ID, terminalId: 'term-1' };
+    case terminalSubscribe.name:
+      return { traceId: VALID_TRACE_ID };
+    case terminalUnsubscribe.name:
+      return { traceId: VALID_TRACE_ID, subscriptionId: 'sub-1' };
+    case modelList.name:
+      return { traceId: VALID_TRACE_ID };
+    case modelSave.name:
       return {
         traceId: VALID_TRACE_ID,
         input: {
-          endpointId: 'ep-1',
-          label: '默认端点',
-          provider: 'deepseek',
-          baseUrl: 'https://api.deepseek.com',
-          model: 'deepseek-chat',
-          contextWindowLimit: 64000,
-          enabled: true,
+          mode: 'create',
+          label: '内网模型',
+          provider: 'openai-compatible',
+          baseUrl: 'https://llm.example.internal/v1',
+          model: 'internal-chat',
         },
+      };
+    case modelRemove.name:
+      return { traceId: VALID_TRACE_ID, input: { endpointId: 'user-0123abcd' } };
+    case settingsGet.name:
+      return { traceId: VALID_TRACE_ID };
+    case settingsSet.name:
+      return { traceId: VALID_TRACE_ID, input: { endpointId: 'ep-1' } };
+    case previewNavigate.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1', url: 'http://127.0.0.1:8899/' };
+    case previewScreenshot.name:
+    case previewConsole.name:
+      return { traceId: VALID_TRACE_ID, sessionId: 's-1' };
+    case previewOpenArtifact.name:
+      return {
+        traceId: VALID_TRACE_ID,
+        sessionId: 's-1',
+        artifactId: 'preview-1700000000000-abc123.png',
       };
     case modelChat.name:
       return {
         traceId: VALID_TRACE_ID,
-        request: {
-          requestId: 'req-1',
-          endpointId: 'ep-1',
-          model: 'deepseek-chat',
-          messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-          maxOutputTokens: 256,
-          stream: false,
-          metadata: { traceId: VALID_TRACE_ID, sessionId: 's-1', purpose: 'chat' },
-        },
+        sessionId: 's-1',
+        turnId: 't-1',
+        modelId: 'deepseek',
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
       };
+    case automationApply.name:
+      return {
+        op: 'create',
+        traceId: VALID_TRACE_ID,
+        draft: { name: '汇总', prompt: '写一段摘要', trigger: { kind: 'manual' }, enabled: false },
+      };
+    case automationRun.name:
+    case automationRuns.name:
+      return { traceId: VALID_TRACE_ID, automationId: 'aut_1' };
     default:
       return { traceId: VALID_TRACE_ID };
   }
 }
 
 describe('IPC 通道登记', () => {
-  it('登记 16 条通道，名称、版本、超时、权限与错误码全部合法', () => {
-    expect(IPC_CHANNELS).toHaveLength(16);
+  it('登记 68 条通道，名称、版本、超时、权限与错误码全部合法', () => {
+    // 16（main）+ 3（K3 auth）+ 16（K1 产品面/宿主面，含 session.update）
+    // + 4（K8 update.*）+ 2（auth.login.cancel/auth.startupState）
+    // + 3（M1 市场: market.list/install/invoke）+ 1（v0.13 skills.load）
+    // + 5（市场治理: market.detail/uninstall/update/setEnabled/events）
+    // + 1（v1-userface account.get 只读账户）
+    // + 2（settings-model model.save/model.remove，与 settings.set 分离）
+    // + 2（P5 fs.events: fs.subscribeEvents/fs.unsubscribeEvents）
+    // + 4（P1 终端: terminal.run/cancel/subscribe/unsubscribe）
+    // + 4（自动化 v1: automation.list/apply/run/runs）
+    // + 4（P7 二期 preview.navigate/screenshot/console/openArtifact）
+    // + 1（market.download 真实下载安装）= 68
+    expect(IPC_CHANNELS).toHaveLength(68);
 
     const names = IPC_CHANNELS.map((channel) => channel.name);
     expect(new Set(names).size).toBe(names.length);
 
     for (const channel of IPC_CHANNELS) {
-      expect(channel.name).toMatch(/^aster\.v1\.[a-z][a-z0-9]*\.[a-z][a-zA-Z0-9]*$/);
+      // 允许两级以上方法路径（如 auth.login.cancel），每级以小写字母开头
+      expect(channel.name).toMatch(/^aster\.v1\.[a-z][a-z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/);
       expect(channel.version).toBe(1);
       expect(channel.timeoutMs).toBeGreaterThan(0);
       expect(IPC_PERMISSIONS).toContain(channel.permission);
@@ -161,6 +321,29 @@ describe('请求 schema', () => {
       );
     }
   });
+
+  it('rename 拒绝技能字段；update 只接受白名单字段且不接受改名', () => {
+    const base = { traceId: VALID_TRACE_ID, sessionId: 's-1' };
+    // 改名通道回归纯改名：夹带 skillPackageIds 必须整包拒绝
+    expect(
+      sessionRename.request.safeParse({ ...base, name: '改名', skillPackageIds: ['pc.skill.a'] })
+        .success,
+    ).toBe(false);
+    expect(sessionRename.request.safeParse({ ...base, name: '改名' }).success).toBe(true);
+
+    // 元数据通道只认 skillPackageIds；只传 name 或未知字段必须拒绝
+    expect(
+      sessionUpdate.request.safeParse({ ...base, skillPackageIds: ['pc.skill.a'] }).success,
+    ).toBe(true);
+    expect(sessionUpdate.request.safeParse({ ...base, name: '改名' }).success).toBe(false);
+    expect(
+      sessionUpdate.request.safeParse({
+        ...base,
+        skillPackageIds: ['pc.skill.a'],
+        title: '标题',
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe('响应 schema', () => {
@@ -178,6 +361,57 @@ describe('响应 schema', () => {
     expect(agentPing.response.safeParse({ ...valid, seq: 0 }).success).toBe(false);
     expect(agentPing.response.safeParse({ ...valid, agentPid: 0 }).success).toBe(false);
     expect(agentPing.response.safeParse({ ...valid, agentPid: -1 }).success).toBe(false);
+  });
+});
+
+describe('市场列表响应 schema（v0.11 可选字段）', () => {
+  /** 既有 6 字段基线：不含两个新增可选字段时也必须能解析 */
+  const baseItem = {
+    packageId: 'pc.plugin.pro',
+    kind: 'plugin',
+    name: 'Pro 插件',
+    version: '1.0.0',
+    summary: '一句话用途',
+    installed: false,
+    installedVersion: null,
+  };
+
+  it('含 requiredLicense 与已安装条目的 commands 时解析通过，且字段不被 strip', () => {
+    const parsed = marketList.response.parse({
+      items: [
+        {
+          ...baseItem,
+          installed: true,
+          installedVersion: '1.0.0',
+          requiredLicense: 'license.pro',
+          commands: [{ id: 'greet', title: '打招呼' }],
+        },
+      ],
+    });
+
+    // parse 是响应唯一校验边界（preload parseIpcResult），此处直接证明字段能活到渲染层
+    expect(parsed.items[0]?.requiredLicense).toBe('license.pro');
+    expect(parsed.items[0]?.commands).toEqual([{ id: 'greet', title: '打招呼' }]);
+  });
+
+  it('不含两个可选字段时解析通过，向后兼容既有 6 字段条目', () => {
+    const parsed = marketList.response.parse({ items: [baseItem] });
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]?.requiredLicense).toBeUndefined();
+    expect(parsed.items[0]?.commands).toBeUndefined();
+  });
+
+  it('commands 只允许出现在已安装条目', () => {
+    const commands = [{ id: 'greet', title: '打招呼' }];
+
+    expect(marketList.response.safeParse({ items: [{ ...baseItem, commands }] }).success).toBe(
+      false,
+    );
+    expect(
+      marketList.response.safeParse({
+        items: [{ ...baseItem, installed: true, installedVersion: '1.0.0', commands }],
+      }).success,
+    ).toBe(true);
   });
 });
 
@@ -209,6 +443,21 @@ describe('统一结果信封', () => {
 });
 
 describe('错误码注册表', () => {
+  it('基线 145 个码，其中市场域 11 个、预览域 3 个（spec/47 §6.4 / spec/56 已实现子集）', () => {
+    // 120（HEAD 基线：ASTER 103 + AUTH 13 + ORG 4）+ 11 个 ASTER-MKT-*
+    // （M1 的 9 个 + v0.13 的 SKILL-LOAD-FAILED / SKILL-NOT-EXECUTABLE）
+    // + 1 个 ASTER-ACCOUNT-UNCONFIGURED + 1 个 ASTER-ACCOUNT-UPSTREAM-UNAVAILABLE
+    // + 4 个自定义模型码（CUSTOM-DISABLED / ENDPOINT-NOT-USER / HOST-NOT-ALLOWED / CUSTOM-LIMIT）
+    // + 3 个自动化码（NOT-FOUND / BUSY / DENIED）
+    // + 3 个 P7 二期预览码（NO-PANEL / URL-REJECTED / CAPTURE-FAILED）
+    // + 2 个描述符自洽码（DESC-APPROVAL-INCOHERENT / DESC-EGRESS-OPTOUT）= 145
+    expect(ERROR_CODES).toHaveLength(145);
+    expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-MKT-'))).toHaveLength(11);
+    expect(ERROR_CODES.filter((code) => code.startsWith('ASTER-PREVIEW-'))).toHaveLength(3);
+    // 元数据与码必须一一对应，零缺口
+    expect(Object.keys(ERROR_REGISTRY)).toHaveLength(145);
+  });
+
   it('每个错误码都有中文文案、恢复动作与布尔可重试标记', () => {
     expect(Object.keys(ERROR_REGISTRY)).toHaveLength(ERROR_CODES.length);
 
@@ -355,8 +604,8 @@ describe('Agent 事件白名单（spec/12 §6.2）', () => {
     'context.compaction_aborted',
   ];
 
-  it('共 65 项且无重复，命名符合 <域>.<动作> 小写点分', () => {
-    expect(AGENT_EVENT_NAMES).toHaveLength(65);
+  it('共 66 项且无重复，命名符合 <域>.<动作> 小写点分', () => {
+    expect(AGENT_EVENT_NAMES).toHaveLength(66);
     expect(new Set(AGENT_EVENT_NAMES).size).toBe(AGENT_EVENT_NAMES.length);
     for (const name of AGENT_EVENT_NAMES) {
       // 单段名（如 notice）与点分名都合法；段内允许下划线（task.state_changed）
@@ -375,6 +624,81 @@ describe('Agent 事件白名单（spec/12 §6.2）', () => {
     expect(isAgentEventName('context.built')).toBe(true);
     expect(isAgentEventName('tool.invoke')).toBe(false);
     expect(isAgentEventName('task.made_up')).toBe(false);
+  });
+});
+
+describe('K1 渲染面事件（M→R 推送）', () => {
+  it('12 类事件名与 K2 清单一致，且要求 sessionId/turnId/seq', () => {
+    expect([...AGENT_PUSH_EVENT_NAMES]).toEqual([
+      'plan.proposed',
+      'plan.approved',
+      'step.started',
+      'step.finished',
+      'tool.call',
+      'tool.result',
+      'text.delta',
+      'approval.requested',
+      'task.settled',
+      'turn.done',
+      'turn.status',
+      'error',
+    ]);
+
+    const base = {
+      eventId: '01JABCDEFGHJKMNPQRSTVWXYZ0',
+      type: 'step.started',
+      seq: 1,
+      sessionId: 's-1',
+      turnId: 't-1',
+      traceId: VALID_TRACE_ID,
+      ts: 1_000,
+      payload: {},
+    };
+    expect(AgentPushEventSchema.safeParse(base).success).toBe(true);
+    for (const missing of ['seq', 'sessionId', 'turnId'] as const) {
+      const candidate: Record<string, unknown> = { ...base };
+      delete candidate[missing];
+      expect(AgentPushEventSchema.safeParse(candidate).success, missing).toBe(false);
+    }
+    expect(AgentPushEventSchema.safeParse({ ...base, seq: 0 }).success).toBe(false);
+  });
+
+  it('settings.set 只接受偏好与端点选择，拒绝运维字段与空写入', () => {
+    const base = { traceId: VALID_TRACE_ID };
+    expect(
+      settingsSet.request.safeParse({ ...base, input: { preferences: { theme: 'dark' } } }).success,
+    ).toBe(true);
+    // permissionTier 为闭集 standard|trusted，自由字符串一律拒绝
+    expect(
+      settingsSet.request.safeParse({ ...base, input: { preferences: { permissionTier: 'ask' } } })
+        .success,
+    ).toBe(false);
+    expect(
+      settingsSet.request.safeParse({
+        ...base,
+        input: { preferences: { permissionTier: 'trusted' } },
+      }).success,
+    ).toBe(true);
+    expect(settingsSet.request.safeParse({ ...base, input: {} }).success).toBe(false);
+    // 运维参数属于部署/服务端，用户侧一律拒绝
+    for (const key of ['baseUrl', 'provider', 'model', 'contextWindowLimit']) {
+      expect(
+        settingsSet.request.safeParse({
+          ...base,
+          input: { endpointId: 'ep-1', [key]: key === 'baseUrl' ? 'https://x.test' : 1 },
+        }).success,
+      ).toBe(false);
+    }
+    // 密钥必须绑定端点；偏好里的未知字段同样拒绝
+    expect(settingsSet.request.safeParse({ ...base, input: { apiKey: 'sk-test' } }).success).toBe(
+      false,
+    );
+    expect(
+      settingsSet.request.safeParse({
+        ...base,
+        input: { preferences: { theme: 'dark', baseUrl: 'https://x.test' } },
+      }).success,
+    ).toBe(false);
   });
 });
 

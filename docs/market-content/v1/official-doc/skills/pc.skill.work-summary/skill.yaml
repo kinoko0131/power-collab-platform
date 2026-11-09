@@ -1,0 +1,60 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.work-summary
+name:
+  zh-CN: 工作总结与述职
+version: 1.0.0
+summary:
+  zh-CN: 起草月度、季度、年度总结与述职，以数据和完成状态为骨架，不编造指标
+description:
+  zh-CN: 起草月度、季度、年度工作总结与个人述职，以数据和完成状态为骨架，区分完成、推进、启动，未完成事项说明原因与措施，不编造指标。
+whenToUse:
+  - 起草月度、季度或年度工作总结
+  - 撰写部门总结或个人述职材料
+  - 把零散工作记录整理成有数据的总结
+  - 按完成、推进、启动区分事项状态
+whenNotToUse:
+  - 写专项技术方案时用专项/技术方案
+  - 起草公文通知或报告时用公文起草
+  - 没有任何过程数据、只要求润色时转人工处理
+scope:
+  - market
+defaultScope: market
+tags:
+  - 工作总结
+  - 月报
+  - 季报
+  - 年报
+  - 述职
+category: doc
+classification: L2
+inputs:
+  - name: period
+    type: string
+    required: true
+    desc: 统计周期，取月度/季度/年度
+  - name: facts
+    type: string
+    required: true
+    desc: 完成情况、可用数据、问题与已采取措施
+  - name: audience
+    type: string
+    required: false
+    desc: 报送对象，部门内部/上级/述职场合
+outputs:
+  - name: summary
+    type: markdown
+    desc: 工作总结或述职稿，含未完成事项说明
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: highlight_count
+    type: number
+    default: 3
+    desc: 亮点做法条数，建议区间 2-4 条
+    needsBusinessConfirmation: true

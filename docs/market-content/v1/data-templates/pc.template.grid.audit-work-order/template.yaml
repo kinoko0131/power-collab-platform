@@ -1,0 +1,109 @@
+# 依据 docs/spec/26-国企模板库.md §2.3.1；本文件为内容层源资产，随 .trtpl 分发。
+schemaVersion: "1.0"
+id: pc.template.grid.audit-work-order
+name:
+  zh-CN: 营销稽查工单数据模板
+version: 1.0.0
+summary:
+  zh-CN: 稽查工单字段定义、证据链完整性判定与追补公式，含风险分级与清洗规则
+description:
+  zh-CN: 定义营销稽查工单与证据链字段、类型与来源系统，给出容量/电量/力率异常判定、风险分级、证据完整性要求与追补电费公式，以及脏数据清洗规则。阈值与分级统一从 config 读取，未配置时使用示例默认值并标注“示例值，需业务确认”；追补倍数仅为占位，不代表法定倍数。
+category:
+  primary: "TPL-C-06"
+  secondary:
+    - "TPL-F-04"
+classification: L2
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+variables:
+  - key: period
+    label:
+      zh-CN: 稽查周期
+    type: text
+    required: true
+    placeholder: 2026-10
+  - key: unit_name
+    label:
+      zh-CN: 填报单位
+    type: text
+    required: true
+  - key: customer_name
+    label:
+      zh-CN: 客户名称（脱敏）
+    type: text
+    required: true
+    help: 只填脱敏后的客户名称，不得写入证件号与联系方式
+  - key: inspection_date
+    label:
+      zh-CN: 现场检查日期
+    type: date
+    required: true
+  - key: risk_level
+    label:
+      zh-CN: 风险等级
+    type: enum
+    required: false
+    options:
+      - 高
+      - 中
+      - 低
+  - key: inspector
+    label:
+      zh-CN: 检查人
+    type: person
+    required: false
+  - key: data_date
+    label:
+      zh-CN: 数据截止日
+    type: date
+    required: true
+renderEngine: md-v1
+config:
+  - key: capacity_deviation_pct
+    type: number
+    default: 20
+    desc: 需量超合同容量的偏差阈值（百分比）
+    needsBusinessConfirmation: true
+  - key: energy_deviation_pct
+    type: number
+    default: 30
+    desc: 电量环比或同比偏差阈值（百分比）
+    needsBusinessConfirmation: true
+  - key: power_factor_min
+    type: number
+    default: 0.9
+    desc: 功率因数下限
+    needsBusinessConfirmation: true
+  - key: risk_high
+    type: number
+    default: 80
+    desc: 判定高风险的分数下限
+    needsBusinessConfirmation: true
+  - key: risk_mid
+    type: number
+    default: 60
+    desc: 判定中风险的分数下限
+    needsBusinessConfirmation: true
+  - key: evidence_required
+    type: number
+    default: 5
+    desc: 证据链必备类别数
+    needsBusinessConfirmation: true
+  - key: work_order_days
+    type: number
+    default: 30
+    desc: 稽查工单处理时限（天）
+    needsBusinessConfirmation: true
+  - key: penalty_multiple
+    type: number
+    default: 1.0
+    desc: 追补电费倍数占位值，不代表任何法定倍数
+    needsBusinessConfirmation: true
+tags:
+  - 营销稽查
+  - 工单
+  - 证据链
+  - 数据模板
+changeNote: 首版：字段与证据链定义统一，阈值迁入 config[]，追补倍数仅占位需业务确认。

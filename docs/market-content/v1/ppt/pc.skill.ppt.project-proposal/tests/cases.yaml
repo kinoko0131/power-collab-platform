@@ -1,0 +1,55 @@
+# 依据 docs/spec/24-Skills规范.md §2.4；8 条 = 4 trigger + 4 no-trigger。
+# 用例刻意写成业务口语，不含 skill 名与“请调用”类元指令，避免用元指令测触发。
+cases:
+  - id: T-01
+    kind: trigger
+    input: 下周评审会要讲这个线路改造项目，帮我搭个立项汇报的框架
+    expect:
+      skill: pc.skill.ppt.project-proposal
+      matchedRule: whenToUse[0]
+  - id: T-02
+    kind: trigger
+    input: A、B 两个方案的投资和工期都拿到了，帮我做个比选汇报
+    expect:
+      skill: pc.skill.ppt.project-proposal
+      matchedRule: whenToUse[1]
+  - id: T-03
+    kind: trigger
+    input: 投资估算分项和效益测算都在这，帮我理成能给领导拍板的材料
+    expect:
+      skill: pc.skill.ppt.project-proposal
+      matchedRule: whenToUse[2]
+  - id: T-04
+    kind: trigger
+    input: 帮我准备评审会上要讲的必要性、进度和风险这几页
+    expect:
+      skill: pc.skill.ppt.project-proposal
+      matchedRule: whenToUse[3]
+  - id: N-01
+    kind: no-trigger
+    input: 帮我算一下这个项目静态投资和动态投资差多少
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 这是造价计算，不产出决策汇报页序；算完也不等于可研汇报。
+  - id: N-02
+    kind: no-trigger
+    input: 帮我写一份项目立项的请示
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 要的是公文请示（一文一事、签批流转），不是评审汇报；PPT 与公文最易互误触发。
+  - id: N-03
+    kind: no-trigger
+    input: 帮我把上个月的售电量、电价和利润做成汇报
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 属经营分析汇报，应触发同批的经营分析 Skill；本 Skill 只管项目立项/可研。
+  - id: N-04
+    kind: no-trigger
+    input: 帮我写一份施工前的安全交底材料
+    expect:
+      skill: null
+      matchedRule: null
+    reason: 属安全作业交底，不是项目立项论证；应走安全类 Skill 或线下交底流程。

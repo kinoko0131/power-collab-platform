@@ -1,0 +1,261 @@
+# 错误码「源码派生 + 引用点 + 反向扫描」核对（只读）
+# 派生来源：packages/contracts/src/errors.ts（ERROR_CODES 由各分类块拼接）
+[source] ERROR_CODES=85 ERROR_META=85 DEPRECATED=ASTER-FS-NOT-DIRECTORY
+[legend] refSites=全仓（apps/packages/services，含测试）字面量引用（与反向扫描同口径）；contract=契约声明；tests=测试引用（refSites 子集）
+[legend] deprecated 单列规则：仅统计 apps/desktop 生产源码（非测试）引用，用于旧码泄漏回归
+[code] ASTER-INTERNAL refSites=96 contract=16 tests=17
+[code] ASTER-TIMEOUT refSites=23 contract=13 tests=5
+[code] ASTER-CANCELLED refSites=9 contract=1 tests=5
+[code] ASTER-INTERNAL-EVENT-SCHEMA refSites=1 contract=0 tests=0
+  - ref@ apps/desktop/src/main/agent/event-hub.ts:168
+[code] ASTER-IPC-INVALID-ARGS refSites=27 contract=13 tests=8
+[code] ASTER-IPC-UNKNOWN-CHANNEL refSites=1 contract=0 tests=0
+  - ref@ apps/desktop/src/preload/index.ts:17
+[code] ASTER-IPC-DENIED refSites=8 contract=3 tests=3
+[code] ASTER-IPC-UNIMPLEMENTED refSites=5 contract=0 tests=1
+  - ref@ apps/desktop/src/main/ipc/handlers.ts:126
+  - ref@ apps/desktop/src/main/ipc/handlers.ts:126
+  - ref@ apps/desktop/src/main/ipc/handlers.ts:140
+  - ref@ apps/desktop/src/main/ipc/handlers.ts:140
+  - ref@ apps/desktop/src/main/ipc/host-channels.test.ts:379
+[code] ASTER-AGENT-UNAVAILABLE refSites=33 contract=6 tests=15
+[code] ASTER-AGENT-SEQ-INVALID refSites=5 contract=1 tests=2
+  - ref@ apps/desktop/src/main/agent/event-hub.ts:174
+  - ref@ packages/agent-runtime/src/agent-worker.test.ts:102
+  - ref@ packages/agent-runtime/src/agent-worker.test.ts:109
+  - ref@ packages/agent-runtime/src/agent-worker.ts:99
+  - ref@ packages/contracts/src/ipc/agent.ts:26
+[code] ASTER-SESSION-NOT-FOUND refSites=10 contract=4 tests=2
+[code] ASTER-SESSION-UNAVAILABLE refSites=10 contract=4 tests=5
+[code] ASTER-TASK-STATE-INVALID refSites=19 contract=1 tests=2
+[code] ASTER-TASK-QUOTA-EXCEEDED refSites=9 contract=0 tests=5
+[code] ASTER-PLAN-INVALID refSites=4 contract=0 tests=1
+  - ref@ packages/agent-runtime/src/errors.ts:14
+  - ref@ packages/agent-runtime/src/state/plan.ts:54
+  - ref@ packages/agent-runtime/src/state/plan.ts:83
+  - ref@ packages/agent-runtime/src/state/rules.test.ts:163
+[code] ASTER-PLAN-STEP-NOT-FOUND refSites=6 contract=1 tests=0
+  - ref@ apps/desktop/src/main/host/agent-turn-host.ts:754
+  - ref@ packages/agent-runtime/src/errors.ts:15
+  - ref@ packages/agent-runtime/src/state/plan.ts:73
+  - ref@ packages/agent-runtime/src/tool-bus/bus.ts:147
+  - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:29
+  - ref@ packages/contracts/src/ipc/agent.ts:166
+[code] ASTER-USER-CANCELLED refSites=2 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:46
+  - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:20
+[code] ASTER-TODO-LIMIT refSites=5 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:43
+  - ref@ packages/agent-runtime/src/tools/todo-store.ts:34
+  - ref@ packages/agent-runtime/src/tools/todo-store.ts:38
+  - ref@ packages/agent-runtime/src/tools/todo-store.ts:41
+  - ref@ packages/agent-runtime/src/tools/todo-write.ts:42
+[code] ASTER-TODO-VERSION-CONFLICT refSites=2 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:42
+  - ref@ packages/agent-runtime/src/tools/todo-store.ts:27
+[code] ASTER-NOT-EXECUTED refSites=8 contract=0 tests=2
+[code] ASTER-POLICY-DENIED refSites=4 contract=0 tests=1
+  - ref@ packages/agent-runtime/src/errors.ts:20
+  - ref@ packages/agent-runtime/src/tool-bus/approval.test.ts:116
+  - ref@ packages/agent-runtime/src/tool-bus/approval.ts:171
+  - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:24
+[code] ASTER-APPROVAL-REQUIRED refSites=8 contract=0 tests=3
+[code] ASTER-APPROVAL-INVALID refSites=17 contract=1 tests=6
+[code] ASTER-APPROVAL-EXPIRED refSites=11 contract=2 tests=7
+[code] ASTER-APPROVAL-REPLAY refSites=10 contract=2 tests=6
+[code] ASTER-ASK-EXPIRED refSites=2 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:45
+  - ref@ packages/agent-runtime/src/tools/ask-user.ts:61
+[code] ASTER-WORKSPACE-UNTRUSTED refSites=9 contract=5 tests=2
+[code] ASTER-WORKSPACE-EXISTS refSites=4 contract=1 tests=2
+  - ref@ apps/desktop/src/main/host/workspace-host.ts:218
+  - ref@ apps/desktop/src/preload/host-chain.test.ts:275
+  - ref@ apps/desktop/src/preload/host-chain.test.ts:283
+  - ref@ packages/contracts/src/ipc/host.ts:115
+[code] ASTER-WORKSPACE-STORE-CORRUPT refSites=3 contract=2 tests=0
+  - ref@ apps/desktop/src/main/index.ts:145
+  - ref@ packages/contracts/src/ipc/host.ts:131
+  - ref@ packages/contracts/src/ipc/product.ts:30
+[code] ASTER-WORKSPACE-PICKER-UNAVAILABLE refSites=3 contract=1 tests=1
+  - ref@ apps/desktop/src/main/ipc/handlers.ts:201
+  - ref@ apps/desktop/src/preload/host-chain.test.ts:416
+  - ref@ packages/contracts/src/ipc/host.ts:157
+[code] ASTER-FS-NOT-FOUND refSites=23 contract=4 tests=4
+[code] ASTER-FS-PERMISSION refSites=20 contract=4 tests=4
+[code] ASTER-FS-NOT-DIRECTORY refSites=1 contract=1 tests=0
+  - ref@ packages/contracts/src/ipc/host.ts:89
+[code] ASTER-FS-NOT-A-DIRECTORY refSites=13 contract=0 tests=3
+[code] ASTER-FS-OUTSIDE-WORKSPACE refSites=22 contract=2 tests=7
+[code] ASTER-FS-READ-ONLY refSites=20 contract=4 tests=7
+[code] ASTER-FS-TOO-LARGE refSites=6 contract=1 tests=0
+  - ref@ apps/desktop/src/main/host/agent-turn-host.ts:531
+  - ref@ packages/agent-runtime/src/errors.ts:30
+  - ref@ packages/agent-runtime/src/fs/io.ts:49
+  - ref@ packages/contracts/src/ipc/host.ts:223
+  - ref@ packages/workspace-fs/src/errors.ts:16
+  - ref@ packages/workspace-fs/src/errors.ts:52
+[code] ASTER-FS-BINARY refSites=6 contract=1 tests=0
+  - ref@ packages/agent-runtime/src/checkpoint/store.ts:456
+  - ref@ packages/agent-runtime/src/errors.ts:29
+  - ref@ packages/agent-runtime/src/fs/io.ts:113
+  - ref@ packages/contracts/src/ipc/host.ts:223
+  - ref@ packages/workspace-fs/src/errors.ts:17
+  - ref@ packages/workspace-fs/src/errors.ts:53
+[code] ASTER-FS-ENCODING refSites=6 contract=1 tests=1
+  - ref@ packages/agent-runtime/src/errors.ts:34
+  - ref@ packages/contracts/src/ipc/host.ts:223
+  - ref@ packages/workspace-fs/src/atomic-save.test.ts:173
+  - ref@ packages/workspace-fs/src/atomic-save.ts:132
+  - ref@ packages/workspace-fs/src/errors.ts:18
+  - ref@ packages/workspace-fs/src/errors.ts:54
+[code] ASTER-FS-CHANGED refSites=22 contract=3 tests=10
+[code] ASTER-FS-DISK-FULL refSites=6 contract=1 tests=2
+  - ref@ packages/contracts/src/ipc/host.ts:252
+  - ref@ packages/editor-host/src/save-flow.test.ts:94
+  - ref@ packages/editor-host/src/save-flow.test.ts:96
+  - ref@ packages/workspace-fs/src/errors.ts:20
+  - ref@ packages/workspace-fs/src/errors.ts:56
+  - ref@ packages/workspace-fs/src/errors.ts:106
+[code] ASTER-FS-INVALID-ARGS refSites=33 contract=6 tests=7
+[code] ASTER-FS-INTERNAL refSites=6 contract=0 tests=0
+  - ref@ packages/workspace-fs/src/errors.ts:22
+  - ref@ packages/workspace-fs/src/errors.ts:58
+  - ref@ packages/workspace-fs/src/errors.ts:90
+  - ref@ packages/workspace-fs/src/errors.ts:108
+  - ref@ packages/workspace-fs/src/watcher.ts:181
+  - ref@ packages/workspace-fs/src/workspace.ts:168
+[code] ASTER-FS-IS-DIRECTORY refSites=3 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/checkpoint/store.ts:106
+  - ref@ packages/agent-runtime/src/errors.ts:31
+  - ref@ packages/agent-runtime/src/fs/io.ts:105
+[code] ASTER-FS-PATCH-CONFLICT refSites=7 contract=1 tests=0
+[code] ASTER-SEARCH-REGEX-INVALID refSites=2 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:36
+  - ref@ packages/agent-runtime/src/tools/grep-search.ts:69
+[code] ASTER-TERM-BLOCKED refSites=5 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:37
+  - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:27
+  - ref@ packages/agent-runtime/src/tools/run-command.ts:67
+  - ref@ packages/agent-runtime/src/tools/run-command.ts:70
+  - ref@ packages/agent-runtime/src/tools/run-command.ts:73
+[code] ASTER-TERM-ENV-NOT-ALLOWED refSites=4 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:38
+  - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:28
+  - ref@ packages/agent-runtime/src/tools/run-command.ts:83
+  - ref@ packages/agent-runtime/src/tools/run-command.ts:88
+[code] ASTER-TERM-SPAWN-FAILED refSites=2 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:39
+  - ref@ packages/agent-runtime/src/tools/run-command.ts:114
+[code] ASTER-TERM-TIMEOUT refSites=5 contract=0 tests=1
+  - ref@ packages/agent-runtime/src/errors.ts:40
+  - ref@ packages/agent-runtime/src/tool-bus/bus.test.ts:507
+  - ref@ packages/agent-runtime/src/tool-bus/bus.ts:68
+  - ref@ packages/agent-runtime/src/tool-bus/pairing.ts:21
+  - ref@ packages/agent-runtime/src/tools/run-command.ts:119
+[code] ASTER-TERM-OUTPUT-LIMIT refSites=1 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:41
+[code] ASTER-UI-NO-ACTIVE-WINDOW refSites=7 contract=0 tests=3
+[code] ASTER-CKPT-NOT-FOUND refSites=11 contract=2 tests=2
+[code] ASTER-CKPT-CONFLICT refSites=7 contract=2 tests=0
+[code] ASTER-CKPT-CORRUPT refSites=10 contract=0 tests=2
+[code] ASTER-CKPT-ROLLBACK-FAILED refSites=6 contract=1 tests=0
+  - ref@ packages/agent-runtime/src/checkpoint/store.ts:263
+  - ref@ packages/agent-runtime/src/checkpoint/store.ts:270
+  - ref@ packages/agent-runtime/src/checkpoint/store.ts:359
+  - ref@ packages/agent-runtime/src/checkpoint/store.ts:441
+  - ref@ packages/agent-runtime/src/errors.ts:25
+  - ref@ packages/contracts/src/ipc/agent.ts:224
+[code] ASTER-MODEL-BAD-REQUEST refSites=11 contract=2 tests=5
+[code] ASTER-MODEL-AUTH refSites=14 contract=2 tests=10
+[code] ASTER-MODEL-QUOTA refSites=6 contract=2 tests=3
+  - ref@ packages/contracts/src/ipc/host.ts:471
+  - ref@ packages/contracts/test/contracts.test.ts:304
+  - ref@ packages/model-provider/src/errors.ts:28
+  - ref@ packages/model-provider/src/errors.ts:143
+  - ref@ packages/model-provider/test/__snapshots__/contract-alignment.test.ts.snap:15
+  - ref@ packages/model-provider/test/deepseek.test.ts:199
+[code] ASTER-MODEL-RATE-LIMIT refSites=12 contract=2 tests=8
+[code] ASTER-MODEL-CONTEXT refSites=16 contract=2 tests=8
+[code] ASTER-MODEL-SERVER refSites=18 contract=2 tests=14
+[code] ASTER-MODEL-NETWORK refSites=5 contract=2 tests=2
+  - ref@ packages/contracts/src/ipc/host.ts:475
+  - ref@ packages/contracts/test/contracts.test.ts:296
+  - ref@ packages/model-provider/src/errors.ts:32
+  - ref@ packages/model-provider/src/errors.ts:229
+  - ref@ packages/model-provider/test/__snapshots__/contract-alignment.test.ts.snap:14
+[code] ASTER-MODEL-TIMEOUT refSites=15 contract=2 tests=8
+[code] ASTER-MODEL-STREAM-STALLED refSites=12 contract=1 tests=8
+[code] ASTER-MODEL-CONTENT-FILTER refSites=6 contract=2 tests=2
+  - ref@ packages/contracts/src/ipc/host.ts:478
+  - ref@ packages/contracts/test/contracts.test.ts:305
+  - ref@ packages/model-provider/src/adapter/openai-compatible.ts:338
+  - ref@ packages/model-provider/src/adapter/openai-compatible.ts:395
+  - ref@ packages/model-provider/src/errors.ts:36
+  - ref@ packages/model-provider/test/__snapshots__/contract-alignment.test.ts.snap:10
+[code] ASTER-MODEL-CANCELLED refSites=8 contract=2 tests=4
+[code] ASTER-MODEL-TOOL-ARGS-INVALID refSites=6 contract=1 tests=1
+  - ref@ packages/contracts/src/ipc/host.ts:480
+  - ref@ packages/model-provider/src/errors.ts:38
+  - ref@ packages/model-provider/src/tool-calls.ts:68
+  - ref@ packages/model-provider/src/tool-calls.ts:87
+  - ref@ packages/model-provider/src/tool-calls.ts:94
+  - ref@ packages/model-provider/test/__snapshots__/contract-alignment.test.ts.snap:21
+[code] ASTER-MODEL-STREAM-MALFORMED refSites=12 contract=2 tests=6
+[code] ASTER-MODEL-UNKNOWN refSites=13 contract=2 tests=6
+[code] ASTER-MODEL-EGRESS-DENIED refSites=21 contract=1 tests=11
+[code] ASTER-MODEL-ENDPOINT-UNKNOWN refSites=9 contract=1 tests=4
+[code] ASTER-MODEL-CASSETTE-MISS refSites=5 contract=1 tests=2
+  - ref@ packages/contracts/src/ipc/host.ts:485
+  - ref@ packages/model-provider/src/errors.ts:44
+  - ref@ packages/model-provider/src/transport/cassette.ts:90
+  - ref@ packages/model-provider/test/__snapshots__/contract-alignment.test.ts.snap:9
+  - ref@ packages/model-provider/test/private-openai.test.ts:30
+[code] ASTER-MODEL-TOKEN-DRIFT refSites=1 contract=0 tests=0
+  - ref@ packages/agent-runtime/src/errors.ts:50
+[code] ASTER-MODEL-UNAVAILABLE refSites=7 contract=2 tests=1
+[code] ASTER-DEP-CREDENTIAL-MISSING refSites=9 contract=2 tests=6
+[code] ASTER-DEP-CONTRACT-MISMATCH refSites=3 contract=1 tests=3
+  - ref@ packages/agent-runtime/src/errors.test.ts:38
+  - ref@ packages/contracts/test/contracts.test.ts:324
+  - ref@ packages/model-provider/test/contract-alignment.test.ts:164
+[code] ASTER-DEP-MODE-ILLEGAL refSites=3 contract=1 tests=3
+  - ref@ packages/agent-runtime/src/errors.test.ts:39
+  - ref@ packages/contracts/test/contracts.test.ts:325
+  - ref@ packages/model-provider/test/contract-alignment.test.ts:165
+[code] ASTER-DEP-PROFILE-NOT-FOUND refSites=11 contract=1 tests=4
+[code] ASTER-DEP-ZEROCHANGE-VIOLATION refSites=3 contract=1 tests=3
+  - ref@ packages/agent-runtime/src/errors.test.ts:41
+  - ref@ packages/contracts/test/contracts.test.ts:327
+  - ref@ packages/model-provider/test/contract-alignment.test.ts:167
+[code] ASTER-SETTINGS-INVALID refSites=1 contract=1 tests=0
+  - ref@ packages/contracts/src/ipc/host.ts:341
+[code] ASTER-SETTINGS-STORE refSites=1 contract=1 tests=0
+  - ref@ packages/contracts/src/ipc/host.ts:342
+[code] ASTER-SETTINGS-UNAVAILABLE refSites=5 contract=1 tests=2
+  - ref@ apps/desktop/src/main/host/settings-host.ts:42
+  - ref@ apps/desktop/src/main/host/settings-host.ts:53
+  - ref@ apps/desktop/src/preload/host-chain.test.ts:351
+  - ref@ apps/desktop/src/preload/host-chain.test.ts:364
+  - ref@ packages/contracts/src/ipc/host.ts:344
+[code] ASTER-SECRET-UNAVAILABLE refSites=12 contract=2 tests=8
+[code] ASTER-SECRET-DECRYPT refSites=1 contract=1 tests=0
+  - ref@ packages/contracts/src/ipc/host.ts:346
+
+# 全仓零引用的码（须写明归属）
+
+# 弃用码在 apps/desktop 生产源码的引用（要求为 0；独立口径：非测试）
+[deprecated] ASTER-FS-NOT-DIRECTORY prodRefs=0
+
+# 反向扫描：源码中出现但未登记的 ASTER-* 字面量（要求为 0）
+[unknown] count=0
+[prefix-allowlisted] count=7（仅两类：字面量带尾 '-'，或命中 prefix-allowlist.json）
+  - prefix ASTER-APPROVAL- (trailing-dash) @ packages/agent-runtime/src/tool-bus/pairing.ts:23
+  - prefix ASTER-CKPT- (trailing-dash) @ packages/agent-runtime/src/tool-bus/pairing.ts:25
+  - prefix ASTER-DEP- (trailing-dash) @ packages/contracts/test/contracts.test.ts:335
+  - prefix ASTER-DEP- (trailing-dash) @ packages/model-provider/test/contract-alignment.test.ts:157
+  - prefix ASTER-DEP- (trailing-dash) @ packages/model-provider/test/contract-alignment.test.ts:159
+  - prefix ASTER-MODEL- (trailing-dash) @ packages/model-provider/test/contract-alignment.test.ts:203
+  - prefix ASTER-DEP- (trailing-dash) @ packages/model-provider/test/contract-alignment.test.ts:204
+[prefix-allowlist-file] entries=0
+
+[result] problems=0 PASS

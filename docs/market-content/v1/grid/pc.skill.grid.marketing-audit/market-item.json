@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.grid.marketing-audit",
+  "id": "pc.skill.grid.marketing-audit",
+  "kind": "skill",
+  "name": "营销稽查与用电检查",
+  "version": "1.0.0",
+  "summary": "识别异常用电线索，核对系统数据、现场检查与技术检定证据链，输出核查步骤和处理建议，不代替现场定案"
+}

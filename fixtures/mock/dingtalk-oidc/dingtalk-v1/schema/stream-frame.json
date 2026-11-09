@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://powercollab.local/mock/dingtalk-oidc/stream-frame.json",
+  "title": "身份依赖无流式接口，保留空帧契约以对齐五件套",
+  "type": "object",
+  "required": ["applicable"],
+  "properties": {
+    "applicable": { "const": false },
+    "reason": { "type": "string" }
+  },
+  "additionalProperties": false
+}

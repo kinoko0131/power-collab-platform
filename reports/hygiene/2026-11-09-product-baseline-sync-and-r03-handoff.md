@@ -1,0 +1,25 @@
+# 产品文档同步与R03修复接续
+
+- UTC：2026-11-08T16:43:34Z；A最终提交 `a81b1bac08881cbd8c4e44cc505d048f6a6463f7`；草稿PR35 https://github.com/kinoko0131/power-collab-platform/pull/35 。
+- A base：PR34分支chore/single-directory-resume@d992fe4781e8ca4a0fc158e87ea4dd76f6eae053；PR34与main未改变。
+- A精确5文件/2提交，物理增472删0，有效367；正常hooks通过，protectedCount0；暂存检查及d992..最终差异检查分别exit0。
+- 080e218原提交及其exit2/编排偏差保留；原独立QA自行更正EOF并追加revision，原RED99/scope71/完整G0未跑仍保留。
+- 2205文件逐项kind/mode/SHA保留；原69项其他dirty保留；index空；本地完整机器清单不冒称可移植发布证据。
+- B：M2-T01 / F-MDL-10，模块desktop-shell，R03已有测试证明缺陷；分支 `chore/endpoint-denial-proof-M2-T01` 绑定上述HEAD。
+- B owner：implementer:endpoint-denial-proof；claim `ops/claims/M2-T01-endpoint-denial-proof-resume.json`；freeze `ops/claims/M2-T01-endpoint-denial-proof-resume-frozen-state.json`；lease至 `2026-11-08T18:43:34Z`，心跳15分钟。
+- 精确写范围：`apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts`、`reports/risk/2026-11-09-endpoint-denial-proof.json`；生产守卫和其他测试/根fixtures/测试锁/信任资产只读。
+- 初始测试blob `3200e5ac091516a5b36c462ea599e6dd80383ec8` 在514f201、d992fe4与当前一致；末case仅try/catch，不抛时无断言，静态缺陷事实未冒称运行复现。
+- 生产守卫初始SHA256 `87ae246213682d15352e538d097c8ac9514c68f133047c6d3ec6919e65e5ced8`；本轮未修改。
+- B为59§4已有缺陷返工，不是红基线上新能力；baseGreenTag=null，修复不授予GREEN。
+- 旧R03只是预备claim、未实施；本次attempt=2表示第二次认领周期，不重置或冒充任何既有安全返修计数。
+- 安全返修历史计数未在当前运行时账本核出权威数值，保留unknown并要求继承既有记录；不能用新lease清零或扩大重试额度。
+- 分支使用既有chore命名空间：root确认AGENTS允许该前缀，避免新增.git/refs/heads/fix目录；只适用本次单目录约束，不是通用分支规则豁免。
+- 用户新授权：测试框架可在系统临时区创建短期夹具目录并于结束清理；不得新建开发/验收项目树、克隆、工作树或备份目录。
+- 下一实施者可运行定向测试、短期夹具和故障注入；不改生产守卫，断言必须覆盖拒绝错误及合法不抛；静默不抛注入必须让改进测试失败。
+- 修复+直接正反例+风险记录合计≤400有效行/≤10文件；只提交待验收，必须独立上下文验收；不触碰测试锁来洗绿。
+- 本集成本轮只准备metadata/分支，未实现、测试、安装或打包；交接后立即停止。
+- A文件 `docs/prd/09-完整产品交付基线.md` SHA256 `c76adddbf8b0b2f9c8f32b749c1f83f1a5858d87b13c8938f3dbe5d4a6b15fd2`。
+- A文件 `docs/spec/59-完整交付权限与数据边界决策.md` SHA256 `972d658b255a94ef97f6b5e973f406e68e0b2614deeb11af823595336ef7245d`。
+- A文件 `docs/spec/17-ADR记录.md` SHA256 `99bc824f74c17c632d649d9b35f7e0b3ff084612d05a19f37790649451e33444`。
+- A文件 `docs/acceptance/2026-11-09-product-baseline-resume.md` SHA256 `8622fb125069dcaea4b12b1f5cd533226a54f9308c581511109fa42424fa37c9`。
+- A文件 `reports/hygiene/2026-11-09-product-baseline-resume-qa.json` SHA256 `a8268f7968457b4fef16737c4b26196fece8b53465d4df5e36efb564febec14c`。

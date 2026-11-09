@@ -1,0 +1,9 @@
+{
+  "userTokenMs": 120,
+  "refreshTokenMs": 100,
+  "userInfoMs": 60,
+  "corpTokenMs": 90,
+  "directoryMs": 80,
+  "memberPageMs": 70,
+  "defaultMs": 50
+}

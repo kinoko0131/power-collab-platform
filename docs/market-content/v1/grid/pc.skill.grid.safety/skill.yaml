@@ -1,0 +1,119 @@
+# 依据 docs/spec/24-Skills规范.md §2；signature 待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.grid.safety
+name:
+  zh-CN: 两票三制安规核对
+version: 1.0.0
+summary:
+  zh-CN: 核对工作票与操作票票面要素、安全措施与流程环节，输出缺项与退回补正要求
+description:
+  zh-CN: 按现行安规与两票三制要求核对票种匹配、设备双重名称、安全措施、安全交底、许可与终结流程，输出逐项核对表、缺项清单与退回补正要求。安全距离与周期等数值一律从 config 或业务注入读取，不内置具体数值；未配置时留空并标注“待业务确认”。输出仅供起草参考，不得替代专业审核与现场判定。
+whenToUse:
+  - 核对工作票、操作票票面要素完整性
+  - 逐项检查停电、验电、接地等安全措施
+  - 核对安全交底、许可与终结流程环节
+  - 按两票三制列出缺项与退回补正要求
+whenNotToUse:
+  - 分析设备缺陷时改用缺陷定级
+  - 编排停电计划与时户数时改用停电计划编排
+  - 计算可靠性指标时改用可靠性模板
+scope:
+  - market
+defaultScope: market
+tags:
+  - 两票三制
+  - 工作票
+  - 操作票
+  - 安全措施
+  - 安规核对
+category: security
+classification: L2
+inputs:
+  - name: ticket_type
+    type: string
+    required: true
+    desc: 第一种工作票/第二种工作票/带电作业票/事故紧急抢修单/操作票
+  - name: ticket_id
+    type: string
+    required: false
+    desc: 票号
+  - name: unit
+    type: string
+    required: true
+    desc: 作业单位或班组
+  - name: work_content
+    type: string
+    required: true
+    desc: 工作内容与地点
+  - name: device_names
+    type: json
+    required: true
+    desc: 设备双重名称（调度编号与名称）
+  - name: plan_time
+    type: json
+    required: true
+    desc: 计划开始与结束时间
+  - name: personnel
+    type: json
+    required: true
+    desc: 签发人、负责人、许可人、工作班成员及资质
+  - name: safety_measures
+    type: json
+    required: true
+    desc: 停电、验电、接地、遮栏、标示牌、防误闭锁与临近带电体措施
+  - name: briefing_record
+    type: json
+    required: true
+    desc: 安全交底时间、地点、交代人、危险点与参会人员签字
+  - name: approval_flow
+    type: json
+    required: false
+    desc: 签发、许可、开工、间断、转移、延期与终结记录
+  - name: operation_steps
+    type: json
+    required: false
+    desc: 操作票逐项步骤、设备与初始/目标状态
+  - name: site_survey
+    type: json
+    required: false
+    desc: 现场勘察记录
+outputs:
+  - name: checklist
+    type: markdown
+    desc: 核对结论与逐项核对表
+  - name: rectification
+    type: markdown
+    desc: 缺项清单、退回意见与补正要求
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example
+config:
+  - key: std_gb26860_version
+    type: string
+    default: ""
+    desc: GB 26860 现行受控版本，留空表示需业务确认
+    needsBusinessConfirmation: true
+  - key: std_gb26859_version
+    type: string
+    default: ""
+    desc: GB 26859 现行受控版本，留空表示需业务确认
+    needsBusinessConfirmation: true
+  - key: safe_distance_ref
+    type: string
+    default: ""
+    desc: 安全距离取值出处（安规条款），留空表示须现场查证，禁止自造米数
+    needsBusinessConfirmation: true
+  - key: two_tickets_flow_ref
+    type: string
+    default: ""
+    desc: 两票三制流程依据文件，留空表示按企业现行规定执行
+    needsBusinessConfirmation: true
+  - key: periodic_test_cycle_ref
+    type: string
+    default: ""
+    desc: 定期试验与轮换周期出处，留空表示须查现行规程
+    needsBusinessConfirmation: true

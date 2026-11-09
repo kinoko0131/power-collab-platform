@@ -1,0 +1,22 @@
+catalog[bytes=1e15] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":"items.0.artifact.bytes"}
+catalog[bytes=64MiB+1] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":"items.0.artifact.bytes"}
+catalog[bytes=64MiB] => {"ACCEPTED":1}
+catalog[unknown field] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":"items.0"}
+catalog[unknown top field] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":""}
+catalog[wrong type name=123] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":"items.0.name"}
+catalog[id path traversal] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":"items.0.id"}
+catalog[items not array] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":"items"}
+catalog[items missing] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":"items"}
+catalog[501 items] => {"DENIED":"ASTER-MKT-INSTALL-FAILED","issues":"items"}
+catalog[valid minimal] => {"ACCEPTED":1}
+catalog[requiredLicense null ok] => {"ACCEPTED":1}
+packaged/no-keyring => {"ok":false,"source":"production-keyring","reason":"keyring-unconfigured","anchorRef":"unconfigured"}
+packaged/fixtures-never-read => "fixture reader NOT called"
+packaged/keyring-missing => {"ok":false,"source":"production-keyring","reason":"keyring-missing","anchorRef":"market-keyring.json"}
+packaged/keyring-empty => {"ok":false,"source":"production-keyring","reason":"keyring-empty","anchorRef":"market-keyring.json"}
+packaged/keyring-ok => {"ok":true,"source":"production-keyring","keyIds":["corp-2026"]}
+packaged: fixture reader still untouched => "YES"
+dev/fixture-missing => {"ok":false,"reason":"fixture-missing"}
+dev/fixture-ok => {"ok":true,"source":"dev-fixture","keyIds":["m1-test-key"]}
+install-source packaged unconfigured => {"ok":false,"reason":"catalog-unconfigured"}
+install-source packaged configured-missing => {"ok":false,"reason":"catalog-missing"}

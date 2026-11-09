@@ -14,7 +14,10 @@ fi
 
 # O-6：记录 commit-msg 已实际执行，post-commit 据此生成含钩子清单的审计记录
 git_dir="$(git rev-parse --absolute-git-dir 2>/dev/null || true)"
-audit_dir="$git_dir/hook-audit"
+# 与 pre-commit / post-commit 共用同一份审计目录（所有 worktree 共享 git-common-dir）
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+[ -z "$common_dir" ] && common_dir="$git_dir"
+audit_dir="$common_dir/hook-audit"
 if [ -n "$git_dir" ]; then
   mkdir -p "$audit_dir"
   : > "$audit_dir/commit-msg"
@@ -31,12 +34,13 @@ abort_audit() {
   rm -f "$audit_dir/commit-msg"
 }
 
-# tests.lock.json 票据闸门（spec/33 §6.2.5）：变更锁必须带 `Verifier-Ticket: <id>` 尾注，
-# 且对应票据必须已暂存、artifactSha256 与暂存锁一致。与 pre-commit 的暂存校验互补。
+# 受保护路径票据闸门（spec/33 §6.2.5）：变更 test/ fixtures/ perf/ tests.lock.json 必须带
+# `Verifier-Ticket: <id>` 尾注，且对应票据必须已签名、已进入 HEAD 历史、artifactSha256 与
+# 暂存受保护路径摘要一致。与 pre-commit 的暂存校验互补（pre-commit 尚无提交信息可用）。
 # 校验器按钩子自身所在目录解析（core.hooksPath 可能是绝对路径，被复用到临时仓库做演练）
 hook_dir="$(cd "$(dirname "$0")" && pwd)"
 if ! vt_out="$(node "$hook_dir/../gates/verifier-ticket.mjs" --commit-msg "$msg_file" 2>&1)"; then
-  echo "[commit-msg] tests.lock.json 变更缺少 Verifier-Ticket 尾注或票据不匹配" >&2
+  echo "[commit-msg] 受保护路径变更缺少 Verifier-Ticket 尾注或票据无效/不在历史" >&2
   echo "[commit-msg] 详情：$vt_out" >&2
   abort_audit
   exit 1

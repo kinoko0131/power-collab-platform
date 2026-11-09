@@ -1,0 +1,124 @@
+{
+  "a.login": {
+    "ok": true,
+    "browserOk": true,
+    "browserDetail": "",
+    "engine": "chrome-channel"
+  },
+  "a.keySave": {
+    "ok": true,
+    "code": null,
+    "changedFields": [
+      "keyRef"
+    ]
+  },
+  "recorderPatchable": {
+    "@bridge": "not-configurable(configurable=false)",
+    "agent.cancel": "ignored-readonly-bridge",
+    "agent.send": "ignored-readonly-bridge",
+    "model.chat": "ignored-readonly-bridge"
+  },
+  "a.simBefore": 0,
+  "a.asterCodes": [
+    "ASTER-ACCOUNT-UNCONFIGURED"
+  ],
+  "a.streamSim": [
+    {
+      "receivedAt": 1793876374596,
+      "authorizationLength": 28,
+      "authorizationPresent": true,
+      "stream": true,
+      "messages": 1,
+      "model": "e2e-sim-model",
+      "chunksWritten": 47,
+      "bytesWritten": 10471,
+      "cleanlyEnded": true,
+      "abortedAt": null,
+      "closedAt": 1793876386849
+    }
+  ],
+  "a.cancelSim": [
+    {
+      "receivedAt": 1793876382141,
+      "authorizationLength": 28,
+      "authorizationPresent": true,
+      "stream": true,
+      "messages": 3,
+      "model": "e2e-sim-model",
+      "chunksWritten": 25,
+      "bytesWritten": 5640,
+      "cleanlyEnded": false,
+      "abortedAt": 1793876388684,
+      "closedAt": 1793876388684
+    }
+  ],
+  "b.login": {
+    "ok": true,
+    "browserOk": true,
+    "browserDetail": "",
+    "engine": "chrome-channel"
+  },
+  "b.workspace": {
+    "opened": {
+      "ok": true,
+      "value": {
+        "workspaceId": "dc8769912e1edf3189cb5462ba344cf7",
+        "rootPath": "/private/tmp/e2p-v2-ws",
+        "trustState": "restricted",
+        "readOnly": false,
+        "hasGitDir": false,
+        "openedAt": 1793876395042
+      },
+      "traceId": "01M6NNV112WGAGM74YG6DNFRC8"
+    },
+    "trusted": {
+      "ok": true,
+      "value": {
+        "workspaceId": "dc8769912e1edf3189cb5462ba344cf7",
+        "trustState": "trusted"
+      },
+      "traceId": "01M6NNV11414FBYDENWJZDBH6A"
+    }
+  },
+  "b.keySave": {
+    "ok": true,
+    "code": null,
+    "changedFields": [
+      "keyRef"
+    ]
+  },
+  "b.simBefore": 2,
+  "b.asterCodes": [
+    "ASTER-ACCOUNT-UNCONFIGURED"
+  ],
+  "b.streamSim": [
+    {
+      "receivedAt": 1793876395193,
+      "authorizationLength": 28,
+      "authorizationPresent": true,
+      "stream": true,
+      "messages": 1,
+      "model": "e2e-sim-model",
+      "chunksWritten": 47,
+      "bytesWritten": 10471,
+      "cleanlyEnded": true,
+      "abortedAt": null,
+      "closedAt": 1793876407432
+    }
+  ],
+  "b.cancelSim": [
+    {
+      "receivedAt": 1793876402725,
+      "authorizationLength": 28,
+      "authorizationPresent": true,
+      "stream": true,
+      "messages": 3,
+      "model": "e2e-sim-model",
+      "chunksWritten": 25,
+      "bytesWritten": 5640,
+      "cleanlyEnded": false,
+      "abortedAt": 1793876409263,
+      "closedAt": 1793876409263
+    }
+  ]
+}

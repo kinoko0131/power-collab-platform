@@ -1,7 +1,8 @@
 /**
- * 插件市场 / Skills 市场（P1 只读治理视图）。
+ * 插件市场 / Skills 市场（E6 起具备真实写路径）。
  * 列表、版本、签名状态、可见范围来自 docs/spec/25 §2.1 / §2.6；
- * 上架/下架/灰度属 P1，本页不提供写按钮，避免 P0 越界。
+ * 详情内「下架」调用 POST /market/packages/{id}/disable（服务端按 package:F approve 判定并留审计）；
+ * 上架由服务端 POST /market/packages 提供（仅 ADM-SUPER），灰度/吊销仍属后续流程。
  * 作者：Sam（@sam）
  */
 import { useState } from 'react';
@@ -21,6 +22,7 @@ import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
 import { Skeleton, StateBlock } from '../components/States';
+import { useToast } from '../components/Toast';
 import { formatDateTime, formatNumber } from '../lib/format';
 
 const STATUS_META: Record<PackageStatus, { text: string; tone: BadgeTone }> = {
@@ -58,6 +60,8 @@ interface MarketViewProps {
   query: { q: string; status: string; category: string };
   onQuery: (next: { q: string; status: string; category: string }) => void;
   onReload: () => void;
+  /** E6 写路径：下架（status → deprecated），服务端鉴权 + 审计 */
+  onDisable: (packageId: string) => Promise<PackageSummary>;
 }
 
 export function PackageMarketView({
@@ -69,8 +73,26 @@ export function PackageMarketView({
   query,
   onQuery,
   onReload,
+  onDisable,
 }: MarketViewProps): JSX.Element {
+  const { notify } = useToast();
   const [detail, setDetail] = useState<PackageSummary | null>(null);
+  const [disableBusy, setDisableBusy] = useState(false);
+  const [disableError, setDisableError] = useState<string | null>(null);
+
+  const submitDisable = async (packageId: string): Promise<void> => {
+    setDisableBusy(true);
+    setDisableError(null);
+    try {
+      const after = await onDisable(packageId);
+      setDetail(after);
+      notify('success', `${packageId} 已下架（状态：${after.status}），变更已留审计。`);
+    } catch (err) {
+      setDisableError(err instanceof Error ? err.message : '下架失败，请重试');
+    } finally {
+      setDisableBusy(false);
+    }
+  };
   const isPlugin = type === 'plugin';
   const title = isPlugin ? '插件市场' : 'Skills 市场';
   const categories = Array.from(new Set(packages.map((item) => item.category)));
@@ -94,21 +116,22 @@ export function PackageMarketView({
   return (
     <div className="page-stack">
       <PageHeader
-        eyebrow="P1 · 市场治理（只读）"
+        eyebrow="P1 · 市场治理"
         title={title}
         description={
           isPlugin
-            ? '查看插件版本、签名状态、密级与可见范围。上架/下架、灰度与吊销属 P1，本期仅治理视图。'
-            : '查看 Skills 版本、来源、签名状态与可见范围。Skills 上架/下架与来源认证属 P1。'
+            ? '查看插件版本、签名状态、密级与可见范围。E6 起支持真实下架（置为弃用）与上架接口；灰度与吊销按后续流程。'
+            : '查看 Skills 版本、来源、签名状态与可见范围。E6 起支持真实下架（置为弃用）；来源认证按后续流程。'
         }
-        actions={<Badge tone="neutral">只读 · P1 开放上下架</Badge>}
+        actions={<Badge tone="neutral">可写 · 下架即时留审计</Badge>}
       />
 
       <div className="notice notice-info" role="note">
         <Icon name="info" />
         <span>
-          依据 spec/45 §1.5，市场审核/灰度/吊销为 P1；本页无写入口。签名失败或已吊销的包必须由 P1
-          审核流程处置，禁止在本页绕过。
+          依据 spec/45 §2.3，包目录仅 ADM-SUPER（package:F）可写；本页下架按钮调用真实 POST{' '}
+          <span className="mono">/market/packages/{'{packageId}'}/disable</span>，
+          越权请求由服务端以 SCOPE_DENIED 拒绝。签名失败或已吊销的包必须走审核流程处置。
         </span>
       </div>
 
@@ -333,9 +356,35 @@ export function PackageMarketView({
               <dt>更新时间</dt>
               <dd className="mono">{formatDateTime(detail.updatedAt)}</dd>
             </dl>
-            <div className="notice notice-warning" role="note">
-              本页只读。上架、下架、灰度与吊销需在 P1 按角色矩阵执行；确需处置请联系具备
-              <span className="mono"> package:F / rollout:F </span>权限的管理员。
+            <div>
+              <div className="card-title" style={{ marginBottom: 'var(--pn-space-2)' }}>
+                治理操作（真实写入服务端并留审计）
+              </div>
+              {disableError ? (
+                <div
+                  className="notice notice-warning"
+                  role="alert"
+                  style={{ marginBottom: 'var(--pn-space-2)' }}
+                >
+                  {disableError}
+                </div>
+              ) : null}
+              <Button
+                variant="primary"
+                onClick={() => void submitDisable(detail.packageId)}
+                disabled={disableBusy || detail.status !== 'published'}
+                title={
+                  detail.status === 'published'
+                    ? '下架：状态置为 deprecated，服务端按 package:F approve 鉴权'
+                    : '仅已上架（published）的包可执行下架'
+                }
+              >
+                {disableBusy ? '下架中…' : '下架（置为弃用）'}
+              </Button>
+              <div className="field-hint" style={{ marginTop: 'var(--pn-space-2)' }}>
+                上架新包走 <span className="mono">POST /market/packages</span>（Zod 校验， 仅
+                ADM-SUPER）；本按钮的成功/失败均会刷新链上审计。
+              </div>
             </div>
           </div>
         ) : null}
@@ -370,6 +419,11 @@ export function PackageMarketPage({ type }: { type: PackageType }): JSX.Element 
       query={query}
       onQuery={setQuery}
       onReload={state.reload}
+      onDisable={async (packageId) => {
+        const after = await api.disablePackage(packageId);
+        state.reload();
+        return after;
+      }}
     />
   );
 }

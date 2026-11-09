@@ -1,0 +1,24 @@
+{
+  "name": "@powercollab/admin-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "管理后台可跑服务端：/api/v1 共 20 个契约端点（含更新通道发布）、Postgres 持久化、服务端权威鉴权",
+  "scripts": {
+    "start": "node --experimental-strip-types --import ./src/ts-resolve.mjs src/main.ts",
+    "migrate": "node --experimental-strip-types --import ./src/ts-resolve.mjs src/db/migrate-cli.ts",
+    "seed": "node --experimental-strip-types --import ./src/ts-resolve.mjs src/seed.ts",
+    "verify:audit-csv": "node scripts/verify-audit-csv.mjs",
+    "verify:concurrency": "node --experimental-strip-types --import ./src/ts-resolve.mjs scripts/verify-audit-concurrency.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@aster/contracts": "workspace:*",
+    "pg": "8.13.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/pg": "8.11.10"
+  }
+}

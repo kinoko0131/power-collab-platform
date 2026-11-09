@@ -1,0 +1,10 @@
+# Sam（@sam）：M0-T15完整资产收集及正反发现测试
+module: release-engineering
+owner: integration
+taskId: M0-T15
+unitId: complete-test-asset-discovery
+baseSha: bcc2bd260825683c1a316132e5f6eb14e96227bb
+leaseUntil: 2026-11-08T05:45:17Z
+heartbeatAt: 2026-11-08T03:45:17Z
+pathsWrite: ["scripts/gates/tests-lock.mjs", "scripts/gates/__tests__/tests-lock-assets.test.mjs", "reports/M0-T15/**"]
+blockedFor: []

@@ -23,7 +23,7 @@ import {
   type TaskPlan,
 } from '../types.js';
 import { assertToolCallable } from '../state/task-machine.js';
-import { assertApprovedPlan, assertStepInApprovedPlan } from '../state/plan.js';
+import { assertApprovedPlan, assertStepInPlan } from '../state/plan.js';
 import type { ApprovalService } from './approval.js';
 import { type ToolRegistry } from './descriptor.js';
 import {
@@ -77,6 +77,93 @@ async function withTimeout<T>(task: Promise<T>, timeoutMs: number, label: string
       clearTimeout(timer);
     }
   }
+}
+
+/** 完整性元数据的取值上限：超过这个长度的字符串视为正文，不属于元数据 */
+const INTEGRITY_VALUE_MAX_CHARS = 128;
+/** 元数据总预算：给 preview 留出足够空间，同时保证字段不会无限膨胀 */
+const INTEGRITY_MAX_BYTES = 4096;
+
+/**
+ * 从工具负载里抽出「完整性元数据」：全部标量字段（sha256 / 字节数 / 行数 / 行区间 / 偏移 /
+ * 截断标记）。这些字段是调用方校验"内容哈希 == 源文件哈希"的唯一依据，
+ * 因此裁剪只能删正文，绝不能删元数据——否则超 600KB 的单行文件会得到一个没有哈希的截断结果。
+ */
+function integrityOf(value: unknown): Record<string, string | number | boolean> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return {};
+  }
+  const source: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+  // capOutput 的信封把原始元数据放进 integrity 子对象，审计侧需要展平取回
+  const nested = source['integrity'];
+  if (nested !== null && typeof nested === 'object' && !Array.isArray(nested)) {
+    for (const [key, item] of Object.entries(nested as Record<string, unknown>)) {
+      if (source[key] === undefined) source[key] = item;
+    }
+  }
+  const picked: Record<string, string | number | boolean> = {};
+  let used = 0;
+  for (const [key, item] of Object.entries(source)) {
+    if (typeof item === 'string') {
+      if (item.length === 0 || item.length > INTEGRITY_VALUE_MAX_CHARS) continue;
+    } else if (typeof item !== 'number' && typeof item !== 'boolean') {
+      continue;
+    }
+    const cost = key.length + JSON.stringify(item).length + 4;
+    if (used + cost > INTEGRITY_MAX_BYTES) continue;
+    picked[key] = item;
+    used += cost;
+  }
+  return picked;
+}
+
+/**
+ * 输出字节上限的唯一执行点：超过 maxOutputBytes 时替换为显式截断标记，绝不静默放行。
+ * 关键约束：截断只作用于 preview 负载本身，integrity 必须原样保留且计入预算，
+ * 保证最终 output 的序列化字节数不超过 maxOutputBytes（元数据自身有 4KB 上限；
+ * 只有预算小到连元数据都装不下的极端配置下才允许溢出——完整性优先于字节闸门）。
+ */
+function capOutput(
+  value: unknown,
+  maxOutputBytes: number,
+): { readonly output: unknown; readonly bytesOut: number; readonly truncated: boolean } {
+  const serialized = JSON.stringify(value) ?? 'null';
+  const bytesOut = Buffer.byteLength(serialized, 'utf8');
+  if (bytesOut <= maxOutputBytes) {
+    return { output: value, bytesOut, truncated: false };
+  }
+  const integrity = integrityOf(value);
+  const envelopeOf = (preview: string): string =>
+    JSON.stringify({
+      truncated: true,
+      reason: 'max_output_bytes',
+      originalBytes: bytesOut,
+      preview,
+      integrity,
+    }) ?? '';
+  // 预留信封开销；预算被元数据吃满时宁可不出 preview，也不出没有哈希的截断结果
+  let budget = Math.max(0, maxOutputBytes - Buffer.byteLength(envelopeOf(''), 'utf8'));
+  let preview = serialized.slice(0, budget);
+  let envelope = envelopeOf(preview);
+  // 引号转义与多字节字符会让序列化长度大于原文长度，按超出量退让直到落进预算
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const overflow = Buffer.byteLength(envelope, 'utf8') - maxOutputBytes;
+    if (overflow <= 0 || budget === 0) break;
+    budget = Math.max(0, budget - overflow);
+    preview = serialized.slice(0, budget);
+    envelope = envelopeOf(preview);
+  }
+  return {
+    output: {
+      truncated: true,
+      reason: 'max_output_bytes',
+      originalBytes: bytesOut,
+      preview,
+      integrity,
+    },
+    bytesOut: maxOutputBytes,
+    truncated: true,
+  };
 }
 
 class ConcurrencyLimiter {
@@ -156,7 +243,7 @@ export class ToolBus<TContext> {
         return;
       }
       try {
-        assertStepInApprovedPlan(input.plan, call.stepId);
+        assertStepInPlan(input.plan, call.stepId);
       } catch (error) {
         settled.set(call.callId, this.fromError(call, base.indexInBatch, error, 0));
         return;
@@ -327,16 +414,18 @@ export class ToolBus<TContext> {
         call.callId,
       );
       const durationMs = this.now() - startedAt;
+      const capped = capOutput(execution.result, executor.descriptor.maxOutputBytes);
       const result: ToolResult = {
         callId: call.callId,
         status: 'ok',
         settledBy: 'executed',
         ...(call.batchId === undefined ? {} : { batchId: call.batchId }),
         ...(call.indexInBatch === undefined ? {} : { indexInBatch: call.indexInBatch }),
-        output: execution.result,
+        output: capped.output,
+        ...(capped.truncated ? { truncated: true } : {}),
         ...(execution.artifacts === undefined ? {} : { artifacts: execution.artifacts }),
         ...(execution.diffRef === undefined ? {} : { diffRef: execution.diffRef }),
-        metrics: { ...EMPTY_METRICS, durationMs },
+        metrics: { ...EMPTY_METRICS, durationMs, bytesOut: capped.bytesOut },
       };
       this.record(call, result);
       return result;
@@ -346,14 +435,20 @@ export class ToolBus<TContext> {
   }
 
   private record(call: ToolInvocation, result: ToolResult): void {
+    // 审计里必须能自证完整性：把结果负载的标量元数据（全文 sha256/字节数/行区间/截断标记）
+    // 一并写入 tool.result 事件，导出件即可直接对账"内容哈希 == 源文件哈希"；
+    // 正文本身绝不进审计（只取标量、单字段上限 128 字符）。
+    const integrity = result.status === 'ok' ? integrityOf(result.output) : {};
     this.deps.journal.append({
       taskId: call.taskId,
       type: 'tool.result',
       payload: {
+        ...integrity,
         callId: call.callId,
         tool: call.tool,
         status: result.status,
         durationMs: result.metrics.durationMs,
+        ...(result.truncated === true ? { truncated: true } : {}),
         ...(result.error === undefined ? {} : { code: result.error.code }),
       },
     });

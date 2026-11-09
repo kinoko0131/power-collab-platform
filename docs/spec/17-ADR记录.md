@@ -1,10 +1,12 @@
 # 17 架构决策记录（ADR）
 
-> 文档编号：17 ｜ 版本：v0.2 ｜ 状态：已定（待实测项见各条「重新考虑触发」与 16 文档第 10 节）
+> 文档编号：17 ｜ 版本：v0.7 ｜ 状态：已定（待实测项见各条「重新考虑触发」与 16 文档第 10 节）
 > 作者：Sam（@sam） ｜ 日期：2026-11-02（v0.2 修订：2026-11-03）
 > 说明：本文件是架构争议的最终仲裁依据。与 `spec/10–16` 冲突时，以本文件为准；修改决策必须新增 ADR，不得改写历史。v0.2 仅新增 ADR-021–025，既有 20 条未改写。
 
 ---
+
+> 阅读导航（本文件 830 行）：§0 ADR 索引（先查表再定位）→ §1 模板 → §2–§29 逐条 ADR（按编号顺序检索）。
 
 ## 0. ADR 索引
 
@@ -746,7 +748,109 @@
 
 ---
 
-## 28. ADR-021–025 与既有决策的关系
+## 28. ADR-027 外部依赖模式改按环境 `modes`，并纳入 `update-feed`
+
+**状态**：已定 ｜ 2026-11-03 ｜ Sam（@sam）
+
+**背景**：K3 第五轮复核（GREEN）发现 spec/30 自相矛盾：§2.2 的 `ExternalDependencyDescriptor` 无 `mode`/`modes` 字段，§2.3 却引用清单 `mode` 字段并要求"单依赖只允许一个 `mode`"。K3 实现（`535d0e9`）采用 `modes: {development, test, production, default}`，因为需同时满足"生产/default 均 real"与"裸开发可 mock"，单值 `mode` 表达不了。另一处：K8（`7e31f0b`）清单用 `kind: "update-feed"`，而 §2.1 闭集未登记该值。
+
+**决定**：
+
+1. spec/30 §2.2 以四键 `modes` 表替代单值 `mode`（四键齐全、`DepModeTable`），并补齐字段表；§2.3 第 4 级改为"清单提供按环境默认表，运行时按 `envName` 取值（`modes[envName] ?? modes.default`）"；硬性规则 2 改为"同依赖 `modes` 各键不得冲突，`production`/`default` 不得为 `mock`"；新增规则 5 终局规则：`production` 或 `default` 为 `mock` → `ASTER-DEP-MODE-ILLEGAL`，与来源无关（环境变量、企业策略、用户设置均不能豁免）。
+2. `DepKind` 闭集**纳入** `update-feed`，语义为"受签发布清单分发源"，允许的 `adapterRef` 仅 `@aster/desktop/updater`；与 `artifact-registry` 以"客户端自身版本 vs pnpm 依赖包"划界，禁止互相借用。K8 清单须将 `adapter` 改为 `adapterRef`、单值 `mode` 改为 `modes`（`development/test=mock`、`production/default=real`）。
+3. 明确"开发态回落 mock / 打包态缺清单 fail-closed"是**运行形态决定的环境差异**（`envName` 由 `isPackaged` 判定，打包态忽略 `ASTER_ENV`，不可判定按 production），不是同一规则的两种解释，也不构成 fail-open（新增 spec/30 §2.3.1 逐条论证）。
+
+**理由**：模式必须能同时表达"生产不得 mock"与"裸开发可 mock"，按环境表是唯一不会把约束写死进代码的方案；把 `update-feed` 归入 `artifact-registry` 会复用到错误的降级策略（更新源缺清单必须 fail-closed，而非回退离线镜像）。
+
+**影响面**：spec/30 §1.2、§2.1–§2.4、§3.2、§4.6、§7.1–§7.2、§8 规则 8；K8 清单条目的键名与 `modes` 结构；K3 `dependency-registry.ts` 的静态校验需补一条（见"残留风险"）。不改通道、事件模型与门禁阈值。
+
+**残留风险（本次未改代码）**：K3 当前只在解析后、且 `envName=production` 时检查 `mode === 'mock'`；对 `modes.default = 'mock'` 且 `modes.production = 'real'` 的清单不会在启动期静态拒绝。这与 §2.3 规则 5 的字面要求（`default` 为 `mock` 即非法）存在 1 处差额，需 K3 在清单加载处补静态校验（约 1 行），否则规格严于实现。
+
+**回滚方式**：将 spec/30 恢复 v0.1 并删除本 ADR；K3 无需改动（实现本就按 `modes`）。
+
+**关联**：spec/30 §2.1–§2.4、§3.2；spec/31（`updater` 条目登记）；K3 `535d0e9`、K8 `7e31f0b`；K3 复核（GREEN）规格矛盾项。
+
+---
+
+## 29. ADR-028 生产环境禁止公网模型主机，缺私有端点即拒绝
+
+**状态**：已定 ｜ 2026-11-03 ｜ Sam（@sam）
+
+**背景**：M1 模型网关最初把"端点配置的 host"直接当作出网白名单，等于任何用户可填的 `baseUrl` 都能成为出网点。用户明确要求数据不出公网：最终接入的是私有化部署的 DeepSeek（OpenAI 兼容）。此前"内置 `https://api.deepseek.com` 预设"的口径已撤回。
+
+**选项**
+
+| 选项 | 代价 |
+|---|---|
+| A 仅靠 UI 只读约束 | 改动小；渲染层被绕过（脚本/调试协议）即失效，不构成安全边界 |
+| B 主进程 host allowlist + fail-closed | 需新增 profile 与策略模块；生产缺配置时模型不可用（可用性下降） |
+| C 缺配置时回落云端 | 可用性最好；数据外流，违反前提，直接排除 |
+
+**决定**：选 B。
+
+1. **profile**：由 `app.isPackaged && !process.defaultApp` 单点判定（真正打包态 = `production`，否则 `dev`）；身份、更新、模型档位共用该值，不保留 `ASTER_MODEL_PROFILE` 环境变量覆盖（避免绕过运行形态判定造成档位分裂）。
+2. **生产**：只允许内网/回环/链路本地地址段（`127/8`、`10/8`、`172.16/12`、`192.168/16`、`169.254/16`、`::1`、`fc00::/7`）与管理员显式注入的域名白名单（`ASTER_MODEL_ALLOWED_HOSTS`）；`api.deepseek.com` 及任何公网主机一律拒绝，错误码 `ASTER-MODEL-EGRESS-DENIED`（既有码，落点为 `packages/contracts/src/errors.ts`）。
+3. **生产且没有任何可用私有端点**：`model.chat` 直接抛 `ASTER-MODEL-PRIVATE-ENDPOINT-REQUIRED`（新增码，503 语义、`retryable=false`、`recoverActions=['contact_admin']`），不回落云端、不回落任意默认值。
+4. **dev/test**：放行官方云端 `https://api.deepseek.com` 用于行为对齐验证；Key 不进仓库、不进日志。
+5. **UI**：`baseUrl` 改为只读，只展示两类值——开发态官方云端预设、部署注入的私有端点；不再允许用户自由填写任意地址。设置写入仍由主进程策略二次校验（UI 只读是纵深防御，不是唯一防线）。
+
+**理由**：数据不出公网是部署前提，必须在**唯一出网点**（`model-gateway`）的派发前判定，而不是依赖界面约束。云端只用于开发/验证阶段的行为对齐：SSE 帧格式、错误分类、计时器口径需要真实服务校准，但这些校准不进入生产路径。
+
+**反例：为何不能"缺配置时回落云端"**：回落会把"管理员忘了配私有端点"变成"静默把对话内容发往公网"，且故障表现为可用而非不可用，最难被发现；同时会让生产与 dev 的信任边界混同，任何一次配置漂移都直接变成数据外流。fail-closed 的代价是启动后模型不可用，但错误码明确指向"联系管理员"，可运维、可审计。
+
+**影响面**：`apps/desktop/src/main/host/model-egress.ts`（新增策略模块）、`model-host.ts`（profile、目录过滤、拒绝路径）、`main/index.ts`（注入 profile）、设置页 `baseUrl` 只读、`packages/contracts/src/errors.ts`（新增 1 码，总数 119→120）、管理员注入方式（域名白名单环境变量 + 部署预置端点记录）。不改通道、事件模型与门禁阈值。
+
+**回滚方式**：删除本 ADR 与 `model-egress.ts`，`model-host` 恢复"端点 host 即白名单"，并撤销新增错误码（总数回到 119）。
+
+**关联**：spec/14 §4.4、§7.3（网关唯一出网点）；spec/30（外部依赖模式）；ADR-006、ADR-025；M1 证据 `reports/merge/logs/model-egress-evidence.log`。
+
+---
+
+## 29a. ADR-029 计划级闸门停止声称审批权威
+
+**状态**：已定 ｜ 2026-11-05 ｜ Sam（@sam）
+
+**背景**：`agent-tools-plan.ts` 的 `toRuntimePlan()` 无条件下发 `approved: true`；`agent-tools.ts` 的 `recordPlanApprovalEvidence()` 无条件下发 `grantedBy: 'implicit'` 并写入审计事件 `plan.approved`。`assertApprovedPlan()` / `assertStepInApprovedPlan()` 在 `ToolBus.invokeBatch()` 中依赖该布尔字段，形成"自检自足"的空洞闸门——读起来像审批，实为内部常量。两名独立审查员均判"部分关闭，红线3未破"：落盘仍被 per-tool 人工令牌拦住，但审计记录声称了一个不存在的审批权限。下一个开发者会信任它。
+
+**grep 结论**：`TaskPlan.approved`、`PlanApprovalEvidence.grantedBy` 和 `recordPlanApprovalEvidence` 只被空洞闸门（`assertApprovedPlan`/`assertStepInApprovedPlan`）和审计写入消费，没有任何路径真正依赖 `approved: boolean` 作为人类授权凭证来决策"是否落盘"；落盘决策由 `tool-loop.ts` 中 per-tool 人工令牌完成。因此可以安全地取消计划级"已批准"声明，而不引入新的未授权写盘风险。
+
+**选项**
+
+| 选项 | 代价 | 不可逆性 |
+|---|---|---|
+| A（i）：新增 plan 审批 IPC 通道，让用户对 planId 做出真实决定，再写入 `approved: true` | 需新增 IPC 通道契约、渲染层审批 UI、plan-approval 状态机接入；改动范围跨 contracts/renderer/main/agent-runtime 四层 | 契约变更需升版本 |
+| B（ii）：取消计划级"已批准"声明；`TaskPlan` 移除 `approved` 字段；空洞闸门改为纯结构校验（planId 匹配、步骤存在性）；审计写入改为 `plan.ordered`，不再声称任何人工审批 | 改动限于 4 个文件；不新增 IPC；per-tool 令牌路径不变 | 字段删除属于契约破坏性变更，需升 `aster.v1` 版本号 |
+
+**决定**：选 B（选项 ii）。
+
+**理由**：
+1. `TaskPlan.approved: boolean` 始终为 `true`——无消费者能区分"真实人工批准"与"内部常量"，字段不携带任何信息量。
+2. `grantedBy: 'implicit'` 的审计记录违反 AGENTS §7 第 3 条（"禁止硬编码 approved: true"）的字面含义：审计里出现的"批准"实际上来自代码而非人。
+3. Per-tool 人工令牌路径已经工作（经 H-2 修复验证：伪造令牌拒绝、重放阻断、无令牌时写盘失败）；计划级闸门对其无额外约束。
+4. 新增 plan 审批 IPC（选项 A）会让用户多一次手势而无实际安全增益，因为写盘决策点已在 per-tool 层完成。
+
+**实现约束**：
+1. `TaskPlan` 类型移除 `approved: boolean`（`packages/agent-runtime/src/types.ts`）。
+2. `assertApprovedPlan(plan, approvedPlanId)` 改为只验证 `approvedPlanId === plan.planId`（结构匹配），移除 `!plan.approved` 分支（`packages/agent-runtime/src/state/plan.ts`）。
+3. `assertStepInApprovedPlan(plan, stepId)` 改为只验证步骤存在性，移除 `!plan.approved` 分支；函数改名为 `assertStepInPlan()` 以反映新的语义（非"approved"）。
+4. `toRuntimePlan()` 移除 `approved: true`；`PlanApprovalEvidence` 接口与 `ToolPlanView.planApproval` 字段一并移除（`apps/desktop/src/main/host/agent-tools-plan.ts`）。
+5. `agent-tools.ts` 中 `recordPlanApprovalEvidence()` 替换为 `recordPlanOrdering()`，审计事件类型由 `plan.approved` 改为 `plan.ordered`，payload 只含 `planId`，不含 `grantedBy`、`humanDecision`。`plan.ordered` 加入事件白名单（`events/types.ts` 与 `contracts/events.ts`）。
+6. `runtimeTask()` 中的 `approvedPlanId: plan.planId` 保留：这是"当前执行计划指针"，不是人工审批声明；需在注释中说明语义变更。
+
+**安全论证（为何写盘仍然 fail-closed）**：
+- 模型侧唯一写路径 `fs.propose_patch`：不产生磁盘改动，只输出 diff + checkpoint。
+- 实际落盘只走 `fs.write_file`/`fs.apply_patch`，二者均为 R2，需 `requiresApproval !== 'never'` → per-tool 人工令牌 → `approvalService.verify()` 验证 HMAC 签名与 nonce → 通过后才执行。
+- 移除计划级 `approved` 字段后，`assertToolCallable()` 中的 `approvedPlanId === plan.planId` 仍然要求任务记录里必须有与当前计划匹配的执行指针（结构约束），不会放宽任何授权路径。
+
+**影响面**：`packages/agent-runtime/src/types.ts`（TaskPlan 字段）、`state/plan.ts`（两个 assert 函数）、`events/types.ts`（新事件 `plan.ordered`）；`apps/desktop/src/main/host/agent-tools-plan.ts`（移除接口与字段）、`agent-tools.ts`（替换 record 函数）；`contracts/events.ts`（新事件白名单）；`packages/agent-runtime/src/tool-bus/bus.ts`（引用新函数名）；测试夹具（4 文件，移除 `approved: true`）；`TC-AGT-11-A.test.ts`；不新增 IPC 通道。
+
+**回滚方式**：恢复 ADR-029 前的 `TaskPlan.approved` 字段、两个 assert 函数的 `!plan.approved` 分支与 `recordPlanApprovalEvidence()` 函数；从事件白名单移除 `plan.ordered`。
+
+**关联**：ADR-023（审批 fail-closed）；ADR-013（状态机，plan.approved 触发器 T04 保留，语义为"真实人工决定"才触发）；AGENTS §0 第 2 条、§7 第 3 条、§7 第 4 条。
+
+---
+
+## 30. ADR-021–025 与既有决策的关系
 
 | 新 ADR | 与既有决策的关系 | 类型 | 理由 |
 |---|---|---|---|
@@ -755,15 +859,76 @@
 | ADR-023 | ADR-018 SOLO 任务级预授权 | **部分替代（边界收窄）** | 关键动作改为只接受 `once`；非关键动作保留预授权但每次校验 `argsHash` |
 | ADR-024 | ADR-002 进程权限边界、ADR-013、ADR-018 | 并存（新增能力）+ 收窄 | 子会话是父任务内的新实体，不改变父状态机；预授权不传递 |
 | ADR-025 | ADR-006 网关唯一出网点、14 文档 v0.1 §7.3 | **替代（职责重划分）** | 网关仍唯一出网，但重试职责移出；14 文档 v0.1 的网关重试条款作废 |
+| ADR-028 | ADR-006、ADR-025 | 并存（新增策略） | 网关仍是唯一出网点；生产新增 host allowlist 与缺配置即拒绝 |
 
 > 纪律：以上替代均不影响「默认拒绝」「不跨数据域回退」「密钥不出网关」三条底线；若将来需要放宽，必须新增 ADR 并同步修订 12/13/14 的对应章节。
 
 ---
 
-## 29. 版本与作者
+## 31. 版本与作者
 
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v0.1 | 2026-11-02 | 首版 20 条架构决策记录 | Sam（@sam） |
 | v0.2 | 2026-11-03 | 新增 ADR-021（压缩事务化）、ADR-022（工具批次屏障）、ADR-023（审批 fail-closed）、ADR-024（子 agent 不继承权限）、ADR-025（重试上移）；新增第 27 节关系表 | Sam（@sam） |
 | v0.3 | 2026-11-03 | 新增 ADR-026（`ASTER-MODEL-STREAM-MALFORMED` 不可重试）；关系表与版本表顺延为第 28/29 节 | Sam（@sam） |
+| v0.4 | 2026-11-03 | 新增 ADR-027（外部依赖模式改按环境 `modes`、`update-feed` 纳入 `DepKind`）；ADR-026 后的关系表/版本表顺延为第 29/30 节 | Sam（@sam） |
+| v0.5 | 2026-11-03 | 新增 ADR-028（生产禁止公网模型主机、缺私有端点 fail-closed）；关系表/版本表顺延为第 30/31 节 | Sam（@sam） |
+| v0.6 | 2026-11-05 | 新增 ADR-029（计划级闸门停止声称审批权威；TaskPlan 移除 approved 字段；审计事件改为 plan.ordered；空洞闸门降格为结构校验） | Sam（@sam） |
+| v0.7 | 2026-11-09 | 新增 ADR-033（许可审批响应契约恢复：status ⇔ grant 关联、入库/响应 DTO 分离、消费侧 fail-closed；不升版本） | Sam（@sam） |
+
+## 32. 完整产品交付决策索引
+
+以下决策正文见 [59 完整交付权限与数据边界决策](59-完整交付权限与数据边界决策.md)。登记决策不表示实现或验收完成；ADR-026–029 的既有正文和来源保留。
+
+| 决策 | 主题 | 正文 |
+| --- | --- | --- |
+| ADR-030 | 用户授权的完全访问 | 59 §2 |
+| ADR-031 | 受控云端与内网模型的数据路由 | 59 §3 |
+| ADR-032 | 红基线下的验收信任根恢复 | 59 §7 |
+| ADR-033 | 许可审批响应契约恢复（M4-T22） | 本文 §33 |
+
+---
+
+## 33. ADR-033 许可审批响应契约恢复
+
+**状态**：已登记，待独立验收方复核 ｜ 2026-11-09 ｜ Sam（@sam）
+
+**授权来源**：2026-11-09 用户要求「端到端推进、完成全部问题修复与文档同步，遇方案取舍自行决策、不提问」。按 `AGENTS.md` §9.3 数据格式变更须新增 ADR，故在此登记决策；本 ADR **由实现方登记，不冒充权责方已批准，也不自签验收结论**（§12）。风险预检见 `reports/risk/2026-11-09-entitlement-contract-preflight.md`。
+
+**背景（已核实的两项缺陷）**：
+
+1. `packages/contracts/src/admin-api.ts` 的 `EntitlementDecisionResponseSchema` 把 `status` 与 `grant` 当作两个独立字段，导致 `approved + null`、`denied + 完整 grant` 都通过校验；现有测试甚至把 `approved + null` 当正例。注释声称「允许时返回生效对象、拒绝时为 null」，但 schema 未表达该不变量，且注释误引「spec/25 定稿」（spec/25 实为市场 API v0.1 待评审，无此定义）。
+2. `apps/admin-server/src/http/routes/entitlement-routes.ts` 把入库 DTO `NewGrant`（顶层 `orgId`/`deptIds`）直接作为 HTTP 回执 `grant` 发出，缺 `effect` 与嵌套 `scope`；`sendJson` 不做响应校验，`assertContractAlignment` 只核 method/path。同一服务的 `listGrants` 经 `toGrant` 输出的是正确形状，两条真实路径不一致。前端 `httpApi.ts` 用 `as T` 无运行期校验，非法成功体会被 UI 当成「审批成功」。
+
+| 待决问题 | 决定 |
+|---|---|
+| 哪一版是受支持契约 | **以 `packages/contracts` 已登记的 `EntitlementGrantSchema` 为受支持契约**（`effect='allow'` + 嵌套 `scope` + `grantedAt/expiresAt/grantedBy` 必填）。线上 `decideEntitlement` 的旧响应形状是缺陷实现，不是受支持版本；`listGrants` 与 `MockAdminApi` 已按该契约产出，无需新契约。 |
+| 批准/拒绝关联约束 | `approved ⇒ grant` 非 null；`denied ⇒ grant === null`。用 `superRefine` 实现，不改变字段名、类型或枚举。 |
+| `pending` / `expired` 合法性 | **不在本 ADR 裁决**：`decideEntitlement` 只返回 `approved`/`denied`，本次不收紧也不扩大 `pending`/`expired` 的既有合法域，不新增测试把它们固化。其作为「审批操作成功回执」是否合法另案裁决（需权责方）。消费侧守卫把非 `approved`/`denied` 的回执视为失败，属调用点约束，不改 schema 合法域。 |
+| 兼容 / 升版策略 | **不升 `aster.v1` 版本号**：未新增/删除字段，未改变 `approved+grant` 与 `denied+null` 两个合法正例；移除的仅是注释/既有消费者从未声明支持的两种违约组合。若将来要移除被支持字段或改变合法响应集合，必须升版并同步所有消费者。 |
+| 前端运行期 schema 与产物体积 | **不引入 zod 到后台前端**：`HttpAdminApi.decideEntitlement` 用无依赖的结构守卫校验决策相关字段，违约成功体抛 `INVALID_DECISION_RESPONSE`；服务端以 `EntitlementDecisionResponseSchema.parse` 作为唯一权威校验点。 |
+| 事务/审计分裂、并发审批 | **不并入本修复**：预检已登记为独立风险（业务提交与审计分属两次事务、pending 检查在事务外），须单独评估 ADR 与隔离真库故障注入，不顺手扩大范围。 |
+
+**决定**：选「恢复已声明的合法域」，不选「放宽 schema 以兼容线上旧形状」，也不选「把旧形状登记为 v2 契约」。
+
+**理由**：
+
+1. 放宽 schema 会让「批准却查不到生效对象」成为合法行为，直接违背 `F-ENT-10`（申请→审批→生效可核对）与 `F-ACC-11`（可用/不可用/范围及原因）。
+2. 把线上旧形状升为受支持契约，需要同时改 `listGrants`、`MockAdminApi`、前端类型与全部消费者，等于为一个 bug 追加长期兼容负担。
+3. 服务端在发出前 `parse` 是最小且 fail-closed 的修复：形状写错会当场失败，而不是把非法响应发给客户端。
+4. 消费侧守卫不新增依赖、不改变产物体积策略，同时堵住「非法成功体被当成功」这一 UI 层风险。
+
+**实现约束**：
+
+1. `packages/contracts/src/admin-api.ts`：`EntitlementDecisionResponseSchema` 加 `superRefine`；`EntitlementGrantSchema` 注释改引本 ADR；`ADMIN_ENDPOINTS.decideEntitlement.response` 仍指向同一 schema。
+2. `apps/admin-server/src/http/routes/entitlement-routes.ts`：区分 `NewGrant`（入库）与响应 `EntitlementGrant`；批准回执补 `effect: 'allow'` + `scope: { orgId, deptIds }`；确定性 DTO 在 `applyDecision` 之前校验，完整回执在 `sendJson` 之前 `parse`；`deny` 保持 `grant: null`。
+3. `apps/admin-console/src/api/http/httpApi.ts`：`decideEntitlement` 对响应做结构守卫，非法体进明确失败状态，不自动重放写操作。
+4. 测试：契约层把 `approved+null` 改为反例、补 `denied+grant` 与「入库 DTO 不得直出」反例；前端补 5 类坏体 + 合法正例。不得删旧负例、不得放宽阈值。
+5. `docs/spec/34` 追踪矩阵补 `F-ENT-10` / `F-ACC-11` 映射行。
+
+**不做什么**：不改 `status` 枚举、不改 `pending`/`expired` 合法域、不新增权限点/进程/IPC/DB 格式、不动 `tests.lock.json`、不新增依赖、不自签验收结论。
+
+**回滚方式**：`git revert` 本次改动提交；如需保留服务端正确形状而临时放开校验，只能由权责方另开 ADR，不得直接删 `superRefine` 或改测试。
+
+**关联**：`F-ENT-10`、`F-ACC-11`、M4-T22；`docs/spec/45` §1.5 / §4.8 / AC-45-33；`AGENTS.md` §4.2（公共边界 schema 校验）、§9.3（数据格式须 ADR）、§12（实现方不自签）。

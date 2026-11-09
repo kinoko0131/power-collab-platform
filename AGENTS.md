@@ -2,13 +2,13 @@
 
 > 本文档是仓库根级规则，优先级高于任何个人偏好与工具默认行为。
 > 适用于所有 AI 编码代理与人类贡献者。与 `spec/` 下文档冲突时，以 `spec/` 为准；`spec/` 未覆盖时，按本文档执行。
-> 作者：Sam（@sam） ｜ 版本：v0.1 ｜ 日期：2026-11-02
+> 作者：Sam（@sam） ｜ 版本：v0.4 ｜ 首版：2026-11-02 ｜ 最后同步：2026-11-09
 
 ---
 
 ## 0. 项目定位
 
-本仓库实现「**电力协作平台 / powercollab**」：面向企业内网的 Electron + TypeScript 桌面 IDE，内置 Chat、Inline、补全、Agent（统一运行时）、终端、预览、MCP、插件/Skill 市场与模板库。
+本仓库实现「**电力协作平台 / powercollab**」：面向企业内网的 Electron + TypeScript 桌面 IDE，内置 Chat、Inline、Agent（统一运行时）、终端、预览、MCP、插件/Skill 市场与模板库。按 2026-11-05 完整交付基线（`docs/prd/09`）口径，**取消自动补全**，办公优先并兼顾研发。
 
 产品口径为「**行为对齐 + 能力对标 + 独立实现**」，**不设"1:1 复刻"目标**：信息架构、任务流与状态机做结构对齐；视觉资产、代码、协议与数据模型全部自建。
 
@@ -83,6 +83,8 @@ ui-kit   → 无业务依赖（不得 import 任何 packages 业务包）
 
 禁止出现反向依赖、跨层直接 import、`packages/*` 互相引用内部文件（只能走包入口 `index.ts`）。
 
+**实现现状与分叉登记（2026-11-09 同步）**：上表是**目标目录规范**，不等于当前实现落点。实测有源码的包为 `packages/{contracts,agent-runtime,extension-host,workspace-fs,model-provider,editor-host,identity-client,settings}`，服务端为 `apps/{admin-server,identity-gateway}` 与 `services/identity`；模型网关、工作区、存储、索引、设置等能力实际实现在 `apps/desktop/src/main/**`。上表中的 `packages/{model-gateway,workspace-core,storage,indexer,package-format,telemetry,test-support,ui-kit}`、`apps/market-server/`、`services/{market-api,scan-worker,template-service}/`、`test/**` 与 `perf/` 当前为 0 源文件空壳（spec/51 C-10 已登记）。**在分叉关闭前，任何交付说明不得声称「架构与 §2 一致」**；补齐实现或正式修订本节须按 §9.3 走变更流程。根级 `spec/` 亦不存在，规范统一归档在 `docs/spec/`。
+
 ---
 
 ## 3. 构建与运行命令
@@ -93,40 +95,48 @@ corepack enable
 pnpm install --frozen-lockfile
 
 # 开发
-pnpm dev:desktop                 # 启动 Electron + 热更新
-pnpm dev:market                  # 本地市场服务（Docker Compose）
+pnpm dev:desktop                 # 启动 Electron（开发态 bundle，允许仿真回放）
 
 # 质量门禁（提交前必须全绿）
 pnpm typecheck
 pnpm lint
 pnpm format:check
-pnpm test:unit
+pnpm g0                          # 完整链：格式/lint/tsc/no-skip/ipc-ledger/bridge-shape/
+                                 # gov-ticket/tests-lock/test:acceptance/secrets/hook-audit/
+                                 # repo-hygiene/gates-regression
+pnpm g1                          # 单元 + 契约 + 安全（根 vitest 配置）
 pnpm test:contract
 pnpm test:security
-pnpm test:integration
+pnpm test:acceptance             # 验收面：只判「有没有未登记的红」
+pnpm g1:gateway                  # 身份网关独立配置（4 文件 / 41 用例，需真库）
+pnpm gate:gates-manifest         # 清单/package.json/CI/独立 vitest 配置四处对账，缺一条即红
+pnpm gate:simulation-exclusion   # §13.3 发布产物剥离判定内核自测
 
 # 单包调试
 pnpm --filter @aster/agent-runtime test
 pnpm --filter @aster/agent-runtime test -- --watch
 
 # 数据库
-pnpm db:migrate                  # 执行待应用迁移
-pnpm db:migrate:dry              # 只打印将执行的 SQL
-pnpm db:verify                   # 校验 schema 与迁移记录一致
+# 迁移由 apps/admin-server/src/db/migrate.ts 在测试夹具与服务端启动时执行；
+# 根级 db:migrate / db:migrate:dry / db:verify 脚本尚未落地（spec/51 C-10 登记）。
 
-# E2E 与性能
+# E2E
 pnpm test:e2e
-pnpm perf:smoke                  # 启动/首字/索引/内存基线
 
-# 打包
-pnpm package:mac                 # 需签名证书；CI 使用临时 keychain
-pnpm package:win                 # 需 Authenticode 证书
+# 打包（仅发布候选阶段由发布负责人执行一次，§12）
+# pack / dist:mac / dist:win 已在 build 与 electron-builder 之间串入
+# node scripts/gates/simulation-exclusion-guard.mjs，漏剥离即出不了包。
+pnpm pack
+pnpm dist:mac
+pnpm dist:win
 
 # 离线内网构建
 pnpm fetch --frozen-lockfile     # 联网机预取，产物随离线包分发
 pnpm install --offline --frozen-lockfile
 pnpm build --offline
 ```
+
+> 尚未落地的规划命令：`dev:market`、`test:integration`、`db:*`、`perf:smoke`、`package:mac` / `package:win`（后者实际名为 `dist:mac` / `dist:win`）。引用旧版手册时以本表为准，不得据此声称能力已具备。
 
 命令失败时**不得**用 `--no-verify`、`--force`、删除测试、放宽 lint 规则等方式绕过。必须修复根因，或在 PR 中记录经批准的例外。
 
@@ -260,6 +270,7 @@ Refs: F-AGT-06, spec/12#5.3
 | v0.1 | 2026-11-02 | 首版仓库级代理规则 | Sam（@sam） |
 | v0.2 | 2026-11-03 | 追加 §13「外部依赖处理纪律」；同步 `spec/16` §1.2 两级门禁与 `spec/28` §6.3 `DEFERRED` 判定 | Sam（@sam） |
 | v0.3 | 2026-11-03 | 合规整改：项目定位改为「电力协作平台 / powercollab」与「能力对标 + 独立实现」；§7 追加第 13–15 条红线（禁用第三方产品名/内部标识符、禁止像素级验收、受限材料仅存 `legal-hold`） | Sam（@sam） |
+| v0.4 | 2026-11-09 | §2 追加「实现现状与分叉登记」；§3 命令表改为真实可用脚本并登记未落地的规划命令；§12 追加单目录迭代条款；§13 更正仿真实现现状、补充 §13.3 构建期剥离落点与使用约束 | Sam（@sam） |
 
 ---
 
@@ -268,6 +279,7 @@ Refs: F-AGT-06, spec/12#5.3
 > 本节为本项目硬性制度，优先级等同本文档其他章节；细则见 `docs/spec/28-交付流程与子代理验收.md` 与 `docs/spec/29-版本管理与回滚.md`。
 
 - **项目绝对路径**：`/Users/samqiu/Downloads/LocalAgent`（所有路径、脚本与验收记录均以此为准，不使用相对路径替代）。
+- **单目录迭代（2026-11-08 用户要求）**：开发、构建、调试与验收只在 `/Users/samqiu/Downloads/LocalAgent` 进行；新文件复用现有目录，不再新增文件夹、项目副本、Git 工作树或备份目录。子代理保持独立上下文，在同一目录串行验收；禁止运行 `pnpm wt add` 或工作树脚本自测，禁止将历史归档整体解包为另一个工作目录。本文与旧有多工作树流程冲突时，以本条及 `docs/spec/35` 的单目录修订为准；新增目录须用户另行明确授权。
 - **模块交付必须走子代理验收**：每个交付单元（一个模块 + 一个任务号 + 一组 `F-xxx` 需求编号）完成后，必须由独立子代理在独立上下文中验收；验收须实跑门禁、逐条判定验收标准、抽查反例、检查测试是否被删改或跳过。
 - **实现方不得自我认可**：实现方 Agent 只能提交「待验收」，不得将任务标记为完成或通过，不得自签验收记录，不得自行合并 `main`。
 - **验收结论只有三态**：通过 / 有条件通过（列整改项与截止时间）/ 不通过（列阻断项）；禁止用「基本可用」「后续再补」替代判定。
@@ -282,11 +294,14 @@ Refs: F-AGT-06, spec/12#5.3
 
 ## 13. 外部依赖处理纪律
 
-> 本节为本项目硬性制度。标准细则见 `docs/spec/30-外部依赖仿真与真实切换规范.md`；依赖与凭证清单见 `docs/spec/31-外部依赖与凭证清单.md`。**当前仓库尚未实现仿真服务，也未获得任何真实凭证**，任何代理不得声称"已有仿真"或"已接入真实服务"。
+> 本节为本项目硬性制度。标准细则见 `docs/spec/30-外部依赖仿真与真实切换规范.md`；依赖与凭证清单见 `docs/spec/31-外部依赖与凭证清单.md`。
+> **现状（2026-11-09 同步）**：仓库已实现契约级仿真（`services/identity/src/mock-service.ts`、`fixtures/mock/dingtalk-oidc/`、桌面端 `simulation-provider.ts`），并已把仿真实现从发布产物剥离；**仍未获得任何真实凭证**。任何代理不得声称「已接入真实服务」，不得把 `G-MOCK`/fixture 取证当能力证明，也不得把 `DEFERRED` 写成 `PASS`。
 
 1. **缺凭证不阻塞开发，但不得降低标准**：外部卡点（API Key、私有端点、钉钉应用凭证、品牌资产、字体授权、签名证书、内网制品仓、实测基线）未解除时，以「假凭证 + 契约级仿真」推进；**禁止**为绕开缺失凭证而放宽 schema、删除负例、吞掉错误码、允许未知字段猜测解析、减少用例数。
 2. **仿真必须契约级**：请求/响应结构、错误码、SSE 分帧、流式时序、`usage` 字段、限流与超时行为必须与真实服务对齐（判定项 EQ-01–EQ-08，见 `spec/30` §3.3）。只回固定字符串的松散 mock 视为无效实现，不计入 `G-MOCK` 通过。
 3. **禁止在业务代码里写 mock 分支**：不得出现 `if (mode === 'mock')`、`if (process.env.MOCK)`、mock 数据/仿真 profile 进入安装包；仿真只允许替换传输层，仿真代码标记 `dev-only` 并从发布产物排除。
+   - **当前落点**：构建期依赖图替换，不是运行期分支。`ASTER_EXCLUDE_SIMULATION=1 node apps/desktop/scripts/build.mjs` 把 `simulation-provider.ts` 整体换成 `simulation-provider.release-stub.ts`（fail-closed）；判定内核 `scripts/gates/simulation-exclusion-guard.mjs` 在 `pack`/`dist:mac`/`dist:win` 与 CI 的 `simulation-exclusion-release-build` 步骤强制执行，规则只存一份。
+   - **使用约束**：开发态 `dist` 允许含仿真实现以便本地回放，**不得拿开发态产物做安全结论或发布**；发布态取证见 `reports/exit/artifacts/simulation-exclusion-2026-11-05/`。
 4. **禁止用 `sleep` 假装流式**：时序只能来自 `timing.json` + 虚拟时钟；不得以 `setTimeout` 伪造首字延迟或 chunk 间隔。
 5. **`DEFERRED` 不是 `SKIP`，也不是 `PASS`**：`G-REAL` 无凭证时输出 `DEFERRED`（退出码 `78`），必须登记 `deferredReason`、`owner`、`dueMilestone`，且 `pass=0`；`DEFERRED` 不得计入通过计数、覆盖率或发布检查单；`dueMilestone` 到期自动升级为 `FAIL`。
 6. **真实凭证到位后强制重验**：必须重跑该依赖的 `G-REAL` 全套（连通性、鉴权、能力探测、端到端一次成功任务、计量准确性、故障注入）与受影响门禁（`G-STATIC`/`G-UNIT`/`G-CONTRACT`/`G-INTEGRATION`/`G-SEC`/`G-E2E`/`G-PERF`/`G-PACKAGE`），并更新验收记录；未重验前，相关模块结论只能保持「有条件通过（待真实凭证验收）」，不得对外宣称可用。

@@ -1,0 +1,51 @@
+
+> powercollab@0.1.0 gate:ipc-ledger /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/ipc-ledger.mjs
+
+[ipc-ledger] 契约 38 条，preload 38 条，差集 0 条
+{
+  "ok": true,
+  "contract": [
+    "aster.v1.app.getVersion",
+    "aster.v1.app.health",
+    "aster.v1.agent.ping",
+    "aster.v1.auth.login",
+    "aster.v1.auth.logout",
+    "aster.v1.auth.me",
+    "aster.v1.project.list",
+    "aster.v1.session.list",
+    "aster.v1.session.create",
+    "aster.v1.session.rename",
+    "aster.v1.session.load",
+    "aster.v1.workspace.open",
+    "aster.v1.workspace.create",
+    "aster.v1.workspace.listRecent",
+    "aster.v1.workspace.removeRecent",
+    "aster.v1.workspace.setTrust",
+    "aster.v1.workspace.pickFolder",
+    "aster.v1.fs.readDir",
+    "aster.v1.fs.readFile",
+    "aster.v1.fs.save",
+    "aster.v1.fs.watch",
+    "aster.v1.fs.unwatch",
+    "aster.v1.settings.get",
+    "aster.v1.settings.set",
+    "aster.v1.model.chat",
+    "aster.v1.model.list",
+    "aster.v1.agent.send",
+    "aster.v1.agent.cancel",
+    "aster.v1.agent.approve",
+    "aster.v1.agent.subscribeEvents",
+    "aster.v1.agent.unsubscribeEvents",
+    "aster.v1.agent.runStep",
+    "aster.v1.agent.applyDiff",
+    "aster.v1.agent.revertDiff",
+    "aster.v1.update.check",
+    "aster.v1.update.status",
+    "aster.v1.update.download",
+    "aster.v1.update.install"
+  ],
+  "preloadOnly": [],
+  "mainOnly": [],
+  "contractMissing": []
+}

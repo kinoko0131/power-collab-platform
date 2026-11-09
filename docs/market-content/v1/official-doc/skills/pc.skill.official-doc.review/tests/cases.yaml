@@ -1,0 +1,54 @@
+# 触发用例：4 应触发 + 4 不应触发；input 为真实业务口语，不含技能名与元指令
+cases:
+  - id: "V-01"
+    kind: trigger
+    input: "这份通知写完了，帮我看看格式和序号有没有问题"
+    expect:
+      skill: pc.skill.official-doc.review
+      matchedRule: whenToUse[0]
+  - id: "V-02"
+    kind: trigger
+    input: "领导说这份请示像报告，你帮我挑挑毛病"
+    expect:
+      skill: pc.skill.official-doc.review
+      matchedRule: whenToUse[1]
+  - id: "V-03"
+    kind: trigger
+    input: "发文前帮我把数字、附件、主送抄送都核一遍"
+    expect:
+      skill: pc.skill.official-doc.review
+      matchedRule: whenToUse[2]
+  - id: "V-04"
+    kind: trigger
+    input: "这份稿子我自己看不出问题，你按公文规范给我列个问题清单"
+    expect:
+      skill: pc.skill.official-doc.review
+      matchedRule: whenToUse[3]
+  - id: "V-05"
+    kind: no-trigger
+    input: "帮我写一份关于开展消防检查的通知"
+    expect:
+      skill: pc.skill.official-doc.review
+      matchedRule: null
+    reason: "诉求是从零起草，不是校核已有稿"
+  - id: "V-06"
+    kind: no-trigger
+    input: "这段太啰嗦了，帮我直接把正文改成简洁版"
+    expect:
+      skill: pc.skill.official-doc.review
+      matchedRule: null
+    reason: "诉求是改写正文，校核只列问题不改写"
+  - id: "V-07"
+    kind: no-trigger
+    input: "把这封邮件翻成英文"
+    expect:
+      skill: pc.skill.official-doc.review
+      matchedRule: null
+    reason: "诉求是翻译，不涉及公文校核"
+  - id: "V-08"
+    kind: no-trigger
+    input: "把会议录音整理成纪要"
+    expect:
+      skill: pc.skill.official-doc.review
+      matchedRule: null
+    reason: "产出是会议纪要，不是问题清单"

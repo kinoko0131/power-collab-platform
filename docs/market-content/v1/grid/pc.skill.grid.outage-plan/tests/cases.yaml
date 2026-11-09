@@ -1,0 +1,71 @@
+# 触发用例：依据 docs/spec/24-Skills规范.md §2.4。
+# 共 8 条，trigger 4 / no-trigger 4；judge 由 §3.3 打分器输出比对，no-trigger 要求 score < 0.6。
+# no-trigger 中 N-02、N-03、N-04 针对同批次其它 skill（defect / safety / reliability）的领域。
+cases:
+  - id: "T-01"
+    kind: trigger
+    input: "下星期二 10kV 城东线换开关，上午八点到十二点停 120 户，下午一点到四点再停 80 户，你帮我算算时户数。"
+    expect:
+      skill: pc.skill.grid.outage-plan
+      matchedRule: whenToUse[0]
+    judge: "score>=0.6 && matchedRule=='whenToUse[0]'"
+
+  - id: "T-02"
+    kind: trigger
+    input: "这个台区去年已经停了三回了，再报一次会不会被算重复停电？"
+    expect:
+      skill: pc.skill.grid.outage-plan
+      matchedRule: whenToUse[1]
+    judge: "score>=0.6 && matchedRule=='whenToUse[1]'"
+
+  - id: "T-03"
+    kind: trigger
+    input: "计划 11 月 10 号停电，通知 5 号才发出去，客户那边算不算告知不到位？"
+    expect:
+      skill: pc.skill.grid.outage-plan
+      matchedRule: whenToUse[2]
+    judge: "score>=0.6 && matchedRule=='whenToUse[2]'"
+
+  - id: "T-04"
+    kind: trigger
+    input: "这个月临时停电快占到两成，计划变更也多了，帮我看下问题出在哪。"
+    expect:
+      skill: pc.skill.grid.outage-plan
+      matchedRule: whenToUse[3]
+    judge: "score>=0.6 && matchedRule=='whenToUse[3]'"
+
+  - id: "N-01"
+    kind: no-trigger
+    input: "把三季度各条线路的停电次数和时户数汇总成一张表。"
+    expect:
+      skill: pc.skill.grid.outage-plan
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "只要汇总统计，不出计划编排、重复停电与告知合规判定，属停电统计模板。"
+
+  - id: "N-02"
+    kind: no-trigger
+    input: "这台主变渗油、油位低于下限，帮我定个级看多久必须处理。"
+    expect:
+      skill: pc.skill.grid.outage-plan
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "对象是设备本体状态与缺陷定级，不涉及时户数、告知与计划刚性。"
+
+  - id: "N-03"
+    kind: no-trigger
+    input: "工作票上停电、验电、接地这几项帮我逐项核对，看有没有漏。"
+    expect:
+      skill: pc.skill.grid.outage-plan
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "核对对象是票面要素与现场安全措施，属两票三制，不是停电计划编排。"
+
+  - id: "N-04"
+    kind: no-trigger
+    input: "今年这条线累计停电多少小时，SAIDI 算出来是多少？"
+    expect:
+      skill: pc.skill.grid.outage-plan
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "诉求是按户时累计算出可靠性指标，属可靠性计算，不是单次计划的时户数与告知校验。"

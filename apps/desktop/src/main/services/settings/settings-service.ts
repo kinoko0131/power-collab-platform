@@ -36,7 +36,8 @@ export interface SettingsServiceDeps {
   createStore(secret: SettingsSecretBackend): SettingsStorePort;
 }
 
-export interface SettingsService {
+/** M3 应用级设置服务（钥匙串存储形态）；与 K3 的 ApiKeySettings 明确区分 */
+export interface AppSettings {
   readonly store: SettingsStorePort;
   readonly storageMode: SecretStorageMode;
   readonly degraded: boolean;
@@ -47,7 +48,7 @@ export interface SettingsService {
 export const KEYCHAIN_UNAVAILABLE_NOTICE =
   '系统钥匙串不可用，API Key 已降级为本地加密文件存储（非钥匙串）。';
 
-export async function createSettingsService(deps: SettingsServiceDeps): Promise<SettingsService> {
+export async function createSettingsService(deps: SettingsServiceDeps): Promise<AppSettings> {
   let available = false;
   try {
     available = await deps.probeKeychain();

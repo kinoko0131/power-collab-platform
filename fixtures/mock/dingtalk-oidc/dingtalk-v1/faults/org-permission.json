@@ -1,0 +1,10 @@
+{
+  "id": "org-permission",
+  "type": "response_override",
+  "match": { "method": "POST", "path": "/topapi/v2/department/listsub" },
+  "response": {
+    "status": 200,
+    "headers": { "content-type": "application/json" },
+    "body": { "errcode": 60011, "errmsg": "no permission to access the directory" }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "author": "Sam (@sam)",
+  "pr": 13,
+  "url": "https://github.com/kinoko0131/power-collab-platform/pull/13",
+  "scope": "CR-09：将 __snapshots__/**/*.snap 纳入 tests-lock 锁定集合",
+  "branch": "chore/cr09-snapshot-lock",
+  "headBeforeMerge": "99f5e28f17210c51ae8c846d1ff0b59d93be4492",
+  "baseBeforeMerge": "11dd004187734533a48190b18653db980e024cec",
+  "mergeCommit": "9b862b95be8dac9a763425a8698d77385b3b5f6b",
+  "parents": [
+    "11dd004187734533a48190b18653db980e024cec",
+    "99f5e28f17210c51ae8c846d1ff0b59d93be4492"
+  ],
+  "changedFiles": 1,
+  "mergedAt": "2026-11-03T01:46:57Z",
+  "conflicts": "none（分支仅领先 main 1 个提交，仅改 scripts/gates/tests-lock.mjs）",
+  "ci": {
+    "runId": 41561806136,
+    "conclusion": "failure",
+    "onlyRedStep": "g0 的 tests-lock（previous steps: prettier/eslint/tsc node/tsc renderer/no-skip 全过）",
+    "driftAtCI": 113
+  },
+  "testsLock": {
+    "before": { "locked": 23, "checked": 131, "drift": 112 },
+    "after": { "locked": 23, "checked": 132, "drift": 113, "new": 109, "changed": 4 },
+    "newlyCovered": [
+      "packages/model-provider/test/__snapshots__/contract-alignment.test.ts.snap"
+    ],
+    "changedItems": [
+      "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "apps/desktop/src/main/ipc/handlers.test.ts",
+      "apps/desktop/src/preload/api.test.ts",
+      "packages/contracts/test/contracts.test.ts"
+    ]
+  },
+  "selfTest": {
+    "exit": 0,
+    "ok": true,
+    "snapshotChange": {
+      "expectedExit": 1,
+      "actualExit": 1,
+      "driftPaths": ["packages/model-provider/test/__snapshots__/demo.test.ts.snap"]
+    }
+  },
+  "postMergeVerification": {
+    "worktree": "/tmp/post-cr09 (origin/main detached @ 9b862b9)",
+    "installFrozenLockfile": "exit 0，锁未写脏",
+    "g0Exit": 1,
+    "g0OnlyRedStep": "tests-lock",
+    "g1Exit": 0,
+    "g1TestFiles": 78,
+    "g1Tests": 698,
+    "coverageExit": 0,
+    "coverageLines": 93.25,
+    "coverageBranches": 83.19,
+    "coverageFunctions": 90.33,
+    "coverageDenominatorFiles": 152,
+    "coverageTestTsxInDenominator": 0,
+    "workingTreeClean": true,
+    "conflictMarkers": "none"
+  },
+  "resignCommitment": "统一重签时按 locked=23 / checked=132 / drift=113（new 109 + changed 4）一次性签署；本 PR 不改 tests.lock.json、不签锁。",
+  "evidencePackCalibration": {
+    "owner": "验收方",
+    "target": "report.json.gates[] 中 GATE-TESTS-LOCK 应为 exitCode=1 / result=fail / failureClass=TESTS-LOCK-DRIFT-UNSIGNED",
+    "method": "已发布证据包走 amendments/ 记录差异，或新包按正确口径重新生成；不直改原始字段"
+  }
+}

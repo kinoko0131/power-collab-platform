@@ -1,0 +1,953 @@
+/**
+ * PG-WORKBENCH / PG-CHAT：空状态、输入器、消息流与只读面板。
+ * 结构语言：纯白、发丝线、大留白、单色线性图标；唯一强调色为主色。
+ * 作者：Sam（@sam）
+ */
+
+/* ---------- 工作台容器 ---------- */
+.pc-workbench {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pc-bg);
+}
+
+/* 空状态：内容整体居中；不再用视口比例把标题下推，避免顶部出现一大块无意义留白 */
+.pc-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  height: 100%;
+  padding: 0 40px 6vh;
+  background: var(--pc-bg);
+}
+
+.pc-hero__title {
+  margin: 0 0 12px;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--pc-text);
+  text-align: center;
+}
+
+.pc-hero__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 760px;
+}
+
+/* 首屏品牌标记不再额外撑高；与标题同属一个居中块 */
+.pc-hero__brand {
+  margin-bottom: 0;
+}
+
+/* ---------- 输入器：单张卡片 ---------- */
+.pc-prompt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 12px 8px;
+  border: 1px solid var(--pc-border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--pc-shadow-2);
+  transition:
+    border-color var(--pc-duration) ease,
+    box-shadow var(--pc-duration) ease;
+}
+
+/* 聚焦：1px 主色 + 1px 内阴影，不做外发光 */
+.pc-prompt:focus-within {
+  border-color: var(--pc-brand);
+  box-shadow:
+    var(--pc-shadow-2),
+    inset 0 0 0 1px var(--pc-brand);
+}
+
+.pc-prompt__input {
+  width: 100%;
+  min-height: 40px;
+  max-height: 160px;
+  padding: 2px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--pc-text);
+  font-size: 14px;
+  line-height: 1.65;
+  resize: none;
+}
+
+.pc-prompt__input::placeholder {
+  color: var(--pc-text-3);
+}
+
+.pc-prompt__input:disabled {
+  color: var(--pc-text-3);
+  cursor: not-allowed;
+}
+
+.pc-prompt__bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding-top: 2px;
+}
+
+.pc-prompt__spacer {
+  flex: 1;
+}
+
+.pc-prompt__tool {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pc-text-3);
+  transition:
+    background var(--pc-duration) ease,
+    color var(--pc-duration) ease;
+}
+
+.pc-prompt__tool:hover {
+  background: var(--pc-bg-hover);
+  color: var(--pc-text);
+}
+
+.pc-prompt__tool[aria-disabled='true'] {
+  color: #9aa3ad;
+}
+
+.pc-prompt__notice {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--pc-bg-inset);
+  font-size: 11.5px;
+  color: var(--pc-text-3);
+}
+
+/* 权限 / 模型选择器 */
+.pc-picker {
+  position: relative;
+}
+
+.pc-picker__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pc-text-2);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: background var(--pc-duration) ease;
+}
+
+.pc-picker__button:hover {
+  background: var(--pc-bg-hover);
+}
+
+.pc-picker__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pc-amber);
+  flex: none;
+}
+
+.pc-picker__label {
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-picker__sheet {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 248px;
+  padding: 4px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  background: #fff;
+  box-shadow: var(--pc-shadow-2);
+}
+
+.pc-picker__sheet[hidden] {
+  display: none;
+}
+
+.pc-picker__sheet .pc-popover {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pc-popover__caption {
+  display: block;
+  padding: 6px 9px 2px;
+  color: var(--pc-text-3);
+  font-size: 11px;
+}
+
+.pc-popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 12;
+  min-width: 248px;
+  max-width: 320px;
+  padding: 4px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  background: #fff;
+  box-shadow: var(--pc-shadow-2);
+}
+
+.pc-popover--model {
+  left: auto;
+  right: 0;
+  min-width: 220px;
+}
+
+.pc-option {
+  display: block;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  transition: background var(--pc-duration) ease;
+}
+
+.pc-option:hover,
+.pc-option--active {
+  background: var(--pc-bg-hover);
+}
+
+.pc-option__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pc-option__title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--pc-text);
+}
+
+.pc-option__head svg {
+  color: var(--pc-brand);
+}
+
+.pc-option__desc {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--pc-text-3);
+}
+
+/* 发送按钮：32px 圆角 10，颜色随品牌 token（蓝），不使用参考图的绿色 */
+.pc-send {
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pc-send-bg);
+  color: #fff;
+  flex: none;
+  transition:
+    background var(--pc-duration) ease,
+    transform var(--pc-duration) ease,
+    opacity var(--pc-duration) ease;
+}
+
+.pc-send svg {
+  width: 16px;
+  height: 16px;
+  stroke: #fff;
+  stroke-width: 1.8;
+}
+
+.pc-send:hover:not(:disabled) {
+  background: var(--pc-send-hover);
+}
+
+.pc-send:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pc-send:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.pc-send--stop {
+  background: var(--pc-text-2);
+}
+
+.pc-send--stop:hover:not(:disabled) {
+  background: #374151;
+}
+
+/* 快捷胶囊 */
+.pc-quick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 11px;
+  padding-top: 2px;
+}
+
+.pc-quick__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--pc-control-h);
+  padding: 0 12px;
+  border: 1px solid var(--pc-border);
+  border-radius: 14.5px;
+  background: transparent;
+  color: var(--pc-text-2);
+  font-size: 12px;
+  transition:
+    background var(--pc-duration) ease,
+    border-color var(--pc-duration) ease,
+    color var(--pc-duration) ease;
+}
+
+.pc-quick__pill:hover {
+  border-color: var(--pc-border-strong);
+  background: var(--pc-bg-inset);
+  color: var(--pc-text);
+}
+
+.pc-quick__pill svg {
+  color: var(--pc-text-3);
+}
+
+/* ---------- 对话主区 ---------- */
+.pc-work {
+  height: 100%;
+  min-height: 0;
+  background: var(--pc-bg);
+}
+
+.pc-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--pc-bg);
+}
+
+.pc-chat__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--pc-border-soft);
+  flex: none;
+}
+
+.pc-chat__headmain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pc-chat__title {
+  margin: 0;
+  max-width: 56vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pc-chat__headactions {
+  display: flex;
+  gap: 2px;
+}
+
+/* 面板关闭后的重开入口：图标 + 文字，避免只剩一个难以发现的点 */
+.pc-chat__panelbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--pc-border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--pc-text-2);
+  font-size: 11.5px;
+  transition:
+    background var(--pc-duration) ease,
+    border-color var(--pc-duration) ease;
+}
+
+.pc-chat__panelbtn:hover {
+  background: var(--pc-bg-hover);
+  border-color: var(--pc-border-strong);
+}
+
+/* 中区与伴随面板并排；中区自身是「滚动内容 + 绝对定位悬浮输入器」 */
+.pc-chat__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.pc-chat__col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pc-chat__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* 底部留出输入卡高度，消息从卡片后面穿过而不是被压住 */
+  padding: 24px 24px 168px;
+  scroll-behavior: smooth;
+}
+
+.pc-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.pc-chat__empty {
+  max-width: 420px;
+  margin: 10vh auto 0;
+  text-align: center;
+  color: var(--pc-text-3);
+}
+
+.pc-chat__empty h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--pc-text);
+}
+
+.pc-chat__empty p {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.pc-chat__plan,
+.pc-chat__approval,
+.pc-chat__error {
+  max-width: 760px;
+  margin: 16px auto 0;
+}
+
+/* 输入器真的浮在内容之上：绝对定位 + 阴影，而不是用 margin 挤出来 */
+.pc-chat__composer {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 5;
+  width: min(760px, calc(100% - 48px));
+  transform: translateX(-50%);
+}
+
+.pc-chat__composer .pc-prompt {
+  box-shadow: 0 8px 28px rgba(17, 24, 39, 0.12);
+}
+
+/* 消息：用户右对齐浅底气泡，助手纯文本 */
+.pc-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  animation: pc-fade-up var(--pc-duration-slow) ease-out 1;
+}
+
+@keyframes pc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pc-msg__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--pc-text-3);
+}
+
+/* 助手条目：头像块 + 名称，与 Trae 的条目头一致；正文仍是纯排版 */
+.pc-msg__avatar {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: var(--pc-bg-inset);
+  color: var(--pc-brand);
+}
+
+.pc-msg__role {
+  font-weight: 500;
+  color: var(--pc-text-2);
+}
+
+.pc-msg__body {
+  font-size: 13.5px;
+  line-height: 1.78;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--pc-text);
+}
+
+.pc-msg--user {
+  align-items: flex-end;
+}
+
+.pc-msg--user .pc-msg__meta {
+  justify-content: flex-end;
+}
+
+.pc-msg--user .pc-msg__body {
+  max-width: 78%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--pc-bg-hover);
+}
+
+.pc-msg--assistant .pc-msg__body {
+  padding: 0;
+}
+
+.pc-msg__truncated,
+.pc-msg__retrying {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--pc-text-3);
+}
+
+/* 系统态只占一行弱化文字，不再单独撑出一块气泡 */
+.pc-msg--system {
+  align-items: center;
+  flex-direction: row;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--pc-text-3);
+}
+
+.pc-msg--thinking {
+  opacity: 0.8;
+}
+
+.pc-msg--streaming .pc-msg__body {
+  animation: pc-stream-in var(--pc-duration-slow) ease-out 1;
+}
+
+@keyframes pc-stream-in {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.pc-caret {
+  display: inline-block;
+  width: 1px;
+  height: 13px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--pc-brand);
+  animation: pc-blink 1.1s steps(2, start) infinite;
+}
+
+@keyframes pc-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---------- 只读面板（插件 / 自动化 / 模板 / 产物） ---------- */
+.pc-panel {
+  height: 100%;
+  overflow-y: auto;
+  padding: 24px 28px 56px;
+  background: var(--pc-bg);
+}
+
+.pc-panel__head {
+  max-width: 760px;
+  margin: 0 auto 20px;
+}
+
+.pc-panel__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pc-panel__sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--pc-text-3);
+}
+
+.pc-panel__body {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.pc-panel__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.pc-panel__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--pc-border-soft);
+  background: transparent;
+  text-align: left;
+  color: var(--pc-text);
+  transition: background var(--pc-duration) ease;
+}
+
+.pc-panel__row:hover {
+  background: var(--pc-bg-inset);
+}
+
+.pc-panel__row > svg {
+  color: var(--pc-text-3);
+}
+
+.pc-panel__rowmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pc-panel__rowmain strong {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.pc-panel__rowmain span {
+  font-size: 11.5px;
+  color: var(--pc-text-3);
+}
+
+/* ---------- 页面头（设置等页面共用） ---------- */
+.pc-pagehead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 28px 16px;
+  border-bottom: 1px solid var(--pc-border-soft);
+  background: var(--pc-bg);
+}
+
+.pc-pagehead__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pc-pagehead__actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-msg,
+  .pc-msg--streaming .pc-msg__body,
+  .pc-caret {
+    animation: none;
+  }
+}
+
+[data-pc-motion='reduced'] .pc-msg,
+[data-pc-motion='reduced'] .pc-msg--streaming .pc-msg__body,
+[data-pc-motion='reduced'] .pc-caret {
+  animation: none;
+}
+
+/* 对话内变更卡片：仅新增组件，沿用既有 token，不改动其他视图 */
+.pc-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  background: var(--pc-bg-inset, #fafafa);
+  color: var(--pc-text);
+  font-size: 12px;
+}
+
+.pc-diff__head,
+.pc-diff__file-head,
+.pc-diff__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-diff__title {
+  font-weight: 600;
+}
+
+.pc-diff__totals,
+.pc-diff__count,
+.pc-diff__note {
+  color: var(--pc-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-diff__status {
+  margin-left: auto;
+  color: var(--pc-text-2);
+}
+
+.pc-diff__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pc-diff__path {
+  font-family: var(--pc-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.pc-diff__details summary {
+  cursor: pointer;
+  color: var(--pc-text-2);
+}
+
+.pc-diff__code {
+  max-height: 320px;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border: 1px solid var(--pc-border-soft);
+  border-radius: 6px;
+  background: var(--pc-bg, #fff);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pc-diff__line {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.pc-diff__line--add {
+  background: var(--pc-add-bg);
+  color: var(--pc-add);
+}
+
+.pc-diff__line--del {
+  background: var(--pc-del-bg);
+  color: var(--pc-del);
+}
+
+.pc-diff__line--header {
+  color: var(--pc-text-3);
+}
+
+/* 逐 hunk 审阅：头行与操作按钮同排，拒绝态只做淡化标注，仍可读内容 */
+.pc-diff__hunk {
+  border-top: 1px solid var(--pc-border-soft);
+  padding-top: 4px;
+}
+
+.pc-diff__hunk:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.pc-diff__hunk-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pc-diff__hunk-action {
+  margin-left: 4px;
+}
+
+.pc-diff__hunk--rejected .pc-diff__code {
+  opacity: 0.55;
+}
+
+.pc-diff__error {
+  margin: 0;
+  color: var(--pc-danger);
+}
+
+/* ---------- 内置浏览器预览（P7 一期） ----------
+ * 预览是会话内的只读浏览区：关闭即 display:none，没有地址时连舞台都不占位。
+ */
+.pc-preview {
+  display: flex;
+  flex-direction: column;
+  /* 不抢对话列的伸缩空间：预览按固定比例占位，剩下全部给对话 */
+  flex: 0 0 42%;
+  min-width: 320px;
+  max-width: 560px;
+  min-height: 0;
+  border-left: 1px solid var(--pc-border);
+  background: var(--pc-bg);
+}
+
+.pc-preview[hidden],
+.pc-preview__notice[hidden],
+.pc-preview__stage[hidden] {
+  display: none;
+}
+
+.pc-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--pc-border-soft);
+}
+
+.pc-preview__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pc-preview__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pc-border-soft);
+}
+
+.pc-preview__input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--pc-text);
+  background: var(--pc-bg);
+  border: 1px solid var(--pc-border);
+  border-radius: 6px;
+}
+
+.pc-preview__input:focus {
+  outline: none;
+  border-color: var(--pc-brand);
+}
+
+/* 加载失败必须看得见：红色提示条常驻在舞台上方，不遮挡内容 */
+.pc-preview__notice {
+  margin: 8px 10px 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--pc-danger);
+  background: var(--pc-del-bg);
+  border: 1px solid var(--pc-border-strong);
+  border-radius: 6px;
+}
+
+.pc-preview__stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.pc-preview__view {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* webview 是独立 guest 进程，必须显式撑满，否则默认 300×150 */
+  display: inline-flex;
+}

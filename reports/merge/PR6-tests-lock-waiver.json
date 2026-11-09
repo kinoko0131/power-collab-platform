@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "type": "ci-gate-waiver",
+  "author": "Sam (@sam)",
+  "createdAt": "2026-11-03T00:00:00Z",
+  "subject": {
+    "pr": 6,
+    "branch": "feat/m3-gateway-identity",
+    "codeHead": "7b1b301",
+    "evidenceHead": "2f1b49c10b64e04051a342f93e0d47126747b110",
+    "base": "main",
+    "baseSha": "15d8f2095fd14031c69684fe9d5d3c0809d63992",
+    "changedFiles": 254
+  },
+  "waiver": {
+    "gate": "tests-lock --verify",
+    "decision": "沿用既有例外口径：tests-lock 属统一重签范畴，不阻断合并",
+    "reason": "锁仍为 main 的 23 条未签；M3 新增 57 个测试文件与 4 条既有内容哈希漂移，均为待统一重签状态。",
+    "scope": "仅限本次 PR #6 合并时点的 CI 判读。",
+    "constraints": [
+      "不改 tests.lock.json",
+      "不改 CI 配置",
+      "不使用 --no-verify / 不绕过钩子",
+      "不使用 squash / rebase 合并",
+      "不使用 --admin"
+    ]
+  },
+  "evidence": {
+    "acceptanceVerdictPath": "docs/acceptance/M3-MDL/2026-11-03-m3-r7/verdict.md",
+    "acceptanceConclusion": "GREEN",
+    "ciRuns": [41556782870, 41556792395],
+    "failedStep": "g0",
+    "failedCommand": "node scripts/gates/tests-lock.mjs --verify",
+    "locked": 23,
+    "checked": 121,
+    "drift": 102,
+    "gates": {
+      "g1Exit": 0,
+      "g1TestFiles": 68,
+      "g1Tests": 604,
+      "coverageExit": 0,
+      "coverageLines": 93.39,
+      "coverageBranches": 83.62,
+      "coverageFunctions": 94.37,
+      "ipcLedgerExit": 0,
+      "ipcContract": 16,
+      "ipcPreloadOnly": 0,
+      "ipcMainOnly": 0,
+      "ipcContractMissing": 0,
+      "noSkipExit": 0,
+      "secretsScanned": 353,
+      "secretsHits": 0,
+      "scopeExit": 0,
+      "scopeFiles": 254,
+      "scopeDeclared": 254,
+      "scopeExtra": 0,
+      "identityFiles": 4,
+      "identityCases": 28,
+      "testsLockExit": 1
+    }
+  },
+  "driftBreakdown": {
+    "new": 98,
+    "changed": 4,
+    "total": 102,
+    "newDetail": {
+      "m3": 57,
+      "m0Historical": 8,
+      "mainSide": 33,
+      "mainSideDetail": "agent-runtime 14 + workspace-fs 9 + editor-host 4 + renderer 3 + host-channels 1 + thresholds.yaml 1 + vitest.config.ts 1"
+    },
+    "changedDetail": [
+      "apps/desktop/src/e2e/m0-smoke.test.ts",
+      "apps/desktop/src/main/ipc/handlers.test.ts",
+      "apps/desktop/src/preload/api.test.ts",
+      "packages/contracts/test/contracts.test.ts"
+    ]
+  },
+  "findings": [
+    {
+      "severity": "observation",
+      "item": "lock importer 修复未随 #6 落地",
+      "detail": "PR #6 的 pnpm-lock.yaml 相对 15d8f20 为 0 行差异；合入前 main 锁仅有 3 个 importer（apps/desktop、agent-runtime、contracts）。verdict §五.2 称『该现象已由打包线修』，实际未体现在本分支。合并后 install 仍会追加 6 个空 importer（editor-host、workspace-fs、identity-client、model-provider、settings、services/identity，约 12 行）。需在统一重签 PR 中由集成方补锁。"
+    }
+  ],
+  "commitment": "tests-lock 统一重签在 K1/K2 合入后由验收方一次性执行；本次不签、不改锁。重签内容须含：6 个 lock importer、thresholds.yaml blob、__snapshots__/** 入锁（CR-09）、证据包 GATE-TESTS-LOCK 口径修正。",
+  "notChanged": ["tests.lock.json", "CI 配置", "pnpm-lock.yaml"],
+  "placement": "main 直提被 scripts/git-hooks/pre-commit 拦截，故以 PR #6 评论发布并在本地 reports/merge/ 留存，随后续统一重签 PR 一并提交。"
+}

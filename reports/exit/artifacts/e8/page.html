@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>e8 guest</title>
+  </head>
+  <body>
+    <div id="r">probing</div>
+    <script>
+      (function () {
+        var RES = {};
+        function note(k, v) {
+          RES[k] = v;
+          try {
+            globalThis.__E8 = RES;
+            if (typeof console !== 'undefined' && console.log)
+              console.log('E8GUEST ' + k + ' ' + v);
+          } catch (e) {}
+        }
+        // 非白名单主机 = 本机 LAN 接口地址（decision 只看 host 字符串；LAN IP 字面量命中危险段之外，
+        // 且不在精确回环清单，故必须被闸门拒绝；连到自己 = 流量不出本机）。
+        var LAN = '192.168.0.112';
+        var P = { wsbad: 38002, ssebad: 38003, fetchbad: 38004, imgbad: 38005, wsok: 38006, fetchok: 38007, wssbad: 38010, wssok: 38011 };
+        try {
+          var ws1 = new WebSocket('ws://' + LAN + ':' + P.wsbad + '/');
+          ws1.onopen = function () { note('wsbad_open', 1); };
+          ws1.onerror = function () { note('wsbad_err', 1); };
+          ws1.onclose = function () { note('wsbad_close', 1); };
+        } catch (e) { note('wsbad_throw', String(e)); }
+        try {
+          var ws2 = new WebSocket('ws://127.0.0.1:' + P.wsok + '/');
+          ws2.onopen = function () { note('wsok_open', 1); };
+          ws2.onerror = function () { note('wsok_err', 1); };
+        } catch (e) { note('wsok_throw', String(e)); }
+        // wss 探针：onBeforeRequest 在建连/TLS 之前触发，投递与取消均可观测（TLS 是否成功不影响计数结论）
+        try {
+          var ws3 = new WebSocket('wss://' + LAN + ':' + P.wssbad + '/');
+          ws3.onopen = function () { note('wssbad_open', 1); };
+          ws3.onerror = function () { note('wssbad_err', 1); };
+        } catch (e) { note('wssbad_throw', String(e)); }
+        try {
+          var ws4 = new WebSocket('wss://127.0.0.1:' + P.wssok + '/');
+          ws4.onopen = function () { note('wssok_open', 1); };
+          ws4.onerror = function () { note('wssok_err', 1); };
+        } catch (e) { note('wssok_throw', String(e)); }
+        try {
+          var es = new EventSource('http://' + LAN + ':' + P.ssebad + '/');
+          es.onerror = function () { note('ssebad_err', 1); };
+        } catch (e) { note('ssebad_throw', String(e)); }
+        try {
+          fetch('http://' + LAN + ':' + P.fetchbad + '/')
+            .then(function () { note('fetchbad_then', 1); })
+            .catch(function () { note('fetchbad_catch', 1); });
+        } catch (e) { note('fetchbad_throw', String(e)); }
+        try {
+          fetch('http://127.0.0.1:' + P.fetchok + '/')
+            .then(function () { note('fetchok_then', 1); })
+            .catch(function () { note('fetchok_catch', 1); });
+        } catch (e) { note('fetchok_throw', String(e)); }
+        try {
+          var img = new Image();
+          img.onerror = function () { note('imgbad_err', 1); };
+          img.onload = function () { note('imgbad_load', 1); };
+          img.src = 'http://' + LAN + ':' + P.imgbad + '/pic.png';
+        } catch (e) { note('imgbad_throw', String(e)); }
+        setTimeout(function () {
+          try {
+            globalThis.__E8 = RES;
+          } catch (e) {}
+        }, 50);
+      })();
+    </script>
+  </body>
+</html>

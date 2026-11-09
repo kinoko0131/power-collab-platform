@@ -50,9 +50,30 @@ jobs:
     name: quality-and-supply-chain
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # S6：g1 / g1:gateway / coverage 覆盖的服务端用例均以 fail-closed 方式连真库
+    #     （admin-server 与 identity-gateway 的测试都不回落内存库），CI 必须自带数据库。
+    #     连接串与本地约定一致：127.0.0.1:55440，库 powercollab，用户 power。
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: power
+          POSTGRES_PASSWORD: power_dev_pw
+          POSTGRES_DB: powercollab
+        ports:
+          - 55440:5432
+        options: >-
+          --health-cmd "pg_isready -U power -d powercollab"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: checkout
         uses: actions/checkout@v4
+        with:
+          # hook-audit 需要解析 baselineSha 与 legacy 清单里的历史提交；
+          # 默认浅克隆（depth=1）会让这些对象缺失，导致 strict 误报。
+          fetch-depth: 0
 
       - name: setup-node
         uses: actions/setup-node@v4
@@ -65,11 +86,77 @@ jobs:
       - name: install
         run: pnpm install --frozen-lockfile
 
+      - name: gates-manifest
+        run: pnpm gate:gates-manifest
+
       - name: g0
         run: pnpm g0
 
+      # spec/51 §6.1 裁决 A 第一步：验收套已作为独立门禁步骤进入 g0 链（写死在 tests-lock --verify 之后、
+      # secrets 之前）。判定对象是「有没有未登记的红」而非「有没有红」；此独立步骤只为失败时可从
+      # 步骤名直接定位，与 g0 内执行同口径。
+      - name: test-acceptance
+        run: pnpm test:acceptance
+
+      # IPC 契约门禁：此前只写在 package.json 的 scripts 里，既不在 g0 链也不在 CI，
+      # 43→44 条通道的契约漂移因此无人拦截。现与 g0 同段执行，并保留独立步骤便于定位。
+      - name: ipc-ledger
+        run: pnpm gate:ipc-ledger
+
+      - name: bridge-shape
+        run: pnpm gate:bridge-shape
+
+      # 门禁自身回归（共享审计日志/基线/strict、两条门禁是否真的在链里、删通道必红）。
+      - name: gates-regression
+        run: pnpm gate:gates-regression
+
+      # 仓库整洁度：根目录白名单、临时产物入库、docs 目录索引、文档规模与孤立文档。
+      # 已接入 g0，此步骤保留独立可观测性（失败时可从步骤名直接定位）。
+      - name: repo-hygiene
+        run: pnpm gate:repo-hygiene
+
+      # E0「能安装」卸载残留 diff。发布阶段判据、不是模块门禁（AGENTS.md §12 / spec/51 §4.3 E0 约束 1），
+      # 故不进 g0 链；CI 只跑 --self-test 验证脚本自身的放行与判残留逻辑，
+      # 真跑由发布负责人在 V1-β 出口用安装前/卸载后两份快照按需执行。
+      - name: install-residual
+        run: pnpm gate:install-residual
+
+      # E0「包内不含 mock 分支与开发凭证」机器化（AGENTS.md §13.3/§13.9）。发布阶段按需门禁、不进 g0 链
+      # （AGENTS.md §12：打包不是常规门禁）；CI 只跑 --self-test 验证判定内核，
+      # 真跑由发布负责人对 dist/pack 产物执行 node scripts/gates/package-hygiene.mjs <.app|.asar>。
+      - name: package-hygiene
+        run: pnpm gate:package-hygiene
+
+      # §13.3「仿真实现从发布产物排除」判定内核自检。与 package-hygiene 同为发布阶段按需门禁、
+      # 不进 g0 链；CI 只证明规则本身能判红，产物级真跑在 build 之后的 release-build 步骤。
+      # 独立复核 H-1：此前这条规则只有夹具自测，删掉 build.mjs 的 plugins 接线 CI 仍全绿。
+      - name: simulation-exclusion
+        run: pnpm gate:simulation-exclusion
+
+      # 构建产物出网闸门漂移门禁（2026-11-05 残留：dist/main/index.js 早于 N-1 修复出包，
+      # 源码声明的 ws/wss 通配过滤器在产物里 0 条，而所有既有门禁只看源码）。
+      # 判据内核独立成脚本，此处先以 --self-test 验证判定逻辑本身；真跑在 build 之后。
+      # 不进 g0 链（AGENTS.md §12：产物判定不是常规门禁），登记在 config/gates.manifest.json
+      # 的 package-hygiene 条目下（`pnpm gate:package-hygiene` 亦 import 同一份判据）。
+      - name: egress-bundle-guard-self-test
+        run: node scripts/gates/egress-bundle-guard.mjs --self-test
+
+      # 依赖高危漏洞门禁（AGENTS.md §1/§13.5）：CI 有外网安装步骤，真跑 pnpm audit；
+      # 不进 g0 链（内网离线构建机无 advisory 源，g0 必须离线可跑）。
+      # 未登记 DEFERRED 的 HIGH/CRITICAL 或延期过期一律退出 1；DEFERRED 显式计数、不计入通过。
+      - name: deps-audit
+        run: pnpm gate:deps-audit
+
+      - name: deps-audit-self-test
+        run: pnpm gate:deps-audit:self-test
+
       - name: g1
         run: pnpm g1
+
+      # 身份网关有独立 vitest 配置（共享固定 idp schema，必须串行），根 g1 的 include 不覆盖它。
+      # 缺这一步时网关改坏而 g1 仍旧全绿——该缺口由 config/gates.manifest.json 机器校验兜住。
+      - name: g1:gateway
+        run: pnpm g1:gateway
 
       - name: coverage
         run: pnpm test:coverage
@@ -89,6 +176,22 @@ jobs:
 
       - name: build
         run: pnpm build
+
+      # 产物级真跑（独立复核 H-1 整改）：以出包同款环境变量重建发布态 bundle → 判定剥离生效 →
+      # 恢复开发态 bundle，保证后续 egress-bundle-guard / SBOM 拿到的仍是常规构建产物。
+      # 这一步覆盖「build.mjs 的 plugins 接线被删」「出包脚本漏设环境变量」两类静默回归：
+      # 二者都会让发布态 bundle 重新带上仿真载荷，guard 随即判红并使 CI 失败。
+      # 不进 g0 链（AGENTS.md §12：产物判定不是常规门禁）；真跑只针对构建产物，不做安装包产出。
+      - name: simulation-exclusion-release-build
+        run: |
+          ASTER_EXCLUDE_SIMULATION=1 node apps/desktop/scripts/build.mjs
+          node scripts/gates/simulation-exclusion-guard.mjs
+          node apps/desktop/scripts/build.mjs
+
+      # 产物已存在，这里真跑「源码声明的过滤器 ↔ 构建产物」对账：dist/main/index.js 缺任一条即红。
+      # 这一步是 Nov-5 残留（源码对、产物旧）唯一的机器拦截点；判定内核见 egress-bundle-guard-self-test。
+      - name: egress-bundle-guard
+        run: node scripts/gates/egress-bundle-guard.mjs
 
       - name: supply-chain sbom
         run: node scripts/sbom.mjs

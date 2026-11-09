@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "note": "E0「能安装」卸载残留白名单（spec/51 §4.3 E0）。白名单是指南性的数据、不是散文：卸载后只有命中此处 patterns 的路径允许存在，其余一律由 scripts/gates/install-residual.mjs 判为残留。category 只允许 userData / logs / cache 三值（E0 原文口径），新增第四类必须先改 spec。",
+  "identity": {
+    "appId": "com.powercollab.desktop",
+    "productName": "电力协作平台",
+    "artifactBaseName": "PowerCollab",
+    "nsisGuid": "e155ba92-53d7-4845-a266-ac1939aa48bf",
+    "why": "路径按 productName / appId / NSIS guid 三种命名生成；改产品名会同时改变数据目录与卸载注册表项，故三者在此登记为唯一事实源。"
+  },
+  "platforms": {
+    "darwin": {
+      "homeToken": "~",
+      "captureRoots": [
+        "/Applications",
+        "~/Applications",
+        "~/Library/Application Support",
+        "~/Library/Caches",
+        "~/Library/Logs",
+        "~/Library/Preferences",
+        "~/Library/Saved Application State"
+      ],
+      "installDirs": [
+        {
+          "id": "app-bundle Applications",
+          "patterns": ["/Applications/电力协作平台.app/**"],
+          "why": "安装目录本体：卸载必须删干净，任何命中都算残留，不参与白名单放行。"
+        },
+        {
+          "id": "app-bundle user Applications",
+          "patterns": ["~/Applications/电力协作平台.app/**"],
+          "why": "用户级 Applications 目录同样属于安装位置。"
+        }
+      ],
+      "whitelist": [
+        {
+          "id": "userData",
+          "category": "userData",
+          "patterns": ["~/Library/Application Support/电力协作平台/**"],
+          "why": "Electron app.getPath('userData')：会话/Local Storage/auth/agent-state/artifacts/updater 全部在此，卸载不删（docs/install.md §7）。"
+        },
+        {
+          "id": "chromium-prefs",
+          "category": "userData",
+          "patterns": ["~/Library/Preferences/com.powercollab.desktop.plist"],
+          "why": "Chromium/AppKit 按 bundle id 写的偏好文件，内容属用户会话数据。"
+        },
+        {
+          "id": "logs",
+          "category": "logs",
+          "patterns": ["~/Library/Logs/电力协作平台/**"],
+          "why": "Electron 默认 logs 目录。当前主进程 logger 只写 stdout，正常不产生文件；出现时按日志放行而非判残留。"
+        },
+        {
+          "id": "cache",
+          "category": "cache",
+          "patterns": ["~/Library/Caches/电力协作平台/**"],
+          "why": "Chromium 磁盘缓存，可再生。"
+        },
+        {
+          "id": "saved-application-state",
+          "category": "cache",
+          "docsRef": "docs/install.md §7",
+          "patterns": ["~/Library/Saved Application State/com.powercollab.desktop.savedState/**"],
+          "why": "macOS 窗口恢复状态，可再生，不承载业务数据。"
+        }
+      ],
+      "manualChecks": [
+        {
+          "id": "keychain",
+          "command": "security dump-keychain | grep -i com.aster.desktop",
+          "why": "钥匙串条目不是文件，文件清单 diff 看不到；docs/install.md §7.4 明确卸载不自动删，须人工核对后删除。"
+        }
+      ]
+    },
+    "win32": {
+      "homeToken": "%USERPROFILE%",
+      "tokens": {
+        "%APPDATA%": "<home>/AppData/Roaming",
+        "%LOCALAPPDATA%": "<home>/AppData/Local",
+        "%TEMP%": "<home>/AppData/Local/Temp",
+        "%PROGRAMFILES%": "C:/Program Files",
+        "%PROGRAMFILES(X86)%": "C:/Program Files (x86)",
+        "%PROGRAMDATA%": "C:/ProgramData"
+      },
+      "caseInsensitive": true,
+      "captureRoots": [
+        "%LOCALAPPDATA%",
+        "%APPDATA%",
+        "%PROGRAMFILES%",
+        "%PROGRAMFILES(X86)%",
+        "%PROGRAMDATA%/Microsoft/Windows/Start Menu/Programs",
+        "%USERPROFILE%/Desktop"
+      ],
+      "installDirs": [
+        {
+          "id": "nsis-per-user",
+          "patterns": ["%LOCALAPPDATA%/Programs/电力协作平台/**"],
+          "why": "nsis.perMachine=false 的默认安装位置（per-user）：卸载必须删净，命中即残留。"
+        },
+        {
+          "id": "nsis-per-machine",
+          "patterns": ["%PROGRAMFILES%/电力协作平台/**", "%PROGRAMFILES(X86)%/电力协作平台/**"],
+          "why": "用户在选择页改成 per-machine 时的位置；同样属于安装目录本体。"
+        }
+      ],
+      "whitelist": [
+        {
+          "id": "userData",
+          "category": "userData",
+          "patterns": ["%APPDATA%/电力协作平台/**"],
+          "why": "Windows 上 Electron 的 appData/userData 根（%APPDATA%\\<productName>），auth/agent-state/artifacts/updater 均落这里。"
+        },
+        {
+          "id": "local-session-cache",
+          "category": "cache",
+          "patterns": ["%LOCALAPPDATA%/电力协作平台/**"],
+          "why": "Electron sessionData/cache 在 Windows 上取 %LOCALAPPDATA%\\<productName>，全量为可再生的 Chromium 缓存与会话态；注意 %LOCALAPPDATA%\\Programs 是兄弟目录，不被此条覆盖。"
+        },
+        {
+          "id": "temp",
+          "category": "cache",
+          "patterns": ["%TEMP%/电力协作平台/**"],
+          "why": "解包/更新过程的临时目录，卸载器不负责清理，属可再生缓存。"
+        },
+        {
+          "id": "logs",
+          "category": "logs",
+          "patterns": [
+            "%LOCALAPPDATA%/电力协作平台/Logs/**",
+            "%LOCALAPPDATA%/电力协作平台/logs/**"
+          ],
+          "why": "Electron 在 Windows 上的 logs 目录落在 localAppData 下；当前 logger 写 stdout，出现时按日志放行。"
+        }
+      ],
+      "manualChecks": [
+        {
+          "id": "uninstall-registry-key",
+          "command": "reg query \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\e155ba92-53d7-4845-a266-ac1939aa48bf\" /ve",
+          "why": "NSIS 按 nsis.guid 写 HKCU 卸载表；查询应返回「找不到」，文件清单 diff 看不到注册表，必须人工核对。"
+        },
+        {
+          "id": "start-menu-shortcut",
+          "command": "dir \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\电力协作平台.lnk\"",
+          "why": "快捷方式属安装足迹，卸载后必须不存在；若仍存在即为真实残留，不写进白名单。"
+        }
+      ]
+    }
+  }
+}

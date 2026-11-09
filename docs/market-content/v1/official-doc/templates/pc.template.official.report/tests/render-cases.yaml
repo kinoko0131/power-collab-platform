@@ -1,0 +1,44 @@
+# 渲染结构测试：只判章节与字段是否齐全，不判语义质量
+cases:
+  - id: R-01
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      basis: 示例文本
+      basic_info: 示例文本
+      works: [{工作: 示例, 完成程度: 示例, 可验证结果: 示例, 数据来源: 示例}]
+      problems: [{问题: 示例, 原因: 示例, 影响: 示例}]
+      measures: [{措施: 示例, 责任部门: 示例, 完成时限: 示例}]
+      attachments: [{附件名称: 示例, 份数: 示例}]
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "basis", "basic_info", "works", "problems", "measures"]
+      mustFlagMissing: []
+  - id: R-02
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      basis: 示例文本
+      basic_info: 示例文本
+      works: [{工作: 示例, 完成程度: 示例, 可验证结果: 示例, 数据来源: 示例}]
+      problems: [{问题: 示例, 原因: 示例, 影响: 示例}]
+      measures: [{措施: 示例, 责任部门: 示例, 完成时限: 示例}]
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "basis", "basic_info", "works", "problems", "measures"]
+      mustFlagMissing: []
+  - id: R-03
+    variables:
+      issuing_org: 示例文本
+      matter: 示例文本
+      addressee: 示例文本
+      basis: 示例文本
+      basic_info: 示例文本
+      problems: [{问题: 示例, 原因: 示例, 影响: 示例}]
+      measures: [{措施: 示例, 责任部门: 示例, 完成时限: 示例}]
+    expect:
+      sectionsPresent: ["一、版头要素", "二、正文骨架", "三、填写说明", "四、自检清单"]
+      fieldsPresent: ["issuing_org", "matter", "addressee", "basis", "basic_info", "works", "problems", "measures"]
+      mustFlagMissing: ["works"]

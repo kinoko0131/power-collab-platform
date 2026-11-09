@@ -4,11 +4,16 @@
  *
  * 作者：Sam（@sam）
  */
-import type { PreloadApi } from '@aster/contracts';
+import type { AsterBridge } from '@aster/contracts';
+
+/** 构建期注入：仅开发构建为 true */
+declare global {
+  const __ASTER_DEV_BUILD__: boolean;
+}
 
 declare global {
   interface Window {
-    readonly aster: PreloadApi;
+    readonly aster: AsterBridge;
   }
 }
 

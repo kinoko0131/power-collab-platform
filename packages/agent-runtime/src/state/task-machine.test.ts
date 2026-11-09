@@ -53,7 +53,6 @@ const VALID_PLAN: TaskPlan = {
   taskId: 'task_1',
   version: 1,
   goal: '修复构建失败',
-  approved: false,
   steps: [VALID_STEP],
 };
 

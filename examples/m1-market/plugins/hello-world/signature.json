@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "algorithm": "ed25519",
+  "keyId": "m1-test-key",
+  "digest": "sha256:c528156068b2b78022c267d92308aa54e27fcf7f69092b6e0a76f2a0c83d16e3",
+  "manifestHash": "sha256:63a075195fa01ce37fa9a5f0ce891d12901933a16af97a507130e4cc192c26c5",
+  "signedAt": "2026-11-03T22:26:27.536Z",
+  "signature": "j0udvhAvU/16J2ONZUO/QMvfiiwkmAtBj7+7ey+pVEOw9/zxCYpjk+G+1A55F7LroduBElv2ZmR9PEzTEhiDDA=="
+}

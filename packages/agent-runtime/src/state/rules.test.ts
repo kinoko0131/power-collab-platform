@@ -10,7 +10,7 @@ import {
   assertApprovedPlan,
   assertNewPlanVersion,
   assertPlanReady,
-  assertStepInApprovedPlan,
+  assertStepInPlan,
   validatePlan,
 } from './plan.js';
 import { transitionSession } from './session-machine.js';
@@ -22,7 +22,7 @@ function plan(overrides: Partial<TaskPlan> = {}): TaskPlan {
     taskId: 'task_1',
     version: 1,
     goal: '修复登录问题',
-    approved: true,
+    // ADR-029：TaskPlan 已移除 approved 字段，计划是内部执行顺序而非授权凭证
     steps: [
       {
         stepId: 'step_01',
@@ -164,17 +164,17 @@ describe('计划校验', () => {
     }
   });
 
-  it('未批准计划与旧 planId 不得复用（INV-07）', () => {
+  it('结构指针不匹配时拒绝（INV-07 ADR-029 修订）', () => {
+    // 结构匹配：taskRecord.approvedPlanId === plan.planId → 通过
     expect(() => assertApprovedPlan(plan(), 'plan_1')).not.toThrow();
-    expect(() => assertApprovedPlan(plan({ approved: false }), 'plan_1')).toThrow(
-      AgentRuntimeError,
-    );
+    // 旧 planId：结构指针不匹配 → 拒绝
     expect(() => assertApprovedPlan(plan(), 'plan_0')).toThrow(AgentRuntimeError);
-    expect(() => assertStepInApprovedPlan(plan(), 'step_02')).toThrow(AgentRuntimeError);
-    expect(() => assertStepInApprovedPlan(plan({ approved: false }), 'step_01')).toThrow(
-      AgentRuntimeError,
-    );
-    expect(() => assertStepInApprovedPlan(plan(), 'step_01')).not.toThrow();
+    // null 指针：无执行计划 → 拒绝
+    expect(() => assertApprovedPlan(plan(), null)).toThrow(AgentRuntimeError);
+    // 步骤不在计划中 → 拒绝
+    expect(() => assertStepInPlan(plan(), 'step_02')).toThrow(AgentRuntimeError);
+    // 步骤存在 → 通过
+    expect(() => assertStepInPlan(plan(), 'step_01')).not.toThrow();
     expect(() => assertNewPlanVersion(plan(), plan())).toThrow(AgentRuntimeError);
     expect(() =>
       assertNewPlanVersion(plan(), plan({ planId: 'plan_2', version: 2 })),

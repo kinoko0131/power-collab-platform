@@ -5,7 +5,20 @@
  *
  * 作者：Sam（@sam）
  */
-import type { UsageRecord } from './types.js';
+import type { EndpointConfig, ProviderRequestPort, UsageRecord } from './types.js';
+
+/**
+ * 实际发出模型的唯一真相来源：适配器解析覆盖优先级（项目覆盖 > 端点默认 > 全局）后写进
+ * 请求体的 `model`。用量记录必须复用该值而非端点声明值，否则会出现「请求按 A 发、记录按 B 写」
+ * 的计量/成本/合规归因错误（F-MDL-05、spec/45「每次请求记录实际使用的模型」）。
+ * 绝不采用上游响应体回带的模型名：上游可能谎报名称，审计与分摊只能以本端真正发出的请求体为准；
+ * 若日后需核对上游声明，另做诊断告警，不覆盖本字段。
+ * 请求体缺失合法模型名时回落端点默认（最低优先级），保证记录仍为可判定字符串。
+ */
+export function resolveSentModel(request: ProviderRequestPort, endpoint: EndpointConfig): string {
+  const bodyModel = request.body['model'];
+  return typeof bodyModel === 'string' && bodyModel.trim() !== '' ? bodyModel : endpoint.model;
+}
 
 export interface UsageDraft {
   requestId: string;

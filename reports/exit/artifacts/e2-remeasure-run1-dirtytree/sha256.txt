@@ -1,0 +1,7 @@
+local-audit-snapshot.jsonl  sha256=68a80ac15ae401373aab3e7ca3b81eb845931204a0497feb9c0a6cd4d9dc44b7
+agent-audit-snapshot.jsonl  sha256=eef90719bb882d1330b56297a3e3cad74b8860751a1dab780a6b383c8659257c
+inputs-manifest.txt  sha256=93d55f01dbdc1cb8c74e3bcfe68fcad9fe972641e56f60f3589cffa46fb51067
+office-summary.md（E2 产出物副本）  sha256=3c6d6873c7aba7a87deb9af65f480152ea255fbe224adb1a48b53ebefe0bec4b
+audit-export/audit-20261105-105209-agent.jsonl  sha256=eef90719bb882d1330b56297a3e3cad74b8860751a1dab780a6b383c8659257c
+audit-export/audit-20261105-105209-market.jsonl  sha256=68a80ac15ae401373aab3e7ca3b81eb845931204a0497feb9c0a6cd4d9dc44b7
+audit-export/audit-20261105-105209-verify.md  sha256=762e26239e69dad877c23d091dcd52ed9155447ef417c890b4fb39887e0d2427

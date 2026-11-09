@@ -1,0 +1,24 @@
+{
+  "name": "@powercollab/identity-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "Sam (@sam)",
+  "description": "服务端身份网关：设备码登录事务、会话与 refresh 家族、组织同步、按身份下发市场内容",
+  "scripts": {
+    "start": "node --experimental-strip-types --import ./src/ts-resolve.mjs src/main.ts",
+    "migrate": "node --experimental-strip-types --import ./src/ts-resolve.mjs src/migrate-cli.ts",
+    "seed:demo": "node --experimental-strip-types --import ./src/ts-resolve.mjs scripts/seed-demo.ts",
+    "fake-dingtalk": "node --experimental-strip-types --import ./src/ts-resolve.mjs dev/fake-dingtalk/server.ts",
+    "demo": "node --experimental-strip-types --import ./src/ts-resolve.mjs scripts/e2e-demo.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "dependencies": {
+    "pg": "8.13.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/pg": "8.11.10"
+  }
+}

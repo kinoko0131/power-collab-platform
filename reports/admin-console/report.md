@@ -172,3 +172,35 @@ Mock 规模：12 成员、8 插件、8 Skills、6 模板、20 条审计、6 条�
 10. **Mock 为内存态**，刷新后写操作重置（符合演示用途，且强化「刷新即重新认证」）。
 11. **`main.tsx` 入口胶水代码仍 0% 覆盖**；`MembersPage` 79.59%，缺口在 P1 写交互分支。未用 exclude / istanbul ignore 掩盖。
 12. **未引入 axe 自动化扫描**：以键盘走查 + 计算样式验证为主。
+
+---
+
+## 修正记录（amendments）
+
+> 依据 `spec/33` §5.2 第 2 条「只允许追加」：以下为追加记录，**不修改上文任何原始字段**；原始表述保留，以本条为准。
+
+### A-01 · 合入主语更正 + 覆盖率分母缺口补记
+
+| 字段 | 内容 |
+|---|---|
+| `at` | `2026-11-03T03:05:19Z` |
+| `signedBy` | `integration（合并编排方，Sam / @sam）` —— **文档事实修正，非验收签认**；不改变 N-01/N-02/N-03 的既有验收结论 |
+| `reason` | 原文把「分支内同步 origin/main 的合并」写成了入库合并，未给出真实入库提交，导致「`origin/feat/admin-console` 与 main 零差异 = 修复去向不明」的误读 |
+| `originalValue` | 第 4 行：「分支：`feat/admin-console`（已合入 `origin/main` @ `db996f9`，merge commit `fe48350`；**未合并、未开 PR**）」 |
+| `correctedValue` | 「分支：`feat/admin-console`（已合入 `origin/main`，**入库为 PR #12 的合并提交 `11dd004`**，第二父 `b2e2495`；`fe48350` 仅为分支内把 `origin/main @ db996f9` 同步进来的合并，不是入库提交）。修复提交 `3904224` 与集成提交 `b2e2495` 均为 `origin/main` 祖先，`git log --oneline origin/main..origin/feat/admin-console` 为空。」 |
+
+**核验命令与事实（2026-11-03 复核）**
+
+| 事实 | 命令 | 结果 |
+|---|---|---|
+| 分支无未吸收提交 | `git rev-list --count origin/main..origin/feat/admin-console` | `0`；反向 `feat/admin-console..origin/main` 为 `8`（含 `11dd004`、`9b862b9`、`01c62f9`、`46a46d1`） |
+| 三项修复在 main 内 | `git log --oneline origin/main -- apps/admin-console/src/api/index.ts vitest.config.ts reports/admin-console/screenshots` | `3904224`（N-01/N-02/N-03 修复）、`b2e2495`（根配置收 admin 用例与分母） |
+| 修复未被丢弃 | `git merge-base --is-ancestor 3904224 origin/main` | 真（退出码 0） |
+
+**同一修正内的附加事实（覆盖率分母缺口）**
+
+| 字段 | 内容 |
+|---|---|
+| `originalValue` | 上文未记录该缺口（§11 第 1 条只登记了「根 include/coverage 未覆盖 admin」，已由 `b2e2495` 关闭） |
+| `correctedValue` | 根 `vitest.config.ts` 的 `coverage.exclude` 含通用规则 `**/index.ts`，把 `apps/admin-console/src/api/index.ts`（`resolveApiConfig` / `loadAdminApi`，共 70 行）**永久排除在覆盖率分母之外**：`loadAdminApi` 的运行期 `throw`（`if (!import.meta.env.DEV)`）分支既无覆盖、也不计分，现有 6 例只覆盖纯函数 `resolveApiConfig`。处置挂在 **tests-lock 重签 PR 同批**做（该改动会改变分母，必须在同批重跑 `test:coverage` 并复核 90/75 阈值）。 |
+| 当前实测（根配置口径） | 干净树 `origin/main` 复跑：admin 37 文件进分母，行 **92.60%**（4580/4946）、分支 **81.55%**（654/802）、函数 **76.32%**（145/190）；全局 All files 行 **93.25%** / 分支 **83.19%**，`test:coverage` 退出码 `0`（不含 `src/api/index.ts` 这 70 行） |

@@ -1,0 +1,78 @@
+[
+  {
+    "id": "E5-00 前置：真实服务 + 真实 mock 更新源",
+    "verdict": "PASS",
+    "lines": [
+      "identity-gateway :8892 / admin :8888 / mock-updater :4319（scripts/mock-update-server.mjs，profile=stable-normal），迁移种子退出码=0:0 1:0 2:0 3:1",
+      "源侧清单版本=0.2.0，桌面端 package.json version=0.1.0 → 源比桌面新=true",
+      "清单键=schemaVersion,sequence,keyId,channel,platform,arch,version,build,sha256,size,minimumVersion,rollout,notes,artifactName,signature；签名 keyId=test-2026-a，sha256=9f7ba9039cb679c0…"
+    ]
+  },
+  {
+    "id": "E5-01 桌面端读到「有新版」（preload update 通道）",
+    "verdict": "PASS",
+    "lines": [
+      "aster.v1.update.check({manual:true}) → {\"state\":\"available\",\"currentVersion\":\"0.1.0\",\"currentBuild\":0,\"channel\":\"stable\",\"installMode\":\"unsigned-handoff\",\"installModeReason\":\"构建产物未使用 Developer ID 签名，下载校验后交由用户安装\",\"required\":false,\"update\":{\"version\":\"0.2.0\",\"build\":12,\"notes\":\"修复登录超时与工作区恢复问题。\",\"sizeBytes\":506,\"sha256\":\"9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4\",\"sequence\":12,\"rolloutPercent\":10",
+      "aster.v1.update.status() → {\"state\":\"available\",\"currentVersion\":\"0.1.0\",\"currentBuild\":0,\"channel\":\"stable\",\"installMode\":\"unsigned-handoff\",\"installModeReason\":\"构建产物未使用 Developer ID 签名，下载校验后交由用户安装\",\"required\":false,\"update\":{\"version\":\"0.2.0\",\"build\":12,\"notes\":\"修复登录超时与工作区恢复问题。\",\"sizeBytes\":506,\"sha256\":\"9f7ba9039cb679c01f4",
+      "返回体含源侧版本 0.2.0=true（桌面当前 0.1.0）"
+    ]
+  },
+  {
+    "id": "E5-02 有新版本时出现更新提示",
+    "verdict": "PASS",
+    "lines": [
+      "登录耗时=5544ms；登录腿=真实浏览器授权腿（E1 CSP 修复后不再被拦停）；实况=\"登录已确认 可以回到应用继续操作，本页面不会显示任何令牌。\"",
+      ".pc-update 存在=true 标题=\"更新就绪\" 正文=\"\"",
+      "主按钮=\"立即更新\" 关闭按钮存在=true"
+    ]
+  },
+  {
+    "id": "E5-03 提示可关闭（关闭后不再强制出现，且不进入下载）",
+    "verdict": "PASS",
+    "lines": [
+      "点击 .pc-update__close 后：卡片仍在 DOM=true，hidden 属性=true，display=none，视觉可见=false，phase=ready → 判定「已关闭」=true",
+      "抑制角标 .pc-update__marker 回现=false（产品的关闭语义=隐藏卡片+留角标，见 update-overlay.ts:145-146）",
+      "跳过版本记录（localStorage）=[\"aster.update.skippedVersion=0.2.0\"]",
+      "关闭后 update.status() → {\"ok\":true,\"value\":{\"state\":\"available\",\"currentVersion\":\"0.1.0\",\"currentBuild\":0,\"channel\":\"stable\",\"installMode\":\"unsigned-handoff\",\"installModeReason\":\"构建产物未使用 Developer ID 签名，下载校验后交由用户安装\",\"required\":false,\"update\":{\"version\":\"0.2.0\",\"build\":12,\"notes\":\"修复登"
+    ]
+  },
+  {
+    "id": "E5-04 无静默下载 / 无静默安装",
+    "verdict": "PASS",
+    "lines": [
+      "主进程日志中 aster.v1.update.download 调用次数=0，aster.v1.update.install 调用次数=0（渲染层未点过这两个按钮）",
+      "更新工作目录 <userData>/updater：启动前存在=true，取证后存在=true 文件数=2",
+      "安装包类产物=[]",
+      "目录内容=[\"device-id\",\"updater-state.json\"]"
+    ]
+  },
+  {
+    "id": "E5-05 提示与关闭全程未影响应用存活",
+    "verdict": "PASS",
+    "lines": [
+      "桌面端主进程存活=true（更新链路不产生退出/重启）"
+    ]
+  },
+  {
+    "id": "E5-06 更新源不可达时启动不阻断",
+    "verdict": "PASS",
+    "lines": [
+      "把更新源指向 4399（无监听进程）：副本清单 /tmp/powercollab-e156/external-deps.unreachable.json 经 ASTER_EXTERNAL_DEPS_PATH 注入（仓库 config 未改）",
+      "启动 → 首屏可交互耗时=395ms（判定阈值 20000ms），界面渲染={\"gatePresent\":true,\"title\":\"登录电力协作平台\",\"body\":\"身份由企业统一管理。\",\"buttonText\":\"钉钉扫码登录\",\"buttonDisabled\":false,\"workbenchPresent\":false}",
+      "主进程日志含 app.start=false / 窗口就绪=true",
+      "updater 相关日志=[]"
+    ]
+  },
+  {
+    "id": "E5-07 Ed25519 信任链（G-REAL）",
+    "verdict": "DEFERRED",
+    "lines": [
+      "清单 updater 条目（仓库原值）：modes={\"development\":\"mock\",\"test\":\"mock\",\"production\":\"real\",\"default\":\"real\"}，baseUrl=http://127.0.0.1:4319，本轮注入的不可达副本=4399（仓库 config 未改）",
+      "publish={\"provider\":\"generic\",\"channel\":\"stable\"}，keyring 引用=resources/update-keyring.json → 解析路径 /Users/samqiu/Downloads/LocalAgent/config/resources/update-keyring.json 是否存在=false",
+      "仓库内无生产公钥文件：生产公钥「由发布流水线注入」，当前不参与构建",
+      "DEFERRED 内容：更新源仍是 localhost dev/mock 源，Ed25519 校验未接内网 generic 生产源（spec/51 C-6 同口径）；mock 源用的是测试私钥（scripts/mock-update-server.mjs KEY_ID），不得进生产信任链",
+      "deferredReason=无内网更新服务器与生产签名私钥/公钥分发（AGENTS.md §13.1、§13.5：DEFERRED 不计通过）",
+      "owner=Sam（@sam）  dueMilestone=V1-γ（spec/51 §4.2「真实更新提示」）；凭证/内网源到位后必须重跑 G-REAL：真实 generic 源清单 + Ed25519 验签、坏签名拒绝、断点续传与安装包实测"
+    ]
+  }
+]

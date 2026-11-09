@@ -1,0 +1,7 @@
+# probe: child spawned with the SAME execArgv as packages/extension-host/src/host.ts:1234-1240
+#   --permission --allow-fs-read=<dir>  (no --allow-net exists; see node-permission-flags.txt)
+# target: local 127.0.0.1 listener only (no external system touched)
+
+## observed stdout/stderr of the sandboxed child running a bare 'fetch' call:
+typeof fetch = function
+FETCH_RESULT status= 200

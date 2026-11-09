@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "sequence": 8,
+  "channel": "beta",
+  "platform": "darwin",
+  "arch": "arm64",
+  "version": "0.3.0-beta.1",
+  "build": 13,
+  "minimumVersion": "0.1.0",
+  "rollout": {
+    "percent": 100
+  },
+  "notes": "Beta 通道夹具，stable 客户端不得看到。",
+  "artifactName": "PowerCollab-0.3.0-beta.1-arm64.zip",
+  "artifact": "packages/PowerCollab-0.3.0-beta.1-arm64.zip",
+  "fixture": {
+    "packageSha256": "86a3f54943c0bdab7bd1d2ce3d4dbb6422ec1cd75d39b672632a926e2a3bf638",
+    "packageSize": 509
+  }
+}

@@ -1,0 +1,56 @@
+/**
+ * 品牌标记通用规则：等比缩放，不加阴影/描边/滤镜，不旋转。
+ * 依据 docs/spec/21 §9.2.1（L-01–L-08）。
+ * 作者：Sam（@sam）
+ */
+
+.pc-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pc-logo--sm {
+  width: 28px;
+  height: 28px;
+}
+
+/* 首屏：小尺寸标记位于标题上方，留白 ≥0.25×高度（28px → 7px） */
+.pc-hero__brand {
+  margin: 0 0 20px;
+}
+
+/* 登录入场：0.96→1 + 透明度，240ms；随后单次 ≤2px 微呼吸（不循环） */
+@keyframes pc-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pc-logo-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+/* 降级：全部静止（不做位移、缩放、透明度渐变） */
+@media (prefers-reduced-motion: reduce) {
+  .pc-hero__brand {
+    animation: none !important;
+  }
+}
+
+[data-pc-motion='reduced'] .pc-hero__brand {
+  animation: none !important;
+}

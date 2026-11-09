@@ -6,7 +6,6 @@
 import { useState } from 'react';
 import type { AuditEvent, AuditPage as AuditPageData, AuditQuery, Session } from '../api/types';
 import { useAdminApi } from '../api/context';
-import { DEV_MOCK_MODE } from '../api';
 import { useAsync } from '../hooks/useAsync';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -15,9 +14,9 @@ import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/PageHeader';
 import { Skeleton, StateBlock } from '../components/States';
 import { useToast } from '../components/Toast';
-import { formatDateTime, shortHash } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { downloadCsv } from '../lib/download';
-import { checkPermission } from '../domain/permissions';
+import { checkPermission, pickRoleForAction } from '../domain/permissions';
 import { AUDIT_ACTIONS } from '../domain/audit';
 
 export interface AuditFilters {
@@ -42,8 +41,8 @@ interface AuditViewProps {
   onExport: (
     purpose: string,
   ) => Promise<{ filename: string; rowCount: number; traceId: string; csv: string }>;
-  /** 仅 DEV + mock 演示：篡改一条后由真实校验链检出 */
-  onTamperDemo?: (() => Promise<void>) | undefined;
+  /** E6 真实写路径：人工批注落服务端同一条哈希链（替代已删除的 Mock 篡改演练） */
+  onAddNote: (note: string) => Promise<{ ok: boolean; eventId: string }>;
   loading?: boolean;
   error?: Error | null;
 }
@@ -58,7 +57,7 @@ export function AuditView({
   onReset,
   onReload,
   onExport,
-  onTamperDemo,
+  onAddNote,
   loading = false,
   error = null,
 }: AuditViewProps): JSX.Element {
@@ -66,6 +65,9 @@ export function AuditView({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
 
   const items = page?.items ?? [];
   const allowCount = items.filter((event) => event.result === 'allow').length;
@@ -78,6 +80,26 @@ export function AuditView({
     actorId: session.user.userId,
   });
   const canExport = permission.allowed;
+  // 批注与服务端 report:approve 门槛对齐（服务端 ACTION_MIN_RANK approve=2，即 W/C/F 可写）：
+  // 本矩阵中「write」恰为 ['W','C','F']，ADM-AUD（C=仅导出确认级）之外的只读角色不可写。
+  const notePermission = checkPermission(session.user.roles, 'report', 'write', {
+    actorId: session.user.userId,
+  });
+  const canNote = notePermission.allowed;
+
+  const submitNote = async (note: string): Promise<void> => {
+    setNoteBusy(true);
+    setNoteError(null);
+    try {
+      const result = await onAddNote(note);
+      notify('success', `批注已写入审计链，事件 ${result.eventId}。`);
+      setNoteOpen(false);
+    } catch (err) {
+      setNoteError(err instanceof Error ? err.message : '批注写入失败，请重试');
+    } finally {
+      setNoteBusy(false);
+    }
+  };
 
   const exportCsv = async (purpose: string): Promise<void> => {
     setExportBusy(true);
@@ -108,11 +130,17 @@ export function AuditView({
             <Button variant="secondary" icon="refresh" onClick={onReload}>
               刷新
             </Button>
-            {onTamperDemo ? (
-              <Button variant="ghost" onClick={() => void onTamperDemo()}>
-                演练：篡改一条（仅 Mock 开发）
-              </Button>
-            ) : null}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setNoteError(null);
+                setNoteOpen(true);
+              }}
+              disabled={!canNote || noteBusy}
+              title={canNote ? undefined : notePermission.reasonText}
+            >
+              记录批注
+            </Button>
             <Button
               variant="primary"
               icon="download"
@@ -322,8 +350,23 @@ export function AuditView({
                           className="tertiary mono"
                           style={{ fontSize: 'var(--pn-text-caption)' }}
                         >
-                          {event.traceId} · hash {shortHash(event.hash)}
+                          {event.traceId}
                         </div>
+                        {/* 审计可核验性：展开即可读出完整前序/当前哈希，便于与导出文件比对 */}
+                        <details className="tertiary" style={{ marginTop: 'var(--pn-space-1)' }}>
+                          <summary style={{ cursor: 'pointer' }}>链字段</summary>
+                          <div
+                            className="mono"
+                            style={{
+                              fontSize: 'var(--pn-text-caption)',
+                              wordBreak: 'break-all',
+                            }}
+                          >
+                            prevHash {event.prevHash}
+                            <br />
+                            hash {event.hash}
+                          </div>
+                        </details>
                       </td>
                     </tr>
                   ))}
@@ -353,6 +396,23 @@ export function AuditView({
           if (!exportBusy) setExportOpen(false);
         }}
         onConfirm={exportCsv}
+      />
+
+      <ConfirmDialog
+        open={noteOpen}
+        title="记录审计批注"
+        description="批注将作为一条独立事件写入服务端审计哈希链，与导出/审批共用同一防篡改链路。"
+        consequence="批注内容不可修改、不可删除；服务端按 report:approve 权限判定。"
+        confirmLabel="写入批注"
+        requireReason
+        reasonLabel="批注内容"
+        reasonPlaceholder="例如：Q4 内控复查发现该单据需关联工单号（5-500 字）"
+        busy={noteBusy}
+        error={noteError}
+        onCancel={() => {
+          if (!noteBusy) setNoteOpen(false);
+        }}
+        onConfirm={submitNote}
       />
     </div>
   );
@@ -391,7 +451,6 @@ export function AuditPage(): JSX.Element {
   }
 
   const session = sessionState.data;
-  const demoEnabled = DEV_MOCK_MODE && typeof api.tamperAuditForDemo === 'function';
   return (
     <AuditView
       session={session}
@@ -407,14 +466,11 @@ export function AuditPage(): JSX.Element {
       onReload={() => {
         auditState.reload();
       }}
-      onTamperDemo={
-        demoEnabled
-          ? async () => {
-              await api.tamperAuditForDemo?.();
-              auditState.reload();
-            }
-          : undefined
-      }
+      onAddNote={async (note) => {
+        const result = await api.addAuditNote(note);
+        auditState.reload();
+        return result;
+      }}
       loading={auditState.status === 'loading'}
       error={auditState.error}
       onExport={async (purpose) => {
@@ -422,7 +478,8 @@ export function AuditPage(): JSX.Element {
           query: buildQuery(applied),
           purpose,
           actor: session.user,
-          role: session.user.roles[0] ?? 'ADM-AUD',
+          // 服务端会校验「声明角色确实具备 report.export」；多角色时取最小的合格角色
+          role: pickRoleForAction(session.user.roles, 'report', 'export') ?? 'ADM-AUD',
         });
         auditState.reload();
         return result;

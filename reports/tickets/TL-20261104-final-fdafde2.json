@@ -1,0 +1,9 @@
+{
+  "id": "TL-20261104-final-fdafde2",
+  "ticketUrl": "https://example.invalid/tickets/TL-20261104-final-fdafde2",
+  "signedBy": "verifier:sam",
+  "signedAt": "2026-11-04T02:40:42.754Z",
+  "keyId": "ed25519-4cc47f09cde6c1fd",
+  "artifactSha256": "f4b901f7f4954955fe02573d832c43ee7ed9d46ac22bd9c410e86307827c2ba3",
+  "signature": "1OrLW40FGg8dsr0tbIPWvHRKIZZZ+wkgRsfQVEbYIV90mZyrs0YBAaOAW4vlcHo0vKnn+m8KSpQr+Ti7BesGCQ=="
+}

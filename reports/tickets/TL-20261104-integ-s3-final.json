@@ -1,0 +1,9 @@
+{
+  "id": "TL-20261104-integ-s3-final",
+  "ticketUrl": "https://example.invalid/tickets/TL-20261104-integ-s3-final",
+  "signedBy": "verifier:sam",
+  "signedAt": "2026-11-04T11:39:18.808Z",
+  "keyId": "ed25519-4cc47f09cde6c1fd",
+  "artifactSha256": "3fff9e4c40f8261e1e0a61f5e77b9f5a677350bddbd31051477e620d7b25e2bf",
+  "signature": "tSuHZG43S7FnKGGKlPjrB+7/ZYbxvpubsSVMas9Z/J7E9hxgUDAA9Tgy1eCG2khPXqlKvsifn+jqA54XU7HTDw=="
+}

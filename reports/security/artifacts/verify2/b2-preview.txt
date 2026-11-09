@@ -1,0 +1,26 @@
+allowlist parsed: intranet.example,ok.example
+AUDIT preview.egress_denied {"reason":"host-not-allowlisted","host":"evil-public.example"}
+navigate[agent navigate to public host] => DENIED:ASTER-PREVIEW-URL-REJECTED:{"reason":"host-not-allowlisted"} | loadURL调用次数=0 | 期望拒绝 PASS
+navigate[agent navigate to allowlisted] => ALLOWED loadURL=["https://intranet.example/app"] | loadURL调用次数=1 | 期望放行 PASS
+AUDIT preview.egress_denied {"reason":"metadata-address","host":"169.254.169.254"}
+navigate[metadata 169.254.169.254] => DENIED:ASTER-PREVIEW-URL-REJECTED:{"reason":"metadata-address"} | loadURL调用次数=0 | 期望拒绝 PASS
+AUDIT preview.egress_denied {"reason":"cloud-model-host","host":"api.deepseek.com"}
+navigate[cloud model host api.deepseek.com] => DENIED:ASTER-PREVIEW-URL-REJECTED:{"reason":"cloud-model-host"} | loadURL调用次数=0 | 期望拒绝 PASS
+navigate[loopback dev server] => ALLOWED loadURL=["http://127.0.0.1:5173/"] | loadURL调用次数=1 | 期望放行 PASS
+navigate[data: url] => DENIED:ASTER-PREVIEW-URL-REJECTED:{"reason":"scheme"} | loadURL调用次数=0 | 期望拒绝 PASS
+navigate[blob:] => DENIED:ASTER-PREVIEW-URL-REJECTED:{"reason":"scheme"} | loadURL调用次数=0 | 期望拒绝 PASS
+navigate[file:] => DENIED:ASTER-PREVIEW-URL-REJECTED:{"reason":"scheme"} | loadURL调用次数=0 | 期望拒绝 PASS
+AUDIT preview.egress_denied {"reason":"host-not-allowlisted","host":"10.0.0.5"}
+navigate[10.x private without allowlist] => DENIED:ASTER-PREVIEW-URL-REJECTED:{"reason":"host-not-allowlisted"} | loadURL调用次数=0 | 期望拒绝 PASS
+redirect to evil: {"prevented":true} (期望 prevented=true)
+redirect to metadata: {"prevented":true} (期望 prevented=true)
+redirect to allowed: {"prevented":false} (期望 prevented=false)
+gate filters: {"urls":["http://*/*","https://*/*"]}
+requestGate https://evil-public.example/sub.png => CANCELLED
+requestGate https://intranet.example/main.css => PASSED
+requestGate wss://evil-public.example/exfil => CANCELLED
+requestGate ws://evil-public.example:8081/ => CANCELLED
+requestGate http://169.254.169.254/x => CANCELLED
+wss matches filter pattern? false
+allowlisted hostname (string-level): {"ok":true,"host":"intranet.example"}
+=> checkPreviewEgress 输入是 hostname 字符串，没有任何 dns.lookup/解析后 IP 复核调用（见源码），DNS 重绑不受本层保护

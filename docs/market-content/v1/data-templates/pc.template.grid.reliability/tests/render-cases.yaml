@@ -1,0 +1,74 @@
+# 渲染测试用例：只判结构完整性，不判语义质量。依据 docs/spec/26 §2.3.1 的 variables 与 TEMPLATE.md 章节。
+cases:
+  - id: "R-01"
+    variables:
+      period_start: "2026-01-01"
+      period_end: "2026-12-31"
+      period_hours: 8760
+      user_scope: "中压用户"
+      unit_name: "示例供电所"
+      compiler:
+        id: "u-1001"
+        name: "示例编制人"
+        dept: "示例供电所"
+    expect:
+      sectionsPresent:
+        - "1. 适用范围"
+        - "2. 字段定义表"
+        - "3. 计算公式"
+        - "4. 判定阈值"
+        - "5. 常见脏数据与清洗规则"
+        - "6. 验收用例（可判定）"
+        - "7. 依据与待确认项"
+      fieldsPresent:
+        - period_start
+        - period_end
+        - period_hours
+        - total_users
+        - user_scope
+        - event_id
+        - event_type
+        - duration_h
+        - outage_users
+        - is_momentary
+        - ens
+        - source_system
+      mustFlagMissing: []
+  - id: "R-02"
+    variables:
+      period_start: "2026-01-01"
+      period_end: "2026-12-31"
+      period_hours: 8760
+      user_scope: "中压用户"
+      unit_name: "示例供电所"
+    expect:
+      sectionsPresent:
+        - "2. 字段定义表"
+        - "3. 计算公式"
+        - "4. 判定阈值"
+      fieldsPresent:
+        - period_start
+        - period_end
+        - period_hours
+        - total_users
+        - duration_h
+        - outage_users
+      mustFlagMissing: []
+  - id: "R-03"
+    variables:
+      period_start: "2026-01-01"
+      period_end: "2026-12-31"
+      user_scope: "中压用户"
+      unit_name: "示例供电所"
+    expect:
+      sectionsPresent:
+        - "2. 字段定义表"
+        - "3. 计算公式"
+      fieldsPresent:
+        - period_start
+        - period_end
+        - user_scope
+      mustFlagMissing:
+        - period_hours
+        - total_users
+        - duration_h

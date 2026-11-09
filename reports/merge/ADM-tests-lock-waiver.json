@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "type": "ci-gate-waiver",
+  "author": "Sam (@sam)",
+  "createdAt": "2026-11-03T00:00:00Z",
+  "subject": {
+    "pr": 12,
+    "branch": "feat/admin-console",
+    "headSha": "b2e249578aa1bda0b43a9d2ff3b1c2b1a4ad8c8d",
+    "base": "main",
+    "baseSha": "a1b7ca2",
+    "changedFiles": 74
+  },
+  "waiver": {
+    "gate": "tests-lock --verify",
+    "decision": "沿用既有例外口径：tests-lock 属统一重签范畴，不阻断合并",
+    "reason": "drift=112 = main 既有 102 + admin 9 个新增测试文件 + 本 PR 新增契约测试 1 个；锁仍为 23 条基线。",
+    "scope": "仅限本次 PR #12 合并时点的 CI 判读。"
+  },
+  "evidence": {
+    "acceptanceVerdictPath": "docs/acceptance/ADM-01/2026-11-03-3904224/verdict.md",
+    "acceptanceConclusion": "GREEN",
+    "ciRuns": [41559793928, 41559846505],
+    "failedStep": "g0",
+    "failedCommand": "node scripts/gates/tests-lock.mjs --verify",
+    "locked": 23,
+    "checked": 131,
+    "drift": 112,
+    "localRuns": {
+      "g0Exit": 1,
+      "g1Exit": 0,
+      "g1TestFiles": 78,
+      "g1Tests": 698,
+      "coverageExit": 0,
+      "coverageLines": 93.25,
+      "coverageBranches": 83.17,
+      "coverageAdminFiles": 152,
+      "coverageTestTsxFiles": 0,
+      "ipcLedgerExit": 0,
+      "ipcContract": 16,
+      "ipcPreload": 16,
+      "ipcDiff": 0,
+      "scopeExit": 0,
+      "scopeChanged": 6,
+      "scopeOutOfScope": 0,
+      "testsLockDrift": 112
+    },
+    "adminCollectedTestFiles": [
+      "apps/admin-console/src/api/apiConfig.test.ts",
+      "apps/admin-console/src/api/auditChain.test.ts",
+      "apps/admin-console/src/api/http/httpApi.test.ts",
+      "apps/admin-console/src/api/mock/mockApi.test.ts",
+      "apps/admin-console/src/auth/guard.test.ts",
+      "apps/admin-console/src/domain/permissions.test.ts",
+      "apps/admin-console/src/lib/optimistic.test.ts",
+      "apps/admin-console/src/pages/containers.test.tsx",
+      "apps/admin-console/src/pages/pages.test.tsx"
+    ]
+  },
+  "driftBreakdown": {
+    "mainExisting": 102,
+    "adminNew": 9,
+    "contractNew": 1,
+    "total": 112
+  },
+  "rootConfigChanges": {
+    "testInclude": "apps/admin-console/src/**/*.test.{ts,tsx}",
+    "coverageInclude": "apps/admin-console/src/**/*.{ts,tsx}",
+    "coverageExcludeAdd": "**/*.test.tsx",
+    "reason": "上一轮自报覆盖率虚高：两条 .test.tsx（403 行测试代码）混入分母；修正后分母内 .test.tsx = 0。"
+  },
+  "lockfile": {
+    "adminImporter": "已随分支（+980/-11，jsdom/@testing-library/vite 为 app 级 devDependencies）",
+    "addedImporters": ["packages/identity-client", "packages/model-provider", "packages/settings", "services/identity"],
+    "addedLines": 8,
+    "editorHostWorkspaceFs": "零依赖包，pnpm 必然生成 {} 条目；非人为空壳",
+    "rootPackageJsonChanged": false
+  },
+  "contracts": {
+    "file": "packages/contracts/src/admin-api.ts",
+    "endpoints": 8,
+    "endpointIds": [
+      "session",
+      "entitlementRequests",
+      "entitlementGrants",
+      "decideEntitlement",
+      "auditList",
+      "auditExport",
+      "auditEventWrite",
+      "dingtalkSnapshot"
+    ],
+    "errorCodes": ["UNAUTHENTICATED", "REASON_REQUIRED", "APPROVAL_SELF_DENIED", "SCOPE_DENIED", "ROLE_ESCALATION_DENIED", "NOT_FOUND", "SERVICE_BUSY"],
+    "tests": "packages/contracts/test/admin-api.test.ts（12 例）"
+  },
+  "postMergeVerification": {
+    "mergeCommit": "11dd004187734533a48190b18653db980e024cec",
+    "parents": ["a1b7ca2d3858b8d4deb404087fd4f1e4cdb3a7ec", "b2e249598acd1f98065f72a1ead22845120e219a"],
+    "worktree": "/tmp/post-adm (origin/main detached)",
+    "installFrozenLockfile": "exit 0，锁未写脏（11 个 workspace importer 全部在册，本次无新增空 importer）",
+    "g0Exit": 1,
+    "g0OnlyRedStep": "tests-lock（locked=23 checked=131 drift=112：new 108 + changed 4）",
+    "g1Exit": 0,
+    "g1TestFiles": 78,
+    "g1Tests": 698,
+    "coverageExit": 0,
+    "coverageLines": 93.25,
+    "coverageBranches": 83.17,
+    "coverageDenominatorFiles": 152,
+    "coverageAdminFiles": 37,
+    "coverageTestTsxInDenominator": 0,
+    "ipcLedgerExit": 0,
+    "ipcContract": 16,
+    "ipcPreload": 16,
+    "ipcDiff": 0,
+    "workingTreeClean": true,
+    "conflictMarkers": "none"
+  },
+  "commitment": "tests-lock 统一重签在 K1/K2 合入后由验收方一次性执行；范围含：main 遗留 102 + admin 9 + 契约 1、6 个既有空 importer、thresholds.yaml blob、__snapshots__/** 入锁（CR-09）、证据包 GATE-TESTS-LOCK 口径修正。",
+  "notChanged": ["tests.lock.json", "CI 配置"],
+  "placement": "main 直提被 pre-commit 拦截，故以 PR 评论发布并在本地 reports/merge/ 留存。"
+}

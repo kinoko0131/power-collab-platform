@@ -14,7 +14,7 @@
 import { assertEndpointEgress } from './endpoint-guard.js';
 import { GatewayError, isGatewayError } from './errors.js';
 import { createRedactingLogger } from './redaction.js';
-import { buildUsageRecord } from './usage.js';
+import { buildUsageRecord, resolveSentModel } from './usage.js';
 import type {
   AdapterEvent,
   EndpointConfig,
@@ -208,12 +208,15 @@ export async function* streamChat(
 
   const providerRequest = adapter.buildRequest(request, endpoint);
   attachSecret(providerRequest, endpoint, secret);
+  // 计量/审计的模型必须等于真正发出的值（适配器已解析覆盖优先级后的请求体 model），
+  // 不能用 endpoint.model，否则「项目覆盖发 A、记录写 B」的归因错误会复发（F-MDL-05）。
+  const sentModel = resolveSentModel(providerRequest, endpoint);
 
   yield {
     type: 'gateway.started',
     requestId: request.requestId,
     endpointId: endpoint.id,
-    model: endpoint.model,
+    model: sentModel,
     startedAt,
   };
   logger.log({
@@ -222,7 +225,7 @@ export async function* streamChat(
     requestId: request.requestId,
     endpointId: endpoint.id,
     message: '发起模型请求',
-    fields: { model: endpoint.model, attempt },
+    fields: { model: sentModel, attempt },
   });
 
   let providerUsage: { input: number; output: number; cached?: number } | null = null;
@@ -366,7 +369,7 @@ export async function* streamChat(
         requestId: request.requestId,
         endpointId: endpoint.id,
         provider: endpoint.provider,
-        model: endpoint.model,
+        model: sentModel,
         traceId: request.metadata.traceId,
         sessionId: request.metadata.sessionId,
         purpose: request.metadata.purpose,
@@ -412,7 +415,7 @@ export async function* streamChat(
           requestId: request.requestId,
           endpointId: endpoint.id,
           provider: endpoint.provider,
-          model: endpoint.model,
+          model: sentModel,
           traceId: request.metadata.traceId,
           sessionId: request.metadata.sessionId,
           purpose: request.metadata.purpose,

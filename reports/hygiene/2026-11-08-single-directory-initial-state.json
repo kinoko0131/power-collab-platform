@@ -1,0 +1,333 @@
+{
+  "schemaVersion": 1,
+  "taskId": "M0-T11",
+  "unitId": "single-directory-resume",
+  "createdAt": "2026-11-08T15:46:11Z",
+  "workspace": "/Users/samqiu/Downloads/LocalAgent",
+  "headSha": "514f201cfcc161df5f03cbf25cb31409a62a59a0",
+  "branch": "chore/v1-baseline-integ-s3",
+  "initialTreeFileCount": 2195,
+  "initialTreeSha256": "bd0b50b132ae0487a4276229d930b74fd48ae8f3ef4d80fd2c43a617cdeb32b3",
+  "treeHashAlgorithm": "SHA256(sorted path NUL kind NUL octalMode NUL contentSha256 LF); symlinks hash link target bytes without following",
+  "initialDirtyCount": 68,
+  "initialDirtyFingerprint": "f7e764f6e1105c668d50be78ed774b3d718eeb6178b0c0a674dc6824efd71a3f",
+  "initialStatusSha256": "74cd13f40dc2d5919f92f93e6bd8de4cf0925adc49783661865ce2c024ec7eef",
+  "initialTrackedDiffSha256": "cab7346046b037bf99e15f0eb07a7ab3c1db44bdf3971e9151963ef6e747d22e",
+  "initialStagedDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "initialIndexSha256": "1bbaa08a2d78b6cefb289c3b7242fd14210b69e6a1c1a17ee3c5151f0ea8ca4e",
+  "initialIndexEntriesSha256": "d78500eead69a679cc491e4bc60f91ba8d1903d32937c3011e28785b0c4e8e1f",
+  "node": {
+    "defaultExecutable": "/Users/samqiu/.local/bin/node",
+    "defaultVersion": "v22.23.2",
+    "pinnedExecutable": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node",
+    "pinnedVersion": "v22.15.0",
+    "declared": "22.15.0"
+  },
+  "dirty": {
+    "AGENTS.md": {
+      "status": " M",
+      "sha256": "16945012bb5e8b96bda6fe7fea462bd23aaf5865f80592aaf1c8e670b79d5aeb"
+    },
+    "README.md": {
+      "status": " M",
+      "sha256": "10b94d5c9accad674f24b05223c6881fb55c8d766647c319ce195c6dda4ace5f"
+    },
+    "apps/desktop/package.json": {
+      "status": " M",
+      "sha256": "359c92e2609e289730b93cdb452ba580ae62c5ea4e83ba3b4f6458e8e53b633b"
+    },
+    "apps/desktop/scripts/build.mjs": {
+      "status": " M",
+      "sha256": "ce486a9f10491ee767414bd57dfa3b13d8803f259b582432ce69cfcf7e66dfdf"
+    },
+    "apps/desktop/src/main/ipc/auth-host.ts": {
+      "status": " M",
+      "sha256": "06927bac122d7f00839f3f4e742fad5d70c65054f6cdc4fd97935c3663cd14c7"
+    },
+    "apps/desktop/src/main/services/auth/dependency-registry.ts": {
+      "status": " M",
+      "sha256": "e8e1f0f4d4ffe515d25fafaea61b402cdc193ab5255cb8579c0213e32ce74f68"
+    },
+    "apps/desktop/src/main/services/auth/index.ts": {
+      "status": " M",
+      "sha256": "bcc507fff3f0376880614e6ea594381cffdc133ec63fabbb2f984dbad992305d"
+    },
+    "docs/README.md": {
+      "status": " M",
+      "sha256": "784064398b2dec3a084edc375aa7743d37054071f84fd8c1675fb8aa169ffd78"
+    },
+    "docs/acceptance/README.md": {
+      "status": " M",
+      "sha256": "0704fd43190aef3ae664f7fd8f4f389ec80d6cf1e7644ad26382c7fcdf070975"
+    },
+    "docs/prd/08-变更摘要.md": {
+      "status": " M",
+      "sha256": "97ba529119c6e476c8b36894095cdc50ca1c98c3da5d6e97f36fbfd35b6fd60e"
+    },
+    "docs/prd/README.md": {
+      "status": " M",
+      "sha256": "744604b661767bd170c65fb78df5960041b586e802c76af53a943911c4d88a17"
+    },
+    "docs/run/本机验证手册.md": {
+      "status": " M",
+      "sha256": "5a789e679e9313a559a8a33c580a1c216b4d137f2ad50cd6db319759ee6fe476"
+    },
+    "docs/spec/28-交付流程与子代理验收.md": {
+      "status": " M",
+      "sha256": "ab893faea0b7d6b482ea79251e162028ef8516b7a1b7ef99c2f47edb6240a7bd"
+    },
+    "docs/spec/33-Agent自运行开发与自验证规范.md": {
+      "status": " M",
+      "sha256": "bcf914d645b8a47467f3a6a91a664421f77f70f75ee209121ac72eeaed0b8e13"
+    },
+    "docs/spec/35-并行开发与文件所有权.md": {
+      "status": " M",
+      "sha256": "79d61b075a4e4191080fd59916c86be2caf8c380a5eeca6c7f3bfff438c864d7"
+    },
+    "docs/规范/仓库结构与文件生命周期.md": {
+      "status": " M",
+      "sha256": "804cd48d84a72c25599bccc12a5d9c6e9bb7c66d6d2b6c6ee073b8158a23e5ff"
+    },
+    "reports/README.md": {
+      "status": " M",
+      "sha256": "1f5fd503afce5eda0035644c92f390f0149ef2a6c4c0bec38acb0ccf17c98b50"
+    },
+    "scripts/gates/package-hygiene.mjs": {
+      "status": " M",
+      "sha256": "df89af11b476e16dfe29c415533541a038e470eb5637d2155544bba936dd6489"
+    },
+    "apps/desktop/scripts/esbuild-simulation-exclusion.mjs": {
+      "status": "??",
+      "sha256": "e2733c2eb04307a02de973d55d3e42fce5c4d4fb061f7c5b09b73fa297d14132"
+    },
+    "apps/desktop/src/main/services/auth/simulation-provider.release-stub.ts": {
+      "status": "??",
+      "sha256": "9d42f4a8d24bc4819e41421ead74416b279e104b242b1a6122936b8e1cfe578a"
+    },
+    "apps/desktop/src/main/services/auth/simulation-provider.ts": {
+      "status": "??",
+      "sha256": "5b37c6a8b5dcf292f130c45bee8b3154559c6fb923c0368b70c7f26b7b6c94bd"
+    },
+    "docs/design/README.md": {
+      "status": "??",
+      "sha256": "94c9c23596e886cee7a9d91a7b148074d423cc6bcabcadf25fff95e63fafaf45"
+    },
+    "docs/prd/09-完整产品交付基线.md": {
+      "status": "??",
+      "sha256": "e0dbd6abb497eceef9d51642b4b6bd26f06e7723d231998500175c93afad94d8"
+    },
+    "index.js": {
+      "status": "??",
+      "sha256": "21684f02f078c60139dcc323fa644cabd3b77f3ecf430bd551fd2ea7d234894f"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/before-asar-sha256.txt": {
+      "status": "??",
+      "sha256": "cbb5ed8441437cb92000d7ba58e864ed4b24f6c07e0e8a590133094f8778a146"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/before-dev-bundle-fail.json": {
+      "status": "??",
+      "sha256": "ec9eabd32baf4b8b26328b8dadad3214d88a3aab49cf2cf557a0ab9ae5fee88f"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/before-package-hygiene-self-test.json": {
+      "status": "??",
+      "sha256": "aa81b9b67091c3622c3159a6237e80bf589c3e312b284246a4174cb614cb346e"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/before-self-test.json": {
+      "status": "??",
+      "sha256": "1939f4627c0f400454eba69fb98f2e815d81f33aebb76d45716550e8173fe151"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/before-shipped-app-fail.json": {
+      "status": "??",
+      "sha256": "9d82401ebdda446403a866b8a4836f8aa20503e3958a84a3f4443569d5b18b9f"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/egress-gate-on-packed-app.json": {
+      "status": "??",
+      "sha256": "23597fa89ce0984708586c7d282bc1b3036ff7ef86f8d7966ffa8a790fdca67c"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/evidence.json": {
+      "status": "??",
+      "sha256": "a128ef5a6f54dbb06843380aef88d1fee6d90d5d0add11636b32eae5324e7480"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/guard-01-development-profile.json": {
+      "status": "??",
+      "sha256": "c5731aa9001df9ac2f753755395722c722c8002620c8a662f29983239c77655f"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/guard-02-stripped-dist.json": {
+      "status": "??",
+      "sha256": "9d29244ed1b2d60866d348b187a367b8b3c6f615fe93b2e7fd01cba34574aca9"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/guard-03-packed-app.json": {
+      "status": "??",
+      "sha256": "597a84da730a75d353d66f6e99cf7e97b0dfb500880bc1710a6db1d43bda8895"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/guard-04-orchestrated-via-package-hygiene.json": {
+      "status": "??",
+      "sha256": "597a84da730a75d353d66f6e99cf7e97b0dfb500880bc1710a6db1d43bda8895"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/independent-review.md": {
+      "status": "??",
+      "sha256": "d12fc1617b745512460c52e06cfae14f3d770d7801084533d3c0bb45ec0ca9f8"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/build-dev.log": {
+      "status": "??",
+      "sha256": "d00de558a798038ae8b5f58b1ec31d3c91e74b340e827f578325fde58ae0833e"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/build-stripped.log": {
+      "status": "??",
+      "sha256": "fe85548b77f2f9bb172e4e9beeab69903fe5afeb23504ab1409567fa9bf58b04"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/egress-app.err": {
+      "status": "??",
+      "sha256": "ff9671694fc89223307925e8202a0d13baaf5db663f3be72bb6a7ebb7d7b7e76"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/gates-manifest.log": {
+      "status": "??",
+      "sha256": "a012f491d00c3efe13de740436f325279c73157b2a17fa18fdb1480f0e0fc362"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/guard-app.err": {
+      "status": "??",
+      "sha256": "9bead50472a78dabda90b4a37f79d1d13b61bbe2dc022bc68ed8c9d4f19120b7"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/guard-dev.err": {
+      "status": "??",
+      "sha256": "a7c12b0cbef65f57f76452fd5bc881d35fb745127d15ca89cd1dbe80e789023e"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/guard-stripped.err": {
+      "status": "??",
+      "sha256": "9bead50472a78dabda90b4a37f79d1d13b61bbe2dc022bc68ed8c9d4f19120b7"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/hygiene-app.err": {
+      "status": "??",
+      "sha256": "f44d96e5778d77e246722e1c9f97bf2baac8d674151052eedc79ff1f7ef14696"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/hygiene-orch.err": {
+      "status": "??",
+      "sha256": "9bead50472a78dabda90b4a37f79d1d13b61bbe2dc022bc68ed8c9d4f19120b7"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/hygiene-selftest.err": {
+      "status": "??",
+      "sha256": "d1fe4b2f6316290d9d8b8510879fbcad979c6882d05c44ceeaf9fec91dc4c41b"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/new-app-hygiene.err": {
+      "status": "??",
+      "sha256": "f44d96e5778d77e246722e1c9f97bf2baac8d674151052eedc79ff1f7ef14696"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/new-app-orchestrated.err": {
+      "status": "??",
+      "sha256": "4be3b5b0e5795933e40ebfd707cb5f737c126ecc4ef793fe1036cc6847ec3a98"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/new-app-release.err": {
+      "status": "??",
+      "sha256": "4be3b5b0e5795933e40ebfd707cb5f737c126ecc4ef793fe1036cc6847ec3a98"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/old-app-release.err": {
+      "status": "??",
+      "sha256": "7b5b33d75fe8d44a19ec3f8f79fd7166a138ec32396ae5a141d050f6515fff89"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/pack.log": {
+      "status": "??",
+      "sha256": "8500983ef9b18a1f02af80a51cc06ac60238c1282d5c5c2c6b1745775b98277d"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/pkg-hygiene-selftest.err": {
+      "status": "??",
+      "sha256": "7781e89e9a98c574561a367a9e66511dce7739e85cf38719d2f26173d9110872"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/release-on-devbundle.err": {
+      "status": "??",
+      "sha256": "7b5b33d75fe8d44a19ec3f8f79fd7166a138ec32396ae5a141d050f6515fff89"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/repo-hygiene.log": {
+      "status": "??",
+      "sha256": "c24b68e6a4192d76313470cabdf632aad62b52ef0b19e01c1b33ea23acea4e53"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/selftest-dev.err": {
+      "status": "??",
+      "sha256": "889f72b79daba4463feac63800d83861a9dfd5f5388cc20f891cbf29162047a3"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/selftest-parity.err": {
+      "status": "??",
+      "sha256": "8a544adb31810065c77bac2d58f44d9f944423532626981262f4ab77078b76c2"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/stub-runtime-check.mjs": {
+      "status": "??",
+      "sha256": "17efa67bd1664afa9c7f1944cdbfe075a6847272b464dc2ca5764cbfae1ecb0e"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/stub-runtime-check.out": {
+      "status": "??",
+      "sha256": "467e64e8c773ae392ca76696046b5dc044bfdd26c6d6e067d7ece9c8b3270253"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/typecheck.log": {
+      "status": "??",
+      "sha256": "f89f3d0724289c813fdec5551307e8d552ffd34824e02515ea23633a5abde916"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/logs/vitest-auth.log": {
+      "status": "??",
+      "sha256": "c996f7452ef1421ae28b6b0841120b9ccfb97929f37d13bf89886d88ec5ce20d"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/package-hygiene-on-packed-app.json": {
+      "status": "??",
+      "sha256": "53c65face6cb58d036cbce58378859e0d93fd5216889352c4722ba5c5f57d2b4"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/package-hygiene-self-test.json": {
+      "status": "??",
+      "sha256": "c3ae701c2a67acc24bf230b407cf231854b7a38a5485e32e3fde44589f4cf950"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/release-stub-runtime-fail-closed.json": {
+      "status": "??",
+      "sha256": "bec0d9a9f276a4c4bdff9df15591cdca1b311367bb6f68b5509a5b07785b7b50"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/sha256.txt": {
+      "status": "??",
+      "sha256": "8b6539f19f68353aac968a88f080659b0d0b3cccd81d344781e8662de53e259d"
+    },
+    "reports/exit/artifacts/simulation-exclusion-2026-11-05/simulation-guard-self-test.json": {
+      "status": "??",
+      "sha256": "38a7a89db6f9790f69e29fdcc5cd62aaf826c917c3cf8ca78b51c193fd4ca656"
+    },
+    "reports/hygiene/2026-11-08-目录归集.md": {
+      "status": "??",
+      "sha256": "01827e8ae300f9d8efebf89c79d2729d03e0970b30ff44d352fb6b02e93e9777"
+    },
+    "reports/risk/2026-11-05-NEEDS-DECISION-身份依赖模式判定.md": {
+      "status": "??",
+      "sha256": "32981bde7a75d211efa5d10dca3347838eea8ac6392421dc109f0ff0b466e397"
+    },
+    "scripts/gates/simulation-exclusion-guard.mjs": {
+      "status": "??",
+      "sha256": "4c3b7c854df47d09ea73196cae1bd94ce04dc0b190427ccf641a2046099e5104"
+    }
+  },
+  "localMachineSnapshot": "ops/claims/M0-T11-single-directory-initial-state.json",
+  "localMachineSnapshotSha256": "fea22b9057b46194da21efac1736fccabcbc1dd50405d5b3ae2ea218cb1c53ba",
+  "newCoordinationFilesSha256": {
+    "ops/claims/serial.lock": "6d4640a955d2697214f19185d4ceeb68f8d61c92c90a47b5fb0f04265b3d135d",
+    "ops/claims/docs-coordination.lock": "4317351e061a37daa38c1a3f10222aaaf9ce85e6b3006f5d86ad36bc47522c43",
+    "ops/claims/M0-T11-single-directory-resume.json": "197374d491a75fc982deede168f1c496325e7c6544aad60858500e1d1f60c412"
+  },
+  "newMetadataFingerprint": "11ac1f6c23c0fbbdb2572c61ca851c0e27e63f5a7425fd4387e917f77e9a2eea",
+  "metadataFingerprintScope": "Three coordination files only; excludes self-referential report/snapshot hashes",
+  "oldClaim": {
+    "path": "ops/claims/M0-T04.json",
+    "sha256": "edebd5291d60691808d6a7b45dec610f080bfe62ec2ead708680372b5b21aec9",
+    "preservedUnchanged": true,
+    "expiredLeaseUntil": "2026-11-04T00:00:00Z"
+  },
+  "processPreflight": {
+    "checkedCandidateProcesses": 8,
+    "projectWriterMatches": 0,
+    "method": "ps process names/args and lsof cwd; no process contents or credentials printed"
+  },
+  "originalFilesPreserved": true,
+  "newDirectoriesCreated": 0,
+  "gitWritesPerformed": false,
+  "archiveOrNodeModulesScanned": false,
+  "handoff": {
+    "owner": "root-project-owner",
+    "serialLockPath": "ops/claims/serial.lock",
+    "docsCoordinationLockPath": "ops/claims/docs-coordination.lock",
+    "leaseUntil": "2026-11-08T17:46:11Z",
+    "heartbeatIntervalMinutes": 15,
+    "integrationStopsAfterMetadataCreation": true
+  },
+  "scopeDisclaimer": "Coordination bootstrap and source fingerprint only; not product evidence gate/GREEN/completion"
+}

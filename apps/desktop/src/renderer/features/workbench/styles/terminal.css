@@ -1,0 +1,124 @@
+/* P1 终端面板：浮在输入器上方，跟随当前会话；只承载真实进程输出。
+   作者：Sam（@sam） */
+
+.pc-terminal {
+  position: absolute;
+  left: 50%;
+  /* 输入卡高度 + 间距：终端抽屉位于输入器正上方，不遮住发送区 */
+  bottom: 172px;
+  z-index: 4;
+  width: min(760px, calc(100% - 48px));
+  max-height: 280px;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-50%);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  background: var(--pc-bg);
+  box-shadow: var(--pc-shadow-2);
+  overflow: hidden;
+}
+
+.pc-terminal[hidden] {
+  display: none;
+}
+
+/* 终端打开时给消息流留出空间，最后一条消息不会被抽屉盖住 */
+.pc-chat__col:has(.pc-terminal:not([hidden])) .pc-chat__scroll {
+  padding-bottom: 448px;
+}
+
+.pc-terminal__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pc-border-soft);
+}
+
+.pc-terminal__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pc-text);
+}
+
+.pc-terminal__status {
+  flex: 1;
+  font-size: 11px;
+  color: var(--pc-text-3);
+}
+
+.pc-terminal__output {
+  flex: 1;
+  min-height: 72px;
+  padding: 8px 10px;
+  overflow-y: auto;
+  background: var(--pc-bg-inset);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pc-terminal__line {
+  min-height: 1.2em;
+  color: var(--pc-text-2);
+}
+
+.pc-terminal__line--system {
+  color: var(--pc-text-3);
+}
+
+.pc-terminal__line--stderr {
+  color: var(--pc-danger);
+}
+
+.pc-terminal__line--truncated {
+  color: var(--pc-amber-text);
+}
+
+.pc-terminal__form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--pc-border-soft);
+}
+
+.pc-terminal__input {
+  flex: 1;
+  height: var(--pc-control-h);
+  padding: 0 10px;
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  background: var(--pc-bg-soft);
+  color: var(--pc-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.pc-terminal__input:focus-visible {
+  outline: 2px solid var(--pc-brand);
+  outline-offset: 1px;
+}
+
+.pc-terminal__error {
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--pc-border-soft);
+  color: var(--pc-danger);
+  font-size: 11.5px;
+}
+
+.pc-terminal__error[hidden] {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .pc-terminal {
+    width: calc(100% - 36px);
+  }
+}

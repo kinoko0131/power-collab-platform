@@ -1,0 +1,72 @@
+{
+  "gatewayTokenKeys": [
+    "status",
+    "sessionId",
+    "tokens",
+    "user",
+    "orgId",
+    "orgName",
+    "deptId",
+    "deptPath",
+    "roles",
+    "clearance"
+  ],
+  "gatewaySession": {
+    "status": 200,
+    "keys": [
+      "status",
+      "authenticated",
+      "user",
+      "orgId",
+      "orgName",
+      "deptId",
+      "deptPath",
+      "roles",
+      "clearance",
+      "session",
+      "org",
+      "dept",
+      "entitlements",
+      "serverTime"
+    ]
+  },
+  "desktopStyle": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "未知路径：/me（契约端点前缀为 /api/v1）"
+  },
+  "prefixed": {
+    "status": 401,
+    "code": "UNAUTHENTICATED",
+    "message": "需要先登录",
+    "bodyKeys": [
+      "code",
+      "message"
+    ]
+  },
+  "cookieControl": {
+    "devLoginStatus": 302,
+    "status": 200,
+    "userId": "u-super",
+    "roles": [
+      "ADM-SUPER"
+    ]
+  },
+  "domainCheck": {
+    "userId": "u-1001",
+    "inPublicMember": 0,
+    "inIdpMembers": 1
+  },
+  "noCredential": {
+    "status": 401,
+    "code": "UNAUTHENTICATED"
+  },
+  "verdict": {
+    "desktopStyleStatus": 404,
+    "prefixedBearerStatus": 401,
+    "cookieControlStatus": 200,
+    "noCredentialStatus": 401,
+    "clientPrefixBug": true,
+    "memberDomainGap": true
+  }
+}

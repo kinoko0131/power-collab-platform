@@ -1,0 +1,54 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.scheme
+name:
+  zh-CN: 专项/技术方案
+version: 1.0.0
+summary:
+  zh-CN: 按现状、问题、目标、措施、里程碑、风险、预算七段起草方案底稿
+description:
+  zh-CN: 起草专项或技术方案，按现状、问题、目标、措施、里程碑、风险、预算七段展开，量化目标、明确责任、标注假设，不编造投资与工期。
+whenToUse:
+  - 起草迎峰度夏、技改或演练等专项方案
+  - 按现状、问题、目标、措施七段搭方案骨架
+  - 把零散需求整理成有里程碑和风险的方案
+  - 为专项工作明确责任部门与量化目标
+whenNotToUse:
+  - 起草公文通知或请示时用公文起草
+  - 做工作总结或述职时用工作总结与述职
+  - 没有任何目标与范围、只剩一句口号时先补前提
+scope:
+  - market
+defaultScope: market
+tags:
+  - 专项方案
+  - 技术方案
+  - 里程碑
+  - 风险
+  - 预算
+category: doc
+classification: L2
+inputs:
+  - name: topic
+    type: string
+    required: true
+    desc: 专项名称、背景与制定缘由
+  - name: facts
+    type: string
+    required: true
+    desc: 现状、问题、已有数据与资源约束
+  - name: targets
+    type: string
+    required: false
+    desc: 量化目标、时限要求与考核口径
+outputs:
+  - name: scheme
+    type: markdown
+    desc: 七段式方案底稿，未提供数据处标待补
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example

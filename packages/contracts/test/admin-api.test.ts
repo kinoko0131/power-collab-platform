@@ -1,5 +1,6 @@
 /**
- * `/admin/*` 契约单测：锁定 8 个接口、错误码映射与关键响应形状。
+ * `/admin/*` 契约单测：锁定 20 个接口（含 6 个更新通道管理端点与 1 个客户端清单端点）、
+ * 错误码映射与关键响应形状。
  * 作者：Sam（@sam）
  */
 import { describe, expect, it } from 'vitest';
@@ -9,6 +10,7 @@ import {
   ADMIN_ERROR_STATUS,
   AdminErrorSchema,
   AuditEventWriteSchema,
+  AuditExportQuerySchema,
   AuditPageSchema,
   DingTalkSnapshotSchema,
   EntitlementDecisionRequestSchema,
@@ -30,10 +32,19 @@ function omitKey<T extends Record<string, unknown>, K extends keyof T>(
 }
 
 describe('/admin/* 接口清单', () => {
-  it('恰好 8 个接口，method+path 唯一', () => {
-    expect(ADMIN_ENDPOINTS).toHaveLength(8);
+  it('恰好 25 个接口：13 个治理/列表端点 + 5 个 E6 写端点 + 6 个更新通道管理端点 + 1 个客户端清单端点', () => {
+    expect(ADMIN_ENDPOINTS).toHaveLength(25);
     const keys = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
-    expect(new Set(keys).size).toBe(8);
+    expect(new Set(keys).size).toBe(25);
+  });
+
+  it('E6 后台三页写端点已登记（新建成员/调整角色/上架/下架/审计批注）', () => {
+    const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
+    expect(paths).toContain('POST /admin/members');
+    expect(paths).toContain('POST /admin/members/{userId}/roles');
+    expect(paths).toContain('POST /market/packages');
+    expect(paths).toContain('POST /market/packages/{packageId}/disable');
+    expect(paths).toContain('POST /admin/audit/notes');
   });
 
   it('每个接口都声明请求/响应 schema 与至少一个已登记错误码', () => {
@@ -47,10 +58,64 @@ describe('/admin/* 接口清单', () => {
     }
   });
 
-  it('包含 grants 与 audit/events 两个新增接口', () => {
+  it('包含 grants、audit/events 与桌面端市场审计上报三个接口', () => {
     const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
     expect(paths).toContain('GET /admin/entitlements/grants');
     expect(paths).toContain('POST /admin/audit/events');
+    expect(paths).toContain('POST /market/audit/events');
+  });
+
+  it('前端此前直连的 4 条外部路径已收敛进契约', () => {
+    const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
+    expect(paths).toContain('GET /admin/departments');
+    expect(paths).toContain('GET /admin/members');
+    expect(paths).toContain('GET /market/packages');
+    expect(paths).toContain('GET /templates');
+  });
+
+  it('更新通道端点完整：列表/创建/修改/发布/下架/历史 + 客户端清单', () => {
+    const paths = ADMIN_ENDPOINTS.map((endpoint) => `${endpoint.method} ${endpoint.path}`);
+    expect(paths).toContain('GET /admin/updates/channels');
+    expect(paths).toContain('POST /admin/updates/channels');
+    expect(paths).toContain('POST /admin/updates/channels/{channelId}');
+    expect(paths).toContain('GET /admin/updates/releases');
+    expect(paths).toContain('POST /admin/updates/releases');
+    expect(paths).toContain('POST /admin/updates/releases/{releaseId}/yank');
+    expect(paths).toContain('GET /updates/{platform}/{arch}/{channel}/manifest.json');
+  });
+
+  it('发布请求强制要求 sha256、keyId、签名与固定 sequence（服务端不代签）', () => {
+    const publish = ADMIN_ENDPOINTS.find((endpoint) => endpoint.id === 'publishUpdateRelease');
+    const base = {
+      channelId: 'chan-1',
+      version: '1.4.0',
+      build: 140,
+      sequence: 3,
+      artifactUrl: 'https://download.example.com/Aster-1.4.0-arm64.zip',
+      sha256: 'a'.repeat(64),
+      sizeBytes: 1024,
+      keyId: 'key-2026',
+      signature: Buffer.from('contract-signature-payload').toString('base64'),
+      minimumVersion: '1.2.0',
+    };
+    expect(publish?.request.safeParse(base).success).toBe(true);
+    expect(publish?.request.safeParse({ ...base, sha256: 'xyz' }).success).toBe(false);
+    expect(publish?.request.safeParse({ ...base, signature: '' }).success).toBe(false);
+    expect(publish?.request.safeParse({ ...base, sequence: 0 }).success).toBe(false);
+  });
+
+  it('导出为 GET（不携带请求体），actor 由服务端从会话取', () => {
+    const exportEndpoint = ADMIN_ENDPOINTS.find((endpoint) => endpoint.id === 'auditExport');
+    expect(exportEndpoint?.method).toBe('GET');
+    const parsed = AuditExportQuerySchema.safeParse({
+      purpose: '季度合规检查',
+      role: 'ADM-AUD',
+      result: 'deny',
+    });
+    expect(parsed.success).toBe(true);
+    // 旧契约的 body 形状（含 actor 对象）已移除：actor 不再由客户端提交
+    expect(Object.keys(AuditExportQuerySchema.shape)).not.toContain('actor');
+    expect(Object.keys(AuditExportQuerySchema.shape)).toContain('purpose');
   });
 });
 
@@ -142,36 +207,76 @@ describe('关键响应形状', () => {
     ).toBe(true);
   });
 
-  it('decision 允许时返回 grant，拒绝时为 null', () => {
+  it('decision 回执锁定 status 与 grant 的关联，违约组合判红', () => {
+    const base = {
+      requestId: 'req-1',
+      effectiveAt: at,
+      auditEventId: 'evt-1',
+    };
+    const grant = {
+      grantId: 'g-1',
+      requestId: 'req-1',
+      userId: 'u-1',
+      userName: '张三',
+      resourceType: 'plugin',
+      resourceId: 'r-1',
+      resourceLabel: '审计插件',
+      effect: 'allow',
+      scope: { orgId: 'org-1', deptIds: [] as string[] },
+      grantedAt: at,
+      expiresAt: at,
+      grantedBy: 'u-2',
+    };
+    // 合法正例：批准带生效对象、拒绝为 null
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'approved', grant }).success,
+    ).toBe(true);
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'denied', grant: null })
+        .success,
+    ).toBe(true);
+    // 反例（M4-T22 / ADR-033）：两个独立字段曾让这两种违约组合都通过校验
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'approved', grant: null })
+        .success,
+    ).toBe(false);
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'denied', grant }).success,
+    ).toBe(false);
+  });
+
+  it('批准回执必须是 effect + 嵌套 scope 的契约形状，入库 DTO 不得直出', () => {
     const base = {
       requestId: 'req-1',
       status: 'approved',
       effectiveAt: at,
       auditEventId: 'evt-1',
     };
-    expect(EntitlementDecisionResponseSchema.safeParse({ ...base, grant: null }).success).toBe(
-      true,
+    // entitlement-repository 的 NewGrant 形状：顶层 orgId/deptIds，缺 effect/scope
+    const newGrant = {
+      grantId: 'g-1',
+      requestId: 'req-1',
+      userId: 'u-1',
+      userName: '张三',
+      resourceType: 'plugin',
+      resourceId: 'r-1',
+      resourceLabel: '审计插件',
+      orgId: 'org-1',
+      deptIds: ['d-1'],
+      grantedAt: at,
+      expiresAt: at,
+      grantedBy: 'u-2',
+    };
+    expect(EntitlementDecisionResponseSchema.safeParse({ ...base, grant: newGrant }).success).toBe(
+      false,
     );
-    expect(
-      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'denied', grant: null })
-        .success,
-    ).toBe(true);
     expect(
       EntitlementDecisionResponseSchema.safeParse({
         ...base,
         grant: {
-          grantId: 'g-1',
-          requestId: 'req-1',
-          userId: 'u-1',
-          userName: '张三',
-          resourceType: 'plugin',
-          resourceId: 'r-1',
-          resourceLabel: '审计插件',
+          ...newGrant,
           effect: 'allow',
-          scope: { orgId: 'org-1', deptIds: [] },
-          grantedAt: at,
-          expiresAt: at,
-          grantedBy: 'u-2',
+          scope: { orgId: newGrant.orgId, deptIds: newGrant.deptIds },
         },
       }).success,
     ).toBe(true);

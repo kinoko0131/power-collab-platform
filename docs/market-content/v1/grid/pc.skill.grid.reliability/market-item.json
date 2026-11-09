@@ -1,0 +1,8 @@
+{
+  "packageId": "pc.skill.grid.reliability",
+  "id": "pc.skill.grid.reliability",
+  "kind": "skill",
+  "name": "供电可靠性指标分析",
+  "version": "1.0.0",
+  "summary": "按 DL/T 836 口径计算 SAIDI、SAIFI、CAIDI、ASAI，完成口径校验、指标分解与事件贡献度分析"
+}

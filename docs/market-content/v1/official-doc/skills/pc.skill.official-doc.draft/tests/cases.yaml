@@ -1,0 +1,54 @@
+# 触发用例：4 应触发 + 4 不应触发；input 为真实业务口语，不含技能名与元指令
+cases:
+  - id: "D-01"
+    kind: trigger
+    input: "明天上午要用一个给各供电所的通知，说下周开始换表"
+    expect:
+      skill: pc.skill.official-doc.draft
+      matchedRule: whenToUse[0]
+  - id: "D-02"
+    kind: trigger
+    input: "帮我把申请应急发电车租赁费用这事写成请示，报给市公司"
+    expect:
+      skill: pc.skill.official-doc.draft
+      matchedRule: whenToUse[1]
+  - id: "D-03"
+    kind: trigger
+    input: "上半年安全检查的情况要向省公司报一下，你帮我起个稿"
+    expect:
+      skill: pc.skill.official-doc.draft
+      matchedRule: whenToUse[2]
+  - id: "D-04"
+    kind: trigger
+    input: "给设备厂家发个函，问他们那批开关柜什么时候能到货"
+    expect:
+      skill: pc.skill.official-doc.draft
+      matchedRule: whenToUse[3]
+  - id: "D-05"
+    kind: no-trigger
+    input: "这份报告已经写好了，你帮我看看文种和主送对不对"
+    expect:
+      skill: pc.skill.official-doc.draft
+      matchedRule: null
+    reason: "已有成稿，诉求是校核而非起草"
+  - id: "D-06"
+    kind: no-trigger
+    input: "把这份上级文件解读一下，看看我们要做哪些事"
+    expect:
+      skill: pc.skill.official-doc.draft
+      matchedRule: null
+    reason: "诉求是解读文件并拆解任务，不是起草公文"
+  - id: "D-07"
+    kind: no-trigger
+    input: "把上周总经理办公会的记录整理成纪要"
+    expect:
+      skill: pc.skill.official-doc.draft
+      matchedRule: null
+    reason: "产出是会议纪要，不是通知/请示/报告类公文"
+  - id: "D-08"
+    kind: no-trigger
+    input: "把这封供应商邮件翻成英文"
+    expect:
+      skill: pc.skill.official-doc.draft
+      matchedRule: null
+    reason: "诉求是翻译，不涉及公文起草"

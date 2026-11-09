@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "type": "ci-gate-waiver",
+  "author": "Sam (@sam)",
+  "createdAt": "2026-11-03T00:00:00Z",
+  "subject": {
+    "pr": 5,
+    "branch": "feat/m1-workspace",
+    "headSha": "11798e041835e3a0e2992867476d1e6ba432fd4c",
+    "base": "main",
+    "baseSha": "a81f74879dfdfadea74ccd362977db7734ebe958"
+  },
+  "waiver": {
+    "gate": "tests-lock --verify",
+    "decision": "沿用 PR #8 的用户授权例外口径：tests-lock 预期红，不阻断合并",
+    "reason": "drift=28 的构成为 24 条既有欠账（8 条 M0 历史 + 16 条 M1 新增测试）+ 4 条上游 PR #8 带入的变更，均非 M1 功能缺陷。",
+    "scope": "仅限本次 PR #5 合并时点的 CI 判读。",
+    "constraints": [
+      "不改 tests.lock.json",
+      "不改 CI 配置",
+      "不使用 --no-verify / 不绕过钩子",
+      "不使用 squash / rebase 合并"
+    ]
+  },
+  "evidence": {
+    "acceptanceVerdictPath": "docs/acceptance/M1-WKS/2026-11-03-m1-r5/verdict.md",
+    "acceptanceConclusion": "GREEN",
+    "prChecks": {
+      "name": "quality-and-supply-chain",
+      "runs": [41536511276, 41536501657],
+      "failedStep": "g0",
+      "failedCommand": "node scripts/gates/tests-lock.mjs --verify",
+      "locked": 23,
+      "checked": 48,
+      "drift": 28,
+      "note": "g0 中 prettier / eslint / tsc node / tsc renderer / no-skip 已通过；g1 / coverage / e2e / build 因 g0 失败被跳过，故由本方在 PR head 隔离树内亲跑补齐"
+    },
+    "localHeadRun": {
+      "worktree": "/tmp/merge-m1",
+      "head": "11798e0",
+      "installFrozenLockfileExit": 0,
+      "g0Exit": 1,
+      "g1Exit": 0,
+      "g1TestFiles": 29,
+      "g1Tests": 307,
+      "coverageExit": 0,
+      "coverageLines": 94.23,
+      "coverageBranches": 85.53,
+      "coverageFunctions": 94.28,
+      "coverageStatements": 94.23,
+      "ipcLedgerExit": 0,
+      "ipcLedgerChannels": 16,
+      "ipcLedgerDiff": 0,
+      "testsLockVerifyExit": 1,
+      "testsLockDrift": 28,
+      "secretsExit": 0,
+      "noSkipExit": 0,
+      "contractsTestExit": 0,
+      "contractsTestCases": 15
+    },
+    "coverageDenominator": {
+      "workspaceFsFiles": 9,
+      "editorHostFiles": 4,
+      "note": "根 vitest.config.ts 的 coverage.include 已含 packages/workspace-fs/src/**/*.ts 与 packages/editor-host/src/**/*.ts，M1 源码已计入全局分母"
+    }
+  },
+  "driftBreakdown": {
+    "upstreamFromPR8": 4,
+    "m0Historical": 8,
+    "m1New": 16,
+    "total": 28
+  },
+  "drift": [
+    { "path": "apps/desktop/src/main/ipc/handlers.test.ts", "reason": "changed", "origin": "upstream-pr8" },
+    { "path": "apps/desktop/src/main/ipc/host-channels.test.ts", "reason": "new", "origin": "upstream-pr8" },
+    { "path": "apps/desktop/src/preload/api.test.ts", "reason": "changed", "origin": "upstream-pr8" },
+    { "path": "packages/contracts/test/contracts.test.ts", "reason": "changed", "origin": "upstream-pr8" },
+    { "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/01-r01-bypass.test.ts", "reason": "new", "origin": "m0-historical" },
+    { "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/02-b05-boundary.test.ts", "reason": "new", "origin": "m0-historical" },
+    { "path": "docs/acceptance/M0-scaffold/2026-11-03-5507a51/cases/04-o1-bypass.test.ts", "reason": "new", "origin": "m0-historical" },
+    { "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/01-ipc-whitelist.test.ts", "reason": "new", "origin": "m0-historical" },
+    { "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/02-error-envelope.test.ts", "reason": "new", "origin": "m0-historical" },
+    { "path": "docs/acceptance/M0-scaffold/2026-11-03-857dc07/cases/03-renderer-zero-node.e2e.test.ts", "reason": "new", "origin": "m0-historical" },
+    { "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/01-r01-bypass.test.ts", "reason": "new", "origin": "m0-historical" },
+    { "path": "docs/acceptance/M0-scaffold/2026-11-03-85f8147/cases/02-b05-boundary.test.ts", "reason": "new", "origin": "m0-historical" },
+    { "path": "apps/desktop/src/renderer/features/editor/editor-view-model.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "apps/desktop/src/renderer/features/files/file-tree-model.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "apps/desktop/src/renderer/features/files/recent-projects.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/editor-host/src/editor-session.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/editor-host/src/language.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/editor-host/src/monaco-adapter.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/editor-host/src/save-flow.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/atomic-save.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/directory.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/file-read.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/ignore.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/path-guard.acceptance.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/path-guard.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/recent-projects.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/watcher.test.ts", "reason": "new", "origin": "m1" },
+    { "path": "packages/workspace-fs/src/workspace.test.ts", "reason": "new", "origin": "m1" }
+  ],
+  "findings": [
+    {
+      "severity": "observation",
+      "item": "lockfile importer 缺失",
+      "detail": "PR #5 新增 packages/workspace-fs/package.json 与 packages/editor-host/package.json，但 pnpm-lock.yaml 无对应 importers。执行 pnpm install --frozen-lockfile 退出 0 但会追加 4 行空 importer（packages/editor-host: {}、packages/workspace-fs: {}），导致锁文件在工作区变脏。合并后需在统一重签时一并落锁。"
+    },
+    {
+      "severity": "observation",
+      "item": "thresholds.yaml 不在当前 main",
+      "detail": "ops/gates/thresholds.yaml 仅存在于 PR #4（chore/gate-hardening），当前 main 与 PR #5 树中不存在；眼下全局阈值单点定义在根 vitest.config.ts（lines 90 / branches 75）。"
+    }
+  ],
+  "commitment": "tests-lock 统一重签在四线合并（#8 → #5 → #7 → #6）完成后由验收方一次性执行；本次合并不签署、不修改锁文件。",
+  "notChanged": ["tests.lock.json", "CI 配置", "pnpm-lock.yaml"],
+  "placement": "main 直提被 scripts/git-hooks/pre-commit 拦截，故以 PR #5 评论发布并在本地 reports/merge/ 留存，随后续统一重签 PR 一并提交。"
+}

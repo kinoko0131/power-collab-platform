@@ -1,0 +1,60 @@
+{
+  "mode": "simulation",
+  "bundle": "apps/desktop/dist/main/index.js",
+  "bundleFiles": 1,
+  "seam": "apps/desktop/src/main/services/auth/simulation-provider.ts",
+  "stub": "apps/desktop/src/main/services/auth/simulation-provider.release-stub.ts",
+  "ok": true,
+  "expectation": "development",
+  "bundleBytes": 1140769,
+  "exclusionMarkerOccurrences": 0,
+  "payloadCounts": [
+    {
+      "literal": "mock-auth-code",
+      "count": 1
+    },
+    {
+      "literal": "synthetic-",
+      "count": 2
+    },
+    {
+      "literal": "fixtures/mock/",
+      "count": 1
+    },
+    {
+      "literal": "cassette miss",
+      "count": 1
+    },
+    {
+      "literal": "simulated upstream timeout",
+      "count": 1
+    }
+  ],
+  "seamImports": [
+    {
+      "line": 16,
+      "module": "fixture-profile.js",
+      "specifier": "./fixture-profile.js"
+    },
+    {
+      "line": 17,
+      "module": "mock-transport.js",
+      "specifier": "./mock-transport.js"
+    }
+  ],
+  "seamExports": [
+    "createMockBrowserOpener",
+    "createSimulationTransport",
+    "defaultFixturesRoot",
+    "loadSimulationProfile",
+    "mockCredentials"
+  ],
+  "stubExports": [
+    "createMockBrowserOpener",
+    "createSimulationTransport",
+    "defaultFixturesRoot",
+    "loadSimulationProfile",
+    "mockCredentials"
+  ],
+  "violations": []
+}

@@ -17,6 +17,7 @@ export default defineConfig({
     alias: {
       '@aster/contracts': path.resolve('packages/contracts/src/index.ts'),
       '@aster/agent-runtime': path.resolve('packages/agent-runtime/src/index.ts'),
+      '@aster/extension-host': path.resolve('packages/extension-host/src/index.ts'),
     },
   },
   test: {
@@ -31,6 +32,8 @@ export default defineConfig({
       'services/**/*.test.ts',
       // 管理后台：DOM 用例在文件头声明 @vitest-environment jsdom
       'apps/admin-console/src/**/*.test.{ts,tsx}',
+      // 管理后台服务端：授权拒绝路径必须进 g1（不能只有 happy path）
+      'apps/admin-server/{src,test}/**/*.test.ts',
     ],
     // 显式排除 node_modules：自定义 exclude 会覆盖 Vitest 默认排除项，
     // 否则依赖包（如 zod）自带的测试文件会被误收集。

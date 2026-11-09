@@ -1,0 +1,100 @@
+{
+  "fixtureHashes": [
+    {
+      "path": "fixtures/mock/updater/stable-required/packages/PowerCollab-0.2.0-arm64.zip",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-required/manifest.json",
+      "sha256": "7c2c51e834e5a4ade4f6f92cd8241074f12aa5aa99d9afd5a18aba17e55298dd"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/packages/PowerCollab-0.2.0-arm64.zip",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollout/manifest.json",
+      "sha256": "4b09ad36f72a7749337bbd1f625647b5282be3b0502f3b3272a6c8bcc1152422"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/packages/PowerCollab-0.1.0-arm64.zip",
+      "sha256": "6311eb07a6fcb55df847507509c0559aac48c856193ea338f6d50a37db514678"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-downgrade/manifest.json",
+      "sha256": "6a1dfb9ab23eac6bc620cf9610f15321caeceaf966d46e37fb371d8108bf03e4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/packages/PowerCollab-0.2.0-arm64.zip",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-interrupted/manifest.json",
+      "sha256": "69665f9617dc4ec32e1c82ac8d941f3cee519d320010790b1d5b5643b2fac312"
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/packages/PowerCollab-0.3.0-beta.1-arm64.zip",
+      "sha256": "86a3f54943c0bdab7bd1d2ce3d4dbb6422ec1cd75d39b672632a926e2a3bf638"
+    },
+    {
+      "path": "fixtures/mock/updater/beta-normal/manifest.json",
+      "sha256": "58efec69f1cbcb6d98ab39d9e1e77353e8007ce0e23f8f9b143bb7aeccd8ca68"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/packages/PowerCollab-0.1.0-arm64.zip",
+      "sha256": "6311eb07a6fcb55df847507509c0559aac48c856193ea338f6d50a37db514678"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-rollback/manifest.json",
+      "sha256": "6ce3756b22f824180c88bf8453b87bd9e5e52cc1a9a4cddd3de99364e17c94f1"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/packages/PowerCollab-0.2.0-arm64.zip",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-disk-full/manifest.json",
+      "sha256": "3e1b23c09ad20cd1d3bb6ca0e525b7f4591d0b9f23c492e877546d72b9923d28"
+    },
+    {
+      "path": "fixtures/mock/updater/keys/test-ed25519.pub.pem",
+      "sha256": "32657c93f47fe3c3ff8a28a37d04578de3c576fc2bbd1ad340ae4dc1dcb299ac"
+    },
+    {
+      "path": "fixtures/mock/updater/keys/test-ed25519.pem",
+      "sha256": "5d22970a62d8549e5e629603fc8cd1f4c2f51a292f1094854757390c6437aacf"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/packages/PowerCollab-0.2.0-arm64.zip",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-not-found/manifest.json",
+      "sha256": "95045a469bc32a18bae477a21b2ea21f8f5d7aa554931e47c44fb4dba50cbd7c"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/packages/PowerCollab-0.2.0-arm64.zip",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-bad-signature/manifest.json",
+      "sha256": "e04854790dfb948db84f7c089025a4dbcade7c503d261babbc70e2861aff7ced"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/packages/PowerCollab-0.2.0-arm64.zip",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-normal/manifest.json",
+      "sha256": "90d223606b69acf864040a7f8896e7df4dd8bb4d6e664f4fc76849cd08975ad9"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/packages/PowerCollab-0.2.0-arm64.zip",
+      "sha256": "9f7ba9039cb679c01f47bfa27c2fe5586a43a819644626d831f541b2bbc14dd4"
+    },
+    {
+      "path": "fixtures/mock/updater/stable-slow/manifest.json",
+      "sha256": "cd425159818571c57d6bf5c5a23d1ea7380c0f32e90d13c0207f40cffc4b46e6"
+    }
+  ]
+}

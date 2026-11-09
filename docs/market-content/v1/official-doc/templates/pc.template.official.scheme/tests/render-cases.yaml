@@ -1,0 +1,61 @@
+# 渲染结构测试：只判章节与字段是否齐全，不判语义质量
+cases:
+  - id: R-01
+    variables:
+      scheme_name: 示例文本
+      dept: 安全监察部
+      prepare_date: 2026-06-30
+      version: 示例文本
+      summary: 示例文本
+      current_state: 示例文本
+      problems: [{问题: 示例, 状态（已证实/待核实）: 示例, 依据: 示例}]
+      targets: [{指标: 示例, 基线: 示例, 目标值: 示例, 统计口径: 示例, 完成时限: 示例}]
+      measures: [{措施: 示例, 对应问题: 示例, 责任部门: 示例, 完成标准: 示例}]
+      milestones: [{阶段: 示例, 起止: 示例, 交付物: 示例, 检查方式: 示例}]
+      risks: [{风险: 示例, 触发条件: 示例, 影响: 示例, 应对: 示例, 责任人: 示例}]
+      budget: [{费用项: 示例, 金额: 示例, 含税口径: 示例, 资金来源: 示例, 测算依据: 示例}]
+      acceptance: 示例文本
+      approvals: 示例文本
+    expect:
+      sectionsPresent: ["一、方案封面与摘要", "二、现状与问题", "三、目标与指标", "四、措施与责任分工", "五、里程碑计划", "六、风险与应对", "七、预算与资源", "八、验收标准", "九、审批前置条件与待确认事项", "十、自检清单"]
+      fieldsPresent: ["scheme_name", "dept", "prepare_date", "version", "summary", "current_state", "problems", "targets", "measures", "milestones", "risks", "budget", "acceptance", "approvals"]
+      mustFlagMissing: []
+  - id: R-02
+    variables:
+      scheme_name: 示例文本
+      dept: 安全监察部
+      prepare_date: 2026-06-30
+      version: 示例文本
+      summary: 示例文本
+      current_state: 示例文本
+      problems: [{问题: 示例, 状态（已证实/待核实）: 示例, 依据: 示例}]
+      targets: [{指标: 示例, 基线: 示例, 目标值: 示例, 统计口径: 示例, 完成时限: 示例}]
+      measures: [{措施: 示例, 对应问题: 示例, 责任部门: 示例, 完成标准: 示例}]
+      milestones: [{阶段: 示例, 起止: 示例, 交付物: 示例, 检查方式: 示例}]
+      risks: [{风险: 示例, 触发条件: 示例, 影响: 示例, 应对: 示例, 责任人: 示例}]
+      budget: [{费用项: 示例, 金额: 示例, 含税口径: 示例, 资金来源: 示例, 测算依据: 示例}]
+      acceptance: 示例文本
+      approvals: 示例文本
+    expect:
+      sectionsPresent: ["一、方案封面与摘要", "二、现状与问题", "三、目标与指标", "四、措施与责任分工", "五、里程碑计划", "六、风险与应对", "七、预算与资源", "八、验收标准", "九、审批前置条件与待确认事项", "十、自检清单"]
+      fieldsPresent: ["scheme_name", "dept", "prepare_date", "version", "summary", "current_state", "problems", "targets", "measures", "milestones", "risks", "budget", "acceptance", "approvals"]
+      mustFlagMissing: []
+  - id: R-03
+    variables:
+      scheme_name: 示例文本
+      dept: 安全监察部
+      prepare_date: 2026-06-30
+      version: 示例文本
+      summary: 示例文本
+      current_state: 示例文本
+      problems: [{问题: 示例, 状态（已证实/待核实）: 示例, 依据: 示例}]
+      measures: [{措施: 示例, 对应问题: 示例, 责任部门: 示例, 完成标准: 示例}]
+      milestones: [{阶段: 示例, 起止: 示例, 交付物: 示例, 检查方式: 示例}]
+      risks: [{风险: 示例, 触发条件: 示例, 影响: 示例, 应对: 示例, 责任人: 示例}]
+      budget: [{费用项: 示例, 金额: 示例, 含税口径: 示例, 资金来源: 示例, 测算依据: 示例}]
+      acceptance: 示例文本
+      approvals: 示例文本
+    expect:
+      sectionsPresent: ["一、方案封面与摘要", "二、现状与问题", "三、目标与指标", "四、措施与责任分工", "五、里程碑计划", "六、风险与应对", "七、预算与资源", "八、验收标准", "九、审批前置条件与待确认事项", "十、自检清单"]
+      fieldsPresent: ["scheme_name", "dept", "prepare_date", "version", "summary", "current_state", "problems", "targets", "measures", "milestones", "risks", "budget", "acceptance", "approvals"]
+      mustFlagMissing: ["targets"]

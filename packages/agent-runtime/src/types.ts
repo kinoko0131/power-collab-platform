@@ -84,7 +84,9 @@ export interface TaskPlan {
   readonly version: number;
   readonly goal: string;
   readonly steps: readonly PlanStep[];
-  readonly approved: boolean;
+  // ADR-029：移除 approved 字段。原 `approved: boolean` 始终由代码置为 true，
+  // 无法区分"真实人工批准"与"内部常量"，审计含义为虚假权威声明。
+  // 写盘安全仍由 per-tool 令牌路径保证；计划本身是内部执行顺序，不是授权凭证。
 }
 
 export interface ToolArtifact {
@@ -116,6 +118,8 @@ export interface ToolResult {
   readonly batchId?: string;
   readonly indexInBatch?: number;
   readonly output?: unknown;
+  /** 执行层按 maxOutputBytes 截断时为 true；output 会被替换为带 preview 的明确标记 */
+  readonly truncated?: boolean;
   readonly artifacts?: readonly ToolArtifact[];
   readonly diffRef?: string;
   readonly error?: ToolError;

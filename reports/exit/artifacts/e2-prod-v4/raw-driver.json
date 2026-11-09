@@ -1,0 +1,98 @@
+{
+  "a.login": {
+    "ok": true,
+    "browserOk": true,
+    "browserDetail": "",
+    "engine": "chrome-channel"
+  },
+  "a.keySave": {
+    "ok": true,
+    "code": null,
+    "changedFields": [
+      "keyRef"
+    ]
+  },
+  "recorderPatchable": {
+    "@bridge": "not-configurable(configurable=false)",
+    "agent.cancel": "ignored-readonly-bridge",
+    "agent.send": "ignored-readonly-bridge",
+    "model.chat": "ignored-readonly-bridge"
+  },
+  "a.simBefore": 0,
+  "a.asterCodes": [
+    "ASTER-ACCOUNT-UNCONFIGURED",
+    "ASTER-MODEL-CANCELLED"
+  ],
+  "a.streamSim": [
+    {
+      "receivedAt": 1793878162804,
+      "authorizationLength": 28,
+      "authorizationPresent": true,
+      "stream": true,
+      "messages": 1,
+      "model": "e2e-sim-model",
+      "chunksWritten": 29,
+      "bytesWritten": 6556,
+      "cleanlyEnded": false,
+      "abortedAt": 1793878170449,
+      "closedAt": 1793878170449
+    }
+  ],
+  "a.cancelSim": [],
+  "b.login": {
+    "ok": true,
+    "browserOk": true,
+    "browserDetail": "",
+    "engine": "chrome-channel"
+  },
+  "b.workspace": {
+    "opened": {
+      "ok": true,
+      "value": {
+        "workspaceId": "bc8aff04856164237e356ce541b35df6",
+        "rootPath": "/private/tmp/e2p-v4-ws",
+        "trustState": "restricted",
+        "readOnly": false,
+        "hasGitDir": false,
+        "openedAt": 1793878183118
+      },
+      "traceId": "01M6NQHK6EWYNHVXFG0RXPKMPT"
+    },
+    "trusted": {
+      "ok": true,
+      "value": {
+        "workspaceId": "bc8aff04856164237e356ce541b35df6",
+        "trustState": "trusted"
+      },
+      "traceId": "01M6NQHK6GMT7ZMV32F5KKPC3X"
+    }
+  },
+  "b.keySave": {
+    "ok": true,
+    "code": null,
+    "changedFields": [
+      "keyRef"
+    ]
+  },
+  "b.simBefore": 1,
+  "b.asterCodes": [
+    "ASTER-ACCOUNT-UNCONFIGURED",
+    "ASTER-MODEL-CANCELLED"
+  ],
+  "b.streamSim": [
+    {
+      "receivedAt": 1793878183267,
+      "authorizationLength": 28,
+      "authorizationPresent": true,
+      "stream": true,
+      "messages": 1,
+      "model": "e2e-sim-model",
+      "chunksWritten": 29,
+      "bytesWritten": 6556,
+      "cleanlyEnded": false,
+      "abortedAt": 1793878190766,
+      "closedAt": 1793878190766
+    }
+  ],
+  "b.cancelSim": []
+}

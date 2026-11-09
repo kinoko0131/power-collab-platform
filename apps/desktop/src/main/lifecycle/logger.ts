@@ -24,6 +24,16 @@ const ALLOWED_LOG_FIELDS: ReadonlySet<string> = new Set([
   'maximized',
   'count',
   'reason',
+  // 生效的企业策略版本：标量标识，不含取值内容，用于启动期复核"这台机器受哪份策略治理"
+  'policyVersion',
+  // 回调端点实际取值（K3 固定端口/覆盖地址上线日志）
+  'redirectUri',
+  // 设备码登录的网关基址（生产唯一登录入口）
+  'gatewayBaseUrl',
+  // 登录核对码：可记录，不含任何 device_code 派生信息
+  'userCode',
+  // 验证页地址：公开 URL，可记录
+  'verificationUri',
 ]);
 
 const LEVEL_WEIGHT: Readonly<Record<LogLevel, number>> = {

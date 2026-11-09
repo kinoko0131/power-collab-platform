@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-08T16:05:12.085890Z",
+  "workspace": "/Users/samqiu/Downloads/LocalAgent",
+  "taskId": "M0-T11",
+  "unitId": "single-directory-protocol",
+  "reqs": [
+    "F-AGT-01"
+  ],
+  "governanceAssociationOnly": true,
+  "productRequirementVerified": false,
+  "verdict": "不通过",
+  "status": "RED",
+  "verdictBasis": "28 6.1: gate failure is blocking. Narrow document content and frozen preservation checks pass; this does not override overall G0 failure.",
+  "implementationOwner": "root-project-owner",
+  "acceptanceOwner": "verifier:single-directory-protocol",
+  "independence": "Fresh independent acceptance instance; no implementation edits; implementation execution frozen during QA.",
+  "baseCommit": "514f201cfcc161df5f03cbf25cb31409a62a59a0",
+  "deliveryCommit": null,
+  "deliveryForm": "Uncommitted source increment relative to initial text SHA256, not HEAD diff",
+  "branch": "chore/v1-baseline-integ-s3",
+  "pullRequest": null,
+  "environment": {
+    "os": "macOS 27.0.1 arm64",
+    "nodeActual": "v22.15.0",
+    "nodeExecutable": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node",
+    "pnpmDeclared": "9.12.3",
+    "pnpmActual": "not rerun",
+    "electronActual": "not rerun; no Electron start",
+    "fixture": "No runtime fixtures needed for document review"
+  },
+  "fingerprints": {
+    "sourceTreeSha256": "a0f31a6ad489117eb00cf357767d987b5b679544a33064b294a6c77cd49418f8",
+    "sourceFileCount": 2196,
+    "qaInputFingerprint": "35e4bea14f18be93cd9e71609133104058571d81bd891518081219b2f355c0d5",
+    "frozenStateSha256": "3619381c43d2e996ed2094f641b9a99bcc8dbf8fca89c55bcc4540023032b46b",
+    "initialSnapshotSha256": "fea22b9057b46194da21efac1736fccabcbc1dd50405d5b3ae2ea218cb1c53ba",
+    "initialReportSha256": "c18797d98dcc5fd29cd9bd33bc5c26057e96163e2dcae98404434650eac428ba",
+    "indexSha256": "1bbaa08a2d78b6cefb289c3b7242fd14210b69e6a1c1a17ee3c5151f0ea8ca4e",
+    "indexEntriesSha256": "d78500eead69a679cc491e4bc60f91ba8d1903d32937c3011e28785b0c4e8e1f",
+    "stagedDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "handoffDirtyFingerprint": "6b7a22b3af1cad4df47cd5da2e793425a4f196616ea56fee492c7a2098c388b5",
+    "independentDirtyCanonicalJsonSha256": "91fd3a34117e801a35877bb2edae601c1567db3c36e9d7eb746e572a6756f3a9",
+    "dirtyFingerprintNote": "Handoff dirty fingerprint serialization is unspecified; no independent equality claim for that field. All 69 dirty path/status/content-hash records independently match; canonical JSON SHA and complete tree SHA supplied.",
+    "oldM0T04ClaimSha256": "edebd5291d60691808d6a7b45dec610f080bfe62ec2ead708680372b5b21aec9"
+  },
+  "sourceDeltas": {
+    "docs/spec/35-并行开发与文件所有权.md": {
+      "beforeLines": 930,
+      "afterLines": 939,
+      "added": 10,
+      "deleted": 1,
+      "beforeSha256": "79d61b075a4e4191080fd59916c86be2caf8c380a5eeca6c7f3bfff438c864d7",
+      "afterSha256": "68bd597c6a1df59e5bd33a8b65d040ddc0c1f228db7c76f0d313df20a0aad180"
+    },
+    "docs/spec/33-Agent自运行开发与自验证规范.md": {
+      "beforeLines": 1066,
+      "afterLines": 1068,
+      "added": 2,
+      "deleted": 0,
+      "beforeSha256": "bcf914d645b8a47467f3a6a91a664421f77f70f75ee209121ac72eeaed0b8e13",
+      "afterSha256": "273e66eadd0002320618add202cc5826bb3fa5e294570d4d2cdde2c7b2b3378b"
+    }
+  },
+  "scopeChecks": [
+    {
+      "criterion": 1,
+      "result": "PASS",
+      "evidence": "35 top/6.1/8.2: unique directory, no new directory, serial.lock; 2196-file inventory unchanged; coordinator handoff received. Process cwd survey found 7 node_repl workers only; cwd presence does not prove writes."
+    },
+    {
+      "criterion": 2,
+      "result": "PASS",
+      "evidence": "35 8.2(1): existing ops/claims only; coordinationOnly=true and businessModule=null; original 13 business modules retained."
+    },
+    {
+      "criterion": 3,
+      "result": "PASS",
+      "evidence": "Current QA claim and both locks agree on identity, exact two write paths, task/unit, HEAD/branch, lease/heartbeat, fingerprints. Previous original-state evidence retains pre-edit source hashes and original metadata hashes; no lock-acquisition replay or automatic refusal claimed."
+    },
+    {
+      "criterion": 4,
+      "result": "PASS",
+      "evidence": "Implementation claim activeExecutor=null, writePaths=[], codeWritesFrozen=true; independent acceptance identity differs. Complete frozen input descriptor and tree independently recalculated."
+    },
+    {
+      "criterion": 5,
+      "result": "PASS",
+      "evidence": "2193 original non-scope files unchanged; 66 original non-scope dirty entries preserved. HEAD/index/branch unchanged. Historical claim and initial evidence hashes preserved; no Git/main/GREEN authority expanded."
+    },
+    {
+      "criterion": 6,
+      "result": "PASS",
+      "evidence": "Current overlays explicitly supersede historical lock locations, cross-worktree propagation and lock-PR requirements; 2 source files, 12 added/1 deleted total, 9 added/1 deleted nonblank lines. 939/1068-line legacy documents exceed existing file-size limit; not new code or expanded delivery permission."
+    },
+    {
+      "criterion": 7,
+      "result": "FAIL",
+      "evidence": "Read-only checks executed. diff --check, no-skip, IPC ledger and gates manifest pass; tests-lock verify fails with 99 drifts; full-workspace scope fails with 70 pre-existing/handoff changes. Overall G0 remains RED under 28 6.1."
+    }
+  ],
+  "negativeCases": [
+    {
+      "case": "expired lease / missed heartbeat",
+      "rule": "33 1.2(3);35 8.2(3)",
+      "expected": "Reject writes and acceptance; retain old record; takeover must record predecessor",
+      "actual": "Manual rule review agrees; old M0-T04 expired 2026-11-04T00:00:00Z, its SHA remains unchanged. No automated rejection exercised."
+    },
+    {
+      "case": "owner or executor mismatch",
+      "rule": "35 8.2(3)",
+      "expected": "Reject if current identity differs across claim/locks",
+      "actual": "Manual rule review agrees; current records match. No modified lock or executor invoked."
+    },
+    {
+      "case": "missing serial/module-coordination lock",
+      "rule": "35 PAR-06 and 8.2(2)-(3)",
+      "expected": "No writes or acceptance",
+      "actual": "Manual rule review agrees. No lock deleted or automatic denial exercised."
+    },
+    {
+      "case": "overlapping/out-of-scope paths",
+      "rule": "33 1.3(1);35 8.2(3)-(4)",
+      "expected": "Conflicting or undeclared writes denied; historical broad claim does not authorize current write",
+      "actual": "Manual conflict-rule review agrees. Existing scope checker actually returns exit1 for full dirty workspace, but does not validate live leases/owner/serial lock."
+    }
+  ],
+  "gates": [
+    {
+      "command": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node scripts/gates/no-skip.mjs",
+      "exitCode": 0,
+      "actualOutput": "[no-skip] 扫描文件 957 个，命中 0 处",
+      "stdoutSha256": "8ccc9bddf02a3aa8c9a873b56e4f064b78b1c4ac5acbc85c518f17d104078051"
+    },
+    {
+      "command": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node scripts/gates/tests-lock.mjs --verify",
+      "exitCode": 1,
+      "actualOutput": "[tests-lock] locked=359 checked=413 drift=99",
+      "stdoutSha256": "ae6703b723ef8af9c3e5e220c43b901f0d0b7204ac8db5f7c5f2d3d077c8ab03"
+    },
+    {
+      "command": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node scripts/gates/ipc-ledger.mjs",
+      "exitCode": 0,
+      "actualOutput": "[ipc-ledger] 契约 68 条，preload 68 条，差集 0 条",
+      "stdoutSha256": "ce856ba209d650693f065e5d04da2e37087b02ced114abe9bbc8ae2b0f7638bb"
+    },
+    {
+      "command": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node scripts/gates/gates-manifest.mjs",
+      "exitCode": 0,
+      "actualOutput": "[gates-manifest] 清单 14 条；package.json 与 CI 全覆盖；独立配置 3 个均已纳管",
+      "stdoutSha256": "e615b8ac298c90b0cf84cf03a6e5b3ff96c883e7ccd42ca3f2a268ed868b178e"
+    },
+    {
+      "command": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node scripts/gates/scope.mjs --claim ops/claims/M0-T11-single-directory-protocol-qa.json",
+      "exitCode": 1,
+      "actualOutput": "[scope] 变更 70 个，范围内 0 个，越界 70 个",
+      "stdoutSha256": "d23e4f810247a65d0dd88861e910264669114c63cf0f515459dc47eacdc99276"
+    },
+    {
+      "command": "git --no-optional-locks diff --check",
+      "exitCode": 0,
+      "actualOutput": "empty stdout/stderr"
+    }
+  ],
+  "notExecuted": [
+    "No dependency install, build, debug, package, test-suite or self-test start; no directory creation.",
+    "No complete G0 claim: global red already observed; typecheck/lint and remaining G0 checks not rerun.",
+    "Markdown ignored by existing .prettierignore; no ignored Prettier result reported as formatting validation.",
+    "No live-lease/identity/serial-lock automatic executor tested or implemented.",
+    "No real service/model/product capability acceptance; no G-REAL/G-MOCK claim."
+  ],
+  "testIntegrity": "All frozen inventory entries including tests, fixtures, thresholds and tests-lock unchanged. No failed tests removed, skipped, softened or lock refreshed.",
+  "rollback": "No source writes by QA. Source rollback not executed; any future reversal must preserve original dirty and use controlled original-text diff, without Git mutation in this task.",
+  "blockers": [
+    {
+      "id": "B01",
+      "item": "Existing G0 tests-lock verification fails (99 drifts); do not update lock merely to clear gate. Current documentation did not introduce these changes.",
+      "owner": "root/integration and independent verifier",
+      "due": "Before next formal acceptance or GREEN decision",
+      "status": "OPEN"
+    },
+    {
+      "id": "B02",
+      "item": "Full dirty-workspace scope fails (70 paths). Preserve all original dirty files, establish a reproducible scoped baseline or an approved normative scope method before task delivery; no baseline checkout/stash or wider claim as workaround.",
+      "owner": "root/integration",
+      "due": "Before next formal acceptance or GREEN decision",
+      "status": "OPEN"
+    }
+  ],
+  "followup": [
+    {
+      "id": "N01",
+      "item": "Publish exact handoff dirty fingerprint algorithm before reuse; current proof uses independently verified whole tree and per-file records.",
+      "owner": "integration",
+      "due": "Before next handoff fingerprint reuse",
+      "status": "OPEN"
+    }
+  ],
+  "signoff": {
+    "acceptance": "verifier:single-directory-protocol",
+    "projectOwner": null
+  },
+  "qaOutputPaths": [
+    "docs/acceptance/2026-11-08-single-directory-protocol.md",
+    "reports/hygiene/2026-11-08-single-directory-protocol-qa.json"
+  ],
+  "newDirectoriesCreated": false,
+  "gitWritesPerformed": false,
+  "archiveOrNodeModulesScanned": false,
+  "fingerprintAlgorithm": "SHA256(sorted path NUL kind NUL octalMode NUL contentSha256 LF); enumeration git ls-files --cached --others --exclude-standard -z, exclude frozen qaOutputExclusions; no symlink following",
+  "sourceUnchangedBeforeEvidenceWrite": true,
+  "acceptanceMarkdownSha256": "c0852f495f5dd8e2fc443f3d3fd3fa12f2b17eee7542573d285a7ec486794232",
+  "sourceUnchangedAfterEvidenceWrite": true,
+  "postEvidenceRecheckAt": "2026-11-08T16:05:46.288743Z",
+  "postEvidenceDiffCheckExitCode": 0
+}

@@ -1,0 +1,56 @@
+# 依据 docs/spec/24-Skills规范.md §2；签名字段待发布密钥注入，源资产不伪造。
+schemaVersion: "1.0"
+id: pc.skill.official-doc.draft
+name:
+  zh-CN: 公文起草
+version: 1.0.0
+summary:
+  zh-CN: 按六类文种起草国企公文底稿，区分行文规则，缺项列待补
+description:
+  zh-CN: 按通知、通报、请示、报告、函、批复六类文种起草国企公文底稿，强制区分文种用途与行文规则，缺项列待补，不编造文号、数据与签批状态。
+whenToUse:
+  - 起草通知、通报、请示、报告、函或批复底稿
+  - 把口头交办事项整理成规范公文初稿
+  - 按请示一文一事规则改写已有原稿
+  - 为已定事项补齐公文正文结构
+whenNotToUse:
+  - 只校核已有公文、不改写正文时用公文校核
+  - 需要正式发文编号或签批流转时转人工流程
+  - 撰写工作总结或述职时用工作总结与述职
+scope:
+  - market
+defaultScope: market
+tags:
+  - 公文
+  - 通知
+  - 请示
+  - 报告
+  - 函
+  - 批复
+  - 行文规则
+category: doc
+classification: L2
+inputs:
+  - name: docType
+    type: string
+    required: true
+    desc: 文种，取通知/通报/请示/报告/函/批复之一
+  - name: facts
+    type: string
+    required: true
+    desc: 行文事项、依据、涉及单位与时限等已知事实
+  - name: constraints
+    type: string
+    required: false
+    desc: 本单位版式、文号规则与用语习惯
+outputs:
+  - name: draft
+    type: markdown
+    desc: 公文底稿，文末附待补项清单
+tools: []
+entry:
+  type: prompt
+owner:
+  deptId: dept.demo
+  userId: u-1001
+  contact: demo@corp.example

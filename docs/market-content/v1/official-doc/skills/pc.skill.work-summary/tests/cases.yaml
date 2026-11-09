@@ -1,0 +1,54 @@
+# 触发用例：4 应触发 + 4 不应触发；input 为真实业务口语，不含技能名与元指令
+cases:
+  - id: "W-01"
+    kind: trigger
+    input: "月底了，帮我把营销部这个月的工作总结写一下"
+    expect:
+      skill: pc.skill.work-summary
+      matchedRule: whenToUse[0]
+  - id: "W-02"
+    kind: trigger
+    input: "要交年度述职报告了，我把干的活列给你，你帮我串起来"
+    expect:
+      skill: pc.skill.work-summary
+      matchedRule: whenToUse[1]
+  - id: "W-03"
+    kind: trigger
+    input: "季度总结要报公司，数据我这里有，你帮我写成稿"
+    expect:
+      skill: pc.skill.work-summary
+      matchedRule: whenToUse[2]
+  - id: "W-04"
+    kind: trigger
+    input: "帮我整理一下上半年完成情况，哪些完成了哪些还在推进"
+    expect:
+      skill: pc.skill.work-summary
+      matchedRule: whenToUse[3]
+  - id: "W-05"
+    kind: no-trigger
+    input: "写个专项方案，说明今年怎么治理重过载"
+    expect:
+      skill: pc.skill.work-summary
+      matchedRule: null
+    reason: "产出是专项方案，不是工作总结"
+  - id: "W-06"
+    kind: no-trigger
+    input: "把这份总结里的空话去掉，只留数据和事实"
+    expect:
+      skill: pc.skill.work-summary
+      matchedRule: null
+    reason: "已有成稿，诉求是删改而非起草"
+  - id: "W-07"
+    kind: no-trigger
+    input: "写一份向上级汇报安全生产情况的报告"
+    expect:
+      skill: pc.skill.work-summary
+      matchedRule: null
+    reason: "产出是正式公文报告，不是总结或述职"
+  - id: "W-08"
+    kind: no-trigger
+    input: "把这周的会议纪要发我"
+    expect:
+      skill: pc.skill.work-summary
+      matchedRule: null
+    reason: "产出是会议纪要，不是工作总结"

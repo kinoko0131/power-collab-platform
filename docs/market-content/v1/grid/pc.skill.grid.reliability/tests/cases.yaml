@@ -1,0 +1,71 @@
+# 触发用例：依据 docs/spec/24-Skills规范.md §2.4。
+# 共 8 条，trigger 4 / no-trigger 4；judge 由 §3.3 打分器输出比对，no-trigger 要求 score < 0.6。
+# no-trigger 中 N-02、N-03、N-04 针对同批次其它 skill（outage-plan / defect / safety）的领域。
+cases:
+  - id: "T-01"
+    kind: trigger
+    input: "今年全所一万户，累计停电一千二百户小时，SAIDI 是多少？"
+    expect:
+      skill: pc.skill.grid.reliability
+      matchedRule: whenToUse[0]
+    judge: "score>=0.6 && matchedRule=='whenToUse[0]'"
+
+  - id: "T-02"
+    kind: trigger
+    input: "这条记录停电户数写的 12000，比总户数还多，这条还能算进去吗？"
+    expect:
+      skill: pc.skill.grid.reliability
+      matchedRule: whenToUse[1]
+    judge: "score>=0.6 && matchedRule=='whenToUse[1]'"
+
+  - id: "T-03"
+    kind: trigger
+    input: "指标算出来了，跟年初定的目标比差多少，达标没有？"
+    expect:
+      skill: pc.skill.grid.reliability
+      matchedRule: whenToUse[2]
+    judge: "score>=0.6 && matchedRule=='whenToUse[2]'"
+
+  - id: "T-04"
+    kind: trigger
+    input: "今年 SAIDI 比去年高了 0.4，主要是谁拖的后腿？"
+    expect:
+      skill: pc.skill.grid.reliability
+      matchedRule: whenToUse[3]
+    judge: "score>=0.6 && matchedRule=='whenToUse[3]'"
+
+  - id: "N-01"
+    kind: no-trigger
+    input: "把可靠性指标按月汇总成报表，按模板填好就行。"
+    expect:
+      skill: pc.skill.grid.reliability
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "只要按模板填报与汇总，不做事件有效性校验、指标计算与目标对比，属可靠性模板。"
+
+  - id: "N-02"
+    kind: no-trigger
+    input: "下月这条线检修停 4 小时，影响 300 户，时户数多少，要不要提前告知？"
+    expect:
+      skill: pc.skill.grid.reliability
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "诉求是单次停电的时户数与告知合规，按户·小时累计，属停电计划编排而非年度可靠性指标。"
+
+  - id: "N-03"
+    kind: no-trigger
+    input: "这个开关柜局放超标，帮我定个级看多久消缺。"
+    expect:
+      skill: pc.skill.grid.reliability
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "对象是设备缺陷等级与消缺时限，不涉及停电事件统计与用户数分母。"
+
+  - id: "N-04"
+    kind: no-trigger
+    input: "工作票还没签字就开工了，帮我核一下票面流程。"
+    expect:
+      skill: pc.skill.grid.reliability
+      matchedRule: null
+    judge: "score<0.6"
+    reason: "核对对象是票面要素与许可终结流程，属两票三制，与可靠性指标计算无关。"
