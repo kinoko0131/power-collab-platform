@@ -1,0 +1,10 @@
+# Sam（@sam）：只读冻结证据索引归档协调租约
+coordination: qa-evidence-archive
+owner: integration
+taskId: M4-T07
+unitId: services-independent-evidence-index
+baseSha: 62915af48fe4e7be4a6c89849001792af488efeb
+leaseUntil: 2026-11-07T08:30:46Z
+heartbeatAt: 2026-11-07T06:30:46Z
+pathsWrite: ["docs/acceptance/services/2026-11-06-node22-startup-independent.md", "reports/M4-T07/services-node22-independent/final-manifest.json"]
+blockedFor: []
