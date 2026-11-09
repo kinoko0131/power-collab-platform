@@ -101,7 +101,7 @@ export const EntitlementGrantSchema = z.object({
   resourceType: z.string().min(1),
   resourceId: z.string().min(1),
   resourceLabel: z.string().min(1),
-  // 生效对象只承载 allow；拒绝不产生 grant（spec/25 定稿）
+  // 生效对象只承载 allow；拒绝不产生 grant（ADR-033，F-ENT-10）
   effect: z.literal('allow'),
   scope: z.object({
     orgId: z.string().min(1),
@@ -121,14 +121,41 @@ export const EntitlementDecisionRequestSchema = z.object({
   actorName: z.string().min(1),
 });
 
-export const EntitlementDecisionResponseSchema = z.object({
-  requestId: z.string().min(1),
-  status: EntitlementRequestStatusSchema,
-  effectiveAt: IsoDateTimeSchema,
-  auditEventId: z.string().min(1),
-  // 允许时返回生效对象；拒绝时为 null
-  grant: EntitlementGrantSchema.nullable(),
-});
+/**
+ * 审批回执：status 与 grant 是同一次决策的两个投影，不能各自独立取值。
+ * 批准必须能核对到生效对象，拒绝不得产生生效对象（F-ENT-10 / ADR-033）；
+ * 此前两字段独立组合，让「批准却无 grant」「拒绝却发 grant」都通过校验，
+ * 服务端也因此能把入库 DTO 直接当回执发出。
+ *
+ * 兼容性取舍（ADR-033）：只补回注释与既有消费者已经声明的关联约束，
+ * 不删字段、不改 status 枚举、不收紧 pending/expired 的既有合法域，
+ * 故不升 `aster.v1` 版本号；pending/expired 的语义另案裁决，不在此固化。
+ */
+export const EntitlementDecisionResponseSchema = z
+  .object({
+    requestId: z.string().min(1),
+    status: EntitlementRequestStatusSchema,
+    effectiveAt: IsoDateTimeSchema,
+    auditEventId: z.string().min(1),
+    // 允许时返回生效对象；拒绝时为 null
+    grant: EntitlementGrantSchema.nullable(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.status === 'approved' && value.grant === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['grant'],
+        message: '批准回执必须携带生效对象',
+      });
+    }
+    if (value.status === 'denied' && value.grant !== null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['grant'],
+        message: '拒绝回执不得携带生效对象',
+      });
+    }
+  });
 
 /* ------------------------------ 审计 ------------------------------ */
 

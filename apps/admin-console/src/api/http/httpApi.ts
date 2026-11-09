@@ -56,6 +56,46 @@ export class HttpApiError extends Error implements ApiErrorShape {
   }
 }
 
+/**
+ * 审批是写操作：服务端违约的「成功体」必须进明确失败状态，不能被 UI 当作已批准。
+ * 不引入运行期 zod（后台前端产物体积约束，见 ADR-033），只校验与决策直接相关的字段；
+ * 服务端已由 EntitlementDecisionResponseSchema.parse 保证发出的是合法回执，此处是消费侧兜底。
+ */
+function assertDecisionResult(value: unknown): EntitlementDecisionResult {
+  if (typeof value !== 'object' || value === null) {
+    throw new HttpApiError('INVALID_DECISION_RESPONSE', '审批回执不是对象', 200, 'unknown');
+  }
+  const body = value as Partial<EntitlementDecisionResult>;
+  if (
+    typeof body.requestId !== 'string' ||
+    typeof body.effectiveAt !== 'string' ||
+    typeof body.auditEventId !== 'string' ||
+    (body.status !== 'approved' && body.status !== 'denied')
+  ) {
+    throw new HttpApiError('INVALID_DECISION_RESPONSE', '审批回执缺少必填字段', 200, 'unknown');
+  }
+  const grant = body.grant;
+  if (body.status === 'approved') {
+    if (
+      grant === null ||
+      grant === undefined ||
+      grant.effect !== 'allow' ||
+      typeof grant.scope?.orgId !== 'string' ||
+      !Array.isArray(grant.scope.deptIds)
+    ) {
+      throw new HttpApiError(
+        'INVALID_DECISION_RESPONSE',
+        '批准回执缺少合法生效对象',
+        200,
+        'unknown',
+      );
+    }
+  } else if (grant !== null) {
+    throw new HttpApiError('INVALID_DECISION_RESPONSE', '拒绝回执不得携带生效对象', 200, 'unknown');
+  }
+  return body as EntitlementDecisionResult;
+}
+
 type QueryValue = string | number | undefined;
 
 function buildQuery(params: Record<string, QueryValue>): string {
@@ -135,8 +175,10 @@ export class HttpAdminApi implements AdminApi {
     });
   }
 
-  public decideEntitlement(input: EntitlementDecisionInput): Promise<EntitlementDecisionResult> {
-    return this.request<EntitlementDecisionResult>(decisionPath(input.requestId), {
+  public async decideEntitlement(
+    input: EntitlementDecisionInput,
+  ): Promise<EntitlementDecisionResult> {
+    const raw = await this.request<unknown>(decisionPath(input.requestId), {
       method: 'POST',
       // 契约为准：请求体必须带 requestId + actorId/actorName，服务端会用会话身份复核
       body: JSON.stringify({
@@ -147,6 +189,7 @@ export class HttpAdminApi implements AdminApi {
         actorName: input.actorName,
       }),
     });
+    return assertDecisionResult(raw);
   }
 
   public listPackages(query: PackageQuery): Promise<Paged<PackageSummary>> {

@@ -5,7 +5,12 @@
  * 作者：Sam（@sam）
  */
 import { randomUUID } from 'node:crypto';
-import { EntitlementDecisionRequestSchema, EntitlementRequestsQuerySchema } from '@aster/contracts';
+import {
+  EntitlementDecisionRequestSchema,
+  EntitlementDecisionResponseSchema,
+  EntitlementGrantSchema,
+  EntitlementRequestsQuerySchema,
+} from '@aster/contracts';
 import {
   applyDecision,
   getRequest,
@@ -13,6 +18,7 @@ import {
   listRequests,
   toGrant,
   toRequest,
+  type NewGrant,
   type RequestRow,
 } from '../../db/entitlement-repository.js';
 import { departmentSubtreeIds } from '../../db/repository.js';
@@ -112,7 +118,10 @@ async function decide(ctx: RequestContext, requestId: string): Promise<HandlerRe
   const now = new Date();
   const effectiveAt = now.toISOString();
   const status = input.decision === 'allow' ? 'approved' : 'denied';
-  const grant =
+  // 入库 DTO 与响应 DTO 是两个形状：NewGrant 用顶层 orgId/deptIds，
+  // 契约回执要求 effect='allow' + 嵌套 scope（与 listGrants 的 toGrant 同形）。
+  // 此前把入库 DTO 直接当回执发出，批准响应会被自身 schema 拒绝（ADR-033）。
+  const newGrant: NewGrant | null =
     input.decision === 'allow'
       ? {
           grantId: `grant_${randomUUID()}`,
@@ -129,6 +138,24 @@ async function decide(ctx: RequestContext, requestId: string): Promise<HandlerRe
           grantedBy: session.user.userId,
         }
       : null;
+  // 确定性部分在业务提交前就过一遍契约：宁可拒绝本次决策，也不能「已落库却发不出合法回执」。
+  const responseGrant =
+    newGrant === null
+      ? null
+      : EntitlementGrantSchema.parse({
+          grantId: newGrant.grantId,
+          requestId: newGrant.requestId,
+          userId: newGrant.userId,
+          userName: newGrant.userName,
+          resourceType: newGrant.resourceType,
+          resourceId: newGrant.resourceId,
+          resourceLabel: newGrant.resourceLabel,
+          effect: 'allow',
+          scope: { orgId: newGrant.orgId, deptIds: [...newGrant.deptIds] },
+          grantedAt: newGrant.grantedAt,
+          expiresAt: newGrant.expiresAt,
+          grantedBy: newGrant.grantedBy,
+        });
   // 仅批准时落用户级 allow 许可：/me 读取的是 license 而不是 grant
   const license =
     input.decision === 'allow'
@@ -142,7 +169,7 @@ async function decide(ctx: RequestContext, requestId: string): Promise<HandlerRe
         }
       : null;
 
-  await applyDecision(ctx.db, requestId, status, grant, license);
+  await applyDecision(ctx.db, requestId, status, newGrant, license);
 
   const auditEventId = await recordAudit(ctx.db, ctx.traceId, {
     actorId: session.user.userId,
@@ -158,10 +185,16 @@ async function decide(ctx: RequestContext, requestId: string): Promise<HandlerRe
     detail: `${input.decision === 'allow' ? '批准' : '拒绝'}：${reason}${license ? `；许可 ${license.licenseId} allow` : ''}`,
   });
 
-  return {
-    status: 200,
-    body: { requestId, status, effectiveAt, auditEventId, grant },
-  };
+  // 完整回执（含 status ⇔ grant 关联）经唯一契约校验后才发出：
+  // 非法形状宁可让本次请求失败，也不能让前端把违约成功体当作「审批已生效」（ADR-033）。
+  const body = EntitlementDecisionResponseSchema.parse({
+    requestId,
+    status,
+    effectiveAt,
+    auditEventId,
+    grant: responseGrant,
+  });
+  return { status: 200, body };
 }
 
 async function scopeFilter(

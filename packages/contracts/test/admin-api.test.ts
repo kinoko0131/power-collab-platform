@@ -207,36 +207,76 @@ describe('关键响应形状', () => {
     ).toBe(true);
   });
 
-  it('decision 允许时返回 grant，拒绝时为 null', () => {
+  it('decision 回执锁定 status 与 grant 的关联，违约组合判红', () => {
+    const base = {
+      requestId: 'req-1',
+      effectiveAt: at,
+      auditEventId: 'evt-1',
+    };
+    const grant = {
+      grantId: 'g-1',
+      requestId: 'req-1',
+      userId: 'u-1',
+      userName: '张三',
+      resourceType: 'plugin',
+      resourceId: 'r-1',
+      resourceLabel: '审计插件',
+      effect: 'allow',
+      scope: { orgId: 'org-1', deptIds: [] as string[] },
+      grantedAt: at,
+      expiresAt: at,
+      grantedBy: 'u-2',
+    };
+    // 合法正例：批准带生效对象、拒绝为 null
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'approved', grant }).success,
+    ).toBe(true);
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'denied', grant: null })
+        .success,
+    ).toBe(true);
+    // 反例（M4-T22 / ADR-033）：两个独立字段曾让这两种违约组合都通过校验
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'approved', grant: null })
+        .success,
+    ).toBe(false);
+    expect(
+      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'denied', grant }).success,
+    ).toBe(false);
+  });
+
+  it('批准回执必须是 effect + 嵌套 scope 的契约形状，入库 DTO 不得直出', () => {
     const base = {
       requestId: 'req-1',
       status: 'approved',
       effectiveAt: at,
       auditEventId: 'evt-1',
     };
-    expect(EntitlementDecisionResponseSchema.safeParse({ ...base, grant: null }).success).toBe(
-      true,
+    // entitlement-repository 的 NewGrant 形状：顶层 orgId/deptIds，缺 effect/scope
+    const newGrant = {
+      grantId: 'g-1',
+      requestId: 'req-1',
+      userId: 'u-1',
+      userName: '张三',
+      resourceType: 'plugin',
+      resourceId: 'r-1',
+      resourceLabel: '审计插件',
+      orgId: 'org-1',
+      deptIds: ['d-1'],
+      grantedAt: at,
+      expiresAt: at,
+      grantedBy: 'u-2',
+    };
+    expect(EntitlementDecisionResponseSchema.safeParse({ ...base, grant: newGrant }).success).toBe(
+      false,
     );
-    expect(
-      EntitlementDecisionResponseSchema.safeParse({ ...base, status: 'denied', grant: null })
-        .success,
-    ).toBe(true);
     expect(
       EntitlementDecisionResponseSchema.safeParse({
         ...base,
         grant: {
-          grantId: 'g-1',
-          requestId: 'req-1',
-          userId: 'u-1',
-          userName: '张三',
-          resourceType: 'plugin',
-          resourceId: 'r-1',
-          resourceLabel: '审计插件',
+          ...newGrant,
           effect: 'allow',
-          scope: { orgId: 'org-1', deptIds: [] },
-          grantedAt: at,
-          expiresAt: at,
-          grantedBy: 'u-2',
+          scope: { orgId: newGrant.orgId, deptIds: newGrant.deptIds },
         },
       }).success,
     ).toBe(true);
