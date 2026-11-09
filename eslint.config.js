@@ -19,6 +19,10 @@ export default tseslint.config(
       'docs/**',
       'vendor/**',
       '.qoder/worktrees/**',
+      // R02 归档反例脚本需相对引用仓库根 vitest.config.js 才能复现历史取证环境；
+      // 其 sha256 已固定在同目录 report.json 中，改写文件会破坏证据完整性。
+      // 它不是产品源码，单独排除该文件（不排除整个 reports/，其余证据脚本照常受检）。
+      'reports/M1-T02/path-guard-side-effect-proof/mutation.config.ts',
     ],
   },
   js.configs.recommended,
