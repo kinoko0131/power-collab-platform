@@ -1,0 +1,81 @@
+{
+  "case": "§13.3 仿真实现从发布产物剥离（E0 前置）",
+  "date": "2026-11-05",
+  "author": "Sam（@sam）",
+  "mechanism": {
+    "seam": "apps/desktop/src/main/services/auth/simulation-provider.ts",
+    "stub": "apps/desktop/src/main/services/auth/simulation-provider.release-stub.ts",
+    "buildPlugin": "apps/desktop/scripts/esbuild-simulation-exclusion.mjs",
+    "trigger": "ASTER_EXCLUDE_SIMULATION=1（仅 pack / dist:mac / dist:win 设置）",
+    "gate": "scripts/gates/simulation-exclusion-guard.mjs（package-hygiene --require-simulation-exclusion 复用同一内核）"
+  },
+  "before": {
+    "artifact": "apps/desktop/release/mac-arm64/电力协作平台.app（2026-11-04 出包）",
+    "asarSha256": "28227d5b62e61ba848f0eb7f054099defb3ca3525bbe34aadd12bec9f010e1cd",
+    "asarBytes": 2597329,
+    "verdict": "FAIL",
+    "violations": 6,
+    "payloadHits": {
+      "mock-auth-code": 1,
+      "synthetic-": 2,
+      "fixtures/mock/": 1,
+      "cassette miss": 1,
+      "simulated upstream timeout": 1
+    },
+    "exclusionMarker": 0,
+    "evidence": ["before-shipped-app-fail.json", "before-dev-bundle-fail.json", "before-asar-sha256.txt"]
+  },
+  "after": {
+    "packedApp": {
+      "asarBytes": 2832962,
+      "asarSha256": "18a6cf9173411c257ab26a3f7b86c0e5bbd1652d3c885d92544991e1a0f19825",
+      "simulationGuard": "PASS（标记 1 次；5 类载荷全 0；接缝导出 5 = 替身导出 5）",
+      "packageHygieneFullScan": "PASS（guard=4 validation=1 transport=4 executable=0；mock 数据文件 0；密钥命中 0；违规 0）",
+      "egressGate": "PASS（来源过滤器 4；产物缺失 0；标记 6/6）",
+      "orchestrated": "PASS（package-hygiene --require-simulation-exclusion）",
+      "evidence": [
+        "guard-03-packed-app.json",
+        "package-hygiene-on-packed-app.json",
+        "egress-gate-on-packed-app.json",
+        "guard-04-orchestrated-via-package-hygiene.json"
+      ]
+    },
+    "strippedDistBundle": {
+      "bytes": 1127985,
+      "lines": 32056,
+      "payloadHits": 0,
+      "exclusionMarker": 1,
+      "nodeCheck": "OK",
+      "evidence": ["guard-02-stripped-dist.json"]
+    },
+    "developmentDistBundle": {
+      "bytes": 1140769,
+      "lines": 32359,
+      "payloadHits": "5/5 全部在场（mock-auth-code=1 synthetic-=2 fixtures/mock/=1 cassette miss=1 simulated upstream timeout=1）",
+      "exclusionMarker": 0,
+      "meaning": "本地开发与 E2 取证链路不受影响：剥离只发生在出包脚本",
+      "evidence": ["guard-01-development-profile.json"]
+    },
+    "runtimeFailClosed": {
+      "entries": 5,
+      "allThrew": "ASTER-DEP-MODE-ILLEGAL + simulation-excluded-from-release",
+      "noAbsolutePathInDiagnostic": true,
+      "evidence": ["release-stub-runtime-fail-closed.json", "logs/stub-runtime-check.out"]
+    },
+    "selfTests": {
+      "simulationExclusionGuard": "PASS（11 条判定：1 正例 + 7 反例 + 2 开发态 + 1 真实产物对账）",
+      "packageHygiene": "PASS（7 条，含新增 simulation-exclusion 内核一条）",
+      "evidence": ["simulation-guard-self-test.json", "package-hygiene-self-test.json"]
+    },
+    "regression": {
+      "typecheck": "PASS（pnpm typecheck）",
+      "unitTests": "PASS（52 files / 505 tests：services/auth + ipc + host）",
+      "evidence": ["logs/typecheck.log", "logs/vitest-auth.log"]
+    }
+  },
+  "limits": [
+    "文本级结构证据，不证明运行期动态 require 把仿真再拉回（本仓库禁止此类写法）",
+    "不含签名信任根：本次仍为 UNSIGNED 出包，E0「装得起」与「签名可信」分列",
+    "干净机安装→启动→卸载→残留对账仍需真机，属 E0 未完项"
+  ]
+}

@@ -1,6 +1,6 @@
 # 17 架构决策记录（ADR）
 
-> 文档编号：17 ｜ 版本：v0.2 ｜ 状态：已定（待实测项见各条「重新考虑触发」与 16 文档第 10 节）
+> 文档编号：17 ｜ 版本：v0.7 ｜ 状态：已定（待实测项见各条「重新考虑触发」与 16 文档第 10 节）
 > 作者：Sam（@sam） ｜ 日期：2026-11-02（v0.2 修订：2026-11-03）
 > 说明：本文件是架构争议的最终仲裁依据。与 `spec/10–16` 冲突时，以本文件为准；修改决策必须新增 ADR，不得改写历史。v0.2 仅新增 ADR-021–025，既有 20 条未改写。
 
@@ -875,6 +875,7 @@
 | v0.4 | 2026-11-03 | 新增 ADR-027（外部依赖模式改按环境 `modes`、`update-feed` 纳入 `DepKind`）；ADR-026 后的关系表/版本表顺延为第 29/30 节 | Sam（@sam） |
 | v0.5 | 2026-11-03 | 新增 ADR-028（生产禁止公网模型主机、缺私有端点 fail-closed）；关系表/版本表顺延为第 30/31 节 | Sam（@sam） |
 | v0.6 | 2026-11-05 | 新增 ADR-029（计划级闸门停止声称审批权威；TaskPlan 移除 approved 字段；审计事件改为 plan.ordered；空洞闸门降格为结构校验） | Sam（@sam） |
+| v0.7 | 2026-11-09 | 新增 ADR-033（许可审批响应契约恢复：status ⇔ grant 关联、入库/响应 DTO 分离、消费侧 fail-closed；不升版本） | Sam（@sam） |
 
 ## 32. 完整产品交付决策索引
 
@@ -885,3 +886,49 @@
 | ADR-030 | 用户授权的完全访问 | 59 §2 |
 | ADR-031 | 受控云端与内网模型的数据路由 | 59 §3 |
 | ADR-032 | 红基线下的验收信任根恢复 | 59 §7 |
+| ADR-033 | 许可审批响应契约恢复（M4-T22） | 本文 §33 |
+
+---
+
+## 33. ADR-033 许可审批响应契约恢复
+
+**状态**：已登记，待独立验收方复核 ｜ 2026-11-09 ｜ Sam（@sam）
+
+**授权来源**：2026-11-09 用户要求「端到端推进、完成全部问题修复与文档同步，遇方案取舍自行决策、不提问」。按 `AGENTS.md` §9.3 数据格式变更须新增 ADR，故在此登记决策；本 ADR **由实现方登记，不冒充权责方已批准，也不自签验收结论**（§12）。风险预检见 `reports/risk/2026-11-09-entitlement-contract-preflight.md`。
+
+**背景（已核实的两项缺陷）**：
+
+1. `packages/contracts/src/admin-api.ts` 的 `EntitlementDecisionResponseSchema` 把 `status` 与 `grant` 当作两个独立字段，导致 `approved + null`、`denied + 完整 grant` 都通过校验；现有测试甚至把 `approved + null` 当正例。注释声称「允许时返回生效对象、拒绝时为 null」，但 schema 未表达该不变量，且注释误引「spec/25 定稿」（spec/25 实为市场 API v0.1 待评审，无此定义）。
+2. `apps/admin-server/src/http/routes/entitlement-routes.ts` 把入库 DTO `NewGrant`（顶层 `orgId`/`deptIds`）直接作为 HTTP 回执 `grant` 发出，缺 `effect` 与嵌套 `scope`；`sendJson` 不做响应校验，`assertContractAlignment` 只核 method/path。同一服务的 `listGrants` 经 `toGrant` 输出的是正确形状，两条真实路径不一致。前端 `httpApi.ts` 用 `as T` 无运行期校验，非法成功体会被 UI 当成「审批成功」。
+
+| 待决问题 | 决定 |
+|---|---|
+| 哪一版是受支持契约 | **以 `packages/contracts` 已登记的 `EntitlementGrantSchema` 为受支持契约**（`effect='allow'` + 嵌套 `scope` + `grantedAt/expiresAt/grantedBy` 必填）。线上 `decideEntitlement` 的旧响应形状是缺陷实现，不是受支持版本；`listGrants` 与 `MockAdminApi` 已按该契约产出，无需新契约。 |
+| 批准/拒绝关联约束 | `approved ⇒ grant` 非 null；`denied ⇒ grant === null`。用 `superRefine` 实现，不改变字段名、类型或枚举。 |
+| `pending` / `expired` 合法性 | **不在本 ADR 裁决**：`decideEntitlement` 只返回 `approved`/`denied`，本次不收紧也不扩大 `pending`/`expired` 的既有合法域，不新增测试把它们固化。其作为「审批操作成功回执」是否合法另案裁决（需权责方）。消费侧守卫把非 `approved`/`denied` 的回执视为失败，属调用点约束，不改 schema 合法域。 |
+| 兼容 / 升版策略 | **不升 `aster.v1` 版本号**：未新增/删除字段，未改变 `approved+grant` 与 `denied+null` 两个合法正例；移除的仅是注释/既有消费者从未声明支持的两种违约组合。若将来要移除被支持字段或改变合法响应集合，必须升版并同步所有消费者。 |
+| 前端运行期 schema 与产物体积 | **不引入 zod 到后台前端**：`HttpAdminApi.decideEntitlement` 用无依赖的结构守卫校验决策相关字段，违约成功体抛 `INVALID_DECISION_RESPONSE`；服务端以 `EntitlementDecisionResponseSchema.parse` 作为唯一权威校验点。 |
+| 事务/审计分裂、并发审批 | **不并入本修复**：预检已登记为独立风险（业务提交与审计分属两次事务、pending 检查在事务外），须单独评估 ADR 与隔离真库故障注入，不顺手扩大范围。 |
+
+**决定**：选「恢复已声明的合法域」，不选「放宽 schema 以兼容线上旧形状」，也不选「把旧形状登记为 v2 契约」。
+
+**理由**：
+
+1. 放宽 schema 会让「批准却查不到生效对象」成为合法行为，直接违背 `F-ENT-10`（申请→审批→生效可核对）与 `F-ACC-11`（可用/不可用/范围及原因）。
+2. 把线上旧形状升为受支持契约，需要同时改 `listGrants`、`MockAdminApi`、前端类型与全部消费者，等于为一个 bug 追加长期兼容负担。
+3. 服务端在发出前 `parse` 是最小且 fail-closed 的修复：形状写错会当场失败，而不是把非法响应发给客户端。
+4. 消费侧守卫不新增依赖、不改变产物体积策略，同时堵住「非法成功体被当成功」这一 UI 层风险。
+
+**实现约束**：
+
+1. `packages/contracts/src/admin-api.ts`：`EntitlementDecisionResponseSchema` 加 `superRefine`；`EntitlementGrantSchema` 注释改引本 ADR；`ADMIN_ENDPOINTS.decideEntitlement.response` 仍指向同一 schema。
+2. `apps/admin-server/src/http/routes/entitlement-routes.ts`：区分 `NewGrant`（入库）与响应 `EntitlementGrant`；批准回执补 `effect: 'allow'` + `scope: { orgId, deptIds }`；确定性 DTO 在 `applyDecision` 之前校验，完整回执在 `sendJson` 之前 `parse`；`deny` 保持 `grant: null`。
+3. `apps/admin-console/src/api/http/httpApi.ts`：`decideEntitlement` 对响应做结构守卫，非法体进明确失败状态，不自动重放写操作。
+4. 测试：契约层把 `approved+null` 改为反例、补 `denied+grant` 与「入库 DTO 不得直出」反例；前端补 5 类坏体 + 合法正例。不得删旧负例、不得放宽阈值。
+5. `docs/spec/34` 追踪矩阵补 `F-ENT-10` / `F-ACC-11` 映射行。
+
+**不做什么**：不改 `status` 枚举、不改 `pending`/`expired` 合法域、不新增权限点/进程/IPC/DB 格式、不动 `tests.lock.json`、不新增依赖、不自签验收结论。
+
+**回滚方式**：`git revert` 本次改动提交；如需保留服务端正确形状而临时放开校验，只能由权责方另开 ADR，不得直接删 `superRefine` 或改测试。
+
+**关联**：`F-ENT-10`、`F-ACC-11`、M4-T22；`docs/spec/45` §1.5 / §4.8 / AC-45-33；`AGENTS.md` §4.2（公共边界 schema 校验）、§9.3（数据格式须 ADR）、§12（实现方不自签）。

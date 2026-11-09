@@ -1,0 +1,6 @@
+PASS  defaultFixturesRoot -> ASTER-DEP-MODE-ILLEGAL | simulation-excluded-from-release（AGENTS.md §13.3）：defaultFixturesRoot
+PASS  mockCredentials -> ASTER-DEP-MODE-ILLEGAL | simulation-excluded-from-release（AGENTS.md §13.3）：mockCredentials(profileId=p1)
+PASS  loadSimulationProfile -> ASTER-DEP-MODE-ILLEGAL | simulation-excluded-from-release（AGENTS.md §13.3）：loadSimulationProfile(profile=profile)
+PASS  createSimulationTransport -> ASTER-DEP-MODE-ILLEGAL | simulation-excluded-from-release（AGENTS.md §13.3）：createSimulationTransport(profile=synthetic-profile,faults=1)
+PASS  createMockBrowserOpener -> ASTER-DEP-MODE-ILLEGAL | simulation-excluded-from-release（AGENTS.md §13.3）：createMockBrowserOpener
+fail_closed_all=true

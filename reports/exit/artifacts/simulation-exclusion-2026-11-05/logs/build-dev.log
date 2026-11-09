@@ -1,0 +1,14 @@
+
+> powercollab@0.1.0 build:desktop /Users/samqiu/Downloads/LocalAgent
+> node apps/desktop/scripts/build.mjs
+
+[build] 仿真剥离=OFF（开发态 bundle）
+dist/main/index.js  1166093 bytes
+dist/preload/index.js  316861 bytes
+dist/workers/agent/index.js  306633 bytes
+dist/renderer/renderer.js  808930 bytes
+dist/renderer/styles.css  103917 bytes
+dist/renderer/index.html  642 bytes
+dist/main/sandbox-worker.cjs  36440 bytes
+config/external-deps.manifest.json  1612 bytes
+config/resources/update-keyring.json  203 bytes

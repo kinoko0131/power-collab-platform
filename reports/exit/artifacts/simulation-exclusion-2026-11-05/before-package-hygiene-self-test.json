@@ -1,0 +1,67 @@
+
+> powercollab@0.1.0 gate:package-hygiene /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/package-hygiene.mjs --self-test
+
+{
+  "ok": true,
+  "mode": "self-test",
+  "cases": [
+    {
+      "name": "干净产物：守卫+传输选择齐备 → PASS",
+      "expect": "PASS",
+      "actual": "PASS",
+      "pass": true,
+      "violations": []
+    },
+    {
+      "name": "包内混入 mock 数据夹具（fixtures/ 路径） → FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "violations": [
+        "mock-data-or-credential-artifact"
+      ]
+    },
+    {
+      "name": "包内出现明文私钥 → FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "violations": [
+        "plaintext-secret"
+      ]
+    },
+    {
+      "name": "mock 分支正常 return（未抛错、无守卫） → FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "violations": [
+        "executable-mock-branch"
+      ]
+    },
+    {
+      "name": "清单 production=mock（打包态可解析出 mock） → FAIL",
+      "expect": "FAIL",
+      "actual": "FAIL",
+      "pass": true,
+      "violations": [
+        "manifest-resolves-mock-in-production"
+      ]
+    },
+    {
+      "name": "仿真剥离产物判定内核（simulation-exclusion-guard 自测）→ PASS",
+      "expect": "PASS",
+      "actual": "PASS",
+      "pass": true,
+      "violations": []
+    },
+    {
+      "name": "出网闸门产物判定内核（egress-bundle-guard 自测）→ PASS",
+      "expect": "PASS",
+      "actual": "PASS",
+      "pass": true,
+      "violations": []
+    }
+  ]
+}

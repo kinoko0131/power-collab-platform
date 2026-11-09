@@ -1,0 +1,52 @@
+{
+  "mode": "egress-gate",
+  "ok": true,
+  "source": "apps/desktop/src/main/preview-service.ts",
+  "bundle": "apps/desktop/release/mac-arm64/电力协作平台.app",
+  "bundleFiles": 1,
+  "sourceFilters": [
+    "http://*/*",
+    "https://*/*",
+    "ws://*/*",
+    "wss://*/*"
+  ],
+  "bundleFilters": [
+    "http://*/*",
+    "https://*/*",
+    "ws://*/*",
+    "wss://*/*"
+  ],
+  "requiredProtocols": [
+    "ws://*/*",
+    "wss://*/*"
+  ],
+  "missingInSource": [],
+  "missingInBundle": [],
+  "markers": [
+    {
+      "name": "gate-entry",
+      "matched": "armPreviewRequestEgressGate"
+    },
+    {
+      "name": "listener-registration",
+      "matched": "onBeforeRequest"
+    },
+    {
+      "name": "deny-audit-event",
+      "matched": "preview.egress_denied"
+    },
+    {
+      "name": "cancel-decision",
+      "matched": "cancel: true"
+    },
+    {
+      "name": "host-allowlist-decision",
+      "matched": "host-not-allowlisted"
+    },
+    {
+      "name": "resolved-address-recheck",
+      "matched": "requiresResolvedAddressCheck"
+    }
+  ],
+  "violations": []
+}

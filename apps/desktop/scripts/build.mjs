@@ -13,6 +13,11 @@ import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  isExclusionRequested,
+  simulationExclusionPlugin,
+} from './esbuild-simulation-exclusion.mjs';
+
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(scriptDir, '..');
 const repoRoot = path.resolve(appRoot, '../..');
@@ -21,12 +26,23 @@ const distDir = path.join(appRoot, 'dist');
 /** 版本唯一真相在根 package.json；构建期注入，避免运行期 app path 不含清单时回落到 Electron 版本 */
 const rootManifest = JSON.parse(await readFile(path.join(repoRoot, 'package.json'), 'utf8'));
 
+/**
+ * 出包构建（ASTER_EXCLUDE_SIMULATION=1）剥离仿真实现；未设置时保持开发态可跑 mock。
+ * AGENTS.md §13.3 要求"仿真代码从发布产物排除"，落点在构建依赖图而不是运行期分支。
+ */
+const excludeSimulation = isExclusionRequested(process.env);
+const nodePlugins = excludeSimulation ? [simulationExclusionPlugin(appRoot)] : [];
+globalThis.console.log(
+  `[build] 仿真剥离=${excludeSimulation ? 'ON（发布产物不含仿真实现）' : 'OFF（开发态 bundle）'}`,
+);
+
 const nodeBuildOptions = {
   bundle: true,
   platform: 'node',
   format: 'cjs',
   target: 'node22',
   external: ['electron'],
+  plugins: nodePlugins,
   define: {
     __APP_VERSION__: JSON.stringify(rootManifest.version),
   },

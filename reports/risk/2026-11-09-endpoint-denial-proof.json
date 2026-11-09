@@ -1,0 +1,329 @@
+{
+  "schemaVersion": 1,
+  "taskId": "M2-T01",
+  "defectId": "R03",
+  "module": "desktop-shell",
+  "reqs": [
+    "F-MDL-10"
+  ],
+  "status": "待验收",
+  "scope": "R03 existing test assertion defect only; F-MDL-10 full delivery and real endpoint behavior remain unverified",
+  "author": "Sam（@sam）",
+  "preRepairFalseGreen": {
+    "phase": "before-repair",
+    "fault": "silent-return",
+    "command": [
+      "/Users/samqiu/.local/bin/pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--config",
+      "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-buikjvk7/fault.config.mjs",
+      "/Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+      "--no-cache",
+      "--no-file-parallelism",
+      "--maxWorkers=1",
+      "--minWorkers=1"
+    ],
+    "exitCode": 0,
+    "sourceSha256Before": "87ae246213682d15352e538d097c8ac9514c68f133047c6d3ec6919e65e5ced8",
+    "sourceSha256After": "87ae246213682d15352e538d097c8ac9514c68f133047c6d3ec6919e65e5ced8",
+    "testSha256": "acb767d9e75f155da76b2634b3992e88c31e46fe41693a7aae0e81b9c616d6d8",
+    "temporaryConfigSha256": "387747aec4a651379d76492b59956bcce74e81b55aa2dcfde380fa43a4bce4ee",
+    "output": "\n RUN  v2.1.9 /Users/samqiu/Downloads/LocalAgent\n\nFAULT_APPLIED=silent-return\n ✓ apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts (6 tests) 2ms\n\n Test Files  1 passed (1)\n      Tests  6 passed (6)\n   Start at  00:47:01\n   Duration  140ms (transform 34ms, setup 0ms, collect 43ms, tests 2ms, environment 0ms, prepare 25ms)\n\n",
+    "temporaryDirectory": "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-buikjvk7",
+    "temporaryDirectoryRemoved": true,
+    "testCounts": {
+      "passed": 6,
+      "failed": 0,
+      "total": 6
+    },
+    "falseGreenNotCountedAsValidPass": true
+  },
+  "postRepairFaults": [
+    {
+      "fault": "silent-return",
+      "replacementBody": "return;",
+      "exitCode": 1,
+      "expectedRed": true,
+      "testSha256": "d1f34fc05251b02a306bedaaf733f5d9e0de8712bfabae7f3a994bbea5b966d1",
+      "failed": 1,
+      "passed": 6,
+      "total": 7,
+      "temporaryConfigSha256": "3424c951be5fbec7b6faf3412d820825670f54450503859578144ba9aea7297d",
+      "command": [
+        "/Users/samqiu/.local/bin/pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-4cga573i/fault.config.mjs",
+        "/Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+        "--no-cache",
+        "--no-file-parallelism",
+        "--maxWorkers=1",
+        "--minWorkers=1"
+      ],
+      "temporaryDirectory": "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-4cga573i",
+      "failureLines": [
+        "× 出网断言 > assert 版本抛出带错误码的 GatewayError 1ms",
+        "AssertionError: expected function to throw an error, but it didn't"
+      ],
+      "temporaryDirectoryRemoved": true
+    },
+    {
+      "fault": "wrong-error-type",
+      "replacementBody": "throw Object.assign(new Error('fault'), {code:'ASTER-MODEL-EGRESS-DENIED'});",
+      "exitCode": 1,
+      "expectedRed": true,
+      "testSha256": "d1f34fc05251b02a306bedaaf733f5d9e0de8712bfabae7f3a994bbea5b966d1",
+      "failed": 2,
+      "passed": 5,
+      "total": 7,
+      "temporaryConfigSha256": "5e66a0a52f7aeb49014fd2b48274d6ed91b9f4d75457e864a85e98343051e198",
+      "command": [
+        "/Users/samqiu/.local/bin/pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-od8sqp1e/fault.config.mjs",
+        "/Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+        "--no-cache",
+        "--no-file-parallelism",
+        "--maxWorkers=1",
+        "--minWorkers=1"
+      ],
+      "temporaryDirectory": "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-od8sqp1e",
+      "failureLines": [
+        "× 出网断言 > assert 版本允许白名单内的 HTTPS 与回环 HTTP 端点 2ms",
+        "× 出网断言 > assert 版本抛出带错误码的 GatewayError 0ms",
+        "AssertionError: expected [Function] to not throw an error but 'Error: fault' was thrown",
+        "AssertionError: expected error to be instance of GatewayError"
+      ],
+      "temporaryDirectoryRemoved": true
+    },
+    {
+      "fault": "wrong-error-code",
+      "replacementBody": "throw new GatewayError({code:'ASTER-MODEL-FAULT',errorClass:'unknown',message:'fault'});",
+      "exitCode": 1,
+      "expectedRed": true,
+      "testSha256": "d1f34fc05251b02a306bedaaf733f5d9e0de8712bfabae7f3a994bbea5b966d1",
+      "failed": 2,
+      "passed": 5,
+      "total": 7,
+      "temporaryConfigSha256": "4aad0d927468be7ec5f4331b6be40b41d1065165ff91d5de232d7264f220b1a3",
+      "command": [
+        "/Users/samqiu/.local/bin/pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-rodc2y5x/fault.config.mjs",
+        "/Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+        "--no-cache",
+        "--no-file-parallelism",
+        "--maxWorkers=1",
+        "--minWorkers=1"
+      ],
+      "temporaryDirectory": "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-rodc2y5x",
+      "failureLines": [
+        "× 出网断言 > assert 版本允许白名单内的 HTTPS 与回环 HTTP 端点 3ms",
+        "→ expected [Function] to not throw an error but 'GatewayError: fault' was thrown",
+        "× 出网断言 > assert 版本抛出带错误码的 GatewayError 1ms",
+        "AssertionError: expected [Function] to not throw an error but 'GatewayError: fault' was thrown",
+        "\"GatewayError: fault\"",
+        "AssertionError: expected error to match asymmetric matcher",
+        "+ [GatewayError: fault]"
+      ],
+      "temporaryDirectoryRemoved": true
+    },
+    {
+      "fault": "unconditional-denial",
+      "replacementBody": "throw new GatewayError({code:'ASTER-MODEL-EGRESS-DENIED',errorClass:'unknown',message:'fault'});",
+      "exitCode": 1,
+      "expectedRed": true,
+      "testSha256": "d1f34fc05251b02a306bedaaf733f5d9e0de8712bfabae7f3a994bbea5b966d1",
+      "failed": 1,
+      "passed": 6,
+      "total": 7,
+      "temporaryConfigSha256": "222cd5d4a0c62de4ac1fa546abcf5a76782b899825a6cee8e7350fc3545f0c34",
+      "command": [
+        "/Users/samqiu/.local/bin/pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-lmx2itk7/fault.config.mjs",
+        "/Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+        "--no-cache",
+        "--no-file-parallelism",
+        "--maxWorkers=1",
+        "--minWorkers=1"
+      ],
+      "temporaryDirectory": "/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/endpoint-denial-proof-lmx2itk7",
+      "failureLines": [
+        "× 出网断言 > assert 版本允许白名单内的 HTTPS 与回环 HTTP 端点 2ms",
+        "→ expected [Function] to not throw an error but 'GatewayError: fault' was thrown",
+        "AssertionError: expected [Function] to not throw an error but 'GatewayError: fault' was thrown",
+        "\"GatewayError: fault\""
+      ],
+      "temporaryDirectoryRemoved": true
+    }
+  ],
+  "faultMethod": {
+    "mechanism": "Vite pre-transform changes only the actual production module export in memory; test executes its real import; no vi.mock, disk production edit or project copy",
+    "target": "/Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.ts",
+    "startMarker": "export function assertEndpointEgress(",
+    "endMarker": "/** 重定向目标校验",
+    "replacement": "export function assertEndpointEgress(){<replacementBody>}",
+    "configTemplate": "import base from \"/Users/samqiu/Downloads/LocalAgent/vitest.config.ts\";\nexport default {...base, plugins:[{name:'endpoint-denial-fault', enforce:'pre', transform(code,id){if(id!==\"/Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.ts\")return; const start=code.indexOf('export function assertEndpointEgress(');const end=code.indexOf('/** 重定向目标校验',start);if(start<0||end<0)throw new Error('fault target missing');console.log(\"FAULT_APPLIED=unconditional-denial\");return {code:code.slice(0,start)+\"export function assertEndpointEgress(){throw new GatewayError({code:'ASTER-MODEL-EGRESS-DENIED',errorClass:'unknown',message:'fault'});}\\n\\n\"+code.slice(end),map:null};}}]};\n",
+    "baselineConfig": "/Users/samqiu/Downloads/LocalAgent/vitest.config.ts",
+    "expectedRedNotCountedAsPass": true,
+    "sourceSha256AfterAllFaults": "87ae246213682d15352e538d097c8ac9514c68f133047c6d3ec6919e65e5ced8"
+  },
+  "implementedBy": "implementer:endpoint-denial-proof",
+  "createdAtUtc": "2026-11-08T16:47:01Z",
+  "claim": "ops/claims/M2-T01-endpoint-denial-proof-resume.json",
+  "frozenStateSha256": "469ae16c3ad5d60dc57caa81e5d9ec1eab1dbb8e2e91d53c139167fbde0e46e7",
+  "sourceProvenance": {
+    "originalTestGitBlob": "3200e5ac091516a5b36c462ea599e6dd80383ec8",
+    "baselineHead": "a81b1bac08881cbd8c4e44cc505d048f6a6463f7",
+    "branch": "chore/endpoint-denial-proof-M2-T01",
+    "authoritativeMain": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e"
+  },
+  "runtime": {
+    "node": "v22.15.0",
+    "nodePath": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node",
+    "pnpm": "9.12.3",
+    "pnpmPath": "/Users/samqiu/.local/bin/pnpm",
+    "vitest": "2.1.9",
+    "cwd": "/Users/samqiu/Downloads/LocalAgent",
+    "setupFailure": {
+      "exitCode": 127,
+      "command": "env PATH=/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin:/usr/bin:/bin /Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/pnpm --version",
+      "reason": "Toolchain bin has node but no pnpm; existing /Users/samqiu/.local/bin/pnpm verified and used; no install"
+    }
+  },
+  "checks": [
+    {
+      "name": "finalNormal",
+      "command": "env PATH=/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin:/Users/samqiu/.local/bin:/usr/bin:/bin /Users/samqiu/.local/bin/pnpm exec vitest run --config /Users/samqiu/Downloads/LocalAgent/vitest.config.ts /Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts --no-cache --no-file-parallelism --maxWorkers=1 --minWorkers=1",
+      "exitCode": 0,
+      "output": "RUN  v2.1.9 /Users/samqiu/Downloads/LocalAgent\n\n ✓ apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts (7 tests) 2ms\n\n Test Files  1 passed (1)\n      Tests  7 passed (7)\n   Start at  00:50:28\n   Duration  130ms (transform 32ms, setup 0ms, collect 39ms, tests 2ms, environment 0ms, prepare 21ms)",
+      "passed": 7,
+      "failed": 0,
+      "total": 7
+    },
+    {
+      "name": "finalTypecheck",
+      "command": "env PATH=/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin:/Users/samqiu/.local/bin:/usr/bin:/bin /Users/samqiu/.local/bin/pnpm exec tsc -p /Users/samqiu/Downloads/LocalAgent/tsconfig.node.json --noEmit --incremental false",
+      "exitCode": 0,
+      "output": ""
+    },
+    {
+      "name": "finalLint",
+      "command": "env PATH=/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin:/Users/samqiu/.local/bin:/usr/bin:/bin /Users/samqiu/.local/bin/pnpm exec eslint /Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+      "exitCode": 0,
+      "output": ""
+    },
+    {
+      "name": "finalFormat",
+      "command": "env PATH=/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin:/Users/samqiu/.local/bin:/usr/bin:/bin /Users/samqiu/.local/bin/pnpm exec prettier --check /Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+      "exitCode": 0,
+      "output": "Checking formatting...\nAll matched files use Prettier code style!"
+    },
+    {
+      "name": "finalBothFilesFormat",
+      "command": "env PATH=/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin:/Users/samqiu/.local/bin:/usr/bin:/bin /Users/samqiu/.local/bin/pnpm exec prettier --check /Users/samqiu/Downloads/LocalAgent/apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts /Users/samqiu/Downloads/LocalAgent/reports/risk/2026-11-09-endpoint-denial-proof.json",
+      "exitCode": 0,
+      "output": "All matched files use Prettier code style!"
+    }
+  ],
+  "globalGates": {
+    "testsLock": {
+      "exitCode": 1,
+      "cmd": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node /Users/samqiu/Downloads/LocalAgent/scripts/gates/tests-lock.mjs --verify",
+      "drift": 100,
+      "locked": 359,
+      "checked": 413,
+      "testFiles": 260,
+      "endpointEntry": [
+        {
+          "path": "apps/desktop/src/main/services/model-gateway/endpoint-guard.test.ts",
+          "reason": "changed"
+        }
+      ],
+      "baselineDrift": 99,
+      "repairAdditionalDrift": 1,
+      "basis": "Original test hash equals unchanged tests.lock entry; current gate drift=100 includes this newly strengthened test; other 99 preserved"
+    },
+    "scope": {
+      "command": "/Users/samqiu/.cache/powercollab-toolchains/node-v22.15.0-darwin-arm64/bin/node /Users/samqiu/Downloads/LocalAgent/scripts/gates/scope.mjs --claim /Users/samqiu/Downloads/LocalAgent/ops/claims/M2-T01-endpoint-denial-proof-resume.json",
+      "exitCode": 1,
+      "changed": 72,
+      "inScope": 2,
+      "outOfScope": 70,
+      "reason": "70 frozen original dirty paths retained, not attributed to this repair"
+    },
+    "fullG0": "NOT_RUN; global tests-lock and scope remain FAIL",
+    "coverage": "NOT_RUN; no coverage threshold changed; no production behavior modified",
+    "otherGates": "Full contract/integration/security/E2E/performance/real-provider/package NOT_RUN; focused local policy test only"
+  },
+  "harnessCorrection": {
+    "firstMatrixWrapperExitCode": 1,
+    "reason": "Wrapper incorrectly expected 2 failing tests for unconditional-denial, actual 1 was correct (only allowed endpoint case should fail)",
+    "productTestChangedToClearFailure": false,
+    "correctedWrapperExitCode": 0,
+    "afterDescribeRegroupWrapperExitCode": 0,
+    "expectedRedFaultRunsNotPass": true
+  },
+  "securityReworkCounter": {
+    "reset": false,
+    "authoritativeCount": null,
+    "status": "unknown; preserved prior historical count, no retry budget reset"
+  },
+  "changes": [
+    "Replaced catch-only denial check with mandatory GatewayError type and denial code assertions",
+    "Added direct assertion-wrapper success cases for allowlisted HTTPS and loopback HTTP",
+    "Retained all original host/protocol/credential URL/invalid URL/endpointId/redirect criteria; no test removed or skipped",
+    "Split check and assertion describe groups to keep each callback <=60 lines"
+  ],
+  "limits": {
+    "files": 2,
+    "testFileLines": 80,
+    "maxFileLines": 400,
+    "maxFunctionLines": 60,
+    "maxComplexity": 12,
+    "dependenciesAdded": 0,
+    "actualMaxFunctionLines": 45,
+    "sizeCheck": "TypeScript AST function-like nodes checked, exit0; file80 lines; longest callback45 lines"
+  },
+  "rollback": "Review and reverse this test-only diff; report is implementation evidence. No production file, Git/index, test lock, fixture, configuration or threshold changed.",
+  "independentAcceptance": "Pending; no implementation self-signoff, completion claim, commit, push, merge, tag or package",
+  "preservation": {
+    "baselineFileCount": 2206,
+    "baselineDirtyCount": 70,
+    "nonTargetFilesVerified": 2205,
+    "originalDirtyPreserved": true,
+    "nonTargetTreeSha256": "7305889ef18cfb94f93f0d64826ff76d3d9f46d0ddadf6112b4f54b9acc06a38",
+    "headUnchanged": true,
+    "indexUnchanged": true,
+    "indexEntriesSha256": "10f19501015f604bd022813d2459304bdf6ebef160f3b0b457eff2e7fa6ae016",
+    "stagedDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "productionSha256": "87ae246213682d15352e538d097c8ac9514c68f133047c6d3ec6919e65e5ced8",
+    "originalTestSha256": "acb767d9e75f155da76b2634b3992e88c31e46fe41693a7aae0e81b9c616d6d8",
+    "finalTestSha256": "d1f34fc05251b02a306bedaaf733f5d9e0de8712bfabae7f3a994bbea5b966d1",
+    "testsLockSha256": "59d0b2a032c0ce083c9233837e3348abf21e60cc23a15af3ef41825b8022ef18",
+    "allTemporaryDirectoriesRemoved": true,
+    "noNewProjectDirectories": true
+  },
+  "reproduce": [
+    "Use the recorded fixed Node PATH and pnpm, cwd=/Users/samqiu/Downloads/LocalAgent",
+    "Normal command is checks[0].command; no real network requests or credentials used",
+    "Create one authorized system temporary fixture directory; write fault.config.mjs using faultMethod.configTemplate with one postRepairFaults replacementBody and fault label",
+    "Run the recorded fault command with that temporary config; require FAULT_APPLIED marker, exit1 and recorded failed test count",
+    "For original false green use original test Git blob 3200e5ac091516a5b36c462ea599e6dd80383ec8 as an in-memory test transform and silent-return production transform; original on-disk source was used before repair at recorded SHA",
+    "Remove temporary fixture directory; require production, HEAD, index, locks and all non-target files equal frozen state; expected-red runs are not passes"
+  ]
+}

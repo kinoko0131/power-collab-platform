@@ -42,7 +42,7 @@
     "gate:coverage-core": "node scripts/gates/coverage-core.mjs",
     "gate:hook-audit": "node scripts/gates/hook-audit.mjs",
     "gate:gov-ticket": "node --test scripts/gates/__tests__/gov-protected-path.test.mjs",
-    "gate:gates-regression": "node --test scripts/gates/__tests__/gates-really-run.test.mjs scripts/gates/__tests__/tests-lock-exit.test.mjs scripts/gates/__tests__/hook-audit-dedupe.test.mjs",
+    "gate:gates-regression": "node --test scripts/gates/__tests__/gates-really-run.test.mjs scripts/gates/__tests__/tests-lock-exit.test.mjs scripts/gates/__tests__/hook-audit-dedupe.test.mjs scripts/gates/__tests__/simulation-exclusion-gate.test.mjs",
     "wt": "node scripts/worktree.mjs",
     "g0": "prettier --check . && eslint . && tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json && node scripts/gates/no-skip.mjs && pnpm gate:ipc-ledger && pnpm gate:bridge-shape && pnpm gate:gov-ticket && node scripts/gates/tests-lock.mjs --verify && pnpm test:acceptance && node scripts/gates/secrets.mjs && node scripts/gates/hook-audit.mjs --strict && pnpm gate:repo-hygiene && pnpm gate:gates-regression",
     "g1": "vitest run --config vitest.config.ts",
@@ -52,6 +52,7 @@
     "gate:renderer-assets": "node scripts/gates/renderer-assets.mjs",
     "gate:install-residual": "node scripts/gates/install-residual.mjs --self-test",
     "gate:package-hygiene": "node scripts/gates/package-hygiene.mjs --self-test",
+    "gate:simulation-exclusion": "node scripts/gates/simulation-exclusion-guard.mjs --self-test",
     "gate:deps-audit": "node scripts/gates/deps-audit.mjs",
     "gate:deps-audit:self-test": "node scripts/gates/deps-audit.mjs --self-test"
   },

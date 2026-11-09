@@ -18,12 +18,49 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 
 let fetchMock: ReturnType<typeof vi.fn>;
 let calls: Array<{ url: string; init: RequestInit | undefined }>;
+/** 各用例可覆盖的成功响应体；缺省为旧版占位体，用于证明消费侧不再盲信它 */
+let defaultBody: unknown;
+
+const DECISION_INPUT = {
+  requestId: 'REQ/01',
+  decision: 'allow' as const,
+  reason: '工作需要使用',
+  actorId: 'u1',
+  actorName: '张三',
+};
+
+const LEGAL_GRANT = {
+  grantId: 'g-1',
+  requestId: 'REQ/01',
+  userId: 'u-2',
+  userName: '李四',
+  resourceType: 'plugin',
+  resourceId: 'r-1',
+  resourceLabel: '审计插件',
+  effect: 'allow',
+  scope: { orgId: 'org-1', deptIds: ['d-1'] },
+  grantedAt: '2026-11-09T00:00:00.000Z',
+  expiresAt: '2027-11-09T00:00:00.000Z',
+  grantedBy: 'u1',
+};
+
+function decisionBody(overrides: Record<string, unknown>): Record<string, unknown> {
+  return {
+    requestId: 'REQ/01',
+    status: 'approved',
+    effectiveAt: '2026-11-09T00:00:00.000Z',
+    auditEventId: 'evt-1',
+    grant: LEGAL_GRANT,
+    ...overrides,
+  };
+}
 
 beforeEach(() => {
   calls = [];
+  defaultBody = { ok: true };
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), init });
-    return jsonResponse({ ok: true });
+    return jsonResponse(defaultBody);
   });
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -63,6 +100,7 @@ describe('HttpAdminApi', () => {
 
   it('写接口使用 POST 并序列化 JSON，且自动附加 Content-Type', async () => {
     calls.length = 0;
+    defaultBody = decisionBody({});
     await api.decideEntitlement({
       requestId: 'REQ/01',
       decision: 'allow',
@@ -81,6 +119,39 @@ describe('HttpAdminApi', () => {
       reason: '工作需要使用',
       actorId: 'u1',
       actorName: '张三',
+    });
+  });
+
+  it('审批回执违约时明确失败，不把非法成功体当作已批准（ADR-033）', async () => {
+    // 旧版占位体：过去会被 `as T` 直接当成成功，UI 随即展示「审批成功」
+    defaultBody = { ok: true };
+    await expect(api.decideEntitlement(DECISION_INPUT)).rejects.toMatchObject({
+      code: 'INVALID_DECISION_RESPONSE',
+    });
+
+    const badBodies = [
+      decisionBody({ grant: null }), // 批准却无生效对象
+      decisionBody({ status: 'denied', grant: LEGAL_GRANT }), // 拒绝却发生效对象
+      decisionBody({ grant: { ...LEGAL_GRANT, effect: 'deny' } }), // effect 违约
+      decisionBody({ grant: { ...LEGAL_GRANT, scope: undefined } }), // 缺嵌套 scope
+      decisionBody({ status: 'pending' }), // 审批操作回执不应该是待决
+    ];
+    for (const body of badBodies) {
+      defaultBody = body;
+      await expect(api.decideEntitlement(DECISION_INPUT)).rejects.toMatchObject({
+        code: 'INVALID_DECISION_RESPONSE',
+      });
+    }
+
+    // 合法正例仍放行，避免守卫退化成「一律拒绝」
+    defaultBody = decisionBody({});
+    await expect(api.decideEntitlement(DECISION_INPUT)).resolves.toMatchObject({
+      status: 'approved',
+    });
+    defaultBody = decisionBody({ status: 'denied', grant: null });
+    await expect(api.decideEntitlement(DECISION_INPUT)).resolves.toMatchObject({
+      status: 'denied',
+      grant: null,
     });
   });
 

@@ -1,0 +1,24 @@
+
+> powercollab@0.1.0 gate:gates-manifest /Users/samqiu/Downloads/LocalAgent
+> node scripts/gates/gates-manifest.mjs
+
+{
+  "ok": true,
+  "gates": 14,
+  "configFiles": [
+    "apps/identity-gateway/vitest.config.ts",
+    "vitest.acceptance.config.ts",
+    "vitest.config.ts",
+    "vitest.e2e.config.ts"
+  ],
+  "scannedConfigs": [
+    "apps/identity-gateway/vitest.config.ts",
+    "vitest.config.ts",
+    "vitest.e2e.config.ts"
+  ],
+  "missingScripts": 0,
+  "missingCiSteps": 0,
+  "unmanagedConfigs": [],
+  "postgresUnbacked": []
+}
+[gates-manifest] 清单 14 条；package.json 与 CI 全覆盖；独立配置 3 个均已纳管

@@ -15,11 +15,16 @@ import path from 'node:path';
 
 import { isPackagedRun } from '../runtime-mode.js';
 import { DependencyError, isDependencyError } from './dependency-errors.js';
-import { loadIdentityProfile } from './fixture-profile.js';
 import { GATEWAY_BASE_URL_ENV } from './gateway-client.js';
-import { createMockTransport } from './mock-transport.js';
 import { createDingTalkAdapter } from './oidc-adapter.js';
 import type { DingTalkAdapter, OidcEndpoints } from './oidc-adapter.js';
+// 仿真实现只经接缝模块进入依赖图：打包构建把它整体换成 fail-closed 替身（§13.3）
+import {
+  createSimulationTransport,
+  defaultFixturesRoot,
+  loadSimulationProfile,
+  mockCredentials,
+} from './simulation-provider.js';
 import { createFetchTransport } from './transport.js';
 import { systemClock } from './types.js';
 import type { Clock, DepMode, HttpTransport } from './types.js';
@@ -234,24 +239,15 @@ async function resolveMode(
   return configMode ?? options.manifestMode ?? options.defaultMode ?? fallbackMode;
 }
 
-function mockCredentials(profileId: string): IdentityCredentials {
-  // 合成凭证只用于回放；不来自真实环境，也不写日志
-  return {
-    appKey: `synthetic-${profileId}-app-key`,
-    appSecret: `synthetic-${profileId}-client-secret`,
-  };
-}
-
 async function resolveMock(
   options: ResolveIdentityOptions,
   clock: Clock,
 ): Promise<ResolvedIdentityDependency> {
   const env = options.env ?? process.env;
   const profileId = options.profileId ?? env[PROFILE_ENV_KEY] ?? DEFAULT_PROFILE_ID;
-  const fixturesRoot =
-    options.fixturesRoot ?? path.resolve(process.cwd(), 'fixtures/mock/dingtalk-oidc');
+  const fixturesRoot = options.fixturesRoot ?? defaultFixturesRoot();
   const profileDir = path.join(fixturesRoot, profileId);
-  const profile = await loadIdentityProfile(profileDir).catch((error: unknown) => {
+  const profile = await loadSimulationProfile(profileDir).catch((error: unknown) => {
     if (isDependencyError(error)) throw error;
     throw new DependencyError(
       'ASTER-DEP-PROFILE-NOT-FOUND',
@@ -262,7 +258,7 @@ async function resolveMock(
   const credentials = mockCredentials(profile.manifest.profileId);
   const transport =
     options.transport ??
-    createMockTransport(profile, {
+    createSimulationTransport(profile, {
       clock,
       ...(options.faultIds === undefined ? {} : { faultIds: options.faultIds }),
     });

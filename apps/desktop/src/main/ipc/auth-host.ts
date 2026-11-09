@@ -7,7 +7,6 @@
  * 作者：Sam（@sam）
  */
 import { createAppError } from '@aster/contracts';
-import http from 'node:http';
 import path from 'node:path';
 
 import {
@@ -41,6 +40,8 @@ import type {
   StartupAuth,
   TaskGate,
 } from '../services/auth/index.js';
+// 仿真自模拟浏览器只经接缝模块引入：打包构建把它换成 fail-closed 替身（§13.3）
+import { createMockBrowserOpener } from '../services/auth/simulation-provider.js';
 import { createElectronSafeStorageBackend } from '../services/settings/electron-safe-storage.js';
 import { createSecretStore } from '../services/settings/secret-store.js';
 import type { EncryptionBackend } from '../services/settings/secret-types.js';
@@ -287,44 +288,6 @@ export function createAuthRuntime(options: AuthRuntimeOptions): AuthRuntime {
   };
 
   return { authService, sessions, startupAuth, taskGate, host };
-}
-
-/**
- * 开发态 mock 身份源的「自模拟浏览器」。
- *
- * 外部卡点（无钉钉凭证 / 无真实浏览器交互）时必须能本地跑通全链路：
- * 从授权地址取出 `redirect_uri` 与 `state`，向本地回环回调补上合成 code，
- * 等价于用户完成一次授权。真实模式绝不走此路径。
- */
-export function createMockBrowserOpener(): (authorizeUrl: string) => Promise<void> {
-  return async (authorizeUrl) => {
-    const authorize = new URL(authorizeUrl);
-    const redirectUri = authorize.searchParams.get('redirect_uri');
-    const state = authorize.searchParams.get('state');
-    if (redirectUri === null || state === null) {
-      throw new Error('授权地址缺少 redirect_uri/state');
-    }
-    const callback = new URL(redirectUri);
-    // cassette 仅按 grantType 匹配，code 只需非空；不得写入日志
-    callback.searchParams.set('code', 'mock-auth-code');
-    callback.searchParams.set('state', state);
-    await requestCallback(callback.toString());
-  };
-}
-
-/** 触发本地回环回调；非 200 视为模拟失败，交由 AuthService 映射 AUTH-2001 */
-function requestCallback(url: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = http.get(url, (response) => {
-      response.resume();
-      response.once('end', () => {
-        if (response.statusCode === 200) resolve();
-        else reject(new Error(`mock 回调失败: HTTP ${response.statusCode ?? 'unknown'}`));
-      });
-    });
-    request.once('error', reject);
-    request.setTimeout(5000, () => request.destroy(new Error('mock 回调超时')));
-  });
 }
 
 export interface AssembleAuthOptions {

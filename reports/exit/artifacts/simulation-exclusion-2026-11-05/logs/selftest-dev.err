@@ -1,0 +1,3 @@
+[simulation-exclusion-guard] 期望 release；剥离标记 0 次；载荷命中 mock-auth-code=1, synthetic-=2, fixtures/mock/=1, cassette miss=1, simulated upstream timeout=1；接缝 import 2 条；违规 6 项 → FAIL
+[simulation-exclusion-guard] 期望 development；剥离标记 0 次；载荷命中 mock-auth-code=1, synthetic-=2, fixtures/mock/=1, cassette miss=1, simulated upstream timeout=1；接缝 import 2 条；违规 0 项 → PASS
+[simulation-exclusion-guard] 自测 PASS（9 条判定）

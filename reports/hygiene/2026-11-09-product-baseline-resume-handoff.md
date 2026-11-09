@@ -1,0 +1,23 @@
+# M0-T11 product-baseline-resume 独立QA交接
+
+- UTC：2026-11-08T16:21:40Z；实现方已停止，集成仅登记元数据。
+- 来源：PR20 / 2221b4dc830bc8b941a778347f384c6a5f082272；当前HEAD `d992fe4781e8ca4a0fc158e87ea4dd76f6eae053`；分支 `chore/single-directory-resume`。
+- QA：verifier:product-baseline-resume；claim `ops/claims/M0-T11-product-baseline-resume-qa.json`；lease至 `2026-11-08T18:21:40Z`；心跳15分钟。
+- 精确QA写路径：`docs/acceptance/2026-11-09-product-baseline-resume.md`、`reports/hygiene/2026-11-09-product-baseline-resume-qa.json`；源码、旧报告、测试锁均只读。
+- 冻结清单：`ops/claims/M0-T11-product-baseline-resume-qa-frozen-state.json`，含完整逐文件kind/mode/内容SHA与dirty状态；运行时ops忽略项不混入源码树。
+- 相对HEAD完整Git差异：三源文件增273/删0，有效185；09此前未跟踪，计全部148行，未缩成接续净增19行。
+- 相对接续冻结输入：三源文件增145/删1，有效97；09增20/删1（净增19），59增115，17增10。
+- 计数：Python difflib.unified_diff(splitlines,n=0)，去diff头；有效行排除空行及独立HTML注释，Markdown标题和记录计入。
+- 源 `docs/prd/09-完整产品交付基线.md`：SHA256 `c76adddbf8b0b2f9c8f32b749c1f83f1a5858d87b13c8938f3dbe5d4a6b15fd2`；blob `97cdca0deabbdb9b081dffa0907450bfa63c8519`；完整/接续有效行 102/14。
+- 源 `docs/spec/59-完整交付权限与数据边界决策.md`：SHA256 `972d658b255a94ef97f6b5e973f406e68e0b2614deeb11af823595336ef7245d`；blob `ed70674272b1ed81963808a9405ee2e0f12bd21a`；完整/接续有效行 76/76。
+- 源 `docs/spec/17-ADR记录.md`：SHA256 `99bc824f74c17c632d649d9b35f7e0b3ff084612d05a19f37790649451e33444`；blob `73e0d2af499290e6962654232c81976351527d4c`；完整/接续有效行 7/7。
+- 保存：2200原文件仅09/17变化，新59获准，其余2198原文件逐项不变；17原HEAD字节为当前前缀。
+- 09原输入按root提供的逆向变换重建，SHA256 e0dbd6abb497eceef9d51642b4b6bd26f06e7723d231998500175c93afad94d8 匹配；当前blob精确匹配PR20。
+- 逆向算法：截首次 LF## 10. 前缀；删除2026-11-05完整GitHub授权段及其双LF；仅将指定办公场景表“预算编制”逆成“预算草拟”；不额外加LF。
+- ADR030/031/032的24条编号约束与PR20逐字一致；git diff --check exit0。
+- 失败修复如实保留：root曾有09额外尾LF导致blob不匹配，已修正重验；集成首次尝试PR20父版本作09原输入时SHA不符，被拒且未写文件，改用精确逆向算法后匹配。
+- 树算法：git ls-files --cached --others --exclude-standard -z；按路径排序 path NUL kind NUL 四位八进制mode NUL contentSha256 LF 后SHA256；符号链接仅哈希目标字符串。
+- dirty算法：git status --porcelain=v1 -z --untracked-files=all；记录两字符status/path/kind/mode/contentSha256，按path排序；UTF-8 canonical JSON(sort_keys=true,ensure_ascii=false,separators=(comma,colon))后SHA256。
+- 原dirty指纹 e14e2429d30f6048aa1989e6f0e85efa6969fb5fb120da1537e445216694b75f；当前精确指纹及完整差异载冻结清单，不覆盖旧时点记录。
+- 仍为待验收/既有RED，无GREEN；未提交/推送三文档，PR34未扩展；未安装、构建、打包、目录型测试或创建目录。
+- QA须独立三态判定；本交接不构成功能、真实端点、完整G0或自动租约拒绝能力证明。

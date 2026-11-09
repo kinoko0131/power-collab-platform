@@ -1,0 +1,99 @@
+
+ RUN  v2.1.9 /Users/samqiu/Downloads/LocalAgent
+
+ ✓ apps/desktop/src/main/services/auth/auth-service.test.ts (26 tests) 128ms
+{"code":"ASTER-DEP-PACKAGED-UNKNOWN","message":"无法判定 app.isPackaged，按已打包（production）处理","envName":"production"}
+{"code":"ASTER-DEP-ENV-IGNORED","message":"已打包应用忽略 ASTER_ENV=development，按 production 解析","envName":"production","explicitEnv":"development"}
+{"code":"ASTER-DEP-PACKAGED-UNKNOWN","message":"无法判定 app.isPackaged，按已打包（production）处理","envName":"production"}
+{"code":"ASTER-DEP-PACKAGED-UNKNOWN","message":"无法判定 app.isPackaged，按已打包（production）处理","envName":"production"}
+{"code":"ASTER-DEP-ENV-IGNORED","message":"已打包应用忽略 ASTER_ENV=development，按 production 解析","envName":"production","explicitEnv":"development"}
+{"code":"ASTER-DEP-PACKAGED-UNKNOWN","message":"无法判定 app.isPackaged，按已打包（production）处理","envName":"production"}
+{"code":"ASTER-DEP-ENV-IGNORED","message":"已打包应用忽略 ASTER_ENV=development，按 production 解析","envName":"production","explicitEnv":"development"}
+{"code":"ASTER-DEP-PACKAGED-UNKNOWN","message":"无法判定 app.isPackaged，按已打包（production）处理","envName":"production"}
+{"code":"ASTER-DEP-ENV-IGNORED","message":"已打包应用忽略 ASTER_ENV=development，按 production 解析","envName":"production","explicitEnv":"development"}
+{"code":"ASTER-DEP-PACKAGED-UNKNOWN","message":"无法判定 app.isPackaged，按已打包（production）处理","envName":"production"}
+stdout | apps/desktop/src/main/host/agent-browser-turn.test.ts > 回合内浏览器工具 > 真实模型请求体的 tools 含 browser.*，且不含模型不可见的写盘执行器
+[browser-turn] request.tools = fs.read_file,fs.list_dir,fs.propose_patch,browser.navigate,browser.screenshot,browser.console
+
+ ✓ apps/desktop/src/main/host/agent-browser-turn.test.ts (11 tests) 35ms
+ ✓ apps/desktop/src/main/services/auth/dependency-registry.test.ts (24 tests) 108ms
+ ✓ apps/desktop/src/main/ipc/gateway-session.test.ts (18 tests) 293ms
+ ✓ apps/desktop/src/main/host/tool-loop.test.ts (2 tests) 244ms
+ ✓ apps/desktop/src/main/host/model-settings.test.ts (25 tests) 171ms
+ ✓ apps/desktop/src/main/services/auth/oidc.test.ts (21 tests) 84ms
+ ✓ apps/desktop/src/main/host/agent-exec-chain.test.ts (11 tests) 457ms
+stdout | apps/desktop/src/main/host/session-settle.test.ts > P8 两次启动日志 > 第一次建态、第二次按落盘恢复（用同一 P8_EVIDENCE_DIR 跑两次即得到两行 boot 日志）
+[P8-BOOT#1] phase=create session=sess_a06494e3-7e8a-4b1a-8ca3-10e363f88918 projectId=a5b61b1ec699be3448575b5299e540b3 root=/private/var/folders/sr/qzrf9yl55gl1_vp7c609jd6h0000gn/T/aster-p8-boot-L0oHUj/project status=settled
+
+ ✓ apps/desktop/src/main/ipc/host-channels.test.ts (65 tests) 23ms
+ ✓ apps/desktop/src/main/host/propose-diff-flow.test.ts (6 tests) 587ms
+ ✓ apps/desktop/src/main/host/session-settle.test.ts (12 tests) 522ms
+ ✓ apps/desktop/src/main/ipc/router.test.ts (21 tests) 10ms
+ ✓ apps/desktop/src/main/host/model-retry-host.test.ts (6 tests) 122ms
+ ✓ apps/desktop/src/main/host/policy-model-write.test.ts (10 tests) 34ms
+ ✓ apps/desktop/src/main/host/automation-host.test.ts (13 tests) 102ms
+ ✓ apps/desktop/src/main/host/model-host.test.ts (16 tests) 91ms
+ ✓ apps/desktop/src/main/host/agent-answer-persist.test.ts (4 tests) 219ms
+ ✓ apps/desktop/src/main/services/auth/real-mode.test.ts (3 tests) 160ms
+ ✓ apps/desktop/src/main/services/auth/session-restore.test.ts (2 tests) 27ms
+ ✓ apps/desktop/src/main/host/market-download.test.ts (3 tests) 120ms
+ ✓ apps/desktop/src/main/host/model-faults.test.ts (4 tests) 73ms
+ ✓ apps/desktop/src/main/host/agent-turn-host.test.ts (17 tests) 1160ms
+ ✓ apps/desktop/src/main/services/auth/gateway-client.test.ts (13 tests) 8ms
+ ✓ apps/desktop/src/main/host/skill-injection.test.ts (4 tests) 49ms
+ ✓ apps/desktop/src/main/host/chat-cancel.test.ts (2 tests) 79ms
+ ✓ apps/desktop/src/main/services/auth/org-sync.test.ts (8 tests) 73ms
+ ✓ apps/desktop/src/main/ipc/handlers.test.ts (10 tests) 8ms
+ ✓ apps/desktop/src/main/services/auth/auth-core.test.ts (26 tests) 77ms
+ ✓ apps/desktop/src/main/services/auth/session-manager.test.ts (7 tests) 41ms
+ ✓ apps/desktop/src/main/host/session-skill-selection.test.ts (6 tests) 72ms
+ ✓ apps/desktop/src/main/ipc/auth-host.test.ts (11 tests) 1158ms
+   ✓ M5 开发态装配（mock 身份源） > dev 解析为 mock，真实 handler 链路 login → me → logout 全通且不泄露令牌 1047ms
+ ✓ apps/desktop/src/main/services/auth/callback-endpoint.test.ts (12 tests) 38ms
+ ✓ apps/desktop/src/main/ipc/account-host.test.ts (7 tests) 4ms
+ ✓ apps/desktop/src/main/services/auth/startup-auth.test.ts (5 tests) 5ms
+stdout | apps/desktop/src/main/host/workspace-save.acceptance.test.ts > fs 保存与冲突（真实磁盘） > 保存后磁盘内容与哈希真实变化
+[验收·保存] sha256 前=e08332c85260c3ba92e94f471abfd14ce5010a9e6b9df4d9666e0862c4fe8e15 后=b28f98dec90766f156326d4c5ac525f03dce229bb1ce3237d2bd7a2eb2184e8d 磁盘=b28f98dec90766f156326d4c5ac525f03dce229bb1ce3237d2bd7a2eb2184e8d
+
+stdout | apps/desktop/src/main/host/workspace-save.acceptance.test.ts > fs 保存与冲突（真实磁盘） > 外部改动后再保存被拒绝且不覆盖磁盘
+[验收·冲突] code=ASTER-FS-CHANGED diskSha256=769be845b33218ac4f57505c9df3f5964fc4865474e3ec33b5b19424a630e7a6 磁盘内容=external edit
+
+ ✓ apps/desktop/src/main/host/workspace-save.acceptance.test.ts (2 tests) 34ms
+ ✓ apps/desktop/src/main/host/agent-market-tools.test.ts (1 test) 108ms
+ ✓ apps/desktop/src/main/host/context-pipeline.test.ts (5 tests) 70ms
+ ✓ apps/desktop/src/main/services/auth/fixture-profile.test.ts (8 tests) 216ms
+stdout | apps/desktop/src/main/host/file-ref-expander.test.ts > @文件引用展开 > file_ref 在主进程读盘展开，出网请求体含文件片段
+[验收·引用] url=https://api.deepseek.com/v1/chat/completions
+[验收·引用] body.messages=[{"role":"user","content":"请看这个文件\n<file path=\"a.txt\" sha256=\"1824333811313b777a2e9a2182d567a5e9e030347ea0b55763a99510bade4fcf\" totalBytes=\"51\" totalLines=\"3\" emittedBytes=\"51\" coveredLines=\"1-3\" truncated=\"false\">\nexport const answer = 42;\n// P5 文件引用实测\n\n</file>"}]
+
+ ✓ apps/desktop/src/main/host/file-ref-expander.test.ts (2 tests) 18ms
+ ✓ apps/desktop/src/main/services/auth/revoke-retry.test.ts (2 tests) 23ms
+ ✓ apps/desktop/src/main/ipc/channel-contract.test.ts (3 tests) 7ms
+ ✓ apps/desktop/src/main/ipc/guard.test.ts (8 tests) 2ms
+ ✓ apps/desktop/src/main/host/model-retry.test.ts (7 tests) 4ms
+ ✓ apps/desktop/src/main/services/auth/diagnostics.test.ts (3 tests) 29ms
+ ✓ apps/desktop/src/main/ipc/router-sender.test.ts (2 tests) 2ms
+ ✓ apps/desktop/src/main/host/market-host.test.ts (2 tests) 4ms
+ ✓ apps/desktop/src/main/services/auth/shipped-manifest.test.ts (3 tests) 11ms
+ ✓ apps/desktop/src/main/host/market-events.test.ts (4 tests) 17ms
+stdout | apps/desktop/src/main/host/fs-events.test.ts > fs.events 推送 > 真实 fs.watch：外部追加内容后收到 change 推送
+[验收·监听] real fs.watch 命中 live.txt batches=1
+
+ ✓ apps/desktop/src/main/host/fs-events.test.ts (3 tests) 2012ms
+   ✓ fs.events 推送 > 外部改动经去抖推送，忽略 node_modules/.git/dist，解绑后不再推送 975ms
+   ✓ fs.events 推送 > 真实 fs.watch：外部追加内容后收到 change 推送 713ms
+   ✓ fs.events 推送 > 切换项目后旧项目 watcher 解绑，新项目独立推送 324ms
+stdout | apps/desktop/src/main/host/files-10k.test.ts > 1 万文件目录：分页聚合 + 行模型 + 虚拟窗口不阻塞
+[10k] pages=10 entries=10000 readMs=1059.1 modelMs=2.5 visible=38
+
+ ✓ apps/desktop/src/main/host/files-10k.test.ts (1 test) 1621ms
+   ✓ 1 万文件目录：分页聚合 + 行模型 + 虚拟窗口不阻塞 1620ms
+ ✓ apps/desktop/src/main/host/workbench-roundtrip.test.ts (4 tests) 468ms
+ ✓ apps/desktop/src/main/ipc/gateway-login.test.ts (14 tests) 4301ms
+   ✓ 取消登录（auth.login.cancel） > 中断在途轮询：登录以 AUTH-2005 结束，不建会话、不留凭证与待吊销标记 4066ms
+
+ Test Files  52 passed (52)
+      Tests  505 passed (505)
+   Start at  21:05:24
+   Duration  5.47s (transform 1.97s, setup 0ms, collect 10.04s, tests 15.33s, environment 473ms, prepare 2.37s)
+

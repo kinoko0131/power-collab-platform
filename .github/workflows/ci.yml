@@ -127,6 +127,12 @@ jobs:
       - name: package-hygiene
         run: pnpm gate:package-hygiene
 
+      # §13.3「仿真实现从发布产物排除」判定内核自检。与 package-hygiene 同为发布阶段按需门禁、
+      # 不进 g0 链；CI 只证明规则本身能判红，产物级真跑在 build 之后的 release-build 步骤。
+      # 独立复核 H-1：此前这条规则只有夹具自测，删掉 build.mjs 的 plugins 接线 CI 仍全绿。
+      - name: simulation-exclusion
+        run: pnpm gate:simulation-exclusion
+
       # 构建产物出网闸门漂移门禁（2026-11-05 残留：dist/main/index.js 早于 N-1 修复出包，
       # 源码声明的 ws/wss 通配过滤器在产物里 0 条，而所有既有门禁只看源码）。
       # 判据内核独立成脚本，此处先以 --self-test 验证判定逻辑本身；真跑在 build 之后。
@@ -170,6 +176,17 @@ jobs:
 
       - name: build
         run: pnpm build
+
+      # 产物级真跑（独立复核 H-1 整改）：以出包同款环境变量重建发布态 bundle → 判定剥离生效 →
+      # 恢复开发态 bundle，保证后续 egress-bundle-guard / SBOM 拿到的仍是常规构建产物。
+      # 这一步覆盖「build.mjs 的 plugins 接线被删」「出包脚本漏设环境变量」两类静默回归：
+      # 二者都会让发布态 bundle 重新带上仿真载荷，guard 随即判红并使 CI 失败。
+      # 不进 g0 链（AGENTS.md §12：产物判定不是常规门禁）；真跑只针对构建产物，不做安装包产出。
+      - name: simulation-exclusion-release-build
+        run: |
+          ASTER_EXCLUDE_SIMULATION=1 node apps/desktop/scripts/build.mjs
+          node scripts/gates/simulation-exclusion-guard.mjs
+          node apps/desktop/scripts/build.mjs
 
       # 产物已存在，这里真跑「源码声明的过滤器 ↔ 构建产物」对账：dist/main/index.js 缺任一条即红。
       # 这一步是 Nov-5 残留（源码对、产物旧）唯一的机器拦截点；判定内核见 egress-bundle-guard-self-test。

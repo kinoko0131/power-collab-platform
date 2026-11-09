@@ -37,3 +37,18 @@ docs/acceptance/<模块>/<YYYY-MM-DD>-<版本>.md
 | `M2-AGT/` | M2 Agent 运行时 |
 | `M3-MDL/` | M3 模型网关 |
 | `upd/` | 更新模块 |
+| `CHAT/` | 会话模块验收用例（`cases/TC-CHAT-04-A`：代码块应用前置 diff 与回退点存在） |
+| `HKY/` | 快捷键模块验收用例（`cases/TC-HKY-03-A`：命令/键位冲突不静默覆盖、可导出配置） |
+| `HLP/` | 帮助/诊断模块验收用例（`cases/TC-HLP-02-A`：诊断包密钥/令牌/代码正文命中 0） |
+| `INL/` | Inline 模块验收用例（`cases/TC-INL-03-A`：多行与跨文件编辑统一进 diff、失败隔离） |
+| `PRV/` | 预览模块验收用例（`cases/TC-PRV-03-A`：控制台错误引用契约与故障隔离） |
+| `SET/` | 设置模块验收用例（`cases/TC-SET-06-A`：企业策略锁定本地修改拒绝、冲突取更严） |
+| `TLM/` | 遥测模块验收用例（`cases/TC-TLM-04-A`：企业白名单生效后默认公网端点请求数 0） |
+| `TRM/` | 终端模块验收用例（`cases/TC-TRM-05-A`：环境变量不入日志、多终端并发互不阻塞） |
+| `_support/` | 验收用例产物落盘与能力探针（dev-only，只服务 `pnpm test:acceptance`） |
+| `acceptance-debt.json` | 验收欠账台账（spec/51 §6.1 裁决 A；entries 只能由验收方登记） |
+| `v1/` | v1 本地实跑取证截图（`screens/`） |
+| `v1-验收说明.md` | PowerCollab v1 验收说明：8 步本地实跑结果与改判登记，只用真实取证 |
+| `2026-11-08-single-directory-protocol.md` | 单目录迭代协议的独立验收结论（2026-11-08） |
+| `2026-11-09-endpoint-denial-proof.md` | M2-T01 端点拒绝独立验收（2026-11-09，结论 RED） |
+| `2026-11-09-product-baseline-resume.md` | M0-T11 产品基线接续独立验收（2026-11-09，结论 RED） |

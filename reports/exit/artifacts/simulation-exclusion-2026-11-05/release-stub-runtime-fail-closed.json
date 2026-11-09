@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "entries": [
+    {
+      "entry": "defaultFixturesRoot",
+      "ok": true,
+      "code": "ASTER-DEP-MODE-ILLEGAL",
+      "message": "simulation-excluded-from-release（AGENTS.md §13.3）：defaultFixturesRoot"
+    },
+    {
+      "entry": "mockCredentials",
+      "ok": true,
+      "code": "ASTER-DEP-MODE-ILLEGAL",
+      "message": "simulation-excluded-from-release（AGENTS.md §13.3）：mockCredentials(profileId=p1)"
+    },
+    {
+      "entry": "loadSimulationProfile",
+      "ok": true,
+      "code": "ASTER-DEP-MODE-ILLEGAL",
+      "message": "simulation-excluded-from-release（AGENTS.md §13.3）：loadSimulationProfile(profile=profile)"
+    },
+    {
+      "entry": "createSimulationTransport",
+      "ok": true,
+      "code": "ASTER-DEP-MODE-ILLEGAL",
+      "message": "simulation-excluded-from-release（AGENTS.md §13.3）：createSimulationTransport(profile=synthetic-profile,faults=1)"
+    },
+    {
+      "entry": "createMockBrowserOpener",
+      "ok": true,
+      "code": "ASTER-DEP-MODE-ILLEGAL",
+      "message": "simulation-excluded-from-release（AGENTS.md §13.3）：createMockBrowserOpener"
+    }
+  ]
+}
