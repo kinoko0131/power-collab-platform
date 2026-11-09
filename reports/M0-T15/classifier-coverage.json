@@ -1,0 +1,62 @@
+{
+  "scope": "changed asset classifier only, not whole legacy CLI",
+  "sourceSha256": "57e2c3fc4eef8ff3b352ab73939c97aaaa0b90d1e7bb78dc0688b1243d94e625",
+  "function": "isTestAsset",
+  "nativeV8Ranges": [
+    {
+      "startOffset": 3492,
+      "endOffset": 3850,
+      "count": 28
+    },
+    {
+      "startOffset": 3556,
+      "endOffset": 3568,
+      "count": 8
+    },
+    {
+      "startOffset": 3568,
+      "endOffset": 3600,
+      "count": 20
+    },
+    {
+      "startOffset": 3600,
+      "endOffset": 3626,
+      "count": 14
+    },
+    {
+      "startOffset": 3627,
+      "endOffset": 3654,
+      "count": 12
+    },
+    {
+      "startOffset": 3656,
+      "endOffset": 3668,
+      "count": 11
+    },
+    {
+      "startOffset": 3668,
+      "endOffset": 3748,
+      "count": 9
+    },
+    {
+      "startOffset": 3748,
+      "endOffset": 3777,
+      "count": 2
+    },
+    {
+      "startOffset": 3779,
+      "endOffset": 3791,
+      "count": 1
+    },
+    {
+      "startOffset": 3791,
+      "endOffset": 3849,
+      "count": 8
+    }
+  ],
+  "coveredRanges": 10,
+  "totalRanges": 10,
+  "nativeV8RawFile": "ops/evidence/M0-T15/v8/coverage-78186-1794109770226-0.json",
+  "nativeV8RawSha256": "0ec48a078f6d77e0213e9ef23878f7f402db1352e5fcacc8ab2712c0749c4527",
+  "wholeCliCoverageClaimed": false
+}

@@ -1,0 +1,72 @@
+{
+  "taskId": "M0-T13",
+  "unitId": "ed25519-public-key-primitives",
+  "status": "PENDING-ACCEPTANCE",
+  "implementer": "integration",
+  "createdAt": "2026-11-08T03:31:35.062852+00:00",
+  "baseSha": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e",
+  "equivalentFunctionsFrom": "1d47e09181449722a00403a0dcc6a732c3b48aee",
+  "functionBodiesByteEqual": [
+    "decodeSignature",
+    "publicKey",
+    "keyIdFor",
+    "verifyEd25519"
+  ],
+  "sourceSha256": {
+    "scripts/gates/verifier-ticket-crypto.mjs": "14f92893f4e89845221d00fd8667d427df4a1cba89d687d1d30967a38058141a",
+    "scripts/gates/__tests__/verifier-ticket-crypto.test.mjs": "4abe222749c572de5d1d08df3f46b251dc0ad14e3ac5d9554c4482707826eb48"
+  },
+  "toolchain": {
+    "node": "22.15.0",
+    "pnpm": "9.12.3"
+  },
+  "directCases": 3,
+  "positiveVectors": "RFC8032 section7.1 TEST1 and TEST2 public data only",
+  "negativeCases": [
+    "changed message/key/signature",
+    "malformed Base64/size",
+    "noncanonical public PEM/non-Ed25519 algorithm",
+    "non-Buffer message"
+  ],
+  "mutationResults": {
+    "alwaysRejectExit": 1,
+    "alwaysAllowExit": 1
+  },
+  "coverage": {
+    "productLinesPct": 95,
+    "productBranchesPct": 96,
+    "testsLinesPct": 100
+  },
+  "commands": {
+    "node --test scripts/gates/__tests__/verifier-ticket-crypto.test.mjs": 0,
+    "pnpm exec eslint targeted two files": 0,
+    "pnpm test:unit": 0,
+    "pnpm test:contract": 0,
+    "pnpm test:security": 0,
+    "pnpm g0": 1
+  },
+  "g0Failure": {
+    "gate": "tests-lock",
+    "locked": 23,
+    "checked": 132,
+    "drift": 113
+  },
+  "rawLogSha256": {
+    "always-allow.raw.log": "56eecd78348f3d8349154a84db621a283cfd205f5b9d4e5648bdd5bc8eac2d43",
+    "always-reject.raw.log": "9e741595eca2077468e570fa062f44321d8fb35d59f2f8a58c2a5d5db554f536",
+    "contract.raw.log": "fcdd5bbacfa7cb17de6924e155df6bbb01f66fd52841437b14282e502b19c1bf",
+    "coverage.raw.log": "7906a5895a9a210548b3a5e23eaad4d5e57bd6b1fa04861fd7f4014e97302426",
+    "g0.raw.log": "f2948c2dfa59e3116e313bdfd63dbd3820790f0b2a882e3c32066083e095cfb4",
+    "lint.raw.log": "21fefdddd9e88788ddbe4699e83f74a76d6d388dbf5015cc5ece40a0b27d0455",
+    "security.raw.log": "088d6a81a88a83d0705b1ee615ed0451c6cefdbd937ab66bd9834ca548fea25c",
+    "unit.raw.log": "dfafbe2dd99614396d3132a2736e6b1990cc6d2694da86951e44b9bbec945d04"
+  },
+  "rawEvidenceBoundary": "Original outputs retained in this isolated worktree ops/evidence/M0-T13; not claimed uploaded or verifier-signed. Independent QA must reproduce.",
+  "limitations": [
+    "M0T14 policy and M0T15 collector not part of this unit; native tests explicitly invoked, no claim old Vitest collects mjs",
+    "GR02 CLI/history not enabled; no actual private keys/root/ticket/signature/lock update",
+    "originalGR01 round3 safety lineage and RED size finding preserved; no retry reset"
+  ],
+  "acceptance": null,
+  "green": false
+}
