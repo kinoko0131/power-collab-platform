@@ -68,6 +68,7 @@ import {
 import { createToolLoop } from './tool-loop.js';
 import { createModelDiffRegistry, publishModelDiffProposal } from './model-diff-registry.js';
 import { createChainedJsonlAuditSink } from '../audit/local-audit.js';
+import { agentAuditFile } from '../audit/paths.js';
 import type { ApprovalGateway } from '../agent/approval-service.js';
 import { createJsonRecentProjectStore, type RecentProjectStore } from './recent-store.js';
 import { createSessionHost, type SessionPort } from './session-host.js';
@@ -307,6 +308,8 @@ export function createModelProposePatch(
 export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
   const store = options.store ?? createJsonRecentProjectStore(options.recentStorePath);
   const baseDir = dirname(options.recentStorePath);
+  // 生产 recentStorePath 位于 userData；两条运行时入口必须续写菜单导出的同一条链。
+  const agentAuditPath = agentAuditFile(baseDir);
   // descriptor 根路径与最近项目同目录落盘：用户删除“最近项目”不会让会话归属一起失效
   const descriptorStore =
     options.descriptorStore ??
@@ -370,6 +373,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       now,
     });
     const runtime = createTaskToolRuntime({
+      auditFile: agentAuditPath,
       workspace: input.workspace.root,
       checkpoints,
       taskId: input.taskId,
@@ -591,6 +595,7 @@ export function createHostAdapters(options: HostAdapterOptions): HostAdapters {
       now,
     });
     return createTaskToolRuntime({
+      auditFile: agentAuditPath,
       workspace,
       checkpoints,
       taskId: turnId,
