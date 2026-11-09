@@ -1,0 +1,102 @@
+{
+  "taskId": "M3-T10",
+  "relatedTaskIds": [
+    "M0-T04"
+  ],
+  "module": "agent",
+  "unitId": "checkpoint-crash-proof",
+  "reqs": [
+    "F-AGT-06"
+  ],
+  "status": "PENDING-FIX",
+  "reason": "Candidate G0 remains red on tests-lock; implementation is submitted for independent defect review, not accepted.",
+  "candidateBaseSha": "514f201cfcc161df5f03cbf25cb31409a62a59a0",
+  "authoritativeMainSha": "46a46d1706a288eb795ee88c1e2665b23a0cdc4e",
+  "branch": "fix/agent-checkpoint-crash-proof",
+  "claim": "ops/claims/M3-T10-checkpoint-crash-proof.json",
+  "sourceSha256": {
+    "packages/agent-runtime/src/checkpoint/checkpoint.test.ts": "b38be46652ba7f7881d89d19f780524f1e905c5184dc57997b089285cc6cb315",
+    "packages/agent-runtime/src/checkpoint/checkpoint-crash-helper.mjs": "eef968e9259454d929edaf822382d4eab1b89da977d3aa685f60a688eaa01614"
+  },
+  "runs": [
+    {
+      "artifact": "baseline-full.json",
+      "passed": 11,
+      "failed": 0,
+      "pending": 0
+    },
+    {
+      "artifact": "baseline-run.json",
+      "passed": 1,
+      "failed": 0,
+      "pending": 10
+    },
+    {
+      "artifact": "baseline-mutant.json",
+      "passed": 10,
+      "failed": 1,
+      "pending": 0
+    },
+    {
+      "artifact": "new-mutant-red.json",
+      "passed": 10,
+      "failed": 3,
+      "pending": 0
+    },
+    {
+      "artifact": "new-mutant-red-v2.json",
+      "passed": 11,
+      "failed": 2,
+      "pending": 0
+    },
+    {
+      "artifact": "new-original-green.json",
+      "passed": 13,
+      "failed": 0,
+      "pending": 0
+    }
+  ],
+  "interpretation": {
+    "baseline-full": "Unmodified old tests, no mutation: 11 passed.",
+    "baseline-run": "Old kill-only filtered diagnostic, no mutation; other cases pending by filter, not a gate.",
+    "baseline-mutant": "Actual product source mutated by Vite plugin: old kill case passed, but one different existing rollback test failed. Whole suite did not pass.",
+    "new-mutant-red": "INVALID-HARNESS: strip-only loading rejected existing parameter properties before crash handshake; these failures are not mutation proof.",
+    "new-mutant-red-v2": "Valid product load mutation: partial-write and before-rename fail at post-SIGKILL target SHA-256 assertion; after-rename and other ten tests pass. Three mutation events record product source hashes.",
+    "new-original-green": "All thirteen cases passed with original product source, zero pending; three real child SIGKILL points."
+  },
+  "checks": [
+    {
+      "command": "pnpm typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm format:check",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm g0",
+      "exitCode": 1,
+      "reason": "tests-lock drift; no lock refresh or bypass"
+    }
+  ],
+  "gateStatus": {
+    "G0": "FAIL",
+    "G1": "NOT-RUN-AFTER-G0-FAIL",
+    "G2": "NOT-RUN-AFTER-G0-FAIL"
+  },
+  "claimsExcluded": [
+    "No independent acceptance conclusion",
+    "No product or main GREEN",
+    "No full G1/G2 pass",
+    "No packaging or runtime release claim"
+  ],
+  "cleanupProof": "cleanup-scope-proof.json",
+  "productionSourceUnchanged": true,
+  "existingTenTestBodiesByteIdentical": true,
+  "noGitMutationByImplementer": true,
+  "frozenAt": "2026-11-07T06:31:22.554144+00:00"
+}

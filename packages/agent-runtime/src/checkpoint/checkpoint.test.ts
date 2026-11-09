@@ -3,13 +3,16 @@
  *
  * 作者：Sam（@sam）
  */
-import { spawn } from 'node:child_process';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { AgentRuntimeError } from '../errors.js';
-import { atomicWriteFile } from '../fs/io.js';
+import { atomicWriteFile, sha256Bytes } from '../fs/io.js';
 import { CheckpointStore } from './store.js';
 
 let workspace: string;
@@ -284,37 +287,55 @@ describe('Checkpoint 存储', () => {
     await expect(readFile(join(workspace, 'later.txt'), 'utf8')).rejects.toThrow();
   });
 
-  it('kill -9 故障注入后目标文件不存在半写内容', async () => {
-    const target = join(workspace, 'atomic.txt');
-    const versions = [
-      `${'A'.repeat(200_000)}\n`,
-      `${'B'.repeat(200_000)}\n`,
-      `${'C'.repeat(200_000)}\n`,
-    ];
-    await writeFile(target, versions[0] as string, 'utf8');
-    const script = `
-const fs = require('node:fs');
-const target = process.argv[1];
-const versions = JSON.parse(process.argv[2]);
-let index = 0;
-while (true) {
-  const temp = target + '.tmp-' + process.pid;
-  const fd = fs.openSync(temp, 'w');
-  fs.writeSync(fd, versions[index % versions.length]);
-  fs.fsyncSync(fd);
-  fs.closeSync(fd);
-  fs.renameSync(temp, target);
-  index += 1;
-}
-`;
-    const child = spawn(process.execPath, ['-e', script, target, JSON.stringify(versions)], {
-      stdio: 'ignore',
-    });
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    child.kill('SIGKILL');
-    await new Promise((resolve) => child.on('exit', resolve));
-    const content = await readFile(target, 'utf8');
-    expect(versions).toContain(content);
-    expect(content).toHaveLength(200_001);
-  });
+  it.each(['partial-write', 'before-rename', 'after-rename'] as const)(
+    'kill -9 在产品原子写 %s 实物握手点不产生半写目标或范围外改动',
+    async (stage) => {
+      const target = join(workspace, 'atomic.txt');
+      const outside = join(workspace, 'keep.bin');
+      const oldBytes = Buffer.from(`${'A'.repeat(200_000)}\n`);
+      const newBytes = Buffer.from(`${'B'.repeat(200_000)}\n`);
+      const outsideBytes = Buffer.from([0, 255, 13, 10, 42]);
+      await writeFile(target, oldBytes);
+      await writeFile(outside, outsideBytes);
+      const child = fork(
+        fileURLToPath(new URL('./test-support/checkpoint-crash-helper.mjs', import.meta.url)),
+        [target, stage],
+        { execArgv: ['--experimental-transform-types'], silent: true },
+      );
+      const exited = once(child, 'exit');
+      try {
+        // 超时只用于拒绝没有到达故障点的运行；杀进程时机完全由 IPC 与磁盘实物决定。
+        const [message] = await Promise.race([
+          once(child, 'message', { signal: AbortSignal.timeout(3000) }),
+          exited.then(() => {
+            throw new Error('子进程在崩溃握手前退出');
+          }),
+        ]);
+        const point = z
+          .object({
+            stage: z.enum(['partial-write', 'before-rename', 'after-rename']),
+            material: z.string().regex(/^(?:\.aster-tmp-[0-9-]+|atomic\.txt)$/),
+          })
+          .strict()
+          .parse(message);
+        expect(point.stage).toBe(stage);
+        const material = await readFile(join(workspace, point.material));
+        const expectedMaterial = stage === 'partial-write' ? newBytes.subarray(0, 31) : newBytes;
+        expect(sha256Bytes(material)).toBe(sha256Bytes(expectedMaterial));
+        expect(child.kill('SIGKILL')).toBe(true);
+        const [code, signal] = await exited;
+        expect({ code, signal }).toEqual({ code: null, signal: 'SIGKILL' });
+        const content = await readFile(target);
+        expect(sha256Bytes(content)).toBe(
+          sha256Bytes(stage === 'after-rename' ? newBytes : oldBytes),
+        );
+        expect(content.byteLength).toBe(200_001);
+        expect(sha256Bytes(await readFile(outside))).toBe(sha256Bytes(outsideBytes));
+      } finally {
+        // 断言或握手失败也必须回收真实子进程，不能遗留仍持文件句柄的故障现场。
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        await exited;
+      }
+    },
+  );
 });
