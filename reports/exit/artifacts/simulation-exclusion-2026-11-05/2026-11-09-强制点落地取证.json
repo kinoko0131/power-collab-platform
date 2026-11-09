@@ -1,0 +1,101 @@
+{
+  "case": "§13.3 仿真剥离自动化强制点落地（2026-11-05 独立复核 H-1 / M-4 整改）",
+  "date": "2026-11-09",
+  "author": "Sam（@sam）",
+  "status": "待验收：仅提交取证记录，实现方不自签、不判定 PASS、未提交/推送/合并/签锁/打 green",
+  "baseline": {
+    "head": "1d1011d12017a06ba2155592f03d6c20fc0092b1",
+    "branch": "chore/endpoint-denial-proof-M2-T01",
+    "workdir": "/Users/samqiu/Downloads/LocalAgent",
+    "node": "v22.22.2",
+    "pnpm": "9.12.3"
+  },
+  "scope": {
+    "modified": [
+      "apps/desktop/package.json",
+      "package.json",
+      "config/gates.manifest.json",
+      ".github/workflows/ci.yml",
+      "scripts/gates/simulation-exclusion-guard.mjs"
+    ],
+    "added": ["scripts/gates/__tests__/simulation-exclusion-gate.test.mjs"],
+    "note": "simulation-exclusion-guard.mjs 为 11-05 既有未跟踪文件，本次在其上补 M-2 判定盲区与两条自测反例；其余 4 个为已入库文件。"
+  },
+  "changes": [
+    "出包链 pack/dist:mac/dist:win 在 build 之后、electron-builder 之前串入 simulation-exclusion-guard.mjs；漏剥离即出不了包",
+    "新增 gate:simulation-exclusion（--self-test），登记进 config/gates.manifest.json 第 15 条，CI 以 pnpm gate:simulation-exclusion 执行",
+    "CI 在 build 之后新增 simulation-exclusion-release-build：发布态环境变量构建 → 产物判定 → 恢复开发态构建（H-1 的 CI 真跑）",
+    "package-hygiene 清单条目补登记 --require-simulation-exclusion 第三条判据（M-4）",
+    "判定内核 findDirectSimulationImports 覆盖静态 from / 动态 import() / require() 三种直连形态（M-2），自测 11 → 13 条",
+    "新增门禁回归 6 条：四处接线交叉断言、删接线即判红的反例、判定内核反例；接入 gate:gates-regression"
+  ],
+  "evidence": [
+    {
+      "cmd": "ASTER_EXCLUDE_SIMULATION=1 node apps/desktop/scripts/build.mjs && node scripts/gates/simulation-exclusion-guard.mjs && node apps/desktop/scripts/build.mjs",
+      "exit": "0 / 0 / 0",
+      "output": "发布态判定 PASS：剥离标记 1 次；mock-auth-code/synthetic-/fixtures/mock//cassette miss/simulated upstream timeout 全部 0 命中；接缝导出 5 = 替身导出 5；违规 0 项。恢复后 --expect-simulation-present PASS（5 类载荷全在场），dist 回到开发态。"
+    },
+    {
+      "cmd": "node apps/desktop/scripts/build.mjs && node scripts/gates/simulation-exclusion-guard.mjs",
+      "exit": "1（反例，预期判红）",
+      "output": "开发态产物按 release 判定 → FAIL：剥离标记 0 次；5 类载荷在场；violations=6（simulation-exclusion-marker-missing + 5×simulation-payload-in-package）。证明构建接线若被删，新的 CI 真跑步骤会拦住。"
+    },
+    {
+      "cmd": "pnpm gate:simulation-exclusion",
+      "exit": 0,
+      "output": "自测 PASS（13 条判定）"
+    },
+    {
+      "cmd": "pnpm gate:gates-manifest",
+      "exit": 0,
+      "output": "ok=true, gates=15, missingScripts=0, missingCiSteps=0, unmanagedConfigs=[]"
+    },
+    {
+      "cmd": "pnpm gate:gates-regression",
+      "exit": 0,
+      "output": "16 tests / 16 pass / 0 fail / 0 skipped（含新增 6 条）"
+    },
+    {
+      "cmd": "pnpm typecheck",
+      "exit": 0,
+      "output": "tsc -p tsconfig.node.json && tsc -p tsconfig.renderer.json 均无错误"
+    },
+    {
+      "cmd": "npx prettier --check <6 个改动文件> && npx eslint <2 个 mjs>",
+      "exit": 0,
+      "output": "All matched files use Prettier code style! / eslint 无告警"
+    },
+    {
+      "cmd": "env -u NODE_OPTIONS node scripts/gates/package-hygiene.mjs --self-test",
+      "exit": 0,
+      "output": "自测 PASS（7 条判定，含仿真剥离判定内核一条）。注：带 WorkBuddy 运行环境的 NODE_OPTIONS 文件代理 shim 时，@electron/asar 的 createPackageFromFiles 被 createWriteStream 拦截报 Brokered file token refused；真实 CI 无该 shim，此处以 env -u NODE_OPTIONS 复现 CI 语义，未改测试、未改门禁。"
+    },
+    {
+      "cmd": "pnpm test:acceptance",
+      "exit": 0,
+      "output": "collected=11 passed=11 reds=0 debtCount=0 unregistered=[] runFingerprint=5f51ccddb840fd34481ce7d9e0d32584fba0d5c2f40c6fabe0ebe2ccc301f063（与 spec/51 §6.1 记载一致）"
+    },
+    {
+      "cmd": "node scripts/gates/tests-lock.mjs --verify",
+      "exit": 1,
+      "output": "locked=359 checked=413 drift=100 —— 与 11-09 独立验收 BI-01 的既有红一致；本次新增测试未 git add，按 git ls-files 发现集边界对 --verify 不可见，漂移未恶化。重签须由 verifier 执行并把现行验收用例纳入锁定集合。"
+    },
+    {
+      "cmd": "env -u NODE_OPTIONS npx vitest run --config vitest.config.ts --minWorkers=1 --maxWorkers=1 <3 个受影响文件>",
+      "exit": 0,
+      "output": "3 files / 11 tests 全过。首轮并行跑 52 文件时 3 例因 worker 资源竞争失败（files-10k / model-retry-host / workbench-roundtrip），单 worker 复跑全绿，非本次改动引入。"
+    },
+    {
+      "cmd": "node scripts/gates/egress-bundle-guard.mjs",
+      "exit": 0,
+      "output": "发布态与开发态产物均 PASS：来源过滤器 4 条、产物缺失 0、标记 6/6"
+    }
+  ],
+  "limits": [
+    "只证明构建依赖图与产物文本层面的结构证据，不证明运行期动态 require/反射（仓库禁止此类写法）",
+    "未产出安装包、未做 E0 干净机安装/卸载实测；真 .app 判定仍由发布负责人在 V1-β 出口执行",
+    "tests-lock drift=100 与 ADR-032 验收信任根恢复均未处置，按 AGENTS.md §12 属 verifier 职责，实现方不得自签或刷锁",
+    "gate:repo-hygiene 的既有红（根目录 index.js，11-05 21:19 的未跟踪 esbuild 产物）未在本次顺手处置",
+    "dist 已恢复为开发态产物，未改动任何 release/ 安装包"
+  ]
+}

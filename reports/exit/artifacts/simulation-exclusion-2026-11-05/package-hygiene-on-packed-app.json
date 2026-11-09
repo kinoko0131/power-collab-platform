@@ -1,0 +1,85 @@
+{
+  "mode": "scan",
+  "ok": true,
+  "target": "/Users/samqiu/Downloads/LocalAgent/apps/desktop/release/mac-arm64/电力协作平台.app",
+  "entries": 10,
+  "counts": {
+    "guard": 4,
+    "validation": 1,
+    "transport": 4,
+    "executable": 0
+  },
+  "mockFindings": [
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 9284,
+      "category": "transport",
+      "excerpt": "const value2 = code === \"ASTER-ACCOUNT-UNCONFIGURED\" && me.mode === \"mock\" ? { allowed: true, reason: null } : { allowed: false, reason: \"li"
+    },
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 9686,
+      "category": "guard",
+      "excerpt": "if (table[\"production\"] === \"mock\" || table[\"default\"] === \"mock\") {"
+    },
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 9693,
+      "category": "guard",
+      "excerpt": "if (envName === \"production\" && resolved === \"mock\") {"
+    },
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 28609,
+      "category": "validation",
+      "excerpt": "if (value === \"mock\" || value === \"real\" || value === \"deferred\") return value;"
+    },
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 28642,
+      "category": "guard",
+      "excerpt": "if (declaredProduction === \"mock\" || declaredDefault === \"mock\") {"
+    },
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 28810,
+      "category": "guard",
+      "excerpt": "if (envName === \"production\" && mode === \"mock\") {"
+    },
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 28816,
+      "category": "transport",
+      "excerpt": "return mode === \"mock\" ? resolveMock(options, clock) : resolveReal(options, clock, envName);"
+    },
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 29563,
+      "category": "transport",
+      "excerpt": "return dependency.mode === \"mock\" ? \"mock\" : \"real\";"
+    },
+    {
+      "file": "asar:/dist/main/index.js",
+      "line": 29719,
+      "category": "transport",
+      "excerpt": "openExternal: resolved.mode === \"mock\" ? createMockBrowserOpener() : options.openBrowser,"
+    }
+  ],
+  "mockDataFiles": [],
+  "secretHits": [],
+  "devOnlyModules": [],
+  "guardProof": {
+    "failClosedThrow": {
+      "file": "asar:/dist/main/index.js",
+      "line": 9686,
+      "category": "guard",
+      "excerpt": "if (table[\"production\"] === \"mock\" || table[\"default\"] === \"mock\") {"
+    },
+    "packagedProduction": {
+      "file": "asar:/dist/main/index.js"
+    },
+    "manifestEntriesChecked": 2,
+    "transportsGuarded": true
+  },
+  "violations": []
+}

@@ -1,0 +1,10 @@
+[build] 仿真剥离=ON（发布产物不含仿真实现）
+dist/main/index.js  1153309 bytes
+dist/preload/index.js  317049 bytes
+dist/workers/agent/index.js  306896 bytes
+dist/renderer/renderer.js  808473 bytes
+dist/renderer/styles.css  103727 bytes
+dist/renderer/index.html  642 bytes
+dist/main/sandbox-worker.cjs  36440 bytes
+config/external-deps.manifest.json  1612 bytes
+config/resources/update-keyring.json  203 bytes

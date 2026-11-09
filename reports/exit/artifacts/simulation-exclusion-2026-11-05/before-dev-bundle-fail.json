@@ -1,0 +1,76 @@
+{
+  "mode": "simulation",
+  "bundle": "apps/desktop/dist/main/index.js",
+  "bundleFiles": 1,
+  "seam": "apps/desktop/src/main/services/auth/simulation-provider.ts",
+  "stub": "apps/desktop/src/main/services/auth/simulation-provider.release-stub.ts",
+  "ok": false,
+  "expectation": "release",
+  "bundleBytes": 1140769,
+  "exclusionMarkerOccurrences": 0,
+  "payloadCounts": [
+    {
+      "literal": "mock-auth-code",
+      "count": 1
+    },
+    {
+      "literal": "synthetic-",
+      "count": 2
+    },
+    {
+      "literal": "fixtures/mock/",
+      "count": 1
+    },
+    {
+      "literal": "cassette miss",
+      "count": 1
+    },
+    {
+      "literal": "simulated upstream timeout",
+      "count": 1
+    }
+  ],
+  "seamImports": [
+    {
+      "line": 16,
+      "module": "fixture-profile.js",
+      "specifier": "./fixture-profile.js"
+    },
+    {
+      "line": 17,
+      "module": "mock-transport.js",
+      "specifier": "./mock-transport.js"
+    }
+  ],
+  "violations": [
+    {
+      "reason": "simulation-exclusion-marker-missing",
+      "detail": "产物里没有 simulation-excluded-from-release：无法区分\"剥离生效\"与\"代码恰好不在\"（多半是没用出包脚本构建）"
+    },
+    {
+      "reason": "simulation-payload-in-package",
+      "literal": "mock-auth-code",
+      "occurrences": 1
+    },
+    {
+      "reason": "simulation-payload-in-package",
+      "literal": "synthetic-",
+      "occurrences": 2
+    },
+    {
+      "reason": "simulation-payload-in-package",
+      "literal": "fixtures/mock/",
+      "occurrences": 1
+    },
+    {
+      "reason": "simulation-payload-in-package",
+      "literal": "cassette miss",
+      "occurrences": 1
+    },
+    {
+      "reason": "simulation-payload-in-package",
+      "literal": "simulated upstream timeout",
+      "occurrences": 1
+    }
+  ]
+}

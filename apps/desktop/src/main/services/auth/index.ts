@@ -52,11 +52,11 @@ export type {
 export { DependencyError, isDependencyError } from './dependency-errors.js';
 export type { DependencyErrorCode } from './dependency-errors.js';
 export { buildAuthDiagnostics, collectRedactedEvent, serializeAuthError } from './diagnostics.js';
-export { loadIdentityProfile } from './fixture-profile.js';
+// 仿真实现（cassette 加载、回放传输层、脚本化回环）不再经公共出口暴露：
+// 组合根只通过 simulation-provider.js 取得它们，打包构建才能整体替换成 fail-closed 替身（§13.3）
 export type { IdentityProfile } from './fixture-profile.js';
-export { createLoopbackReceiver, createScriptedLoopback } from './loopback.js';
+export { createLoopbackReceiver } from './loopback.js';
 export type { CallbackParams, LoopbackReceiver } from './loopback.js';
-export { createMockTransport } from './mock-transport.js';
 export { createDingTalkAdapter } from './oidc-adapter.js';
 export type { DingTalkAdapter, OidcEndpoints } from './oidc-adapter.js';
 export { createOrgSyncService } from './org-sync.js';

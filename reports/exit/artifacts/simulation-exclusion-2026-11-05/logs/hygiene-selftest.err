@@ -1,0 +1,4 @@
+[simulation-exclusion-guard] 期望 release；剥离标记 1 次；载荷命中 无；接缝 import 2 条 / 导出 5 个，替身导出 5 个；违规 0 项 → PASS
+[simulation-exclusion-guard] 期望 development；剥离标记 1 次；载荷命中 无；接缝 import 2 条 / 导出 5 个，替身导出 5 个；违规 6 项 → FAIL
+[egress-bundle-guard] 来源过滤器 4 条；产物缺失 0 条（无）；来源缺协议 0 条；标记 6/6 命中；违规 0 项 → PASS
+[package-hygiene] 自测 PASS（7 条判定）

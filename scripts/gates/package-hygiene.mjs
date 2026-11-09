@@ -20,6 +20,9 @@
  *      的打包态环境强制 + 包内 external-deps 清单 production/default 不为 mock。三者齐备时
  *      「打包运行解析出 mock 即抛错」在文本级成立，c 类分支在打包态不可达。
  *   5) dev-only 标记的仿真模块若出现在包内即违规（AGENTS.md §13.3 要求从发布产物排除）。
+ *      已知局限：esbuild 不保留注释，源码里的 dev-only 说明不会进产物，这一条对 bundle 形态
+ *      实际无法触发（实测 `dev-only` 在 dist/main/index.js 命中数恒为 0）；仿真排除的真判据
+ *      改由 scripts/gates/simulation-exclusion-guard.mjs 承担（正向标记 + 载荷缺席 + 漏斗不变量 + 替身签名对账）。
  *
  * 不能证明（如实登记，不假装）：
  *   1) 调用图支配性——c 类分支读取的 mode 值是否必然来自被守卫的解析器，本脚本不做数据流分析；
@@ -29,6 +32,7 @@
  *
  * 参数：node scripts/gates/package-hygiene.mjs <path-to-.app|.asar>
  *       node scripts/gates/package-hygiene.mjs --require-egress-gate [--bundle <file|dir|asar|.app>] [--source <file>]
+ *       node scripts/gates/package-hygiene.mjs --require-simulation-exclusion [--bundle <file|dir|asar|.app>]
  *       node scripts/gates/package-hygiene.mjs --self-test
  *       node scripts/gates/package-hygiene.mjs --help
  * 输出：stdout 仅一份 JSON（见 --self-test 与 scan 两种 mode）；人类可读诊断写 stderr。
@@ -66,14 +70,16 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { egressSelfTest, runEgressGuard } from './egress-bundle-guard.mjs';
+import { runSimulationExclusionGuard, simulationSelfTest } from './simulation-exclusion-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ERRORS_REGISTRY = 'packages/contracts/src/errors.ts';
 const MODE_ILLEGAL_CODE = 'ASTER-DEP-' + 'MODE-ILLEGAL';
-const USAGE = `用法：node scripts/gates/package-hygiene.mjs [<path-to-.app|.asar> | --require-egress-gate [--bundle <产物>] [--source <源码>]] [--self-test | --help]
+const USAGE = `用法：node scripts/gates/package-hygiene.mjs [<path-to-.app|.asar> | --require-egress-gate [--bundle <产物>] [--source <源码>] | --require-simulation-exclusion [--bundle <产物>]] [--self-test | --help]
 
 对发布产物做 mock 分支与开发凭证体检；--require-egress-gate 对构建产物做「预览出网闸门与源码同源」对账
-（判据内核 scripts/gates/egress-bundle-guard.mjs）；--self-test 在临时目录构造夹具自测判定逻辑。`;
+（判据内核 scripts/gates/egress-bundle-guard.mjs）；--require-simulation-exclusion 判「发布产物不含仿真实现」
+（判据内核 scripts/gates/simulation-exclusion-guard.mjs，AGENTS.md §13.3）；--self-test 在临时目录构造夹具自测判定逻辑。`;
 
 const diag = (m) => process.stderr.write(`[package-hygiene] ${m}\n`);
 const emit = (payload) => process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
@@ -431,6 +437,19 @@ async function selfTest() {
       'config/external-deps.manifest.json': BAD_MANIFEST,
     });
 
+    // 仿真剥离判定内核：规则只在 scripts/gates/simulation-exclusion-guard.mjs 存一份，
+    // 本条确认其判定成立（AGENTS.md §13.3「仿真代码从发布产物排除」的机器判定）。
+    const simulation = simulationSelfTest();
+    cases.push({
+      name: '仿真剥离产物判定内核（simulation-exclusion-guard 自测）→ PASS',
+      expect: 'PASS',
+      actual: simulation.ok ? 'PASS' : 'FAIL',
+      pass: simulation.ok === true,
+      violations: simulation.cases
+        .filter((item) => item.pass !== true)
+        .map((item) => `${item.name}(${item.actual})`),
+    });
+
     // 出网闸门产物漂移判定内核：夹具与规则都只在 scripts/gates/egress-bundle-guard.mjs 里存一份，
     // 本条只确认其判定成立——两处各写一份判据的话，规则漂移就会让两条门禁同时失效。
     const egress = egressSelfTest();
@@ -469,6 +488,13 @@ try {
   // 构建产物 / 包内出网闸门与源码同源对账；判据在 egress-bundle-guard.mjs，此处只做门禁编排
   if (argv.includes('--require-egress-gate')) {
     const guard = runEgressGuard(argv);
+    emit(guard.payload);
+    process.exit(guard.code);
+  }
+  // 发布产物不含仿真实现（AGENTS.md §13.3）；判据在 simulation-exclusion-guard.mjs，此处只做编排
+  if (argv.includes('--require-simulation-exclusion')) {
+    const rest = argv.filter((item) => item !== '--require-simulation-exclusion');
+    const guard = runSimulationExclusionGuard(rest);
     emit(guard.payload);
     process.exit(guard.code);
   }

@@ -1,0 +1,28 @@
+
+> @aster/desktop@0.1.0 pack /Users/samqiu/Downloads/LocalAgent/apps/desktop
+> ASTER_EXCLUDE_SIMULATION=1 node scripts/build.mjs && node ../../scripts/gates/renderer-assets.mjs && electron-builder --dir --publish never --config electron-builder.config.cjs
+
+[build] 仿真剥离=ON（发布产物不含仿真实现）
+dist/main/index.js  1153309 bytes
+dist/preload/index.js  317049 bytes
+dist/workers/agent/index.js  306896 bytes
+dist/renderer/renderer.js  808473 bytes
+dist/renderer/styles.css  103727 bytes
+dist/renderer/index.html  642 bytes
+dist/main/sandbox-worker.cjs  36440 bytes
+config/external-deps.manifest.json  1612 bytes
+config/resources/update-keyring.json  203 bytes
+[gate:renderer-assets] styles.css 103727 bytes，唯一 .pc-* 选择器 479
+[gate:renderer-assets] 特征 composer 命中 1：.pc-chat__composer
+[gate:renderer-assets] 特征 sidebar 命中 4：.pc-sidebar, .pc-sidebar__top, .pc-sidebar--collapsed
+[gate:renderer-assets] 特征 hero 命中 4：.pc-hero__brand, .pc-hero, .pc-hero__title
+[gate:renderer-assets] 特征 msg 命中 13：.pc-msg, .pc-msg__meta, .pc-msg__avatar
+[gate:renderer-assets] 残留 @import 0
+[gate:renderer-assets] index.html 样式 ./styles.css -> 103727 bytes
+[gate:renderer-assets] PASS
+  • electron-builder  version=25.1.8 os=27.0.0
+[electron-builder.config] 签名状态：UNSIGNED 未签名：mac identity=null，win 无证书且 forceCodeSigning=false（判"装得起"，不判"签名可信"）
+  • loaded configuration  file=/Users/samqiu/Downloads/LocalAgent/apps/desktop/electron-builder.config.cjs
+  • skipped dependencies rebuild  reason=npmRebuild is set to false
+  • packaging       platform=darwin arch=arm64 electron=35.7.5 appOutDir=release/mac-arm64
+  • skipped macOS code signing  reason=identity explicitly is set to null

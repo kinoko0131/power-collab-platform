@@ -1,0 +1,1 @@
+28227d5b62e61ba848f0eb7f054099defb3ca3525bbe34aadd12bec9f010e1cd  apps/desktop/release/mac-arm64/电力协作平台.app/Contents/Resources/app.asar

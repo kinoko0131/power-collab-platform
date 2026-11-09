@@ -1,0 +1,60 @@
+{
+  "mode": "simulation",
+  "bundle": "apps/desktop/release/mac-arm64/电力协作平台.app",
+  "bundleFiles": 1,
+  "seam": "apps/desktop/src/main/services/auth/simulation-provider.ts",
+  "stub": "apps/desktop/src/main/services/auth/simulation-provider.release-stub.ts",
+  "ok": true,
+  "expectation": "release",
+  "bundleBytes": 2773245,
+  "exclusionMarkerOccurrences": 1,
+  "payloadCounts": [
+    {
+      "literal": "mock-auth-code",
+      "count": 0
+    },
+    {
+      "literal": "synthetic-",
+      "count": 0
+    },
+    {
+      "literal": "fixtures/mock/",
+      "count": 0
+    },
+    {
+      "literal": "cassette miss",
+      "count": 0
+    },
+    {
+      "literal": "simulated upstream timeout",
+      "count": 0
+    }
+  ],
+  "seamImports": [
+    {
+      "line": 16,
+      "module": "fixture-profile.js",
+      "specifier": "./fixture-profile.js"
+    },
+    {
+      "line": 17,
+      "module": "mock-transport.js",
+      "specifier": "./mock-transport.js"
+    }
+  ],
+  "seamExports": [
+    "createMockBrowserOpener",
+    "createSimulationTransport",
+    "defaultFixturesRoot",
+    "loadSimulationProfile",
+    "mockCredentials"
+  ],
+  "stubExports": [
+    "createMockBrowserOpener",
+    "createSimulationTransport",
+    "defaultFixturesRoot",
+    "loadSimulationProfile",
+    "mockCredentials"
+  ],
+  "violations": []
+}
