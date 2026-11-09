@@ -9,6 +9,7 @@ import {
   assertRedirectAllowed,
   checkEndpointEgress,
 } from './endpoint-guard.js';
+import { GatewayError } from './errors.js';
 import { endpointOf } from './test-support.js';
 
 const POLICY = { allowedHosts: ['api.deepseek.com', '127.0.0.1', 'localhost'] };
@@ -57,12 +58,23 @@ describe('出网策略', () => {
     expect(() => assertRedirectAllowed('http://api.deepseek.com/v1', POLICY)).toThrow();
     expect(() => assertRedirectAllowed('::::', POLICY)).toThrow();
   });
+});
+
+describe('出网断言', () => {
+  it('assert 版本允许白名单内的 HTTPS 与回环 HTTP 端点', () => {
+    expect(() => assertEndpointEgress(endpointOf(), POLICY)).not.toThrow();
+    expect(() =>
+      assertEndpointEgress(endpointOf({ baseUrl: 'http://127.0.0.1:8080/v1' }), POLICY),
+    ).not.toThrow();
+  });
 
   it('assert 版本抛出带错误码的 GatewayError', () => {
-    try {
+    const assertDenied = () =>
       assertEndpointEgress(endpointOf({ baseUrl: 'https://evil.example/v1' }), POLICY);
-    } catch (error) {
-      expect((error as { code: string }).code).toBe('ASTER-MODEL-EGRESS-DENIED');
-    }
+    // 两项判据均在异常捕获之外，静默放行与伪装错误码都必须使测试失败。
+    expect(assertDenied).toThrowError(GatewayError);
+    expect(assertDenied).toThrowError(
+      expect.objectContaining({ code: 'ASTER-MODEL-EGRESS-DENIED' }),
+    );
   });
 });
